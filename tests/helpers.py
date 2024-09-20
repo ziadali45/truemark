@@ -1,7 +1,8 @@
 """Shared seeding through domain creators, never raw inserts."""
 
 from truemark.customers import create_customer
-from truemark.specs import Customer, ReferenceStandard, Technician
+from truemark.instruments import create_instrument
+from truemark.specs import Customer, Instrument, ReferenceStandard, Technician
 from truemark.standards import create_standard
 from truemark.store import Store
 from truemark.technicians import create_technician
@@ -39,4 +40,19 @@ def make_standard(
         expires_on=expires,
         uncertainty="0.002",
         unit="mm",
+    )
+
+
+def make_instrument(store: Store, customer_id: int, code: str = "CAL-1") -> Instrument:
+    return create_instrument(
+        store,
+        actor=ACTOR,
+        customer_id=customer_id,
+        code=code,
+        description="Digital caliper",
+        serial=f"SN-{code}",
+        interval_months=12,
+        manufacturer="Acme Instruments",
+        model="CD-6",
+        last_calibrated_on="2026-01-31",
     )

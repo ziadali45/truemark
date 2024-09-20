@@ -68,6 +68,28 @@ CREATE TABLE reference_standards (
         );
         """,
     ),
+    (
+        5,
+        "instruments",
+        """
+CREATE TABLE instruments (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            code TEXT NOT NULL,
+            description TEXT NOT NULL,
+            manufacturer TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            serial TEXT NOT NULL,
+            interval_months INTEGER NOT NULL CHECK (interval_months BETWEEN 1 AND 120),
+            last_calibrated_on TEXT,
+            next_due_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+            UNIQUE (customer_id, code),
+            UNIQUE (customer_id, serial)
+        );
+        CREATE INDEX instruments_due_idx ON instruments (next_due_on);
+        """,
+    ),
 )
 
 
