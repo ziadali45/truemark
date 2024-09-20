@@ -35,6 +35,20 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         """,
     ),
+    (
+        3,
+        "technicians",
+        """
+CREATE TABLE technicians (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            competency_level INTEGER NOT NULL CHECK (competency_level BETWEEN 1 AND 5),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
 )
 
 
