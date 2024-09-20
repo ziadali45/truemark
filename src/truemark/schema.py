@@ -22,6 +22,19 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX audit_entity_idx ON audit_entries (entity_type, entity_id);
         """,
     ),
+    (
+        2,
+        "customers",
+        """
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
 )
 
 
