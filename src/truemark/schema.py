@@ -49,6 +49,25 @@ CREATE TABLE technicians (
         );
         """,
     ),
+    (
+        4,
+        "reference standards",
+        """
+CREATE TABLE reference_standards (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            serial TEXT NOT NULL,
+            traceability_ref TEXT NOT NULL,
+            calibrated_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            CHECK (expires_on > calibrated_on)
+        );
+        """,
+    ),
 )
 
 
