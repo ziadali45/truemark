@@ -86,7 +86,11 @@ class Store:
             if version in applied:
                 continue
             with self.transaction():
-                self._conn.executescript(sql)
+                # executescript would implicitly commit and break atomicity,
+                # so migration statements run one by one in the transaction.
+                for statement in sql.split(";"):
+                    if statement.strip():
+                        self._conn.execute(statement)
                 self._conn.execute(
                     "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                     (version, name, _now()),
