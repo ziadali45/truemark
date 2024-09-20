@@ -1,0 +1,184 @@
+"""SQLite persistence: connection, transactions, migrations, audit writes.
+
+Rules enforced here so domain code cannot bypass them:
+- values are always bound parameters, never interpolated into SQL text;
+- multi-row writes run inside ``BEGIN IMMEDIATE`` and nested calls join the
+  outer transaction instead of committing early;
+- the database file is created (and kept) with ``0600`` permissions;
+- every audit entry carries a required, non-blank actor.
+"""
+
+import os
+import sqlite3
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from truemark.errors import DatabaseError
+from truemark.schema import MIGRATIONS, check_contiguous
+from truemark.specs import AuditEntry
+from truemark.validation import require_actor
+
+UTC = timezone.utc
+
+
+class Store:
+    def __init__(self, connection: sqlite3.Connection, path: Path | None) -> None:
+        self._conn = connection
+        self.path = path
+        self._depth = 0
+
+    @classmethod
+    def open(cls, path: str | Path, *, create: bool = False) -> "Store":
+        text = str(path)
+        if text == ":memory:":
+            conn = sqlite3.connect(":memory:", isolation_level=None)
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON")
+            store = cls(conn, None)
+            store.migrate()
+            return store
+        file_path = Path(path)
+        if not file_path.exists():
+            if not create:
+                raise DatabaseError(
+                    f"database does not exist: {file_path} (run 'truemark init' first)"
+                )
+            file_path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(file_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
+        else:
+            # Tighten a pre-existing file rather than trusting its mode.
+            os.chmod(file_path, 0o600)
+        try:
+            conn = sqlite3.connect(str(file_path), isolation_level=None)
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"cannot open database {file_path}: {exc}") from exc
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        store = cls(conn, file_path)
+        store.migrate()
+        return store
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "Store":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # -- migrations -----------------------------------------------------
+    def migrate(self) -> int:
+        check_contiguous(MIGRATIONS)
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_migrations "
+            "(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)"
+        )
+        applied = {
+            int(row[0]) for row in self._conn.execute("SELECT version FROM schema_migrations")
+        }
+        for version, name, sql in MIGRATIONS:
+            if version in applied:
+                continue
+            with self.transaction():
+                self._conn.executescript(sql)
+                self._conn.execute(
+                    "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+                    (version, name, _now()),
+                )
+        return len(MIGRATIONS)
+
+    def schema_version(self) -> int:
+        row = self._conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
+        return int(row.fetchone()[0])
+
+    # -- transactions ---------------------------------------------------
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        if self._depth > 0:
+            self._depth += 1
+            try:
+                yield
+            finally:
+                self._depth -= 1
+            return
+        self._conn.execute("BEGIN IMMEDIATE")
+        self._depth = 1
+        try:
+            yield
+        except BaseException:
+            self._conn.execute("ROLLBACK")
+            raise
+        else:
+            self._conn.execute("COMMIT")
+        finally:
+            self._depth = 0
+
+    # -- query helpers (bound parameters only) --------------------------
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
+        try:
+            return self._conn.execute(sql, tuple(params))
+        except sqlite3.IntegrityError:
+            raise
+        except sqlite3.Error as exc:
+            raise DatabaseError(f"database operation failed: {exc}") from exc
+
+    def query_one(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Row | None:
+        row: sqlite3.Row | None = self.execute(sql, params).fetchone()
+        return row
+
+    def query_all(self, sql: str, params: Sequence[Any] = ()) -> list[sqlite3.Row]:
+        return list(self.execute(sql, params).fetchall())
+
+    def insert(self, sql: str, params: Sequence[Any] = ()) -> int:
+        cursor = self.execute(sql, params)
+        if cursor.lastrowid is None:  # pragma: no cover - sqlite always sets it
+            raise DatabaseError("insert did not return a row id")
+        return int(cursor.lastrowid)
+
+    # -- audit ----------------------------------------------------------
+    def audit(
+        self, *, actor: str, action: str, entity_type: str, entity_id: int, detail: str = ""
+    ) -> None:
+        cleaned = require_actor(actor)
+        self.execute(
+            "INSERT INTO audit_entries (actor, action, entity_type, entity_id, detail, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (cleaned, action, entity_type, entity_id, detail, _now()),
+        )
+
+    def list_audit(
+        self, *, entity_type: str | None = None, entity_id: int | None = None, limit: int = 100
+    ) -> list[AuditEntry]:
+        rows = self.query_all(
+            """
+            SELECT id, actor, action, entity_type, entity_id, detail, created_at
+            FROM audit_entries
+            WHERE (? IS NULL OR entity_type = ?)
+              AND (? IS NULL OR entity_id = ?)
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (entity_type, entity_type, entity_id, entity_id, limit),
+        )
+        return [
+            AuditEntry(
+                id=int(row["id"]),
+                actor=str(row["actor"]),
+                action=str(row["action"]),
+                entity_type=str(row["entity_type"]),
+                entity_id=int(row["entity_id"]),
+                detail=str(row["detail"]),
+                created_at=str(row["created_at"]),
+            )
+            for row in rows
+        ]
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
