@@ -90,6 +90,29 @@ CREATE TABLE instruments (
         CREATE INDEX instruments_due_idx ON instruments (next_due_on);
         """,
     ),
+    (
+        6,
+        "calibration jobs",
+        """
+CREATE TABLE calibration_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            technician_id INTEGER REFERENCES technicians(id),
+            standard_id INTEGER REFERENCES reference_standards(id),
+            status TEXT NOT NULL DEFAULT 'received' CHECK (status IN
+                ('received','scheduled','in_progress','on_hold',
+                 'awaiting_review','completed','cancelled')),
+            received_on TEXT NOT NULL,
+            promised_on TEXT,
+            completed_on TEXT,
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX jobs_status_idx ON calibration_jobs (status);
+        CREATE INDEX jobs_instrument_idx ON calibration_jobs (instrument_id);
+        """,
+    ),
 )
 
 

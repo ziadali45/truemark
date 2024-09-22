@@ -2,7 +2,8 @@
 
 from truemark.customers import create_customer
 from truemark.instruments import create_instrument
-from truemark.specs import Customer, Instrument, ReferenceStandard, Technician
+from truemark.jobs import create_job
+from truemark.specs import CalibrationJob, Customer, Instrument, ReferenceStandard, Technician
 from truemark.standards import create_standard
 from truemark.store import Store
 from truemark.technicians import create_technician
@@ -55,4 +56,27 @@ def make_instrument(store: Store, customer_id: int, code: str = "CAL-1") -> Inst
         manufacturer="Acme Instruments",
         model="CD-6",
         last_calibrated_on="2026-01-31",
+    )
+
+
+def make_job(
+    store: Store,
+    code: str = "JOB-1",
+    standard: ReferenceStandard | None = None,
+    price_cents: int = 15000,
+) -> CalibrationJob:
+    customer = make_customer(store, code=f"CUST-{code}")
+    instrument = make_instrument(store, customer.id, code=f"INST-{code}")
+    technician = make_technician(store, code=f"TECH-{code}")
+    standard = standard or make_standard(store, code=f"STD-{code}")
+    return create_job(
+        store,
+        actor=ACTOR,
+        code=code,
+        instrument_id=instrument.id,
+        received_on="2026-12-01",
+        technician_id=technician.id,
+        standard_id=standard.id,
+        promised_on="2026-12-15",
+        price_cents=price_cents,
     )
