@@ -133,6 +133,26 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX measurements_job_idx ON measurement_points (job_id);
         """,
     ),
+    (
+        8,
+        "nonconformances",
+        """
+        CREATE TABLE nonconformances (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            code TEXT NOT NULL UNIQUE,
+            severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+            opened_by TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX nonconf_job_idx ON nonconformances (job_id, status);
+        """,
+    ),
 )
 
 
