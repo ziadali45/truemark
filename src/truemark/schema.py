@@ -113,6 +113,26 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX jobs_instrument_idx ON calibration_jobs (instrument_id);
         """,
     ),
+    (
+        7,
+        "measurement points",
+        """
+        CREATE TABLE measurement_points (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            label TEXT NOT NULL,
+            nominal TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            tolerance_plus TEXT NOT NULL,
+            tolerance_minus TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            as_found TEXT,
+            as_left TEXT,
+            UNIQUE (job_id, label)
+        );
+        CREATE INDEX measurements_job_idx ON measurement_points (job_id);
+        """,
+    ),
 )
 
 
