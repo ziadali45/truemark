@@ -101,6 +101,33 @@ def list_nonconformances(
     return [_from_row(row) for row in rows]
 
 
+def close_nonconformance(
+    store: Store, *, actor: str, nc_id: int, resolution: str, closed_on: str
+) -> Nonconformance:
+    actor = require_actor(actor)
+    resolution = require_text("resolution", resolution, max_length=1000)
+    closed = parse_date("closed_on", closed_on)
+    with store.transaction():
+        nc = get_nonconformance(store, nc_id)
+        if nc.status is NonconformanceStatus.CLOSED:
+            raise ConflictError(f"nonconformance {nc.code} is already closed")
+        if closed < nc.opened_on:
+            raise ValidationError(f"closed_on {closed} is before opened_on {nc.opened_on}")
+        store.execute(
+            "UPDATE nonconformances SET status = 'closed', closed_by = ?,"
+            " closed_on = ?, resolution = ? WHERE id = ?",
+            (actor, closed.isoformat(), resolution, nc_id),
+        )
+        store.audit(
+            actor=actor,
+            action="nonconformance.close",
+            entity_type="nonconformance",
+            entity_id=nc_id,
+            detail=nc.code,
+        )
+    return get_nonconformance(store, nc_id)
+
+
 def open_count_for_job(store: Store, job_id: int) -> int:
     row = store.query_one(
         "SELECT COUNT(*) AS n FROM nonconformances WHERE job_id = ? AND status = 'open'",
