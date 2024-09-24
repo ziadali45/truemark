@@ -104,6 +104,51 @@ def get_point(store: Store, point_id: int) -> MeasurementPoint:
     return _from_row(row)
 
 
+def record_reading(
+    store: Store, *, actor: str, point_id: int, phase: str, value: str
+) -> MeasurementPoint:
+    """Record an as-found or as-left reading.
+
+    Readings may be corrected while the job is open, but the audit trail
+    keeps every value that was entered, and a completed or cancelled job's
+    readings are frozen.
+    """
+    actor = require_actor(actor)
+    if phase not in ("as_found", "as_left"):
+        raise ValidationError(f"phase must be 'as_found' or 'as_left', got {phase!r}")
+    measured = parse_decimal(phase, value)
+    with store.transaction():
+        point = get_point(store, point_id)
+        job = get_job(store, point.job_id)
+        if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
+            raise InvalidTransitionError(
+                f"job {job.code} is {job.status.value}; readings are frozen"
+            )
+        if phase == "as_left" and point.as_found is None:
+            raise ValidationError(
+                "as_left reading requires an as_found reading first "
+                "(record the condition on arrival before adjustment)"
+            )
+        if phase == "as_found":
+            store.execute(
+                "UPDATE measurement_points SET as_found = ? WHERE id = ?",
+                (decimal_text(measured), point_id),
+            )
+        else:
+            store.execute(
+                "UPDATE measurement_points SET as_left = ? WHERE id = ?",
+                (decimal_text(measured), point_id),
+            )
+        store.audit(
+            actor=actor,
+            action=f"measurement.{phase}",
+            entity_type="measurement",
+            entity_id=point_id,
+            detail=f"{job.code}:{point.label}={decimal_text(measured)} {point.unit}",
+        )
+    return get_point(store, point_id)
+
+
 def list_points(store: Store, job_id: int) -> list[MeasurementPoint]:
     get_job(store, job_id)
     rows = store.query_all(
