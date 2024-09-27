@@ -3,8 +3,15 @@ from datetime import date
 import pytest
 
 from helpers import ACTOR, make_completed_job, make_job, make_store
-from truemark.certificates import check_issuable
-from truemark.errors import BlockedError, ExpiredStandardError, OpenNonconformanceError
+from truemark.certificates import check_issuable, issue_certificate, list_certificates
+from truemark.errors import (
+    BlockedError,
+    ConflictError,
+    ExpiredStandardError,
+    OpenNonconformanceError,
+)
+from truemark.instruments import get_instrument
+from truemark.jobs import get_job
 from truemark.nonconformances import open_nonconformance
 from truemark.specs import Decision, Severity
 
@@ -51,3 +58,30 @@ def test_expired_standard_blocks_at_issue_date() -> None:
     job = make_completed_job(store)
     with pytest.raises(ExpiredStandardError):
         check_issuable(store, job.id, issued_on=date(2027, 7, 15))
+
+
+def test_issue_certificate_advances_instrument_due_date() -> None:
+    store = make_store()
+    job = make_completed_job(store)
+    certificate = issue_certificate(
+        store, actor=ACTOR, job_id=job.id, number="CERT-2026-001", issued_on="2026-12-11"
+    )
+    assert certificate.result is Decision.PASS
+    assert certificate.issued_by == ACTOR
+    # Completed 2026-12-10 with a 12-month interval.
+    assert certificate.next_due_on == date(2027, 12, 10)
+    instrument = get_instrument(store, get_job(store, job.id).instrument_id)
+    assert instrument.last_calibrated_on == date(2026, 12, 10)
+    assert instrument.next_due_on == date(2027, 12, 10)
+    assert list_certificates(store) == [certificate]
+
+
+def test_certificate_is_unique_per_job_and_number() -> None:
+    store = make_store()
+    job = make_completed_job(store)
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    with pytest.raises(ConflictError):
+        issue_certificate(
+            store, actor=ACTOR, job_id=job.id, number="CERT-2", issued_on="2026-12-12"
+        )
+    assert len(list_certificates(store)) == 1
