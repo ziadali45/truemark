@@ -1,9 +1,19 @@
 """Shared seeding through domain creators, never raw inserts."""
 
+from datetime import date
+
 from truemark.customers import create_customer
 from truemark.instruments import create_instrument
-from truemark.jobs import create_job
-from truemark.specs import CalibrationJob, Customer, Instrument, ReferenceStandard, Technician
+from truemark.jobs import create_job, transition_job
+from truemark.measurements import add_point, record_reading
+from truemark.specs import (
+    CalibrationJob,
+    Customer,
+    Instrument,
+    JobStatus,
+    ReferenceStandard,
+    Technician,
+)
 from truemark.standards import create_standard
 from truemark.store import Store
 from truemark.technicians import create_technician
@@ -79,4 +89,31 @@ def make_job(
         standard_id=standard.id,
         promised_on="2026-12-15",
         price_cents=price_cents,
+    )
+
+
+def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1") -> CalibrationJob:
+    """A completed job with one measured point (nominal 10, tolerance 0.5)."""
+    job = make_job(store, code=code)
+    point = add_point(
+        store,
+        actor=ACTOR,
+        job_id=job.id,
+        label="P1",
+        nominal="10",
+        unit="mm",
+        tolerance_plus="0.5",
+        tolerance_minus="0.5",
+        uncertainty="0.1",
+    )
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
+    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
+        transition_job(store, actor=ACTOR, job_id=job.id, target=target)
+    return transition_job(
+        store,
+        actor=ACTOR,
+        job_id=job.id,
+        target=JobStatus.COMPLETED,
+        on=date(2026, 12, 10),
     )

@@ -153,6 +153,21 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX nonconf_job_idx ON nonconformances (job_id, status);
         """,
     ),
+    (
+        9,
+        "certificates",
+        """
+        CREATE TABLE certificates (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL UNIQUE REFERENCES calibration_jobs(id),
+            number TEXT NOT NULL UNIQUE,
+            issued_on TEXT NOT NULL,
+            issued_by TEXT NOT NULL,
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail', 'indeterminate')),
+            next_due_on TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 
