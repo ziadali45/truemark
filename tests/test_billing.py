@@ -1,8 +1,13 @@
 import pytest
 
 from helpers import ACTOR, make_completed_job, make_customer, make_job, make_store
-from truemark.billing import create_invoice
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.billing import create_invoice, list_invoices, transition_invoice
+from truemark.errors import (
+    BlockedError,
+    ConflictError,
+    InvalidTransitionError,
+    ValidationError,
+)
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.specs import InvoiceStatus
@@ -59,3 +64,34 @@ def test_only_completed_jobs_of_that_customer() -> None:
         )
     with pytest.raises(ValidationError, match="at least one job"):
         create_invoice(store, actor=ACTOR, customer_id=stranger.id, number="INV-3", job_ids=[])
+
+
+def test_invoice_lifecycle() -> None:
+    store = make_store()
+    job = make_completed_job(store)
+    invoice = create_invoice(
+        store,
+        actor=ACTOR,
+        customer_id=_customer_id_of(store, job.id),
+        number="INV-1",
+        job_ids=[job.id],
+    )
+    with pytest.raises(InvalidTransitionError):
+        transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
+    with pytest.raises(ValidationError, match="issued_on"):
+        transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED)
+    issued = transition_invoice(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice.id,
+        target=InvoiceStatus.ISSUED,
+        on="2026-12-12",
+    )
+    assert issued.issued_on is not None
+    assert issued.issued_on.isoformat() == "2026-12-12"
+    paid = transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
+    assert paid.status is InvoiceStatus.PAID
+    assert [i.number for i in list_invoices(store, status=InvoiceStatus.PAID)] == ["INV-1"]
+    assert list_invoices(store, status=InvoiceStatus.DRAFT) == []
+    with pytest.raises(InvalidTransitionError):
+        transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.VOID)

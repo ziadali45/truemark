@@ -9,7 +9,14 @@ import json
 from datetime import date
 
 from truemark.customers import get_customer
-from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
+from truemark.dates import parse_date
+from truemark.errors import (
+    BlockedError,
+    ConflictError,
+    InvalidTransitionError,
+    NotFoundError,
+    ValidationError,
+)
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
@@ -104,3 +111,96 @@ def create_invoice(
             detail=number,
         )
     return get_invoice(store, invoice_id)
+
+
+INVOICE_TRANSITIONS: dict[InvoiceStatus, frozenset[InvoiceStatus]] = {
+    InvoiceStatus.DRAFT: frozenset({InvoiceStatus.ISSUED, InvoiceStatus.VOID}),
+    InvoiceStatus.ISSUED: frozenset({InvoiceStatus.PAID, InvoiceStatus.VOID}),
+    InvoiceStatus.PAID: frozenset(),
+    InvoiceStatus.VOID: frozenset(),
+}
+
+
+def transition_invoice(
+    store: Store, *, actor: str, invoice_id: int, target: InvoiceStatus, on: str | None = None
+) -> Invoice:
+    actor = require_actor(actor)
+    with store.transaction():
+        invoice = get_invoice(store, invoice_id)
+        if target not in INVOICE_TRANSITIONS[invoice.status]:
+            raise InvalidTransitionError(
+                f"invoice {invoice.number} cannot move from {invoice.status.value} "
+                f"to {target.value}"
+            )
+        issued_on = invoice.issued_on
+        if target is InvoiceStatus.ISSUED:
+            if on is None:
+                raise ValidationError("issuing an invoice requires an issued_on date")
+            issued_on = parse_date("issued_on", on)
+        store.execute(
+            "UPDATE invoices SET status = ?, issued_on = ? WHERE id = ?",
+            (
+                target.value,
+                issued_on.isoformat() if issued_on else None,
+                invoice_id,
+            ),
+        )
+        store.audit(
+            actor=actor,
+            action=f"invoice.{target.value}",
+            entity_type="invoice",
+            entity_id=invoice_id,
+            detail=invoice.number,
+        )
+    return get_invoice(store, invoice_id)
+
+
+def list_invoices(store: Store, *, status: InvoiceStatus | None = None) -> list[Invoice]:
+    status_value = status.value if status else None
+    rows = store.query_all(
+        """
+        SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,
+               COALESCE(SUM(l.amount_cents), 0) AS total_cents
+        FROM invoices i
+        LEFT JOIN invoice_lines l ON l.invoice_id = i.id
+        WHERE (? IS NULL OR i.status = ?)
+        GROUP BY i.id
+        ORDER BY i.number
+        """,
+        (status_value, status_value),
+    )
+    if not rows:
+        return []
+    line_rows = store.query_all(
+        """
+        SELECT l.id, l.invoice_id, l.job_id, l.description, l.amount_cents
+        FROM invoice_lines l
+        JOIN invoices i ON i.id = l.invoice_id
+        WHERE (? IS NULL OR i.status = ?)
+        ORDER BY l.invoice_id, l.id
+        """,
+        (status_value, status_value),
+    )
+    lines_by_invoice: dict[int, list[InvoiceLine]] = {}
+    for row in line_rows:
+        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(
+            InvoiceLine(
+                id=int(row["id"]),
+                invoice_id=int(row["invoice_id"]),
+                job_id=int(row["job_id"]),
+                description=str(row["description"]),
+                amount_cents=int(row["amount_cents"]),
+            )
+        )
+    return [
+        Invoice(
+            id=int(row["id"]),
+            customer_id=int(row["customer_id"]),
+            number=str(row["number"]),
+            status=InvoiceStatus(str(row["status"])),
+            issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
+            total_cents=int(row["total_cents"]),
+            lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
+        )
+        for row in rows
+    ]
