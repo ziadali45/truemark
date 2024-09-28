@@ -168,6 +168,28 @@ CREATE TABLE calibration_jobs (
         );
         """,
     ),
+    (
+        10,
+        "invoices",
+        """
+        CREATE TABLE invoices (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            number TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'issued', 'paid', 'void')),
+            issued_on TEXT
+        );
+        CREATE TABLE invoice_lines (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            job_id INTEGER NOT NULL UNIQUE REFERENCES calibration_jobs(id),
+            description TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0)
+        );
+        CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
+        """,
+    ),
 )
 
 
