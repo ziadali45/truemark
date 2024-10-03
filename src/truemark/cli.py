@@ -10,7 +10,13 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from truemark import __version__, cli_customers, cli_instruments, cli_standards
+from truemark import (
+    __version__,
+    cli_customers,
+    cli_instruments,
+    cli_jobs,
+    cli_standards,
+)
 from truemark.cli_common import Handler, add_leaf
 from truemark.errors import TruemarkError
 from truemark.render import render_json
@@ -28,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_customers.register(subparsers)
     cli_standards.register(subparsers)
     cli_instruments.register(subparsers)
+    cli_jobs.register(subparsers)
     return parser
 
 
