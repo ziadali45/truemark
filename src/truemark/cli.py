@@ -1,0 +1,55 @@
+"""Thin CLI: parse arguments, call the domain, format the result.
+
+Exit codes: 0 answered, 1 negative/partial answer, 2 unusable input or
+environment. Domain errors carry their own exit code and stable error code;
+both are printed (JSON when ``--json`` is given, text on stderr otherwise)
+so scripts never parse prose.
+"""
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+from truemark import __version__, cli_customers
+from truemark.cli_common import Handler, add_leaf
+from truemark.errors import TruemarkError
+from truemark.render import render_json
+from truemark.store import Store
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="truemark", description="Calibration laboratory operations"
+    )
+    parser.add_argument("--db", default="truemark.db", help="database file (default truemark.db)")
+    parser.add_argument("--version", action="version", version=f"truemark {__version__}")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    add_leaf(subparsers, "init", "create the database", _cmd_init)
+    cli_customers.register(subparsers)
+    return parser
+
+
+def _cmd_init(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    payload = {"database": str(store.path), "schema_version": store.schema_version()}
+    return payload, f"database ready: {store.path} (schema {store.schema_version()})"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handler: Handler = args.handler
+    try:
+        with Store.open(args.db, create=args.command == "init") as store:
+            payload, text = handler(store, args)
+    except TruemarkError as error:
+        if args.json:
+            print(render_json({"error": error.code, "message": error.message}))
+        else:
+            print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        return error.exit_code
+    print(render_json(payload) if args.json else text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
