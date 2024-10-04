@@ -16,6 +16,7 @@ from truemark import (
     cli_instruments,
     cli_jobs,
     cli_measurements,
+    cli_nonconformances,
     cli_standards,
 )
 from truemark.cli_common import Handler, add_leaf
@@ -37,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_instruments.register(subparsers)
     cli_jobs.register(subparsers)
     cli_measurements.register(subparsers)
+    cli_nonconformances.register(subparsers)
     return parser
 
 
