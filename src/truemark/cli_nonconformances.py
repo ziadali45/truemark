@@ -4,6 +4,7 @@ import argparse
 
 from truemark.cli_common import add_group, add_leaf
 from truemark.nonconformances import (
+    close_nonconformance,
     list_nonconformances,
     open_nonconformance,
     parse_severity,
@@ -30,6 +31,17 @@ def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return items, render_table(items, ["id", "job_id", "code", "severity", "status", "opened_on"])
 
 
+def _close(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    nc = close_nonconformance(
+        store,
+        actor=args.actor,
+        nc_id=args.id,
+        resolution=args.resolution,
+        closed_on=args.closed_on,
+    )
+    return nc, render_fields(nc)
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = add_group(subparsers, "nonconformance", "nonconformances")
     parser = add_leaf(group, "open", "open a nonconformance", _open, actor=True)
@@ -41,3 +53,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(group, "list", "list nonconformances", _list)
     parser.add_argument("--job", type=int)
     parser.add_argument("--open-only", action="store_true")
+    parser = add_leaf(group, "close", "close a nonconformance", _close, actor=True)
+    parser.add_argument("id", type=int)
+    parser.add_argument("--resolution", required=True)
+    parser.add_argument("--closed-on", required=True, help="YYYY-MM-DD")
