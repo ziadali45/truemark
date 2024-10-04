@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from truemark import (
     __version__,
+    cli_certificates,
     cli_customers,
     cli_instruments,
     cli_jobs,
@@ -39,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_jobs.register(subparsers)
     cli_measurements.register(subparsers)
     cli_nonconformances.register(subparsers)
+    cli_certificates.register(subparsers)
     return parser
 
 
