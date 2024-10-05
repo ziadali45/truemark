@@ -102,3 +102,31 @@ def test_issue_certificate_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixt
     payload = json.loads(capsys.readouterr().out)
     assert payload["result"] == "pass"
     assert payload["next_due_on"] == "2027-12-10"
+
+
+def test_check_and_list_certificates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "lab.db"
+    complete_job(db)
+    capsys.readouterr()
+    assert run(db, "certificate", "check", "--job", "1", "--issued-on", "2026-12-11", "--json") == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "issuable": True,
+        "job_id": 1,
+        "result": "pass",
+    }
+    run(
+        db,
+        "certificate",
+        "issue",
+        "--actor",
+        "alice",
+        "--job",
+        "1",
+        "--number",
+        "CERT-1",
+        "--issued-on",
+        "2026-12-11",
+    )
+    capsys.readouterr()
+    assert run(db, "certificate", "list") == 0
+    assert "CERT-1" in capsys.readouterr().out
