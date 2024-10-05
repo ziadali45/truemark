@@ -2,7 +2,12 @@
 
 import argparse
 
-from truemark.billing import create_invoice, get_invoice, list_invoices
+from truemark.billing import (
+    create_invoice,
+    get_invoice,
+    list_invoices,
+    transition_invoice,
+)
 from truemark.cli_common import add_group, add_leaf
 from truemark.errors import ValidationError
 from truemark.money import format_cents
@@ -49,6 +54,17 @@ def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return invoice_payload(invoice), render_fields(invoice_payload(invoice))
 
 
+def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    invoice = transition_invoice(
+        store,
+        actor=args.actor,
+        invoice_id=args.id,
+        target=parse_invoice_status(args.target),
+        on=args.on,
+    )
+    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = add_group(subparsers, "invoice", "invoices")
     parser = add_leaf(group, "create", "draft an invoice", _create, actor=True)
@@ -59,3 +75,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--status")
     parser = add_leaf(group, "show", "show one invoice", _show)
     parser.add_argument("id", type=int)
+    parser = add_leaf(
+        group, "transition", "move an invoice to a new status", _transition, actor=True
+    )
+    parser.add_argument("id", type=int)
+    parser.add_argument("--to", dest="target", required=True)
+    parser.add_argument("--on", help="issue date YYYY-MM-DD")
