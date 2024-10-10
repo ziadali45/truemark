@@ -1,0 +1,18 @@
+# Security and data handling
+
+- The database file is created with `0600` permissions and tightened to
+  `0600` on open if it already exists with wider permissions.
+- Every mutation requires a non-blank `--actor` and writes an audit entry
+  in the same transaction as the change. The actor is attribution for the
+  quality record, not authentication: anyone who can run the CLI against
+  the database file can act as any actor. Protect the file with operating
+  system permissions.
+- All SQL values are bound parameters; `IN` lists are bound as one JSON
+  parameter via `json_each`. No user input is interpolated into SQL text.
+- Money is parsed with `Decimal` and fractional cents are refused.
+  Measurement quantities are exact Decimals, never floats.
+- Truemark makes no network calls and reads no environment variables.
+  Data leaves the machine only if the operator copies the database file.
+- Invalid input fails loudly with a stable error code; nothing is silently
+  clamped, defaulted or skipped. Exit codes: 0 answered, 1 negative or
+  partial answer, 2 unusable input or environment.

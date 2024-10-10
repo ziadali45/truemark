@@ -1,0 +1,200 @@
+"""Append-only schema migrations.
+
+Migrations are never edited after release; a schema change is a new entry.
+Versions must be contiguous starting at 1 — the store checks this before
+applying anything, and each migration applies inside one transaction.
+"""
+
+MIGRATIONS: tuple[tuple[int, str, str], ...] = (
+    (
+        1,
+        "audit trail",
+        """
+        CREATE TABLE audit_entries (
+            id INTEGER PRIMARY KEY,
+            actor TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+            action TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id INTEGER NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX audit_entity_idx ON audit_entries (entity_type, entity_id);
+        """,
+    ),
+    (
+        2,
+        "customers",
+        """
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
+    (
+        3,
+        "technicians",
+        """
+CREATE TABLE technicians (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            competency_level INTEGER NOT NULL CHECK (competency_level BETWEEN 1 AND 5),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
+    (
+        4,
+        "reference standards",
+        """
+CREATE TABLE reference_standards (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            serial TEXT NOT NULL,
+            traceability_ref TEXT NOT NULL,
+            calibrated_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            CHECK (expires_on > calibrated_on)
+        );
+        """,
+    ),
+    (
+        5,
+        "instruments",
+        """
+CREATE TABLE instruments (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            code TEXT NOT NULL,
+            description TEXT NOT NULL,
+            manufacturer TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            serial TEXT NOT NULL,
+            interval_months INTEGER NOT NULL CHECK (interval_months BETWEEN 1 AND 120),
+            last_calibrated_on TEXT,
+            next_due_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+            UNIQUE (customer_id, code),
+            UNIQUE (customer_id, serial)
+        );
+        CREATE INDEX instruments_due_idx ON instruments (next_due_on);
+        """,
+    ),
+    (
+        6,
+        "calibration jobs",
+        """
+CREATE TABLE calibration_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            technician_id INTEGER REFERENCES technicians(id),
+            standard_id INTEGER REFERENCES reference_standards(id),
+            status TEXT NOT NULL DEFAULT 'received' CHECK (status IN
+                ('received','scheduled','in_progress','on_hold',
+                 'awaiting_review','completed','cancelled')),
+            received_on TEXT NOT NULL,
+            promised_on TEXT,
+            completed_on TEXT,
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX jobs_status_idx ON calibration_jobs (status);
+        CREATE INDEX jobs_instrument_idx ON calibration_jobs (instrument_id);
+        """,
+    ),
+    (
+        7,
+        "measurement points",
+        """
+        CREATE TABLE measurement_points (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            label TEXT NOT NULL,
+            nominal TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            tolerance_plus TEXT NOT NULL,
+            tolerance_minus TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            as_found TEXT,
+            as_left TEXT,
+            UNIQUE (job_id, label)
+        );
+        CREATE INDEX measurements_job_idx ON measurement_points (job_id);
+        """,
+    ),
+    (
+        8,
+        "nonconformances",
+        """
+        CREATE TABLE nonconformances (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            code TEXT NOT NULL UNIQUE,
+            severity TEXT NOT NULL CHECK (severity IN ('minor', 'major', 'critical')),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+            opened_by TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX nonconf_job_idx ON nonconformances (job_id, status);
+        """,
+    ),
+    (
+        9,
+        "certificates",
+        """
+        CREATE TABLE certificates (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL UNIQUE REFERENCES calibration_jobs(id),
+            number TEXT NOT NULL UNIQUE,
+            issued_on TEXT NOT NULL,
+            issued_by TEXT NOT NULL,
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail', 'indeterminate')),
+            next_due_on TEXT NOT NULL
+        );
+        """,
+    ),
+    (
+        10,
+        "invoices",
+        """
+        CREATE TABLE invoices (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            number TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'issued', 'paid', 'void')),
+            issued_on TEXT
+        );
+        CREATE TABLE invoice_lines (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            job_id INTEGER NOT NULL UNIQUE REFERENCES calibration_jobs(id),
+            description TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0)
+        );
+        CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
+        """,
+    ),
+)
+
+
+def check_contiguous(migrations: tuple[tuple[int, str, str], ...]) -> None:
+    versions = [version for version, _name, _sql in migrations]
+    expected = list(range(1, len(migrations) + 1))
+    if versions != expected:
+        raise ValueError(f"migration versions must be contiguous from 1, got {versions}")

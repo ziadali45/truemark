@@ -1,0 +1,119 @@
+"""Shared seeding through domain creators, never raw inserts."""
+
+from datetime import date
+
+from truemark.customers import create_customer
+from truemark.instruments import create_instrument
+from truemark.jobs import create_job, transition_job
+from truemark.measurements import add_point, record_reading
+from truemark.specs import (
+    CalibrationJob,
+    Customer,
+    Instrument,
+    JobStatus,
+    ReferenceStandard,
+    Technician,
+)
+from truemark.standards import create_standard
+from truemark.store import Store
+from truemark.technicians import create_technician
+
+ACTOR = "alice"
+
+
+def make_store() -> Store:
+    return Store.open(":memory:")
+
+
+def make_customer(store: Store, code: str = "ACME") -> Customer:
+    return create_customer(
+        store, actor=ACTOR, code=code, name=f"{code} Manufacturing", email="lab@example.com"
+    )
+
+
+def make_technician(store: Store, code: str = "T01", level: int = 3) -> Technician:
+    return create_technician(
+        store, actor=ACTOR, code=code, name="Sam Rivera", competency_level=level
+    )
+
+
+def make_standard(
+    store: Store, code: str = "STD-1", expires: str = "2027-06-30"
+) -> ReferenceStandard:
+    return create_standard(
+        store,
+        actor=ACTOR,
+        code=code,
+        name="Gauge block set",
+        serial="GB-100",
+        traceability_ref="NMI-CERT-2026-441",
+        calibrated_on="2026-07-01",
+        expires_on=expires,
+        uncertainty="0.002",
+        unit="mm",
+    )
+
+
+def make_instrument(store: Store, customer_id: int, code: str = "CAL-1") -> Instrument:
+    return create_instrument(
+        store,
+        actor=ACTOR,
+        customer_id=customer_id,
+        code=code,
+        description="Digital caliper",
+        serial=f"SN-{code}",
+        interval_months=12,
+        manufacturer="Acme Instruments",
+        model="CD-6",
+        last_calibrated_on="2026-01-31",
+    )
+
+
+def make_job(
+    store: Store,
+    code: str = "JOB-1",
+    standard: ReferenceStandard | None = None,
+    price_cents: int = 15000,
+) -> CalibrationJob:
+    customer = make_customer(store, code=f"CUST-{code}")
+    instrument = make_instrument(store, customer.id, code=f"INST-{code}")
+    technician = make_technician(store, code=f"TECH-{code}")
+    standard = standard or make_standard(store, code=f"STD-{code}")
+    return create_job(
+        store,
+        actor=ACTOR,
+        code=code,
+        instrument_id=instrument.id,
+        received_on="2026-12-01",
+        technician_id=technician.id,
+        standard_id=standard.id,
+        promised_on="2026-12-15",
+        price_cents=price_cents,
+    )
+
+
+def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1") -> CalibrationJob:
+    """A completed job with one measured point (nominal 10, tolerance 0.5)."""
+    job = make_job(store, code=code)
+    point = add_point(
+        store,
+        actor=ACTOR,
+        job_id=job.id,
+        label="P1",
+        nominal="10",
+        unit="mm",
+        tolerance_plus="0.5",
+        tolerance_minus="0.5",
+        uncertainty="0.1",
+    )
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
+    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
+        transition_job(store, actor=ACTOR, job_id=job.id, target=target)
+    return transition_job(
+        store,
+        actor=ACTOR,
+        job_id=job.id,
+        target=JobStatus.COMPLETED,
+        on=date(2026, 12, 10),
+    )
