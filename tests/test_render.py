@@ -30,9 +30,18 @@ def test_render_fields_and_table() -> None:
     customer = Customer(id=2, code="BETA", name="Beta", email="b@example.com", active=False)
     text = render_fields(customer)
     assert "code: BETA" in text
-    assert "active: False" in text
+    assert "active: no" in text
     table = render_table([customer], ["id", "code", "active"])
     lines = table.splitlines()
     assert lines[0].startswith("id")
     assert "BETA" in lines[2]
     assert render_table([], ["id"]) == "(none)"
+
+
+def test_missing_values_render_as_dash() -> None:
+    text = render_fields({"email": "", "promised_on": None, "active": True})
+    assert "email: -" in text
+    assert "promised_on: -" in text
+    assert "active: yes" in text
+    table = render_table([{"id": 1, "next_due_on": None}], ["id", "next_due_on"])
+    assert table.splitlines()[2].strip().endswith("-")

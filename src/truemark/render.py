@@ -35,11 +35,20 @@ def render_json(payload: Any) -> str:
     return json.dumps(to_jsonable(payload), indent=2, sort_keys=True)
 
 
+def format_scalar(value: Any) -> str:
+    """Human text for one value: missing is '-', booleans are yes/no."""
+    if value is None or value == "":
+        return "-"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return str(value)
+
+
 def render_fields(payload: Any) -> str:
     """One ``key: value`` line per field for a single object."""
     data = to_jsonable(payload)
     if not isinstance(data, dict):
-        return str(data)
+        return format_scalar(data)
     lines: list[str] = []
     for key, value in data.items():
         if isinstance(value, list):
@@ -47,7 +56,7 @@ def render_fields(payload: Any) -> str:
             for item in value:
                 lines.append(f"  - {item}")
         else:
-            lines.append(f"{key}: {value}")
+            lines.append(f"{key}: {format_scalar(value)}")
     return "\n".join(lines)
 
 
@@ -56,13 +65,13 @@ def render_table(rows: list[Any], columns: list[str]) -> str:
         return "(none)"
     data = [to_jsonable(row) for row in rows]
     widths = {
-        column: max(len(column), *(len(str(row.get(column, ""))) for row in data))
+        column: max(len(column), *(len(format_scalar(row.get(column))) for row in data))
         for column in columns
     }
     header = "  ".join(column.ljust(widths[column]) for column in columns)
     lines = [header, "  ".join("-" * widths[column] for column in columns)]
     for row in data:
         lines.append(
-            "  ".join(str(row.get(column, "")).ljust(widths[column]) for column in columns)
+            "  ".join(format_scalar(row.get(column)).ljust(widths[column]) for column in columns)
         )
     return "\n".join(lines)

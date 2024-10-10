@@ -97,4 +97,4 @@ def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     payload = json.loads(capsys.readouterr().out)
     assert payload["competency_level"] == 4
     assert run(db, "technician", "deactivate", "1", "--actor", "alice") == 0
-    assert "active: False" in capsys.readouterr().out
+    assert "active: no" in capsys.readouterr().out

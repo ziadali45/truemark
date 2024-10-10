@@ -44,7 +44,7 @@ def test_standard_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     assert run(db, "standard", "list", "--expiring-before", "2027-01-01") == 0
     assert capsys.readouterr().out.strip() == "(none)"
     assert run(db, "standard", "retire", "1", "--actor", "alice") == 0
-    assert "active: False" in capsys.readouterr().out
+    assert "active: no" in capsys.readouterr().out
 
 
 def test_standard_bad_dates_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
