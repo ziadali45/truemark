@@ -18,7 +18,33 @@ python -m truemark --db lab.db customer create --actor alice --code ACME --name 
 python -m truemark --db lab.db customer list
 ```
 
-See `docs/` for architecture, security and the command reference.
+## Command overview
+
+Every leaf command accepts `--json`; every mutation requires `--actor`.
+
+| Area | Commands |
+| --- | --- |
+| Database | `init`, `summary`, `due`, `audit` |
+| Customers | `customer create/list/show/activate/deactivate` |
+| Technicians | `technician create/list/show/deactivate` |
+| Reference standards | `standard create/list/show/retire` |
+| Instruments | `instrument create/list/show/retire` |
+| Jobs | `job create/list/show/assign/transition` |
+| Measurements | `measurement add/list/record` |
+| Nonconformances | `nonconformance open/list/close` |
+| Certificates | `certificate issue/list/check` |
+| Invoices | `invoice create/list/show/transition` |
+
+## Decision rule
+
+Measurement decisions are guard-banded: a reading passes only when its
+whole uncertainty interval lies inside the tolerance band, fails only when
+the whole interval lies outside, and is otherwise `indeterminate`. A
+certificate can be issued for a completed, measured job with no open
+nonconformances and a reference standard that was usable on the issue date;
+issuing advances the instrument's next due date by its interval.
+
+See `docs/architecture.md` and `docs/security.md`.
 
 ## Exit codes
 
