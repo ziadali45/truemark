@@ -23,7 +23,7 @@ from truemark import (
     cli_standards,
 )
 from truemark.cli_common import Handler, add_leaf
-from truemark.errors import TruemarkError
+from truemark.errors import PartialError, TruemarkError
 from truemark.render import render_json
 from truemark.store import Store
 
@@ -60,6 +60,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         with Store.open(args.db, create=args.command == "init") as store:
             payload, text = handler(store, args)
+    except PartialError as error:
+        # Partial answers are never dressed as success: the full report
+        # goes to stdout, the summary to stderr, and the exit code is 1.
+        print(render_json(error.payload) if args.json else error.text)
+        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        return error.exit_code
     except TruemarkError as error:
         if args.json:
             print(render_json({"error": error.code, "message": error.message}))
