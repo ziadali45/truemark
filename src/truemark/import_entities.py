@@ -18,6 +18,7 @@ from truemark.importing import (
     text_field,
 )
 from truemark.instruments import create_instrument
+from truemark.standards import create_standard
 from truemark.store import Store
 
 
@@ -67,3 +68,27 @@ def import_instruments(
         return f"{customer.code}/{instrument.code}"
 
     return run_import(store, actor=actor, entity="instruments", rows=rows, create_one=create_one)
+
+
+def import_standards(
+    store: Store, *, actor: str, path: Path, file_format: str | None = None
+) -> ImportReport:
+    rows = read_rows(path, file_format)
+
+    def create_one(row: Row) -> str:
+        fields = (
+            "code",
+            "name",
+            "serial",
+            "traceability_ref",
+            "calibrated_on",
+            "expires_on",
+            "uncertainty",
+            "unit",
+        )
+        check_fields(row, required=fields)
+        values = {name: text_field(row, name) for name in fields}
+        standard = create_standard(store, actor=actor, **values)
+        return standard.code
+
+    return run_import(store, actor=actor, entity="standards", rows=rows, create_one=create_one)
