@@ -60,3 +60,47 @@ def export_jobs(
         output=output,
         force=force,
     )
+
+
+CERTIFICATE_COLUMNS = (
+    "number",
+    "job_code",
+    "customer_code",
+    "instrument_code",
+    "issued_on",
+    "issued_by",
+    "result",
+    "next_due_on",
+)
+
+
+def export_certificates(
+    store: Store,
+    *,
+    file_format: str = "csv",
+    output: Path | None = None,
+    force: bool = False,
+) -> ExportResult:
+    rows = store.query_all(
+        """
+        SELECT cert.number, j.code AS job_code, c.code AS customer_code,
+               i.code AS instrument_code, cert.issued_on, cert.issued_by,
+               cert.result, cert.next_due_on
+        FROM certificates cert
+        JOIN calibration_jobs j ON j.id = cert.job_id
+        JOIN instruments i ON i.id = j.instrument_id
+        JOIN customers c ON c.id = i.customer_id
+        ORDER BY cert.issued_on, cert.number
+        """
+    )
+    data: list[dict[str, Scalar]] = [
+        {column: row[column] for column in CERTIFICATE_COLUMNS} for row in rows
+    ]
+    return write_export(
+        entity="certificates",
+        rows=data,
+        columns=CERTIFICATE_COLUMNS,
+        file_format=file_format,
+        output=output,
+        force=force,
+    )
