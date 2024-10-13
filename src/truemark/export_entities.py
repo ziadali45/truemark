@@ -104,3 +104,46 @@ def export_certificates(
         output=output,
         force=force,
     )
+
+
+INVOICE_COLUMNS = (
+    "number",
+    "customer_code",
+    "status",
+    "issued_on",
+    "job_code",
+    "description",
+    "amount_cents",
+)
+
+
+def export_invoices(
+    store: Store,
+    *,
+    file_format: str = "csv",
+    output: Path | None = None,
+    force: bool = False,
+) -> ExportResult:
+    """One row per invoice line, so amounts sum straight from the file."""
+    rows = store.query_all(
+        """
+        SELECT inv.number, c.code AS customer_code, inv.status, inv.issued_on,
+               j.code AS job_code, l.description, l.amount_cents
+        FROM invoices inv
+        JOIN customers c ON c.id = inv.customer_id
+        JOIN invoice_lines l ON l.invoice_id = inv.id
+        JOIN calibration_jobs j ON j.id = l.job_id
+        ORDER BY inv.number, l.id
+        """
+    )
+    data: list[dict[str, Scalar]] = [
+        {column: row[column] for column in INVOICE_COLUMNS} for row in rows
+    ]
+    return write_export(
+        entity="invoices",
+        rows=data,
+        columns=INVOICE_COLUMNS,
+        file_format=file_format,
+        output=output,
+        force=force,
+    )
