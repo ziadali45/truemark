@@ -4,11 +4,35 @@ Joining to codes keeps an export readable and portable; internal ids would
 mean nothing outside the database that produced the file.
 """
 
+import sqlite3
 from pathlib import Path
 
 from truemark.exporting import ExportResult, Scalar, write_export
 from truemark.specs import JobStatus
 from truemark.store import Store
+
+
+def _run(
+    store: Store,
+    entity: str,
+    columns: tuple[str, ...],
+    sql: str,
+    params: tuple[object, ...],
+    file_format: str,
+    output: Path | None,
+    force: bool,
+) -> ExportResult:
+    rows: list[sqlite3.Row] = store.query_all(sql, params)
+    data: list[dict[str, Scalar]] = [{column: row[column] for column in columns} for row in rows]
+    return write_export(
+        entity=entity,
+        rows=data,
+        columns=columns,
+        file_format=file_format,
+        output=output,
+        force=force,
+    )
+
 
 JOB_COLUMNS = (
     "code",
@@ -24,6 +48,19 @@ JOB_COLUMNS = (
     "notes",
 )
 
+_JOB_SQL = """
+    SELECT j.code, c.code AS customer_code, i.code AS instrument_code,
+           t.code AS technician_code, s.code AS standard_code, j.status,
+           j.received_on, j.promised_on, j.completed_on, j.price_cents, j.notes
+    FROM calibration_jobs j
+    JOIN instruments i ON i.id = j.instrument_id
+    JOIN customers c ON c.id = i.customer_id
+    LEFT JOIN technicians t ON t.id = j.technician_id
+    LEFT JOIN reference_standards s ON s.id = j.standard_id
+    WHERE (? IS NULL OR j.status = ?)
+    ORDER BY j.received_on, j.code
+"""
+
 
 def export_jobs(
     store: Store,
@@ -34,31 +71,15 @@ def export_jobs(
     status: JobStatus | None = None,
 ) -> ExportResult:
     status_value = status.value if status else None
-    rows = store.query_all(
-        """
-        SELECT j.code, c.code AS customer_code, i.code AS instrument_code,
-               t.code AS technician_code, s.code AS standard_code, j.status,
-               j.received_on, j.promised_on, j.completed_on, j.price_cents, j.notes
-        FROM calibration_jobs j
-        JOIN instruments i ON i.id = j.instrument_id
-        JOIN customers c ON c.id = i.customer_id
-        LEFT JOIN technicians t ON t.id = j.technician_id
-        LEFT JOIN reference_standards s ON s.id = j.standard_id
-        WHERE (? IS NULL OR j.status = ?)
-        ORDER BY j.received_on, j.code
-        """,
+    return _run(
+        store,
+        "jobs",
+        JOB_COLUMNS,
+        _JOB_SQL,
         (status_value, status_value),
-    )
-    data: list[dict[str, Scalar]] = [
-        {column: row[column] for column in JOB_COLUMNS} for row in rows
-    ]
-    return write_export(
-        entity="jobs",
-        rows=data,
-        columns=JOB_COLUMNS,
-        file_format=file_format,
-        output=output,
-        force=force,
+        file_format,
+        output,
+        force,
     )
 
 
@@ -73,36 +94,30 @@ CERTIFICATE_COLUMNS = (
     "next_due_on",
 )
 
+_CERTIFICATE_SQL = """
+    SELECT cert.number, j.code AS job_code, c.code AS customer_code,
+           i.code AS instrument_code, cert.issued_on, cert.issued_by,
+           cert.result, cert.next_due_on
+    FROM certificates cert
+    JOIN calibration_jobs j ON j.id = cert.job_id
+    JOIN instruments i ON i.id = j.instrument_id
+    JOIN customers c ON c.id = i.customer_id
+    ORDER BY cert.issued_on, cert.number
+"""
+
 
 def export_certificates(
-    store: Store,
-    *,
-    file_format: str = "csv",
-    output: Path | None = None,
-    force: bool = False,
+    store: Store, *, file_format: str = "csv", output: Path | None = None, force: bool = False
 ) -> ExportResult:
-    rows = store.query_all(
-        """
-        SELECT cert.number, j.code AS job_code, c.code AS customer_code,
-               i.code AS instrument_code, cert.issued_on, cert.issued_by,
-               cert.result, cert.next_due_on
-        FROM certificates cert
-        JOIN calibration_jobs j ON j.id = cert.job_id
-        JOIN instruments i ON i.id = j.instrument_id
-        JOIN customers c ON c.id = i.customer_id
-        ORDER BY cert.issued_on, cert.number
-        """
-    )
-    data: list[dict[str, Scalar]] = [
-        {column: row[column] for column in CERTIFICATE_COLUMNS} for row in rows
-    ]
-    return write_export(
-        entity="certificates",
-        rows=data,
-        columns=CERTIFICATE_COLUMNS,
-        file_format=file_format,
-        output=output,
-        force=force,
+    return _run(
+        store,
+        "certificates",
+        CERTIFICATE_COLUMNS,
+        _CERTIFICATE_SQL,
+        (),
+        file_format,
+        output,
+        force,
     )
 
 
@@ -116,34 +131,19 @@ INVOICE_COLUMNS = (
     "amount_cents",
 )
 
+_INVOICE_SQL = """
+    SELECT inv.number, c.code AS customer_code, inv.status, inv.issued_on,
+           j.code AS job_code, l.description, l.amount_cents
+    FROM invoices inv
+    JOIN customers c ON c.id = inv.customer_id
+    JOIN invoice_lines l ON l.invoice_id = inv.id
+    JOIN calibration_jobs j ON j.id = l.job_id
+    ORDER BY inv.number, l.id
+"""
+
 
 def export_invoices(
-    store: Store,
-    *,
-    file_format: str = "csv",
-    output: Path | None = None,
-    force: bool = False,
+    store: Store, *, file_format: str = "csv", output: Path | None = None, force: bool = False
 ) -> ExportResult:
     """One row per invoice line, so amounts sum straight from the file."""
-    rows = store.query_all(
-        """
-        SELECT inv.number, c.code AS customer_code, inv.status, inv.issued_on,
-               j.code AS job_code, l.description, l.amount_cents
-        FROM invoices inv
-        JOIN customers c ON c.id = inv.customer_id
-        JOIN invoice_lines l ON l.invoice_id = inv.id
-        JOIN calibration_jobs j ON j.id = l.job_id
-        ORDER BY inv.number, l.id
-        """
-    )
-    data: list[dict[str, Scalar]] = [
-        {column: row[column] for column in INVOICE_COLUMNS} for row in rows
-    ]
-    return write_export(
-        entity="invoices",
-        rows=data,
-        columns=INVOICE_COLUMNS,
-        file_format=file_format,
-        output=output,
-        force=force,
-    )
+    return _run(store, "invoices", INVOICE_COLUMNS, _INVOICE_SQL, (), file_format, output, force)
