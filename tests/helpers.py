@@ -1,7 +1,9 @@
 """Shared seeding through domain creators, never raw inserts."""
 
 from datetime import date
+from pathlib import Path
 
+from truemark.cli import main
 from truemark.customers import create_customer
 from truemark.instruments import create_instrument
 from truemark.jobs import create_job, transition_job
@@ -117,3 +119,89 @@ def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1")
         target=JobStatus.COMPLETED,
         on=date(2026, 12, 10),
     )
+
+
+def run_cli(db: Path, *argv: str) -> int:
+    """Invoke the real CLI entry point against a file database."""
+    return main(["--db", str(db), *argv])
+
+
+def seed_lab_cli(db: Path) -> None:
+    """One customer, technician, standard and instrument, ids all 1."""
+    run_cli(db, "init")
+    run_cli(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
+    run_cli(
+        db,
+        "technician",
+        "create",
+        "--actor",
+        "alice",
+        "--code",
+        "T01",
+        "--name",
+        "Sam Rivera",
+        "--level",
+        "3",
+    )
+    run_cli(
+        db,
+        "standard",
+        "create",
+        "--actor",
+        "alice",
+        "--code",
+        "STD-1",
+        "--name",
+        "Gauge blocks",
+        "--serial",
+        "GB-1",
+        "--traceability",
+        "NMI-1",
+        "--calibrated-on",
+        "2026-07-01",
+        "--expires-on",
+        "2027-06-30",
+        "--uncertainty",
+        "0.002",
+        "--unit",
+        "mm",
+    )
+    run_cli(
+        db,
+        "instrument",
+        "create",
+        "--actor",
+        "alice",
+        "--customer",
+        "1",
+        "--code",
+        "CAL-1",
+        "--description",
+        "Caliper",
+        "--serial",
+        "SN-1",
+        "--interval-months",
+        "12",
+    )
+
+
+def create_job_cli(
+    db: Path, *, assigned: bool = True, code: str = "JOB-1", price: str | None = None
+) -> int:
+    argv = [
+        "job",
+        "create",
+        "--actor",
+        "alice",
+        "--code",
+        code,
+        "--instrument",
+        "1",
+        "--received-on",
+        "2026-12-01",
+    ]
+    if assigned:
+        argv += ["--technician", "1", "--standard", "1"]
+    if price is not None:
+        argv += ["--price", price]
+    return run_cli(db, *argv)

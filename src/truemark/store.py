@@ -29,6 +29,7 @@ class Store:
         self._conn = connection
         self.path = path
         self._depth = 0
+        self._savepoint_seq = 0
 
     @classmethod
     def open(cls, path: str | Path, *, create: bool = False) -> "Store":
@@ -122,6 +123,29 @@ class Store:
             self._conn.execute("COMMIT")
         finally:
             self._depth = 0
+
+    @contextmanager
+    def savepoint(self) -> Iterator[None]:
+        """Roll back only this unit of work, keeping the outer transaction.
+
+        Imports use one savepoint per row inside a single transaction: a
+        refused row leaves no trace (including its audit entry) while rows
+        already accepted stay accepted. The savepoint name is generated
+        from a counter, never from caller input.
+        """
+        if self._depth == 0:
+            raise DatabaseError("savepoint requires an enclosing transaction")
+        self._savepoint_seq += 1
+        name = f"truemark_sp_{self._savepoint_seq}"
+        self._conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield
+        except BaseException:
+            self._conn.execute(f"ROLLBACK TO {name}")
+            self._conn.execute(f"RELEASE {name}")
+            raise
+        else:
+            self._conn.execute(f"RELEASE {name}")
 
     # -- query helpers (bound parameters only) --------------------------
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:

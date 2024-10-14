@@ -3,11 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from truemark.cli import main
-
-
-def run(db: Path, *argv: str) -> int:
-    return main(["--db", str(db), *argv])
+from helpers import run_cli as run
 
 
 def test_init_then_customer_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

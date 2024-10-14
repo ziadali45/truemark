@@ -57,3 +57,20 @@ class OpenNonconformanceError(BlockedError):
 class DatabaseError(TruemarkError):
     code = "database_error"
     exit_code = 2
+
+
+class PartialError(TruemarkError):
+    """A partial answer: some work landed, some was refused.
+
+    Carries the machine-readable report and its text rendering so the CLI
+    can print both (report on stdout, summary on stderr) and exit 1 instead
+    of presenting a partial result as success.
+    """
+
+    code = "partial"
+    exit_code = 1
+
+    def __init__(self, message: str, *, payload: object, text: str) -> None:
+        super().__init__(message)
+        self.payload = payload
+        self.text = text

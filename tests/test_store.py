@@ -54,6 +54,26 @@ def test_audit_requires_actor_and_filters() -> None:
         assert store.list_audit(entity_id=3)[0].action == "job.create"
 
 
+def test_savepoint_rolls_back_only_its_own_work() -> None:
+    with Store.open(":memory:") as store, store.transaction():
+        store.audit(actor="alice", action="keep.create", entity_type="x", entity_id=1)
+        with pytest.raises(RuntimeError), store.savepoint():
+            store.audit(actor="alice", action="drop.create", entity_type="x", entity_id=2)
+            raise RuntimeError("row refused")
+        store.audit(actor="alice", action="keep.create", entity_type="x", entity_id=3)
+        actions = [entry.entity_id for entry in store.list_audit()]
+        assert sorted(actions) == [1, 3]
+
+
+def test_savepoint_outside_transaction_refuses() -> None:
+    with (
+        Store.open(":memory:") as store,
+        pytest.raises(DatabaseError, match="savepoint"),
+        store.savepoint(),
+    ):
+        pass
+
+
 def test_migration_contiguity_check() -> None:
     check_contiguous(MIGRATIONS)
     with pytest.raises(ValueError, match="contiguous"):

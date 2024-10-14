@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from test_cli_customers import run
+from helpers import run_cli as run
 
 
 def test_standard_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

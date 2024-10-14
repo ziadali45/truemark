@@ -34,6 +34,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Nonconformances | `nonconformance open/list/close` |
 | Certificates | `certificate issue/list/check` |
 | Invoices | `invoice create/list/show/transition` |
+| Import | `import customers/instruments/standards` |
+| Export | `export jobs/certificates/invoices/due` |
 
 ## Decision rule
 
@@ -44,7 +46,8 @@ certificate can be issued for a completed, measured job with no open
 nonconformances and a reference standard that was usable on the issue date;
 issuing advances the instrument's next due date by its interval.
 
-See `docs/architecture.md` and `docs/security.md`.
+See `docs/architecture.md`, `docs/security.md` and
+`docs/import-export.md`.
 
 ## Exit codes
 
