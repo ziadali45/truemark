@@ -25,6 +25,7 @@ class ExportResult:
     rows: int
     path: str | None
     content: str
+    data: tuple[dict[str, Scalar], ...] = ()
 
 
 def check_format(file_format: str) -> str:
@@ -61,8 +62,9 @@ def write_export(
     force: bool = False,
 ) -> ExportResult:
     content = serialize(rows, columns, file_format)
+    data = tuple(dict(row) for row in rows)
     if output is None:
-        return ExportResult(entity, file_format, len(rows), None, content)
+        return ExportResult(entity, file_format, len(rows), None, content, data)
     flags = os.O_CREAT | os.O_WRONLY | os.O_TRUNC
     if not force:
         flags |= os.O_EXCL
@@ -75,4 +77,4 @@ def write_export(
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(content)
     os.chmod(output, 0o600)
-    return ExportResult(entity, file_format, len(rows), str(output), content)
+    return ExportResult(entity, file_format, len(rows), str(output), content, data)

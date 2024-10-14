@@ -54,6 +54,7 @@ def test_write_export_to_stdout_and_bad_directory(tmp_path: Path) -> None:
         entity="jobs", rows=ROWS, columns=COLUMNS, file_format="json", output=None
     )
     assert result.path is None
+    assert result.data[1]["code"] == "JOB-2"
     assert json.loads(result.content)[1]["code"] == "JOB-2"
     with pytest.raises(ValidationError, match="cannot write"):
         write_export(
