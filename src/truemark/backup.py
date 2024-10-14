@@ -155,3 +155,62 @@ def verify_backup(path: Path) -> BackupInfo:
         jobs=counts["calibration_jobs"],
         certificates=counts["certificates"],
     )
+
+
+def restore_backup(
+    backup_path: Path, target_path: Path, *, actor: str, force: bool = False
+) -> BackupInfo:
+    """Replace ``target_path`` with a verified backup, atomically.
+
+    The backup is verified before anything is touched, copied through the
+    SQLite backup API into a temporary file beside the target, verified
+    again, and renamed over the target. Stale WAL sidecars from the old
+    database are removed so they cannot be replayed into the restored
+    file. The restored database is then opened (migrating it forward if
+    it predates this build) and the restore itself is audited.
+    """
+    actor = require_actor(actor)
+    if backup_path.resolve() == target_path.resolve():
+        raise ValidationError("backup and target must be different files")
+    info = verify_backup(backup_path)
+    if target_path.exists() and not force:
+        raise ConflictError(
+            f"target database already exists: {target_path} (pass --force to replace it)"
+        )
+    if not target_path.parent.exists():
+        raise ValidationError(f"target directory does not exist: {target_path.parent}")
+    temp = _temp_path(target_path.parent)
+    try:
+        source = sqlite3.connect(f"file:{backup_path}?mode=ro", uri=True)
+        try:
+            destination = sqlite3.connect(str(temp))
+            try:
+                source.backup(destination)
+            finally:
+                destination.close()
+        finally:
+            source.close()
+        verify_backup(temp)
+        _place(temp, target_path, force=True)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    for suffix in ("-wal", "-shm"):
+        Path(f"{target_path}{suffix}").unlink(missing_ok=True)
+    with Store.open(target_path) as store, store.transaction():
+        store.audit(
+            actor=actor,
+            action="database.restore",
+            entity_type="database",
+            entity_id=0,
+            detail=backup_path.name,
+        )
+        version = store.schema_version()
+    return BackupInfo(
+        path=str(target_path),
+        schema_version=version,
+        integrity=info.integrity,
+        customers=info.customers,
+        jobs=info.jobs,
+        certificates=info.certificates,
+    )
