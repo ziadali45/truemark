@@ -1,0 +1,157 @@
+"""Consistent SQLite backup, verification and restore.
+
+A backup is a real SQLite database produced with the online backup API
+(never a file copy of a live WAL database), written ``0600`` and never
+silently overwriting an existing file. Restore verifies integrity,
+foreign keys and schema version before it touches the target, and the
+replacement itself is an atomic rename in the target directory.
+"""
+
+import os
+import sqlite3
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from truemark.errors import ConflictError, DatabaseError, ValidationError
+from truemark.schema import MIGRATIONS
+from truemark.store import Store
+from truemark.validation import require_actor
+
+REQUIRED_TABLES = (
+    "schema_migrations",
+    "audit_entries",
+    "customers",
+    "technicians",
+    "reference_standards",
+    "instruments",
+    "calibration_jobs",
+    "measurement_points",
+    "nonconformances",
+    "certificates",
+    "invoices",
+    "invoice_lines",
+)
+
+
+@dataclass(frozen=True)
+class BackupInfo:
+    path: str
+    schema_version: int
+    integrity: str
+    customers: int
+    jobs: int
+    certificates: int
+
+
+def _temp_path(directory: Path) -> Path:
+    fd, name = tempfile.mkstemp(prefix=".truemark-backup-", dir=directory)
+    os.close(fd)
+    os.chmod(name, 0o600)
+    return Path(name)
+
+
+def _place(temp: Path, destination: Path, *, force: bool) -> None:
+    try:
+        if force:
+            os.replace(temp, destination)
+        else:
+            os.link(temp, destination)
+            temp.unlink()
+    except FileExistsError:
+        temp.unlink(missing_ok=True)
+        raise ConflictError(
+            f"file already exists: {destination} (pass --force to overwrite)"
+        ) from None
+    os.chmod(destination, 0o600)
+
+
+def create_backup(
+    store: Store, *, actor: str, destination: Path, force: bool = False
+) -> BackupInfo:
+    actor = require_actor(actor)
+    if store.path is not None and destination.resolve() == store.path.resolve():
+        raise ValidationError("backup destination must differ from the live database")
+    if destination.exists() and not force:
+        raise ConflictError(f"backup file already exists: {destination} (pass --force)")
+    if not destination.parent.exists():
+        raise ValidationError(f"backup directory does not exist: {destination.parent}")
+    with store.transaction():
+        store.audit(
+            actor=actor,
+            action="database.backup",
+            entity_type="database",
+            entity_id=0,
+            detail=destination.name,
+        )
+    temp = _temp_path(destination.parent)
+    try:
+        target = sqlite3.connect(str(temp))
+        try:
+            store.backup_into(target)
+        finally:
+            target.close()
+        info = verify_backup(temp)
+        _place(temp, destination, force=force)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    return BackupInfo(
+        path=str(destination),
+        schema_version=info.schema_version,
+        integrity=info.integrity,
+        customers=info.customers,
+        jobs=info.jobs,
+        certificates=info.certificates,
+    )
+
+
+def verify_backup(path: Path) -> BackupInfo:
+    if not path.is_file():
+        raise ValidationError(f"backup file does not exist: {path}")
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    except sqlite3.Error as exc:
+        raise DatabaseError(f"cannot open backup {path}: {exc}") from exc
+    try:
+        integrity_row = conn.execute("PRAGMA integrity_check").fetchone()
+        integrity = str(integrity_row[0]) if integrity_row else "unknown"
+        if integrity != "ok":
+            raise DatabaseError(f"backup {path} failed integrity check: {integrity}")
+        violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            raise DatabaseError(f"backup {path} has {len(violations)} foreign-key violation(s)")
+        tables = {
+            str(row[0])
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        }
+        missing = [name for name in REQUIRED_TABLES if name not in tables]
+        if missing:
+            raise DatabaseError(
+                f"backup {path} is not a Truemark database; missing table(s): {', '.join(missing)}"
+            )
+        version_row = conn.execute(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
+        ).fetchone()
+        version = int(version_row[0])
+        if version < 1 or version > len(MIGRATIONS):
+            raise DatabaseError(
+                f"backup {path} has schema version {version}; this build supports "
+                f"1..{len(MIGRATIONS)}"
+            )
+        counts = {
+            name: int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+            for name in ("customers", "calibration_jobs", "certificates")
+        }
+    except sqlite3.Error as exc:
+        raise DatabaseError(f"backup {path} is not a readable database: {exc}") from exc
+    finally:
+        conn.close()
+    return BackupInfo(
+        path=str(path),
+        schema_version=version,
+        integrity=integrity,
+        customers=counts["customers"],
+        jobs=counts["calibration_jobs"],
+        certificates=counts["certificates"],
+    )
