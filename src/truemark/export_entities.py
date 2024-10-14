@@ -5,8 +5,10 @@ mean nothing outside the database that produced the file.
 """
 
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
+from truemark.errors import ValidationError
 from truemark.exporting import ExportResult, Scalar, write_export
 from truemark.specs import JobStatus
 from truemark.store import Store
@@ -147,3 +149,42 @@ def export_invoices(
 ) -> ExportResult:
     """One row per invoice line, so amounts sum straight from the file."""
     return _run(store, "invoices", INVOICE_COLUMNS, _INVOICE_SQL, (), file_format, output, force)
+
+
+DUE_COLUMNS = (
+    "customer_code",
+    "instrument_code",
+    "description",
+    "serial",
+    "last_calibrated_on",
+    "next_due_on",
+    "days_until_due",
+    "overdue",
+)
+
+_DUE_SQL = """
+    SELECT c.code AS customer_code, i.code AS instrument_code, i.description,
+           i.serial, i.last_calibrated_on, i.next_due_on,
+           CAST(julianday(i.next_due_on) - julianday(?) AS INTEGER) AS days_until_due,
+           i.next_due_on < ? AS overdue
+    FROM instruments i
+    JOIN customers c ON c.id = i.customer_id
+    WHERE i.status = 'active' AND i.next_due_on IS NOT NULL AND i.next_due_on <= ?
+    ORDER BY i.next_due_on, i.code
+"""
+
+
+def export_due(
+    store: Store,
+    *,
+    as_of: date,
+    within_days: int = 30,
+    file_format: str = "csv",
+    output: Path | None = None,
+    force: bool = False,
+) -> ExportResult:
+    if within_days < 0:
+        raise ValidationError(f"within_days must not be negative, got {within_days}")
+    horizon = as_of + timedelta(days=within_days)
+    params = (as_of.isoformat(), as_of.isoformat(), horizon.isoformat())
+    return _run(store, "due", DUE_COLUMNS, _DUE_SQL, params, file_format, output, force)
