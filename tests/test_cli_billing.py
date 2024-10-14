@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from helpers import run_cli as run
 from test_cli_certificates import complete_job
-from test_cli_customers import run
 
 
 def test_invoice_create_and_list(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -3,65 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from test_cli_customers import run
-
-
-def seed_lab(db: Path) -> None:
-    run(db, "init")
-    run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
-    run(
-        db,
-        "technician",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "T01",
-        "--name",
-        "Sam Rivera",
-        "--level",
-        "3",
-    )
-    run(
-        db,
-        "standard",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "STD-1",
-        "--name",
-        "Gauge blocks",
-        "--serial",
-        "GB-1",
-        "--traceability",
-        "NMI-1",
-        "--calibrated-on",
-        "2026-07-01",
-        "--expires-on",
-        "2027-06-30",
-        "--uncertainty",
-        "0.002",
-        "--unit",
-        "mm",
-    )
-    run(
-        db,
-        "instrument",
-        "create",
-        "--actor",
-        "alice",
-        "--customer",
-        "1",
-        "--code",
-        "CAL-1",
-        "--description",
-        "Caliper",
-        "--serial",
-        "SN-1",
-        "--interval-months",
-        "12",
-    )
+from helpers import create_job_cli
+from helpers import run_cli as run
+from helpers import seed_lab_cli as seed_lab
 
 
 def test_job_flow_with_dollar_price(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -126,19 +70,7 @@ def test_job_fractional_cents_and_bad_transition(
         == 2
     )
     assert json.loads(capsys.readouterr().out)["error"] == "validation_error"
-    run(
-        db,
-        "job",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "JOB-1",
-        "--instrument",
-        "1",
-        "--received-on",
-        "2026-12-01",
-    )
+    create_job_cli(db, assigned=False)
     capsys.readouterr()
     assert run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--json") == 1
     assert json.loads(capsys.readouterr().out)["error"] == "invalid_transition"

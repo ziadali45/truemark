@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from test_cli_customers import run
-from test_cli_jobs import seed_lab
+from helpers import create_job_cli
+from helpers import run_cli as run
+from helpers import seed_lab_cli as seed_lab
 
 
 def test_measurement_flow_shows_decisions(
@@ -12,23 +13,7 @@ def test_measurement_flow_shows_decisions(
 ) -> None:
     db = tmp_path / "lab.db"
     seed_lab(db)
-    run(
-        db,
-        "job",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "JOB-1",
-        "--instrument",
-        "1",
-        "--received-on",
-        "2026-12-01",
-        "--technician",
-        "1",
-        "--standard",
-        "1",
-    )
+    create_job_cli(db)
     capsys.readouterr()
     assert (
         run(
