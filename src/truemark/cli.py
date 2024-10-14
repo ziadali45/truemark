@@ -21,6 +21,7 @@ from truemark import (
     cli_nonconformances,
     cli_reports,
     cli_standards,
+    cli_transfer,
 )
 from truemark.cli_common import Handler, add_leaf
 from truemark.errors import PartialError, TruemarkError
@@ -44,6 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_nonconformances.register(subparsers)
     cli_certificates.register(subparsers)
     cli_billing.register(subparsers)
+    cli_transfer.register(subparsers)
     cli_reports.register(subparsers)
     return parser
 
