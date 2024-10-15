@@ -67,6 +67,10 @@ class Store:
     def close(self) -> None:
         self._conn.close()
 
+    def backup_into(self, destination: sqlite3.Connection) -> None:
+        """Consistent online backup into another SQLite connection."""
+        self._conn.backup(destination)
+
     def __enter__(self) -> "Store":
         return self
 
