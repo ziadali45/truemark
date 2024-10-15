@@ -36,6 +36,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Invoices | `invoice create/list/show/transition` |
 | Import | `import customers/instruments/standards` |
 | Export | `export jobs/certificates/invoices/due` |
+| Backup | `backup create/verify`, `restore` |
 
 ## Decision rule
 
