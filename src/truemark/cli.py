@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from truemark import (
     __version__,
+    cli_backup,
     cli_billing,
     cli_certificates,
     cli_customers,
@@ -23,7 +24,7 @@ from truemark import (
     cli_standards,
     cli_transfer,
 )
-from truemark.cli_common import Handler, add_leaf
+from truemark.cli_common import Handler, RawHandler, add_leaf
 from truemark.errors import PartialError, TruemarkError
 from truemark.render import render_json
 from truemark.store import Store
@@ -46,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_certificates.register(subparsers)
     cli_billing.register(subparsers)
     cli_transfer.register(subparsers)
+    cli_backup.register(subparsers)
     cli_reports.register(subparsers)
     return parser
 
@@ -58,10 +60,16 @@ def _cmd_init(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handler: Handler = args.handler
+    handler: Handler | None = args.handler
+    raw_handler: RawHandler | None = args.raw_handler
     try:
-        with Store.open(args.db, create=args.command == "init") as store:
-            payload, text = handler(store, args)
+        if raw_handler is not None:
+            payload, text = raw_handler(args)
+        elif handler is not None:
+            with Store.open(args.db, create=args.command == "init") as store:
+                payload, text = handler(store, args)
+        else:  # pragma: no cover - every leaf registers one handler kind
+            raise RuntimeError("command has no handler")
     except PartialError as error:
         # Partial answers are never dressed as success: the full report
         # goes to stdout, the summary to stderr, and the exit code is 1.
