@@ -18,20 +18,25 @@ from truemark.schema import MIGRATIONS
 from truemark.store import Store
 from truemark.validation import require_actor
 
-REQUIRED_TABLES = (
-    "schema_migrations",
-    "audit_entries",
-    "customers",
-    "technicians",
-    "reference_standards",
-    "instruments",
-    "calibration_jobs",
-    "measurement_points",
-    "nonconformances",
-    "certificates",
-    "invoices",
-    "invoice_lines",
-)
+# Table -> first schema version that contains it. A backup from an older
+# schema is restorable (it migrates forward on open), so only the tables
+# its own version should have are required.
+REQUIRED_TABLES: dict[str, int] = {
+    "schema_migrations": 1,
+    "audit_entries": 1,
+    "customers": 2,
+    "technicians": 3,
+    "reference_standards": 4,
+    "instruments": 5,
+    "calibration_jobs": 6,
+    "measurement_points": 7,
+    "nonconformances": 8,
+    "certificates": 9,
+    "invoices": 10,
+    "invoice_lines": 10,
+    "procedures": 12,
+    "procedure_points": 12,
+}
 
 
 @dataclass(frozen=True)
@@ -125,11 +130,8 @@ def verify_backup(path: Path) -> BackupInfo:
             str(row[0])
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
-        missing = [name for name in REQUIRED_TABLES if name not in tables]
-        if missing:
-            raise DatabaseError(
-                f"backup {path} is not a Truemark database; missing table(s): {', '.join(missing)}"
-            )
+        if "schema_migrations" not in tables:
+            raise DatabaseError(f"backup {path} is not a Truemark database")
         version_row = conn.execute(
             "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
         ).fetchone()
@@ -139,8 +141,21 @@ def verify_backup(path: Path) -> BackupInfo:
                 f"backup {path} has schema version {version}; this build supports "
                 f"1..{len(MIGRATIONS)}"
             )
+        missing = [
+            name
+            for name, since in REQUIRED_TABLES.items()
+            if since <= version and name not in tables
+        ]
+        if missing:
+            raise DatabaseError(
+                f"backup {path} is not a Truemark database; missing table(s): {', '.join(missing)}"
+            )
         counts = {
-            name: int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+            name: (
+                int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+                if name in tables
+                else 0
+            )
             for name in ("customers", "calibration_jobs", "certificates")
         }
     except sqlite3.Error as exc:

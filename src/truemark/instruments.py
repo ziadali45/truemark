@@ -22,7 +22,7 @@ from truemark.validation import (
 )
 
 _COLUMNS = (
-    "id, customer_id, code, description, manufacturer, model, serial, "
+    "id, customer_id, code, instrument_type, description, manufacturer, model, serial, "
     "interval_months, last_calibrated_on, next_due_on, status"
 )
 
@@ -32,6 +32,7 @@ def _from_row(row: sqlite3.Row) -> Instrument:
         id=int(row["id"]),
         customer_id=int(row["customer_id"]),
         code=str(row["code"]),
+        instrument_type=str(row["instrument_type"]),
         description=str(row["description"]),
         manufacturer=str(row["manufacturer"]),
         model=str(row["model"]),
@@ -62,6 +63,7 @@ def create_instrument(
     description: str,
     serial: str,
     interval_months: int,
+    instrument_type: str | None = None,
     manufacturer: str | None = None,
     model: str | None = None,
     last_calibrated_on: str | None = None,
@@ -71,6 +73,7 @@ def create_instrument(
     description = require_text("description", description)
     serial = require_text("serial", serial)
     interval = require_positive_int("interval_months", interval_months, maximum=120)
+    instrument_type = optional_text("instrument_type", instrument_type, max_length=64)
     manufacturer = optional_text("manufacturer", manufacturer, max_length=100)
     model = optional_text("model", model, max_length=100)
     last = optional_date("last_calibrated_on", last_calibrated_on)
@@ -88,12 +91,13 @@ def create_instrument(
                 f"instrument code or serial already exists for customer {customer.code}"
             )
         instrument_id = store.insert(
-            "INSERT INTO instruments (customer_id, code, description, manufacturer, model,"
-            " serial, interval_months, last_calibrated_on, next_due_on)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO instruments (customer_id, code, instrument_type, description,"
+            " manufacturer, model, serial, interval_months, last_calibrated_on, next_due_on)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 customer_id,
                 code,
+                instrument_type,
                 description,
                 manufacturer,
                 model,

@@ -50,7 +50,7 @@ def import_instruments(
         check_fields(
             row,
             required=("customer_code", "code", "description", "serial", "interval_months"),
-            optional=("manufacturer", "model", "last_calibrated_on"),
+            optional=("manufacturer", "model", "last_calibrated_on", "instrument_type"),
         )
         customer = get_customer_by_code(store, text_field(row, "customer_code"))
         instrument = create_instrument(
@@ -61,6 +61,7 @@ def import_instruments(
             description=text_field(row, "description"),
             serial=text_field(row, "serial"),
             interval_months=int_field(row, "interval_months"),
+            instrument_type=text_field(row, "instrument_type") or None,
             manufacturer=text_field(row, "manufacturer") or None,
             model=text_field(row, "model") or None,
             last_calibrated_on=text_field(row, "last_calibrated_on") or None,

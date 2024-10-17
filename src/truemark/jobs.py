@@ -22,7 +22,7 @@ from truemark.validation import optional_text, require_actor, require_code
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "
-    "promised_on, completed_on, price_cents, notes"
+    "promised_on, completed_on, price_cents, notes, procedure_id"
 )
 
 TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
@@ -57,6 +57,7 @@ def _from_row(row: sqlite3.Row) -> CalibrationJob:
         ),
         price_cents=int(row["price_cents"]),
         notes=str(row["notes"]),
+        procedure_id=int(row["procedure_id"]) if row["procedure_id"] else None,
     )
 
 

@@ -22,6 +22,7 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         description=args.description,
         serial=args.serial,
         interval_months=args.interval_months,
+        instrument_type=args.type,
         manufacturer=args.manufacturer,
         model=args.model,
         last_calibrated_on=args.last_calibrated_on,
@@ -57,6 +58,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--description", required=True)
     parser.add_argument("--serial", required=True)
     parser.add_argument("--interval-months", type=int, required=True)
+    parser.add_argument("--type", help="instrument type, e.g. caliper (for procedures)")
     parser.add_argument("--manufacturer")
     parser.add_argument("--model")
     parser.add_argument("--last-calibrated-on", help="YYYY-MM-DD")

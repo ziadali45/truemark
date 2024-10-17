@@ -90,6 +90,7 @@ class Instrument:
     id: int
     customer_id: int
     code: str
+    instrument_type: str
     description: str
     manufacturer: str
     model: str
@@ -113,6 +114,7 @@ class CalibrationJob:
     completed_on: date | None
     price_cents: int
     notes: str
+    procedure_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -173,6 +175,31 @@ class Invoice:
     issued_on: date | None
     total_cents: int
     lines: tuple[InvoiceLine, ...]
+
+
+@dataclass(frozen=True)
+class Procedure:
+    """A calibration procedure template for one instrument type."""
+
+    id: int
+    code: str
+    name: str
+    instrument_type: str
+    required_competency: int
+    active: bool
+
+
+@dataclass(frozen=True)
+class ProcedurePoint:
+    id: int
+    procedure_id: int
+    label: str
+    nominal: Decimal
+    unit: str
+    tolerance_plus: Decimal
+    tolerance_minus: Decimal
+    uncertainty: Decimal
+    sort_order: int
 
 
 @dataclass(frozen=True)
