@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers import issue_certificate_cli
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -10,19 +11,7 @@ from test_cli_certificates import complete_job
 def test_due_summary_and_audit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     complete_job(db)
-    run(
-        db,
-        "certificate",
-        "issue",
-        "--actor",
-        "alice",
-        "--job",
-        "1",
-        "--number",
-        "CERT-1",
-        "--issued-on",
-        "2026-12-11",
-    )
+    issue_certificate_cli(db)
     capsys.readouterr()
     assert run(db, "due", "--as-of", "2027-12-01", "--within-days", "30", "--json") == 0
     due = json.loads(capsys.readouterr().out)

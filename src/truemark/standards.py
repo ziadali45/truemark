@@ -16,7 +16,7 @@ from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
-    parse_decimal,
+    parse_non_negative_decimal,
     require_actor,
     require_code,
     require_text,
@@ -64,9 +64,7 @@ def create_standard(
     expires = parse_date("expires_on", expires_on)
     if expires <= calibrated:
         raise ValidationError(f"expires_on ({expires}) must be after calibrated_on ({calibrated})")
-    uncertainty_value = parse_decimal("uncertainty", uncertainty)
-    if uncertainty_value < 0:
-        raise ValidationError("uncertainty must not be negative")
+    uncertainty_value = parse_non_negative_decimal("uncertainty", uncertainty)
     unit = require_text("unit", unit, max_length=32)
     with store.transaction():
         ensure_unique_code(store, "reference_standards", code, "reference standard")

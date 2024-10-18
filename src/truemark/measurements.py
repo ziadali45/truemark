@@ -7,11 +7,12 @@ exact; floats never touch a measurement.
 import sqlite3
 from decimal import Decimal
 
-from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
+from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
+from truemark.records import require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
-from truemark.validation import decimal_text, parse_decimal, require_actor, require_text
+from truemark.validation import decimal_text, parse_decimal, parse_point_spec, require_actor
 
 _COLUMNS = (
     "id, job_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
@@ -34,13 +35,6 @@ def _from_row(row: sqlite3.Row) -> MeasurementPoint:
     )
 
 
-def _positive(field: str, value: str) -> Decimal:
-    number = parse_decimal(field, value)
-    if number <= 0:
-        raise ValidationError(f"{field} must be positive, got {value!r}")
-    return number
-
-
 def add_point(
     store: Store,
     *,
@@ -54,14 +48,14 @@ def add_point(
     uncertainty: str,
 ) -> MeasurementPoint:
     actor = require_actor(actor)
-    label = require_text("label", label, max_length=64)
-    unit = require_text("unit", unit, max_length=32)
-    nominal_value = parse_decimal("nominal", nominal)
-    plus = _positive("tolerance_plus", tolerance_plus)
-    minus = _positive("tolerance_minus", tolerance_minus)
-    uncertainty_value = parse_decimal("uncertainty", uncertainty)
-    if uncertainty_value < 0:
-        raise ValidationError("uncertainty must not be negative")
+    spec = parse_point_spec(
+        label=label,
+        nominal=nominal,
+        unit=unit,
+        tolerance_plus=tolerance_plus,
+        tolerance_minus=tolerance_minus,
+        uncertainty=uncertainty,
+    )
     with store.transaction():
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
@@ -70,37 +64,32 @@ def add_point(
             )
         clash = store.query_one(
             "SELECT id FROM measurement_points WHERE job_id = ? AND label = ?",
-            (job_id, label),
+            (job_id, spec.label),
         )
         if clash is not None:
-            raise ConflictError(f"measurement label already exists on job {job.code}: {label}")
+            raise ConflictError(f"measurement label already exists on job {job.code}: {spec.label}")
         point_id = store.insert(
             "INSERT INTO measurement_points (job_id, label, nominal, unit, tolerance_plus,"
             " tolerance_minus, uncertainty) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                job_id,
-                label,
-                decimal_text(nominal_value),
-                unit,
-                decimal_text(plus),
-                decimal_text(minus),
-                decimal_text(uncertainty_value),
-            ),
+            (job_id, *spec.storage_values()),
         )
         store.audit(
             actor=actor,
             action="measurement.add",
             entity_type="measurement",
             entity_id=point_id,
-            detail=f"{job.code}:{label}",
+            detail=f"{job.code}:{spec.label}",
         )
     return get_point(store, point_id)
 
 
 def get_point(store: Store, point_id: int) -> MeasurementPoint:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM measurement_points WHERE id = ?", (point_id,))
-    if row is None:
-        raise NotFoundError(f"measurement point not found: {point_id}")
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM measurement_points WHERE id = ?",
+        (point_id,),
+        f"measurement point not found: {point_id}",
+    )
     return _from_row(row)
 
 

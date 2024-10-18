@@ -218,3 +218,61 @@ def create_job_cli(
     if price is not None:
         argv += ["--price", price]
     return run_cli(db, *argv)
+
+
+def add_point_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "measurement",
+        "add",
+        "--actor",
+        "alice",
+        "--job",
+        "1",
+        "--label",
+        "P1",
+        "--nominal",
+        "10",
+        "--unit",
+        "mm",
+        "--tolerance-plus",
+        "0.5",
+        "--tolerance-minus",
+        "0.5",
+        "--uncertainty",
+        "0.1",
+        *extra,
+    )
+
+
+def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "measurement",
+        "record",
+        "1",
+        "--actor",
+        "alice",
+        "--phase",
+        phase,
+        "--value",
+        value,
+        *extra,
+    )
+
+
+def issue_certificate_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "certificate",
+        "issue",
+        "--actor",
+        "alice",
+        "--job",
+        "1",
+        "--number",
+        "CERT-1",
+        "--issued-on",
+        "2026-12-11",
+        *extra,
+    )
