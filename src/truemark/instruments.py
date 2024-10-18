@@ -10,7 +10,8 @@ from datetime import date
 
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
-from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.errors import ConflictError, ValidationError
+from truemark.records import require_row
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -118,9 +119,12 @@ def create_instrument(
 
 
 def get_instrument(store: Store, instrument_id: int) -> Instrument:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM instruments WHERE id = ?", (instrument_id,))
-    if row is None:
-        raise NotFoundError(f"instrument not found: {instrument_id}")
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM instruments WHERE id = ?",
+        (instrument_id,),
+        f"instrument not found: {instrument_id}",
+    )
     return _from_row(row)
 
 

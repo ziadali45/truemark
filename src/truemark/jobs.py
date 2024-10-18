@@ -11,9 +11,10 @@ import sqlite3
 from datetime import date
 
 from truemark.dates import optional_date, parse_date
-from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
+from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
+from truemark.records import ensure_unique_code, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -92,8 +93,7 @@ def create_job(
                 raise ConflictError(f"technician {technician.code} is inactive")
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=received)
-        if store.query_one("SELECT id FROM calibration_jobs WHERE code = ?", (code,)):
-            raise ConflictError(f"job code already exists: {code}")
+        ensure_unique_code(store, "calibration_jobs", code, "job")
         job_id = store.insert(
             "INSERT INTO calibration_jobs (code, instrument_id, technician_id, standard_id,"
             " received_on, promised_on, price_cents, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -115,18 +115,22 @@ def create_job(
 
 
 def get_job(store: Store, job_id: int) -> CalibrationJob:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM calibration_jobs WHERE id = ?", (job_id,))
-    if row is None:
-        raise NotFoundError(f"job not found: {job_id}")
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE id = ?",
+        (job_id,),
+        f"job not found: {job_id}",
+    )
     return _from_row(row)
 
 
 def get_job_by_code(store: Store, code: str) -> CalibrationJob:
-    row = store.query_one(
-        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE code = ?", (code.strip(),)
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE code = ?",
+        (code.strip(),),
+        f"job not found: {code}",
     )
-    if row is None:
-        raise NotFoundError(f"job not found: {code}")
     return _from_row(row)
 
 

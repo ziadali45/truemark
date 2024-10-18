@@ -9,7 +9,7 @@ links the job to the procedure so competency can be gated.
 
 import sqlite3
 
-from truemark.errors import ConflictError, NotFoundError
+from truemark.records import ensure_unique_code, flip_active, require_row
 from truemark.specs import Procedure
 from truemark.store import Store
 from truemark.validation import (
@@ -48,8 +48,7 @@ def create_procedure(
     instrument_type = require_text("instrument_type", instrument_type, max_length=64)
     level = require_positive_int("required_competency", required_competency, maximum=5)
     with store.transaction():
-        if store.query_one("SELECT id FROM procedures WHERE code = ?", (code,)) is not None:
-            raise ConflictError(f"procedure code already exists: {code}")
+        ensure_unique_code(store, "procedures", code, "procedure")
         procedure_id = store.insert(
             "INSERT INTO procedures (code, name, instrument_type, required_competency)"
             " VALUES (?, ?, ?, ?)",
@@ -66,9 +65,12 @@ def create_procedure(
 
 
 def get_procedure(store: Store, procedure_id: int) -> Procedure:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM procedures WHERE id = ?", (procedure_id,))
-    if row is None:
-        raise NotFoundError(f"procedure not found: {procedure_id}")
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM procedures WHERE id = ?",
+        (procedure_id,),
+        f"procedure not found: {procedure_id}",
+    )
     return _from_row(row)
 
 
@@ -91,18 +93,15 @@ def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active:
     actor = require_actor(actor)
     with store.transaction():
         procedure = get_procedure(store, procedure_id)
-        if procedure.active == active:
-            raise ConflictError(
-                f"procedure {procedure.code} is already {'active' if active else 'inactive'}"
-            )
-        store.execute(
-            "UPDATE procedures SET active = ? WHERE id = ?", (1 if active else 0, procedure_id)
-        )
-        store.audit(
+        flip_active(
+            store,
             actor=actor,
-            action="procedure.activate" if active else "procedure.deactivate",
+            table="procedures",
             entity_type="procedure",
             entity_id=procedure_id,
-            detail=procedure.code,
+            code=procedure.code,
+            current=procedure.active,
+            active=active,
+            action="procedure.activate" if active else "procedure.deactivate",
         )
     return get_procedure(store, procedure_id)
