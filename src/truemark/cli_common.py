@@ -44,6 +44,20 @@ def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
     return rows, render_table(rows, columns)
 
 
+def add_id_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    name: str,
+    help_text: str,
+    handler: Handler,
+    *,
+    actor: bool = False,
+) -> argparse.ArgumentParser:
+    """Leaf taking a positional integer id, the common show/act shape."""
+    parser = add_leaf(subparsers, name, help_text, handler, actor=actor)
+    parser.add_argument("id", type=int)
+    return parser
+
+
 def add_group(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     name: str,

@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.dates import optional_date
 from truemark.errors import ValidationError
 from truemark.jobs import assign_job, create_job, get_job, list_jobs, transition_job
@@ -89,13 +89,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(jobs, "list", "list calibration jobs", _list)
     parser.add_argument("--status")
     parser.add_argument("--instrument", type=int)
-    parser = add_leaf(jobs, "show", "show one job", _show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(jobs, "assign", "assign technician/standard", _assign, actor=True)
-    parser.add_argument("id", type=int)
+    add_id_leaf(jobs, "show", "show one job", _show)
+    parser = add_id_leaf(jobs, "assign", "assign technician/standard", _assign, actor=True)
     parser.add_argument("--technician", type=int)
     parser.add_argument("--standard", type=int)
-    parser = add_leaf(jobs, "transition", "move a job to a new status", _transition, actor=True)
-    parser.add_argument("id", type=int)
+    parser = add_id_leaf(jobs, "transition", "move a job to a new status", _transition, actor=True)
     parser.add_argument("--to", dest="target", required=True)
     parser.add_argument("--on", help="completion date YYYY-MM-DD")

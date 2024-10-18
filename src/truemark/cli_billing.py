@@ -8,7 +8,7 @@ from truemark.billing import (
     list_invoices,
     transition_invoice,
 )
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.errors import ValidationError
 from truemark.money import format_cents
 from truemark.render import to_jsonable
@@ -72,11 +72,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--jobs", type=int, nargs="+", required=True)
     parser = add_leaf(group, "list", "list invoices", _list)
     parser.add_argument("--status")
-    parser = add_leaf(group, "show", "show one invoice", _show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(
+    add_id_leaf(group, "show", "show one invoice", _show)
+    parser = add_id_leaf(
         group, "transition", "move an invoice to a new status", _transition, actor=True
     )
-    parser.add_argument("id", type=int)
     parser.add_argument("--to", dest="target", required=True)
     parser.add_argument("--on", help="issue date YYYY-MM-DD")

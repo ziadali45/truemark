@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.nonconformances import (
     close_nonconformance,
     list_nonconformances,
@@ -52,7 +52,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(group, "list", "list nonconformances", _list)
     parser.add_argument("--job", type=int)
     parser.add_argument("--open-only", action="store_true")
-    parser = add_leaf(group, "close", "close a nonconformance", _close, actor=True)
-    parser.add_argument("id", type=int)
+    parser = add_id_leaf(group, "close", "close a nonconformance", _close, actor=True)
     parser.add_argument("--resolution", required=True)
     parser.add_argument("--closed-on", required=True, help="YYYY-MM-DD")

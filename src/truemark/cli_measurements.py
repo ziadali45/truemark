@@ -3,7 +3,7 @@
 import argparse
 from typing import Any
 
-from truemark.cli_common import add_group, add_leaf, fields_outcome
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome
 from truemark.decisions import decide_point, overall_decision
 from truemark.measurements import add_point, list_points, record_reading
 from truemark.render import render_table, to_jsonable
@@ -68,7 +68,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--uncertainty", required=True)
     parser = add_leaf(measurements, "list", "list points with decisions", _list)
     parser.add_argument("--job", type=int, required=True)
-    parser = add_leaf(measurements, "record", "record a reading", _record, actor=True)
-    parser.add_argument("id", type=int)
+    parser = add_id_leaf(measurements, "record", "record a reading", _record, actor=True)
     parser.add_argument("--phase", choices=["as_found", "as_left"], required=True)
     parser.add_argument("--value", required=True)

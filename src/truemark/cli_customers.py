@@ -2,7 +2,14 @@
 
 import argparse
 
-from truemark.cli_common import Handler, add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import (
+    Handler,
+    add_group,
+    add_id_leaf,
+    add_leaf,
+    fields_outcome,
+    table_outcome,
+)
 from truemark.customers import (
     create_customer,
     get_customer,
@@ -82,16 +89,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--email")
     parser = add_leaf(customers, "list", "list customers", _customer_list)
     parser.add_argument("--active-only", action="store_true")
-    parser = add_leaf(customers, "show", "show one customer", _customer_show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(
+    add_id_leaf(customers, "show", "show one customer", _customer_show)
+    add_id_leaf(
         customers, "deactivate", "deactivate a customer", _customer_set_active(False), actor=True
     )
-    parser.add_argument("id", type=int)
-    parser = add_leaf(
+    add_id_leaf(
         customers, "activate", "activate a customer", _customer_set_active(True), actor=True
     )
-    parser.add_argument("id", type=int)
 
     technicians = add_group(subparsers, "technician", "laboratory technicians")
     parser = add_leaf(technicians, "create", "create a technician", _technician_create, actor=True)
@@ -101,9 +105,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--email")
     parser = add_leaf(technicians, "list", "list technicians", _technician_list)
     parser.add_argument("--active-only", action="store_true")
-    parser = add_leaf(technicians, "show", "show one technician", _technician_show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(
+    add_id_leaf(technicians, "show", "show one technician", _technician_show)
+    add_id_leaf(
         technicians, "deactivate", "deactivate a technician", _technician_deactivate, actor=True
     )
-    parser.add_argument("id", type=int)

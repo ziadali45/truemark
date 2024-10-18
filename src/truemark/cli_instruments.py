@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -60,7 +60,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(instruments, "list", "list instruments", _list)
     parser.add_argument("--customer", type=int)
     parser.add_argument("--include-retired", action="store_true")
-    parser = add_leaf(instruments, "show", "show one instrument", _show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(instruments, "retire", "retire an instrument", _retire, actor=True)
-    parser.add_argument("id", type=int)
+    add_id_leaf(instruments, "show", "show one instrument", _show)
+    add_id_leaf(instruments, "retire", "retire an instrument", _retire, actor=True)
