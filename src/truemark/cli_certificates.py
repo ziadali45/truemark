@@ -3,9 +3,8 @@
 import argparse
 
 from truemark.certificates import check_issuable, issue_certificate, list_certificates
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.dates import parse_date
-from truemark.render import render_fields, render_table
 from truemark.store import Store
 
 
@@ -17,13 +16,13 @@ def _issue(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         number=args.number,
         issued_on=args.issued_on,
     )
-    return certificate, render_fields(certificate)
+    return fields_outcome(certificate)
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    certificates = list_certificates(store)
-    return certificates, render_table(
-        certificates, ["id", "job_id", "number", "issued_on", "result", "next_due_on"]
+    return table_outcome(
+        list_certificates(store),
+        ["id", "job_id", "number", "issued_on", "result", "next_due_on"],
     )
 
 

@@ -11,7 +11,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import require_row
+from truemark.records import audit_created, require_row
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -108,12 +108,8 @@ def create_instrument(
                 next_due.isoformat() if next_due else None,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="instrument.create",
-            entity_type="instrument",
-            entity_id=instrument_id,
-            detail=code,
+        audit_created(
+            store, actor=actor, entity_type="instrument", entity_id=instrument_id, code=code
         )
     return get_instrument(store, instrument_id)
 

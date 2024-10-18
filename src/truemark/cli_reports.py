@@ -3,9 +3,8 @@
 import argparse
 from datetime import date
 
-from truemark.cli_common import add_leaf
+from truemark.cli_common import add_leaf, fields_outcome, table_outcome
 from truemark.dates import parse_date
-from truemark.render import render_fields, render_table
 from truemark.reports import lab_summary
 from truemark.scheduling import due_instruments
 from truemark.store import Store
@@ -14,7 +13,7 @@ from truemark.store import Store
 def _due(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     as_of = parse_date("as_of", args.as_of) if args.as_of else date.today()
     items = due_instruments(store, as_of=as_of, within_days=args.within_days)
-    return items, render_table(
+    return table_outcome(
         items,
         ["instrument_id", "code", "description", "next_due_on", "days_until_due", "overdue"],
     )
@@ -22,17 +21,14 @@ def _due(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     as_of = parse_date("as_of", args.as_of) if args.as_of else date.today()
-    summary = lab_summary(store, as_of=as_of)
-    return summary, render_fields(summary)
+    return fields_outcome(lab_summary(store, as_of=as_of))
 
 
 def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     entries = store.list_audit(
         entity_type=args.entity_type, entity_id=args.entity_id, limit=args.limit
     )
-    return entries, render_table(
-        entries, ["id", "actor", "action", "entity_type", "entity_id", "detail"]
-    )
+    return table_outcome(entries, ["id", "actor", "action", "entity_type", "entity_id", "detail"])
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

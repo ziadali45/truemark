@@ -4,8 +4,7 @@ import argparse
 from pathlib import Path
 
 from truemark.backup import BackupInfo, create_backup, restore_backup, verify_backup
-from truemark.cli_common import add_group, add_leaf
-from truemark.render import render_fields
+from truemark.cli_common import add_group, add_leaf, fields_outcome
 from truemark.store import Store
 
 
@@ -19,8 +18,7 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def _verify(args: argparse.Namespace) -> tuple[object, str]:
-    info = verify_backup(Path(args.file))
-    return info, render_fields(info)
+    return fields_outcome(verify_backup(Path(args.file)))
 
 
 def _restore(args: argparse.Namespace) -> tuple[object, str]:

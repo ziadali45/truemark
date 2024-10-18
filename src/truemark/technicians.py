@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from truemark.records import ensure_unique_code, flip_active, require_row
+from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
 from truemark.specs import Technician
 from truemark.store import Store
 from truemark.validation import (
@@ -47,12 +47,8 @@ def create_technician(
             "INSERT INTO technicians (code, name, email, competency_level) VALUES (?, ?, ?, ?)",
             (code, name, email, level),
         )
-        store.audit(
-            actor=actor,
-            action="technician.create",
-            entity_type="technician",
-            entity_id=technician_id,
-            detail=code,
+        audit_created(
+            store, actor=actor, entity_type="technician", entity_id=technician_id, code=code
         )
     return get_technician(store, technician_id)
 

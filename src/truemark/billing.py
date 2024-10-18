@@ -14,11 +14,11 @@ from truemark.errors import (
     BlockedError,
     ConflictError,
     InvalidTransitionError,
-    NotFoundError,
     ValidationError,
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
+from truemark.records import audit_created, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
 from truemark.validation import require_actor, require_code
@@ -43,12 +43,12 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 
 
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
-    row = store.query_one(
+    row = require_row(
+        store,
         "SELECT id, customer_id, number, status, issued_on FROM invoices WHERE id = ?",
         (invoice_id,),
+        f"invoice not found: {invoice_id}",
     )
-    if row is None:
-        raise NotFoundError(f"invoice not found: {invoice_id}")
     lines = _lines_for(store, invoice_id)
     return Invoice(
         id=int(row["id"]),
@@ -103,13 +103,7 @@ def create_invoice(
                 " VALUES (?, ?, ?, ?)",
                 (invoice_id, job.id, f"Calibration {job.code}", job.price_cents),
             )
-        store.audit(
-            actor=actor,
-            action="invoice.create",
-            entity_type="invoice",
-            entity_id=invoice_id,
-            detail=number,
-        )
+        audit_created(store, actor=actor, entity_type="invoice", entity_id=invoice_id, code=number)
     return get_invoice(store, invoice_id)
 
 

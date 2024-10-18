@@ -11,7 +11,7 @@ from decimal import Decimal
 
 from truemark.dates import parse_date
 from truemark.errors import ExpiredStandardError, ValidationError
-from truemark.records import ensure_unique_code, flip_active, require_row
+from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
@@ -84,13 +84,7 @@ def create_standard(
                 unit,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="standard.create",
-            entity_type="standard",
-            entity_id=standard_id,
-            detail=code,
-        )
+        audit_created(store, actor=actor, entity_type="standard", entity_id=standard_id, code=code)
     return get_standard(store, standard_id)
 
 

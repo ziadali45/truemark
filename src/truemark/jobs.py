@@ -14,7 +14,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
-from truemark.records import ensure_unique_code, require_row
+from truemark.records import audit_created, ensure_unique_code, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -108,9 +108,7 @@ def create_job(
                 notes,
             ),
         )
-        store.audit(
-            actor=actor, action="job.create", entity_type="job", entity_id=job_id, detail=code
-        )
+        audit_created(store, actor=actor, entity_type="job", entity_id=job_id, code=code)
     return get_job(store, job_id)
 
 

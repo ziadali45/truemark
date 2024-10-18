@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from truemark.records import ensure_unique_code, flip_active, require_row
+from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
 from truemark.specs import Customer
 from truemark.store import Store
 from truemark.validation import optional_email, require_actor, require_code, require_text
@@ -32,13 +32,7 @@ def create_customer(
         customer_id = store.insert(
             "INSERT INTO customers (code, name, email) VALUES (?, ?, ?)", (code, name, email)
         )
-        store.audit(
-            actor=actor,
-            action="customer.create",
-            entity_type="customer",
-            entity_id=customer_id,
-            detail=code,
-        )
+        audit_created(store, actor=actor, entity_type="customer", entity_id=customer_id, code=code)
     return get_customer(store, customer_id)
 
 

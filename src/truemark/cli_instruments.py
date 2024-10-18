@@ -2,52 +2,47 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.instruments import (
     create_instrument,
     get_instrument,
     list_instruments,
     retire_instrument,
 )
-from truemark.render import render_fields, render_table
 from truemark.store import Store
 
 
 def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    instrument = create_instrument(
-        store,
-        actor=args.actor,
-        customer_id=args.customer,
-        code=args.code,
-        description=args.description,
-        serial=args.serial,
-        interval_months=args.interval_months,
-        instrument_type=args.type,
-        manufacturer=args.manufacturer,
-        model=args.model,
-        last_calibrated_on=args.last_calibrated_on,
+    return fields_outcome(
+        create_instrument(
+            store,
+            actor=args.actor,
+            customer_id=args.customer,
+            code=args.code,
+            description=args.description,
+            serial=args.serial,
+            interval_months=args.interval_months,
+            instrument_type=args.type,
+            manufacturer=args.manufacturer,
+            model=args.model,
+            last_calibrated_on=args.last_calibrated_on,
+        )
     )
-    return instrument, render_fields(instrument)
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    instruments = list_instruments(
-        store, customer_id=args.customer, include_retired=args.include_retired
-    )
-    return instruments, render_table(
-        instruments,
-        ["id", "customer_id", "code", "description", "serial", "next_due_on", "status"],
+    return table_outcome(
+        list_instruments(store, customer_id=args.customer, include_retired=args.include_retired),
+        ["id", "customer_id", "code", "instrument_type", "serial", "next_due_on", "status"],
     )
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    instrument = get_instrument(store, args.id)
-    return instrument, render_fields(instrument)
+    return fields_outcome(get_instrument(store, args.id))
 
 
 def _retire(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    instrument = retire_instrument(store, actor=args.actor, instrument_id=args.id)
-    return instrument, render_fields(instrument)
+    return fields_outcome(retire_instrument(store, actor=args.actor, instrument_id=args.id))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

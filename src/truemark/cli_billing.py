@@ -8,10 +8,10 @@ from truemark.billing import (
     list_invoices,
     transition_invoice,
 )
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.errors import ValidationError
 from truemark.money import format_cents
-from truemark.render import render_fields, render_table, to_jsonable
+from truemark.render import to_jsonable
 from truemark.specs import Invoice, InvoiceStatus
 from truemark.store import Store
 
@@ -38,7 +38,7 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         number=args.number,
         job_ids=args.jobs,
     )
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(invoice))
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -46,12 +46,11 @@ def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         store, status=parse_invoice_status(args.status) if args.status else None
     )
     payload = [invoice_payload(invoice) for invoice in invoices]
-    return payload, render_table(payload, ["id", "number", "customer_id", "status", "total"])
+    return table_outcome(payload, ["id", "number", "customer_id", "status", "total"])
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    invoice = get_invoice(store, args.id)
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(get_invoice(store, args.id)))
 
 
 def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -62,7 +61,7 @@ def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         target=parse_invoice_status(args.target),
         on=args.on,
     )
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(invoice))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

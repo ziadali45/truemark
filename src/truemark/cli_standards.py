@@ -2,9 +2,8 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.dates import optional_date
-from truemark.render import render_fields, render_table
 from truemark.standards import (
     create_standard,
     get_standard,
@@ -15,38 +14,37 @@ from truemark.store import Store
 
 
 def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    standard = create_standard(
-        store,
-        actor=args.actor,
-        code=args.code,
-        name=args.name,
-        serial=args.serial,
-        traceability_ref=args.traceability,
-        calibrated_on=args.calibrated_on,
-        expires_on=args.expires_on,
-        uncertainty=args.uncertainty,
-        unit=args.unit,
+    return fields_outcome(
+        create_standard(
+            store,
+            actor=args.actor,
+            code=args.code,
+            name=args.name,
+            serial=args.serial,
+            traceability_ref=args.traceability,
+            calibrated_on=args.calibrated_on,
+            expires_on=args.expires_on,
+            uncertainty=args.uncertainty,
+            unit=args.unit,
+        )
     )
-    return standard, render_fields(standard)
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    standards = list_standards(
-        store, expiring_before=optional_date("expiring_before", args.expiring_before)
-    )
-    return standards, render_table(
-        standards, ["id", "code", "name", "expires_on", "uncertainty", "unit", "active"]
+    return table_outcome(
+        list_standards(
+            store, expiring_before=optional_date("expiring_before", args.expiring_before)
+        ),
+        ["id", "code", "name", "expires_on", "uncertainty", "unit", "active"],
     )
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    standard = get_standard(store, args.id)
-    return standard, render_fields(standard)
+    return fields_outcome(get_standard(store, args.id))
 
 
 def _retire(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    standard = retire_standard(store, actor=args.actor, standard_id=args.id)
-    return standard, render_fields(standard)
+    return fields_outcome(retire_standard(store, actor=args.actor, standard_id=args.id))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

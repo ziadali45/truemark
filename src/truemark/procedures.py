@@ -9,7 +9,7 @@ links the job to the procedure so competency can be gated.
 
 import sqlite3
 
-from truemark.records import ensure_unique_code, flip_active, require_row
+from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
 from truemark.specs import Procedure
 from truemark.store import Store
 from truemark.validation import (
@@ -54,12 +54,8 @@ def create_procedure(
             " VALUES (?, ?, ?, ?)",
             (code, name, instrument_type, level),
         )
-        store.audit(
-            actor=actor,
-            action="procedure.create",
-            entity_type="procedure",
-            entity_id=procedure_id,
-            detail=code,
+        audit_created(
+            store, actor=actor, entity_type="procedure", entity_id=procedure_id, code=code
         )
     return get_procedure(store, procedure_id)
 

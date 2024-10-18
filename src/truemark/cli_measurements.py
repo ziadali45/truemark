@@ -3,10 +3,10 @@
 import argparse
 from typing import Any
 
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_leaf, fields_outcome
 from truemark.decisions import decide_point, overall_decision
 from truemark.measurements import add_point, list_points, record_reading
-from truemark.render import render_fields, render_table, to_jsonable
+from truemark.render import render_table, to_jsonable
 from truemark.specs import MeasurementPoint
 from truemark.store import Store
 
@@ -32,7 +32,7 @@ def _add(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         tolerance_minus=args.tolerance_minus,
         uncertainty=args.uncertainty,
     )
-    return _point_payload(point), render_fields(_point_payload(point))
+    return fields_outcome(_point_payload(point))
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -53,7 +53,7 @@ def _record(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     point = record_reading(
         store, actor=args.actor, point_id=args.id, phase=args.phase, value=args.value
     )
-    return _point_payload(point), render_fields(_point_payload(point))
+    return fields_outcome(_point_payload(point))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

@@ -37,6 +37,16 @@ def require_row(store: Store, sql: str, params: Sequence[Any], message: str) -> 
     return row
 
 
+def audit_created(store: Store, *, actor: str, entity_type: str, entity_id: int, code: str) -> None:
+    store.audit(
+        actor=actor,
+        action=f"{entity_type}.create",
+        entity_type=entity_type,
+        entity_id=entity_id,
+        detail=code,
+    )
+
+
 def ensure_unique_code(store: Store, table: str, code: str, label: str) -> None:
     row = store.query_one(f"SELECT id FROM {_table(table)} WHERE code = ?", (code,))
     if row is not None:
