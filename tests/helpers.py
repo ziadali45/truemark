@@ -24,10 +24,6 @@ from truemark.technicians import create_technician
 ACTOR = "alice"
 
 
-def make_store() -> Store:
-    return Store.open(":memory:")
-
-
 def make_customer(store: Store, code: str = "ACME") -> Customer:
     return create_customer(
         store, actor=ACTOR, code=code, name=f"{code} Manufacturing", email="lab@example.com"

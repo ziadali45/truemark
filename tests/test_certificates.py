@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job, make_store
+from helpers import ACTOR, make_completed_job, make_job
 from truemark.certificates import check_issuable, issue_certificate, list_certificates
 from truemark.errors import (
     BlockedError,
@@ -14,29 +14,26 @@ from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.nonconformances import open_nonconformance
 from truemark.specs import Decision, Severity
+from truemark.store import Store
 
 
-def test_completed_measured_job_is_issuable() -> None:
-    store = make_store()
+def test_completed_measured_job_is_issuable(store: Store) -> None:
     job = make_completed_job(store)
     assert check_issuable(store, job.id, issued_on=date(2026, 12, 11)) is Decision.PASS
 
 
-def test_fail_result_is_still_issuable() -> None:
-    store = make_store()
+def test_fail_result_is_still_issuable(store: Store) -> None:
     job = make_completed_job(store, as_left="11.5")
     assert check_issuable(store, job.id, issued_on=date(2026, 12, 11)) is Decision.FAIL
 
 
-def test_uncompleted_job_blocked() -> None:
-    store = make_store()
+def test_uncompleted_job_blocked(store: Store) -> None:
     job = make_job(store)
     with pytest.raises(BlockedError, match="only completed"):
         check_issuable(store, job.id, issued_on=date(2026, 12, 11))
 
 
-def test_open_nonconformance_blocks() -> None:
-    store = make_store()
+def test_open_nonconformance_blocks(store: Store) -> None:
     job = make_completed_job(store)
     open_nonconformance(
         store,
@@ -53,15 +50,13 @@ def test_open_nonconformance_blocks() -> None:
     assert excinfo.value.exit_code == 1
 
 
-def test_expired_standard_blocks_at_issue_date() -> None:
-    store = make_store()
+def test_expired_standard_blocks_at_issue_date(store: Store) -> None:
     job = make_completed_job(store)
     with pytest.raises(ExpiredStandardError):
         check_issuable(store, job.id, issued_on=date(2027, 7, 15))
 
 
-def test_issue_certificate_advances_instrument_due_date() -> None:
-    store = make_store()
+def test_issue_certificate_advances_instrument_due_date(store: Store) -> None:
     job = make_completed_job(store)
     certificate = issue_certificate(
         store, actor=ACTOR, job_id=job.id, number="CERT-2026-001", issued_on="2026-12-11"
@@ -76,8 +71,7 @@ def test_issue_certificate_advances_instrument_due_date() -> None:
     assert list_certificates(store) == [certificate]
 
 
-def test_certificate_is_unique_per_job_and_number() -> None:
-    store = make_store()
+def test_certificate_is_unique_per_job_and_number(store: Store) -> None:
     job = make_completed_job(store)
     issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
     with pytest.raises(ConflictError):

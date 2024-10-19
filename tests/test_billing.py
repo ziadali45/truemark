@@ -1,6 +1,6 @@
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_job, make_store
+from helpers import ACTOR, make_completed_job, make_customer, make_job
 from truemark.billing import create_invoice, list_invoices, transition_invoice
 from truemark.errors import (
     BlockedError,
@@ -18,8 +18,7 @@ def _customer_id_of(store: Store, job_id: int) -> int:
     return get_instrument(store, get_job(store, job_id).instrument_id).customer_id
 
 
-def test_invoice_total_is_sum_of_job_prices() -> None:
-    store = make_store()
+def test_invoice_total_is_sum_of_job_prices(store: Store) -> None:
     job = make_completed_job(store)
     invoice = create_invoice(
         store,
@@ -34,8 +33,7 @@ def test_invoice_total_is_sum_of_job_prices() -> None:
     assert invoice.lines[0].amount_cents == 15000
 
 
-def test_job_cannot_be_billed_twice() -> None:
-    store = make_store()
+def test_job_cannot_be_billed_twice(store: Store) -> None:
     job = make_completed_job(store)
     customer_id = _customer_id_of(store, job.id)
     create_invoice(store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id])
@@ -45,8 +43,7 @@ def test_job_cannot_be_billed_twice() -> None:
         )
 
 
-def test_only_completed_jobs_of_that_customer() -> None:
-    store = make_store()
+def test_only_completed_jobs_of_that_customer(store: Store) -> None:
     open_job = make_job(store)
     with pytest.raises(BlockedError, match="only completed"):
         create_invoice(
@@ -66,8 +63,7 @@ def test_only_completed_jobs_of_that_customer() -> None:
         create_invoice(store, actor=ACTOR, customer_id=stranger.id, number="INV-3", job_ids=[])
 
 
-def test_invoice_lifecycle() -> None:
-    store = make_store()
+def test_invoice_lifecycle(store: Store) -> None:
     job = make_completed_job(store)
     invoice = create_invoice(
         store,
