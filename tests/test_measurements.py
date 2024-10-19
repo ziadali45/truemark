@@ -2,15 +2,15 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_job, make_point, make_store
+from helpers import ACTOR, make_job, make_point
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import transition_job
 from truemark.measurements import list_points, record_reading
 from truemark.specs import JobStatus
+from truemark.store import Store
 
 
-def test_add_point_stores_exact_decimals() -> None:
-    store = make_store()
+def test_add_point_stores_exact_decimals(store: Store) -> None:
     job = make_job(store)
     point = make_point(store, job.id, label="10mm", nominal="10.000", uncertainty="0.10")
     assert point.nominal == Decimal("10")
@@ -19,8 +19,7 @@ def test_add_point_stores_exact_decimals() -> None:
     assert list_points(store, job.id) == [point]
 
 
-def test_duplicate_label_and_bad_tolerance() -> None:
-    store = make_store()
+def test_duplicate_label_and_bad_tolerance(store: Store) -> None:
     job = make_job(store)
     make_point(store, job.id)
     with pytest.raises(ConflictError):
@@ -31,8 +30,7 @@ def test_duplicate_label_and_bad_tolerance() -> None:
         make_point(store, job.id, label="P3", nominal="20", uncertainty="-0.1")
 
 
-def test_record_readings_requires_as_found_first() -> None:
-    store = make_store()
+def test_record_readings_requires_as_found_first(store: Store) -> None:
     job = make_job(store)
     point = make_point(store, job.id)
     with pytest.raises(ValidationError, match="as_found"):
@@ -45,8 +43,7 @@ def test_record_readings_requires_as_found_first() -> None:
         record_reading(store, actor=ACTOR, point_id=point.id, phase="during", value="10")
 
 
-def test_readings_frozen_on_cancelled_job() -> None:
-    store = make_store()
+def test_readings_frozen_on_cancelled_job(store: Store) -> None:
     job = make_job(store)
     point = make_point(store, job.id)
     transition_job(store, actor=ACTOR, job_id=job.id, target=JobStatus.CANCELLED)

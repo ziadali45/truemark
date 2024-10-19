@@ -2,14 +2,14 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_store
+from helpers import ACTOR, make_customer, make_instrument
 from truemark.errors import ValidationError
 from truemark.instruments import create_instrument
 from truemark.scheduling import due_instruments, never_calibrated
+from truemark.store import Store
 
 
-def test_due_window_and_overdue_flag() -> None:
-    store = make_store()
+def test_due_window_and_overdue_flag(store: Store) -> None:
     customer = make_customer(store)
     make_instrument(store, customer.id)  # last 2026-01-31, due 2027-01-31
     create_instrument(

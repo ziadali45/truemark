@@ -1,16 +1,16 @@
 from datetime import date
 
-from helpers import ACTOR, make_completed_job, make_store
+from helpers import ACTOR, make_completed_job
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import lab_summary
 from truemark.specs import InvoiceStatus
+from truemark.store import Store
 
 
-def test_lab_summary_exact_numbers() -> None:
-    store = make_store()
+def test_lab_summary_exact_numbers(store: Store) -> None:
     job = make_completed_job(store)
     issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
     customer_id = get_instrument(store, get_job(store, job.id).instrument_id).customer_id
