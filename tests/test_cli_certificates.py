@@ -5,11 +5,9 @@ import pytest
 
 from helpers import add_point_cli, create_job_cli, issue_certificate_cli, record_cli
 from helpers import run_cli as run
-from helpers import seed_lab_cli as seed_lab
 
 
 def complete_job(db: Path) -> None:
-    seed_lab(db)
     create_job_cli(db, price="150.00")
     add_point_cli(db)
     record_cli(db, "as_found", "10.9")
@@ -19,8 +17,8 @@ def complete_job(db: Path) -> None:
     run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", "2026-12-10")
 
 
-def test_issue_certificate_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_issue_certificate_end_to_end(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     complete_job(db)
     capsys.readouterr()
     assert issue_certificate_cli(db, extra=("--json",)) == 0
@@ -29,8 +27,8 @@ def test_issue_certificate_end_to_end(tmp_path: Path, capsys: pytest.CaptureFixt
     assert payload["next_due_on"] == "2027-12-10"
 
 
-def test_check_and_list_certificates(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_check_and_list_certificates(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     complete_job(db)
     capsys.readouterr()
     assert run(db, "certificate", "check", "--job", "1", "--issued-on", "2026-12-11", "--json") == 0

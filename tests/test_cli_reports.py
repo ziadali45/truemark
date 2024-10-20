@@ -8,8 +8,8 @@ from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
 
-def test_due_summary_and_audit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_due_summary_and_audit(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     complete_job(db)
     issue_certificate_cli(db)
     capsys.readouterr()

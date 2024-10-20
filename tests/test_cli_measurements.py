@@ -5,14 +5,10 @@ import pytest
 
 from helpers import add_point_cli, create_job_cli, record_cli
 from helpers import run_cli as run
-from helpers import seed_lab_cli as seed_lab
 
 
-def test_measurement_flow_shows_decisions(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    db = tmp_path / "lab.db"
-    seed_lab(db)
+def test_measurement_flow_shows_decisions(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     create_job_cli(db)
     capsys.readouterr()
     assert add_point_cli(db, extra=("--json",)) == 0

@@ -8,7 +8,6 @@ import pytest
 
 from helpers import create_job_cli
 from helpers import run_cli as run
-from helpers import seed_lab_cli as seed_lab
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,9 +25,8 @@ def test_module_entry_point_version() -> None:
     assert result.stdout.strip() == "truemark 0.1.0"
 
 
-def test_job_assign_and_bad_status(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
-    seed_lab(db)
+def test_job_assign_and_bad_status(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     create_job_cli(db, assigned=False)
     capsys.readouterr()
     assert (
@@ -56,10 +54,8 @@ def test_job_assign_and_bad_status(tmp_path: Path, capsys: pytest.CaptureFixture
     assert "code: JOB-1" in capsys.readouterr().out
 
 
-def test_show_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
-    seed_lab(db)
-    capsys.readouterr()
+def test_show_commands(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     assert run(db, "technician", "show", "1") == 0
     assert "code: T01" in capsys.readouterr().out
     assert run(db, "standard", "show", "1") == 0
