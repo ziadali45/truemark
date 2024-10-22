@@ -58,6 +58,27 @@ def add_id_leaf(
     return parser
 
 
+def add_point_arguments(parser: argparse.ArgumentParser) -> None:
+    """Point specification arguments shared by measurement and template points."""
+    parser.add_argument("--label", required=True)
+    parser.add_argument("--nominal", required=True)
+    parser.add_argument("--unit", required=True)
+    parser.add_argument("--tolerance-plus", required=True)
+    parser.add_argument("--tolerance-minus", required=True)
+    parser.add_argument("--uncertainty", required=True)
+
+
+def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
+    return {
+        "label": args.label,
+        "nominal": args.nominal,
+        "unit": args.unit,
+        "tolerance_plus": args.tolerance_plus,
+        "tolerance_minus": args.tolerance_minus,
+        "uncertainty": args.uncertainty,
+    }
+
+
 def add_group(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     name: str,

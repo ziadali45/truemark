@@ -191,6 +191,8 @@ def seed_lab_cli(db: Path) -> None:
         "SN-1",
         "--interval-months",
         "12",
+        "--type",
+        "caliper",
     )
 
 

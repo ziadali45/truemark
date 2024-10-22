@@ -5,7 +5,14 @@ import argparse
 from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.dates import optional_date
 from truemark.errors import ValidationError
-from truemark.jobs import assign_job, create_job, get_job, list_jobs, transition_job
+from truemark.jobs import (
+    apply_procedure,
+    assign_job,
+    create_job,
+    get_job,
+    list_jobs,
+    transition_job,
+)
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
@@ -75,6 +82,12 @@ def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     )
 
 
+def _apply_procedure(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    return fields_outcome(
+        apply_procedure(store, actor=args.actor, job_id=args.id, procedure_id=args.procedure)
+    )
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     jobs = add_group(subparsers, "job", "calibration jobs")
     parser = add_leaf(jobs, "create", "open a calibration job", _create, actor=True)
@@ -96,3 +109,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_id_leaf(jobs, "transition", "move a job to a new status", _transition, actor=True)
     parser.add_argument("--to", dest="target", required=True)
     parser.add_argument("--on", help="completion date YYYY-MM-DD")
+    parser = add_id_leaf(
+        jobs,
+        "apply-procedure",
+        "apply a procedure template to this job",
+        _apply_procedure,
+        actor=True,
+    )
+    parser.add_argument("--procedure", type=int, required=True)
