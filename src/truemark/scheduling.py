@@ -125,3 +125,64 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
         )
         for row in rows
     ]
+
+
+@dataclass(frozen=True)
+class TechnicianWorkload:
+    technician_id: int
+    code: str
+    name: str
+    active: bool
+    open_jobs: int
+    overdue_jobs: int
+    unpromised_jobs: int
+    next_promised_on: date | None
+
+
+def technician_workload(
+    store: Store, *, as_of: date, active_only: bool = False
+) -> list[TechnicianWorkload]:
+    """Open-job load per technician in one aggregate query.
+
+    Technicians with no open jobs are included with zero counts so an
+    idle technician is visible for assignment; ``active_only`` hides
+    deactivated technicians. Busiest first, then by code.
+    """
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        f"""
+        SELECT t.id, t.code, t.name, t.active,
+               COUNT(j.id) AS open_jobs,
+               COALESCE(SUM(CASE WHEN j.promised_on IS NOT NULL
+                                  AND j.promised_on < ? THEN 1 ELSE 0 END), 0)
+                   AS overdue_jobs,
+               COALESCE(SUM(CASE WHEN j.id IS NOT NULL
+                                  AND j.promised_on IS NULL THEN 1 ELSE 0 END), 0)
+                   AS unpromised_jobs,
+               MIN(j.promised_on) AS next_promised_on
+        FROM technicians t
+        LEFT JOIN calibration_jobs j
+               ON j.technician_id = t.id AND j.status IN ({placeholders})
+        WHERE (? = 0 OR t.active = 1)
+        GROUP BY t.id, t.code, t.name, t.active
+        ORDER BY open_jobs DESC, overdue_jobs DESC, t.code
+        """,
+        (as_of.isoformat(), *OPEN_STATUSES, 1 if active_only else 0),
+    )
+    return [
+        TechnicianWorkload(
+            technician_id=int(row["id"]),
+            code=str(row["code"]),
+            name=str(row["name"]),
+            active=bool(row["active"]),
+            open_jobs=int(row["open_jobs"]),
+            overdue_jobs=int(row["overdue_jobs"]),
+            unpromised_jobs=int(row["unpromised_jobs"]),
+            next_promised_on=(
+                date.fromisoformat(str(row["next_promised_on"]))
+                if row["next_promised_on"] is not None
+                else None
+            ),
+        )
+        for row in rows
+    ]

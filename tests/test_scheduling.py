@@ -2,11 +2,16 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_job
+from helpers import ACTOR, make_customer, make_instrument, make_job, make_technician
 from truemark.errors import ValidationError
 from truemark.instruments import create_instrument
-from truemark.jobs import transition_job
-from truemark.scheduling import due_instruments, never_calibrated, promised_risk
+from truemark.jobs import create_job, transition_job
+from truemark.scheduling import (
+    due_instruments,
+    never_calibrated,
+    promised_risk,
+    technician_workload,
+)
 from truemark.specs import JobStatus
 from truemark.store import Store
 
@@ -52,3 +57,27 @@ def test_promised_risk_orders_overdue_first(store: Store) -> None:
     assert early == []
     with pytest.raises(ValidationError):
         promised_risk(store, as_of=date(2026, 12, 1), within_days=-1)
+
+
+def test_technician_workload_counts(store: Store) -> None:
+    busy = make_job(store, code="JOB-1")  # promised 2026-12-15, tech TECH-JOB-1
+    customer = make_customer(store, "OTHER")
+    instrument = make_instrument(store, customer.id, code="CAL-9")
+    create_job(
+        store,
+        actor=ACTOR,
+        code="JOB-2",
+        instrument_id=instrument.id,
+        received_on="2026-12-02",
+        technician_id=busy.technician_id,
+    )
+    make_technician(store, code="T-IDLE")
+    load = technician_workload(store, as_of=date(2026, 12, 20))
+    assert [(item.code, item.open_jobs) for item in load] == [
+        ("TECH-JOB-1", 2),
+        ("T-IDLE", 0),
+    ]
+    assert load[0].overdue_jobs == 1
+    assert load[0].unpromised_jobs == 1
+    assert load[0].next_promised_on == date(2026, 12, 15)
+    assert load[1].next_promised_on is None
