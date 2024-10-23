@@ -5,6 +5,7 @@ Nothing here silently clamps, defaults or skips: invalid input raises
 """
 
 import re
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from truemark.errors import ValidationError
@@ -89,6 +90,61 @@ def parse_decimal(field: str, value: str) -> Decimal:
     if not number.is_finite():
         raise ValidationError(f"{field} must be finite, got {value!r}")
     return number
+
+
+def parse_positive_decimal(field: str, value: str) -> Decimal:
+    number = parse_decimal(field, value)
+    if number <= 0:
+        raise ValidationError(f"{field} must be positive, got {value!r}")
+    return number
+
+
+def parse_non_negative_decimal(field: str, value: str) -> Decimal:
+    number = parse_decimal(field, value)
+    if number < 0:
+        raise ValidationError(f"{field} must not be negative, got {value!r}")
+    return number
+
+
+@dataclass(frozen=True)
+class PointSpec:
+    """Validated measurement-point quantities, shared by jobs and templates."""
+
+    label: str
+    nominal: Decimal
+    unit: str
+    tolerance_plus: Decimal
+    tolerance_minus: Decimal
+    uncertainty: Decimal
+
+    def storage_values(self) -> tuple[str, str, str, str, str, str]:
+        return (
+            self.label,
+            decimal_text(self.nominal),
+            self.unit,
+            decimal_text(self.tolerance_plus),
+            decimal_text(self.tolerance_minus),
+            decimal_text(self.uncertainty),
+        )
+
+
+def parse_point_spec(
+    *,
+    label: str,
+    nominal: str,
+    unit: str,
+    tolerance_plus: str,
+    tolerance_minus: str,
+    uncertainty: str,
+) -> PointSpec:
+    return PointSpec(
+        label=require_text("label", label, max_length=64),
+        nominal=parse_decimal("nominal", nominal),
+        unit=require_text("unit", unit, max_length=32),
+        tolerance_plus=parse_positive_decimal("tolerance_plus", tolerance_plus),
+        tolerance_minus=parse_positive_decimal("tolerance_minus", tolerance_minus),
+        uncertainty=parse_non_negative_decimal("uncertainty", uncertainty),
+    )
 
 
 def decimal_text(value: Decimal) -> str:

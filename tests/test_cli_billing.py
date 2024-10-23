@@ -7,8 +7,8 @@ from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
 
-def test_invoice_create_and_list(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     complete_job(db)
     capsys.readouterr()
     assert (
@@ -38,8 +38,8 @@ def test_invoice_create_and_list(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert "total: 150.00" in capsys.readouterr().out
 
 
-def test_invoice_transition_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_invoice_transition_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     complete_job(db)
     run(
         db,

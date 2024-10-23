@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_store
+from helpers import ACTOR, make_customer, make_instrument
 from truemark.customers import set_customer_active
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.instruments import (
@@ -12,19 +12,18 @@ from truemark.instruments import (
     retire_instrument,
 )
 from truemark.specs import InstrumentStatus
+from truemark.store import Store
 
 
-def test_due_date_derived_from_interval() -> None:
+def test_due_date_derived_from_interval(store: Store) -> None:
     assert compute_next_due(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert compute_next_due(None, 12) is None
-    store = make_store()
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
     assert instrument.next_due_on == date(2027, 1, 31)
 
 
-def test_duplicate_code_or_serial_per_customer() -> None:
-    store = make_store()
+def test_duplicate_code_or_serial_per_customer(store: Store) -> None:
     customer = make_customer(store)
     other = make_customer(store, "BETA")
     make_instrument(store, customer.id)
@@ -34,8 +33,7 @@ def test_duplicate_code_or_serial_per_customer() -> None:
     assert make_instrument(store, other.id) is not None
 
 
-def test_inactive_customer_and_unknown_customer() -> None:
-    store = make_store()
+def test_inactive_customer_and_unknown_customer(store: Store) -> None:
     customer = make_customer(store)
     set_customer_active(store, actor=ACTOR, customer_id=customer.id, active=False)
     with pytest.raises(ConflictError, match="inactive"):
@@ -44,8 +42,7 @@ def test_inactive_customer_and_unknown_customer() -> None:
         make_instrument(store, 999)
 
 
-def test_record_calibration_advances_due_and_refuses_backwards() -> None:
-    store = make_store()
+def test_record_calibration_advances_due_and_refuses_backwards(store: Store) -> None:
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
     updated = record_calibration(
@@ -59,8 +56,7 @@ def test_record_calibration_advances_due_and_refuses_backwards() -> None:
         )
 
 
-def test_retire_excludes_from_default_list() -> None:
-    store = make_store()
+def test_retire_excludes_from_default_list(store: Store) -> None:
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
     retired = retire_instrument(store, actor=ACTOR, instrument_id=instrument.id)

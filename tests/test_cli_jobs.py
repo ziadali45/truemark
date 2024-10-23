@@ -5,13 +5,10 @@ import pytest
 
 from helpers import create_job_cli
 from helpers import run_cli as run
-from helpers import seed_lab_cli as seed_lab
 
 
-def test_job_flow_with_dollar_price(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
-    seed_lab(db)
-    capsys.readouterr()
+def test_job_flow_with_dollar_price(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
     assert (
         run(
             db,
@@ -45,11 +42,9 @@ def test_job_flow_with_dollar_price(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 
 def test_job_fractional_cents_and_bad_transition(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    db = tmp_path / "lab.db"
-    seed_lab(db)
-    capsys.readouterr()
+    db = lab_db
     assert (
         run(
             db,

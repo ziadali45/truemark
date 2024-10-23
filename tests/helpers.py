@@ -13,6 +13,7 @@ from truemark.specs import (
     Customer,
     Instrument,
     JobStatus,
+    MeasurementPoint,
     ReferenceStandard,
     Technician,
 )
@@ -21,10 +22,6 @@ from truemark.store import Store
 from truemark.technicians import create_technician
 
 ACTOR = "alice"
-
-
-def make_store() -> Store:
-    return Store.open(":memory:")
 
 
 def make_customer(store: Store, code: str = "ACME") -> Customer:
@@ -94,20 +91,32 @@ def make_job(
     )
 
 
+def make_point(
+    store: Store,
+    job_id: int,
+    *,
+    label: str = "P1",
+    nominal: str = "10",
+    tolerance_plus: str = "0.5",
+    uncertainty: str = "0.1",
+) -> MeasurementPoint:
+    return add_point(
+        store,
+        actor=ACTOR,
+        job_id=job_id,
+        label=label,
+        nominal=nominal,
+        unit="mm",
+        tolerance_plus=tolerance_plus,
+        tolerance_minus="0.5",
+        uncertainty=uncertainty,
+    )
+
+
 def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1") -> CalibrationJob:
     """A completed job with one measured point (nominal 10, tolerance 0.5)."""
     job = make_job(store, code=code)
-    point = add_point(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        label="P1",
-        nominal="10",
-        unit="mm",
-        tolerance_plus="0.5",
-        tolerance_minus="0.5",
-        uncertainty="0.1",
-    )
+    point = make_point(store, job.id)
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
     for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
@@ -182,6 +191,8 @@ def seed_lab_cli(db: Path) -> None:
         "SN-1",
         "--interval-months",
         "12",
+        "--type",
+        "caliper",
     )
 
 
@@ -205,3 +216,61 @@ def create_job_cli(
     if price is not None:
         argv += ["--price", price]
     return run_cli(db, *argv)
+
+
+def add_point_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "measurement",
+        "add",
+        "--actor",
+        "alice",
+        "--job",
+        "1",
+        "--label",
+        "P1",
+        "--nominal",
+        "10",
+        "--unit",
+        "mm",
+        "--tolerance-plus",
+        "0.5",
+        "--tolerance-minus",
+        "0.5",
+        "--uncertainty",
+        "0.1",
+        *extra,
+    )
+
+
+def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "measurement",
+        "record",
+        "1",
+        "--actor",
+        "alice",
+        "--phase",
+        phase,
+        "--value",
+        value,
+        *extra,
+    )
+
+
+def issue_certificate_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "certificate",
+        "issue",
+        "--actor",
+        "alice",
+        "--job",
+        "1",
+        "--number",
+        "CERT-1",
+        "--issued-on",
+        "2026-12-11",
+        *extra,
+    )

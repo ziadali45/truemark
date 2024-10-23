@@ -8,12 +8,21 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 """
 
 import sqlite3
+from dataclasses import replace
 from datetime import date
 
 from truemark.dates import optional_date, parse_date
-from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
+from truemark.errors import (
+    BlockedError,
+    CompetencyError,
+    ConflictError,
+    InvalidTransitionError,
+    ValidationError,
+)
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
+from truemark.procedures import get_procedure, list_procedure_points
+from truemark.records import audit_created, ensure_unique_code, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -22,7 +31,7 @@ from truemark.validation import optional_text, require_actor, require_code
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "
-    "promised_on, completed_on, price_cents, notes"
+    "promised_on, completed_on, price_cents, notes, procedure_id"
 )
 
 TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
@@ -57,6 +66,7 @@ def _from_row(row: sqlite3.Row) -> CalibrationJob:
         ),
         price_cents=int(row["price_cents"]),
         notes=str(row["notes"]),
+        procedure_id=int(row["procedure_id"]) if row["procedure_id"] else None,
     )
 
 
@@ -91,8 +101,7 @@ def create_job(
                 raise ConflictError(f"technician {technician.code} is inactive")
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=received)
-        if store.query_one("SELECT id FROM calibration_jobs WHERE code = ?", (code,)):
-            raise ConflictError(f"job code already exists: {code}")
+        ensure_unique_code(store, "calibration_jobs", code, "job")
         job_id = store.insert(
             "INSERT INTO calibration_jobs (code, instrument_id, technician_id, standard_id,"
             " received_on, promised_on, price_cents, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -107,25 +116,27 @@ def create_job(
                 notes,
             ),
         )
-        store.audit(
-            actor=actor, action="job.create", entity_type="job", entity_id=job_id, detail=code
-        )
+        audit_created(store, actor=actor, entity_type="job", entity_id=job_id, code=code)
     return get_job(store, job_id)
 
 
 def get_job(store: Store, job_id: int) -> CalibrationJob:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM calibration_jobs WHERE id = ?", (job_id,))
-    if row is None:
-        raise NotFoundError(f"job not found: {job_id}")
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE id = ?",
+        (job_id,),
+        f"job not found: {job_id}",
+    )
     return _from_row(row)
 
 
 def get_job_by_code(store: Store, code: str) -> CalibrationJob:
-    row = store.query_one(
-        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE code = ?", (code.strip(),)
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE code = ?",
+        (code.strip(),),
+        f"job not found: {code}",
     )
-    if row is None:
-        raise NotFoundError(f"job not found: {code}")
     return _from_row(row)
 
 
@@ -149,6 +160,82 @@ def list_jobs(
     return [_from_row(row) for row in rows]
 
 
+def require_competency(store: Store, job: CalibrationJob, technician_id: int) -> None:
+    """Refuse a technician below the job procedure's required competency."""
+    if job.procedure_id is None:
+        return
+    procedure = get_procedure(store, job.procedure_id)
+    technician = get_technician(store, technician_id)
+    if technician.competency_level < procedure.required_competency:
+        raise CompetencyError(
+            f"technician {technician.code} competency {technician.competency_level} is below "
+            f"procedure {procedure.code} requirement {procedure.required_competency} "
+            f"for job {job.code}"
+        )
+
+
+def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int) -> CalibrationJob:
+    """Copy a procedure template's points onto a job and link the procedure."""
+    actor = require_actor(actor)
+    with store.transaction():
+        job = get_job(store, job_id)
+        if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
+            raise InvalidTransitionError(
+                f"job {job.code} is {job.status.value}; cannot apply a procedure"
+            )
+        if job.procedure_id is not None:
+            existing = get_procedure(store, job.procedure_id)
+            raise ConflictError(f"job {job.code} already follows procedure {existing.code}")
+        procedure = get_procedure(store, procedure_id)
+        if not procedure.active:
+            raise BlockedError(f"procedure {procedure.code} is inactive")
+        instrument = get_instrument(store, job.instrument_id)
+        if instrument.instrument_type != procedure.instrument_type:
+            raise BlockedError(
+                f"procedure {procedure.code} is for instrument type "
+                f"{procedure.instrument_type!r}, job {job.code} instrument "
+                f"{instrument.code} has type {instrument.instrument_type!r}"
+            )
+        points = list_procedure_points(store, procedure_id)
+        if not points:
+            raise BlockedError(f"procedure {procedure.code} has no template points")
+        clash = store.query_one(
+            """
+            SELECT pp.label FROM procedure_points pp
+            JOIN measurement_points mp
+              ON mp.job_id = ? AND mp.label = pp.label
+            WHERE pp.procedure_id = ? LIMIT 1
+            """,
+            (job_id, procedure_id),
+        )
+        if clash is not None:
+            raise ConflictError(
+                f"job {job.code} already has a measurement point labelled {clash['label']}"
+            )
+        if job.technician_id is not None:
+            require_competency(store, replace(job, procedure_id=procedure_id), job.technician_id)
+        store.execute(
+            """
+            INSERT INTO measurement_points
+                (job_id, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty)
+            SELECT ?, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty
+            FROM procedure_points WHERE procedure_id = ? ORDER BY sort_order, label
+            """,
+            (job_id, procedure_id),
+        )
+        store.execute(
+            "UPDATE calibration_jobs SET procedure_id = ? WHERE id = ?", (procedure_id, job_id)
+        )
+        store.audit(
+            actor=actor,
+            action="job.procedure",
+            entity_type="job",
+            entity_id=job_id,
+            detail=f"{procedure.code}:{len(points)} points",
+        )
+    return get_job(store, job_id)
+
+
 def assign_job(
     store: Store,
     *,
@@ -168,6 +255,7 @@ def assign_job(
             technician = get_technician(store, technician_id)
             if not technician.active:
                 raise ConflictError(f"technician {technician.code} is inactive")
+            require_competency(store, job, technician_id)
             store.execute(
                 "UPDATE calibration_jobs SET technician_id = ? WHERE id = ?",
                 (technician_id, job_id),
@@ -221,6 +309,7 @@ def transition_job(
                 raise ValidationError(
                     f"completed_on {completion_day} is before received_on {job.received_on}"
                 )
+            require_competency(store, job, job.technician_id)
             require_usable_standard(store, job.standard_id, on=completion_day)
             completed_on = completion_day.isoformat()
         store.execute(

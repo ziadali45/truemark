@@ -1,4 +1,31 @@
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from helpers import seed_lab_cli
+from truemark.store import Store
+
+
+@pytest.fixture()
+def store() -> Iterator[Store]:
+    """A fresh in-memory laboratory database per test."""
+    with Store.open(":memory:") as opened:
+        yield opened
+
+
+@pytest.fixture()
+def db(tmp_path: Path) -> Path:
+    """Path for a file database the test creates through the CLI."""
+    return tmp_path / "lab.db"
+
+
+@pytest.fixture()
+def lab_db(db: Path, capsys: pytest.CaptureFixture[str]) -> Path:
+    """A seeded lab database; seed output is cleared before the test runs."""
+    seed_lab_cli(db)
+    capsys.readouterr()
+    return db

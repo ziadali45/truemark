@@ -190,6 +190,50 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
         """,
     ),
+    (
+        11,
+        "instrument type",
+        """
+        ALTER TABLE instruments ADD COLUMN instrument_type TEXT NOT NULL DEFAULT '';
+        """,
+    ),
+    (
+        12,
+        "calibration procedures",
+        """
+        CREATE TABLE procedures (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            instrument_type TEXT NOT NULL,
+            required_competency INTEGER NOT NULL
+                CHECK (required_competency BETWEEN 1 AND 5),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        CREATE TABLE procedure_points (
+            id INTEGER PRIMARY KEY,
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            label TEXT NOT NULL,
+            nominal TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            tolerance_plus TEXT NOT NULL,
+            tolerance_minus TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (procedure_id, label)
+        );
+        CREATE INDEX procedure_points_procedure_idx
+            ON procedure_points (procedure_id, sort_order);
+        """,
+    ),
+    (
+        13,
+        "job procedure link",
+        """
+        ALTER TABLE calibration_jobs ADD COLUMN procedure_id INTEGER
+            REFERENCES procedures(id);
+        """,
+    ),
 )
 
 

@@ -8,7 +8,9 @@ very database being replaced).
 
 import argparse
 from collections.abc import Callable
+from typing import Any
 
+from truemark.render import render_fields, render_table
 from truemark.store import Store
 
 Handler = Callable[[Store, argparse.Namespace], tuple[object, str]]
@@ -30,6 +32,51 @@ def add_leaf(
         parser.add_argument("--actor", required=True, help="who is making this change")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
+
+
+def fields_outcome(entity: Any) -> tuple[object, str]:
+    """Single-object outcome: the entity as payload, fields as text."""
+    return entity, render_fields(entity)
+
+
+def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
+    """List outcome: the rows as payload, a table as text."""
+    return rows, render_table(rows, columns)
+
+
+def add_id_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    name: str,
+    help_text: str,
+    handler: Handler,
+    *,
+    actor: bool = False,
+) -> argparse.ArgumentParser:
+    """Leaf taking a positional integer id, the common show/act shape."""
+    parser = add_leaf(subparsers, name, help_text, handler, actor=actor)
+    parser.add_argument("id", type=int)
+    return parser
+
+
+def add_point_arguments(parser: argparse.ArgumentParser) -> None:
+    """Point specification arguments shared by measurement and template points."""
+    parser.add_argument("--label", required=True)
+    parser.add_argument("--nominal", required=True)
+    parser.add_argument("--unit", required=True)
+    parser.add_argument("--tolerance-plus", required=True)
+    parser.add_argument("--tolerance-minus", required=True)
+    parser.add_argument("--uncertainty", required=True)
+
+
+def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
+    return {
+        "label": args.label,
+        "nominal": args.nominal,
+        "unit": args.unit,
+        "tolerance_plus": args.tolerance_plus,
+        "tolerance_minus": args.tolerance_minus,
+        "uncertainty": args.uncertainty,
+    }
 
 
 def add_group(

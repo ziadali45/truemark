@@ -1,6 +1,6 @@
 import pytest
 
-from helpers import ACTOR, make_customer, make_store
+from helpers import ACTOR, make_customer
 from truemark.customers import (
     create_customer,
     get_customer_by_code,
@@ -8,10 +8,10 @@ from truemark.customers import (
     set_customer_active,
 )
 from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.store import Store
 
 
-def test_create_and_fetch_customer() -> None:
-    store = make_store()
+def test_create_and_fetch_customer(store: Store) -> None:
     customer = make_customer(store)
     assert customer.id == 1
     assert customer.code == "ACME"
@@ -22,8 +22,7 @@ def test_create_and_fetch_customer() -> None:
     assert audit[0].actor == ACTOR
 
 
-def test_duplicate_code_conflicts() -> None:
-    store = make_store()
+def test_duplicate_code_conflicts(store: Store) -> None:
     make_customer(store)
     with pytest.raises(ConflictError) as excinfo:
         create_customer(store, actor=ACTOR, code="ACME", name="Other")
@@ -31,8 +30,7 @@ def test_duplicate_code_conflicts() -> None:
     assert excinfo.value.exit_code == 1
 
 
-def test_invalid_customer_input_fails_loudly() -> None:
-    store = make_store()
+def test_invalid_customer_input_fails_loudly(store: Store) -> None:
     with pytest.raises(ValidationError):
         create_customer(store, actor="", code="ACME", name="Acme")
     with pytest.raises(ValidationError):
@@ -42,8 +40,7 @@ def test_invalid_customer_input_fails_loudly() -> None:
     assert list_customers(store) == []
 
 
-def test_deactivate_and_list_filter() -> None:
-    store = make_store()
+def test_deactivate_and_list_filter(store: Store) -> None:
     acme = make_customer(store, "ACME")
     make_customer(store, "BETA")
     updated = set_customer_active(store, actor=ACTOR, customer_id=acme.id, active=False)

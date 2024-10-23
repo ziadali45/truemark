@@ -1,6 +1,6 @@
 import pytest
 
-from helpers import ACTOR, make_job, make_store
+from helpers import ACTOR, make_job
 from truemark.errors import ConflictError, ValidationError
 from truemark.nonconformances import (
     close_nonconformance,
@@ -10,10 +10,10 @@ from truemark.nonconformances import (
     parse_severity,
 )
 from truemark.specs import NonconformanceStatus, Severity
+from truemark.store import Store
 
 
-def test_open_nonconformance() -> None:
-    store = make_store()
+def test_open_nonconformance(store: Store) -> None:
     job = make_job(store)
     nc = open_nonconformance(
         store,
@@ -30,8 +30,7 @@ def test_open_nonconformance() -> None:
     assert list_nonconformances(store, open_only=True) == [nc]
 
 
-def test_open_validation() -> None:
-    store = make_store()
+def test_open_validation(store: Store) -> None:
     job = make_job(store)
     with pytest.raises(ValidationError, match="before job received_on"):
         open_nonconformance(
@@ -70,8 +69,7 @@ def test_parse_severity() -> None:
         parse_severity("huge")
 
 
-def test_close_requires_resolution_and_valid_date() -> None:
-    store = make_store()
+def test_close_requires_resolution_and_valid_date(store: Store) -> None:
     job = make_job(store)
     nc = open_nonconformance(
         store,

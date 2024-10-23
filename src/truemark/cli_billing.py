@@ -8,10 +8,10 @@ from truemark.billing import (
     list_invoices,
     transition_invoice,
 )
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.errors import ValidationError
 from truemark.money import format_cents
-from truemark.render import render_fields, render_table, to_jsonable
+from truemark.render import to_jsonable
 from truemark.specs import Invoice, InvoiceStatus
 from truemark.store import Store
 
@@ -38,7 +38,7 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         number=args.number,
         job_ids=args.jobs,
     )
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(invoice))
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -46,12 +46,11 @@ def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         store, status=parse_invoice_status(args.status) if args.status else None
     )
     payload = [invoice_payload(invoice) for invoice in invoices]
-    return payload, render_table(payload, ["id", "number", "customer_id", "status", "total"])
+    return table_outcome(payload, ["id", "number", "customer_id", "status", "total"])
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    invoice = get_invoice(store, args.id)
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(get_invoice(store, args.id)))
 
 
 def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -62,7 +61,7 @@ def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         target=parse_invoice_status(args.target),
         on=args.on,
     )
-    return invoice_payload(invoice), render_fields(invoice_payload(invoice))
+    return fields_outcome(invoice_payload(invoice))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -73,11 +72,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--jobs", type=int, nargs="+", required=True)
     parser = add_leaf(group, "list", "list invoices", _list)
     parser.add_argument("--status")
-    parser = add_leaf(group, "show", "show one invoice", _show)
-    parser.add_argument("id", type=int)
-    parser = add_leaf(
+    add_id_leaf(group, "show", "show one invoice", _show)
+    parser = add_id_leaf(
         group, "transition", "move an invoice to a new status", _transition, actor=True
     )
-    parser.add_argument("id", type=int)
     parser.add_argument("--to", dest="target", required=True)
     parser.add_argument("--on", help="issue date YYYY-MM-DD")

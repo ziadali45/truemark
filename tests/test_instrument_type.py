@@ -1,0 +1,44 @@
+import sqlite3
+from pathlib import Path
+
+from helpers import make_customer
+from truemark.backup import restore_backup, verify_backup
+from truemark.instruments import create_instrument, get_instrument
+from truemark.schema import MIGRATIONS
+from truemark.store import Store
+
+
+def test_instrument_type_round_trips() -> None:
+    with Store.open(":memory:") as store:
+        customer = make_customer(store)
+        instrument = create_instrument(
+            store,
+            actor="alice",
+            customer_id=customer.id,
+            code="CAL-1",
+            description="Digital caliper",
+            serial="SN-1",
+            interval_months=12,
+            instrument_type="caliper",
+        )
+        assert get_instrument(store, instrument.id).instrument_type == "caliper"
+
+
+def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
+    old = tmp_path / "old.db"
+    with Store.open(old, create=True) as store:
+        make_customer(store)
+    conn = sqlite3.connect(str(old))
+    conn.execute("DROP TABLE procedure_points")
+    conn.execute("DROP TABLE procedures")
+    conn.execute("ALTER TABLE instruments DROP COLUMN instrument_type")
+    conn.execute("ALTER TABLE calibration_jobs DROP COLUMN procedure_id")
+    conn.execute("DELETE FROM schema_migrations WHERE version > 10")
+    conn.commit()
+    conn.close()
+    assert verify_backup(old).schema_version == 10
+    target = tmp_path / "restored.db"
+    info = restore_backup(old, target, actor="alice")
+    assert info.schema_version == len(MIGRATIONS)  # migrated forward on open
+    with Store.open(target) as store:
+        assert store.schema_version() == len(MIGRATIONS)

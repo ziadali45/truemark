@@ -54,6 +54,12 @@ class OpenNonconformanceError(BlockedError):
     code = "open_nonconformance"
 
 
+class CompetencyError(BlockedError):
+    """Technician competency below what the job's procedure requires."""
+
+    code = "competency"
+
+
 class DatabaseError(TruemarkError):
     code = "database_error"
     exit_code = 2

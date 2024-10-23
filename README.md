@@ -29,7 +29,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
 | Instruments | `instrument create/list/show/retire` |
-| Jobs | `job create/list/show/assign/transition` |
+| Jobs | `job create/list/show/assign/transition/apply-procedure` |
+| Procedures | `procedure create/list/show/deactivate/add-point/points` |
 | Measurements | `measurement add/list/record` |
 | Nonconformances | `nonconformance open/list/close` |
 | Certificates | `certificate issue/list/check` |
@@ -47,8 +48,8 @@ certificate can be issued for a completed, measured job with no open
 nonconformances and a reference standard that was usable on the issue date;
 issuing advances the instrument's next due date by its interval.
 
-See `docs/architecture.md`, `docs/security.md` and
-`docs/import-export.md`.
+See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
+`docs/backup-restore.md` and `docs/procedures.md`.
 
 ## Exit codes
 

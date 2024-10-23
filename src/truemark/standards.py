@@ -10,12 +10,13 @@ from datetime import date
 from decimal import Decimal
 
 from truemark.dates import parse_date
-from truemark.errors import ConflictError, ExpiredStandardError, NotFoundError, ValidationError
+from truemark.errors import ExpiredStandardError, ValidationError
+from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
-    parse_decimal,
+    parse_non_negative_decimal,
     require_actor,
     require_code,
     require_text,
@@ -63,16 +64,10 @@ def create_standard(
     expires = parse_date("expires_on", expires_on)
     if expires <= calibrated:
         raise ValidationError(f"expires_on ({expires}) must be after calibrated_on ({calibrated})")
-    uncertainty_value = parse_decimal("uncertainty", uncertainty)
-    if uncertainty_value < 0:
-        raise ValidationError("uncertainty must not be negative")
+    uncertainty_value = parse_non_negative_decimal("uncertainty", uncertainty)
     unit = require_text("unit", unit, max_length=32)
     with store.transaction():
-        if (
-            store.query_one("SELECT id FROM reference_standards WHERE code = ?", (code,))
-            is not None
-        ):
-            raise ConflictError(f"reference standard code already exists: {code}")
+        ensure_unique_code(store, "reference_standards", code, "reference standard")
         standard_id = store.insert(
             "INSERT INTO reference_standards (code, name, serial, traceability_ref,"
             " calibrated_on, expires_on, uncertainty, unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -87,31 +82,27 @@ def create_standard(
                 unit,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="standard.create",
-            entity_type="standard",
-            entity_id=standard_id,
-            detail=code,
-        )
+        audit_created(store, actor=actor, entity_type="standard", entity_id=standard_id, code=code)
     return get_standard(store, standard_id)
 
 
 def get_standard(store: Store, standard_id: int) -> ReferenceStandard:
-    row = store.query_one(
-        f"SELECT {_COLUMNS} FROM reference_standards WHERE id = ?", (standard_id,)
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM reference_standards WHERE id = ?",
+        (standard_id,),
+        f"reference standard not found: {standard_id}",
     )
-    if row is None:
-        raise NotFoundError(f"reference standard not found: {standard_id}")
     return _from_row(row)
 
 
 def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
-    row = store.query_one(
-        f"SELECT {_COLUMNS} FROM reference_standards WHERE code = ?", (code.strip(),)
+    row = require_row(
+        store,
+        f"SELECT {_COLUMNS} FROM reference_standards WHERE code = ?",
+        (code.strip(),),
+        f"reference standard not found: {code}",
     )
-    if row is None:
-        raise NotFoundError(f"reference standard not found: {code}")
     return _from_row(row)
 
 
@@ -152,14 +143,17 @@ def retire_standard(store: Store, *, actor: str, standard_id: int) -> ReferenceS
     actor = require_actor(actor)
     with store.transaction():
         standard = get_standard(store, standard_id)
-        if not standard.active:
-            raise ConflictError(f"reference standard {standard.code} is already retired")
-        store.execute("UPDATE reference_standards SET active = 0 WHERE id = ?", (standard_id,))
-        store.audit(
+        flip_active(
+            store,
             actor=actor,
-            action="standard.retire",
+            table="reference_standards",
             entity_type="standard",
             entity_id=standard_id,
-            detail=standard.code,
+            code=standard.code,
+            current=standard.active,
+            active=False,
+            action="standard.retire",
+            inactive_word="retired",
+            label="reference standard",
         )
     return get_standard(store, standard_id)

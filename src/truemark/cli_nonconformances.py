@@ -2,14 +2,13 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_leaf
+from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
 from truemark.nonconformances import (
     close_nonconformance,
     list_nonconformances,
     open_nonconformance,
     parse_severity,
 )
-from truemark.render import render_fields, render_table
 from truemark.store import Store
 
 
@@ -23,12 +22,12 @@ def _open(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         description=args.description,
         opened_on=args.opened_on,
     )
-    return nc, render_fields(nc)
+    return fields_outcome(nc)
 
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     items = list_nonconformances(store, job_id=args.job, open_only=args.open_only)
-    return items, render_table(items, ["id", "job_id", "code", "severity", "status", "opened_on"])
+    return table_outcome(items, ["id", "job_id", "code", "severity", "status", "opened_on"])
 
 
 def _close(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -39,7 +38,7 @@ def _close(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         resolution=args.resolution,
         closed_on=args.closed_on,
     )
-    return nc, render_fields(nc)
+    return fields_outcome(nc)
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -53,7 +52,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(group, "list", "list nonconformances", _list)
     parser.add_argument("--job", type=int)
     parser.add_argument("--open-only", action="store_true")
-    parser = add_leaf(group, "close", "close a nonconformance", _close, actor=True)
-    parser.add_argument("id", type=int)
+    parser = add_id_leaf(group, "close", "close a nonconformance", _close, actor=True)
     parser.add_argument("--resolution", required=True)
     parser.add_argument("--closed-on", required=True, help="YYYY-MM-DD")
