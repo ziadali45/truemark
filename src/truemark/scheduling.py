@@ -70,6 +70,10 @@ def _validate_within(within_days: int) -> None:
         raise ValidationError(f"within_days must not be negative, got {within_days}")
 
 
+def _optional_date(value: object) -> date | None:
+    return date.fromisoformat(str(value)) if value is not None else None
+
+
 @dataclass(frozen=True)
 class PromisedRisk:
     job_id: int
@@ -178,11 +182,59 @@ def technician_workload(
             open_jobs=int(row["open_jobs"]),
             overdue_jobs=int(row["overdue_jobs"]),
             unpromised_jobs=int(row["unpromised_jobs"]),
-            next_promised_on=(
-                date.fromisoformat(str(row["next_promised_on"]))
-                if row["next_promised_on"] is not None
-                else None
-            ),
+            next_promised_on=_optional_date(row["next_promised_on"]),
+        )
+        for row in rows
+    ]
+
+
+@dataclass(frozen=True)
+class StandardImpact:
+    standard_id: int
+    code: str
+    expires_on: date
+    days_until_expiry: int
+    expired: bool
+    open_jobs: int
+    earliest_promised_on: date | None
+
+
+def expiring_standard_impact(
+    store: Store, *, as_of: date, within_days: int = 30
+) -> list[StandardImpact]:
+    """Standards expiring by the horizon that open jobs still depend on.
+
+    A standard with no open jobs is not an operational risk and is
+    excluded; already-expired standards are included and flagged, since
+    their open jobs cannot be completed against them.
+    """
+    _validate_within(within_days)
+    horizon = (as_of + timedelta(days=within_days)).isoformat()
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        f"""
+        SELECT s.id, s.code, s.expires_on,
+               CAST(julianday(s.expires_on) - julianday(?) AS INTEGER) AS days_left,
+               COUNT(j.id) AS open_jobs,
+               MIN(j.promised_on) AS earliest_promised_on
+        FROM reference_standards s
+        JOIN calibration_jobs j
+          ON j.standard_id = s.id AND j.status IN ({placeholders})
+        WHERE s.active = 1 AND s.expires_on <= ?
+        GROUP BY s.id, s.code, s.expires_on
+        ORDER BY s.expires_on, s.code
+        """,
+        (as_of.isoformat(), *OPEN_STATUSES, horizon),
+    )
+    return [
+        StandardImpact(
+            standard_id=int(row["id"]),
+            code=str(row["code"]),
+            expires_on=date.fromisoformat(str(row["expires_on"])),
+            days_until_expiry=int(row["days_left"]),
+            expired=int(row["days_left"]) < 0,
+            open_jobs=int(row["open_jobs"]),
+            earliest_promised_on=_optional_date(row["earliest_promised_on"]),
         )
         for row in rows
     ]

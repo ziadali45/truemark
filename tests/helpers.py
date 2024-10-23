@@ -135,6 +135,43 @@ def run_cli(db: Path, *argv: str) -> int:
     return main(["--db", str(db), *argv])
 
 
+def create_standard_cli(
+    db: Path,
+    *,
+    name: str = "Gauge blocks",
+    serial: str = "GB-1",
+    traceability: str = "NMI-1",
+    calibrated_on: str = "2026-07-01",
+    expires_on: str = "2027-06-30",
+    uncertainty: str = "0.002",
+    extra: tuple[str, ...] = (),
+) -> int:
+    return run_cli(
+        db,
+        "standard",
+        "create",
+        "--actor",
+        "alice",
+        "--code",
+        "STD-1",
+        "--name",
+        name,
+        "--serial",
+        serial,
+        "--traceability",
+        traceability,
+        "--calibrated-on",
+        calibrated_on,
+        "--expires-on",
+        expires_on,
+        "--uncertainty",
+        uncertainty,
+        "--unit",
+        "mm",
+        *extra,
+    )
+
+
 def seed_lab_cli(db: Path) -> None:
     """One customer, technician, standard and instrument, ids all 1."""
     run_cli(db, "init")
@@ -152,29 +189,7 @@ def seed_lab_cli(db: Path) -> None:
         "--level",
         "3",
     )
-    run_cli(
-        db,
-        "standard",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "STD-1",
-        "--name",
-        "Gauge blocks",
-        "--serial",
-        "GB-1",
-        "--traceability",
-        "NMI-1",
-        "--calibrated-on",
-        "2026-07-01",
-        "--expires-on",
-        "2027-06-30",
-        "--uncertainty",
-        "0.002",
-        "--unit",
-        "mm",
-    )
+    create_standard_cli(db)
     run_cli(
         db,
         "instrument",

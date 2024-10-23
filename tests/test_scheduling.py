@@ -8,6 +8,7 @@ from truemark.instruments import create_instrument
 from truemark.jobs import create_job, transition_job
 from truemark.scheduling import (
     due_instruments,
+    expiring_standard_impact,
     never_calibrated,
     promised_risk,
     technician_workload,
@@ -81,3 +82,21 @@ def test_technician_workload_counts(store: Store) -> None:
     assert load[0].unpromised_jobs == 1
     assert load[0].next_promised_on == date(2026, 12, 15)
     assert load[1].next_promised_on is None
+
+
+def test_expiring_standard_impact(store: Store) -> None:
+    make_job(store, code="JOB-1")  # standard STD-JOB-1 expires 2027-06-30
+    far = expiring_standard_impact(store, as_of=date(2026, 12, 20), within_days=30)
+    assert far == []
+    near = expiring_standard_impact(store, as_of=date(2027, 6, 1), within_days=30)
+    assert len(near) == 1
+    assert near[0].code == "STD-JOB-1"
+    assert near[0].days_until_expiry == 29
+    assert near[0].expired is False
+    assert near[0].open_jobs == 1
+    assert near[0].earliest_promised_on == date(2026, 12, 15)
+    after = expiring_standard_impact(store, as_of=date(2027, 7, 10), within_days=0)
+    assert after[0].expired is True
+    assert after[0].days_until_expiry == -10
+    with pytest.raises(ValidationError):
+        expiring_standard_impact(store, as_of=date(2027, 1, 1), within_days=-1)
