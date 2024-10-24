@@ -2,7 +2,13 @@
 
 import sqlite3
 
-from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    page_clause,
+    require_row,
+)
 from truemark.specs import Customer
 from truemark.store import Store
 from truemark.validation import optional_email, require_actor, require_code, require_text
@@ -56,10 +62,13 @@ def get_customer_by_code(store: Store, code: str) -> Customer:
     return _from_row(row)
 
 
-def list_customers(store: Store, *, active_only: bool = False) -> list[Customer]:
+def list_customers(
+    store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
+) -> list[Customer]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
-        f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
+        f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
+        (1 if active_only else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 

@@ -11,7 +11,13 @@ from decimal import Decimal
 
 from truemark.dates import parse_date
 from truemark.errors import ExpiredStandardError, ValidationError
-from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    page_clause,
+    require_row,
+)
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
@@ -106,16 +112,24 @@ def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
     return _from_row(row)
 
 
-def list_standards(store: Store, *, expiring_before: date | None = None) -> list[ReferenceStandard]:
+def list_standards(
+    store: Store,
+    *,
+    expiring_before: date | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[ReferenceStandard]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM reference_standards
         WHERE (? IS NULL OR expires_on <= ?)
-        ORDER BY expires_on, code
+        ORDER BY expires_on, code{clause}
         """,
         (
             expiring_before.isoformat() if expiring_before else None,
             expiring_before.isoformat() if expiring_before else None,
+            *page_params,
         ),
     )
     return [_from_row(row) for row in rows]
