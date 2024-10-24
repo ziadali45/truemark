@@ -238,3 +238,66 @@ def expiring_standard_impact(
         )
         for row in rows
     ]
+
+
+@dataclass(frozen=True)
+class OverdueEscalation:
+    job_id: int
+    code: str
+    status: JobStatus
+    customer_code: str
+    technician_code: str | None
+    promised_on: date
+    days_overdue: int
+    level: str
+
+
+def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]:
+    """Open jobs past their promised date, worst first, with a level.
+
+    Levels: ``warning`` up to a week late, ``escalated`` up to a month,
+    ``critical`` beyond that. Unassigned overdue jobs are included with
+    no technician code rather than hidden.
+    """
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        f"""
+        SELECT j.id, j.code, j.status, j.promised_on,
+               c.code AS customer_code, t.code AS technician_code,
+               CAST(julianday(?) - julianday(j.promised_on) AS INTEGER) AS days_overdue,
+               CASE
+                   WHEN julianday(?) - julianday(j.promised_on) > 30 THEN 'critical'
+                   WHEN julianday(?) - julianday(j.promised_on) > 7 THEN 'escalated'
+                   ELSE 'warning'
+               END AS level
+        FROM calibration_jobs j
+        JOIN instruments i ON i.id = j.instrument_id
+        JOIN customers c ON c.id = i.customer_id
+        LEFT JOIN technicians t ON t.id = j.technician_id
+        WHERE j.status IN ({placeholders})
+          AND j.promised_on IS NOT NULL AND j.promised_on < ?
+        ORDER BY days_overdue DESC, j.code
+        """,
+        (
+            as_of.isoformat(),
+            as_of.isoformat(),
+            as_of.isoformat(),
+            *OPEN_STATUSES,
+            as_of.isoformat(),
+        ),
+    )
+    return [
+        OverdueEscalation(
+            job_id=int(row["id"]),
+            code=str(row["code"]),
+            status=JobStatus(str(row["status"])),
+            customer_code=str(row["customer_code"]),
+            technician_code=(
+                str(row["technician_code"]) if row["technician_code"] is not None else None
+            ),
+            promised_on=date.fromisoformat(str(row["promised_on"])),
+            days_overdue=int(row["days_overdue"]),
+            level=str(row["level"]),
+        )
+        for row in rows
+    ]

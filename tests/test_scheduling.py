@@ -10,6 +10,7 @@ from truemark.scheduling import (
     due_instruments,
     expiring_standard_impact,
     never_calibrated,
+    overdue_escalations,
     promised_risk,
     technician_workload,
 )
@@ -100,3 +101,18 @@ def test_expiring_standard_impact(store: Store) -> None:
     assert after[0].days_until_expiry == -10
     with pytest.raises(ValidationError):
         expiring_standard_impact(store, as_of=date(2027, 1, 1), within_days=-1)
+
+
+def test_overdue_escalation_levels(store: Store) -> None:
+    make_job(store, code="JOB-1")  # promised 2026-12-15
+    assert overdue_escalations(store, as_of=date(2026, 12, 15)) == []
+    warning = overdue_escalations(store, as_of=date(2026, 12, 20))
+    assert [(item.code, item.days_overdue, item.level) for item in warning] == [
+        ("JOB-1", 5, "warning")
+    ]
+    escalated = overdue_escalations(store, as_of=date(2026, 12, 30))
+    assert escalated[0].level == "escalated"
+    critical = overdue_escalations(store, as_of=date(2027, 2, 1))
+    assert critical[0].days_overdue == 48
+    assert critical[0].level == "critical"
+    assert critical[0].customer_code == "CUST-JOB-1"
