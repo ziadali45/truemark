@@ -25,6 +25,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Area | Commands |
 | --- | --- |
 | Database | `init`, `summary`, `due`, `audit` |
+| Scheduling | `schedule risk/workload/standard-impact/escalation` |
 | Customers | `customer create/list/show/activate/deactivate` |
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
@@ -49,7 +50,8 @@ nonconformances and a reference standard that was usable on the issue date;
 issuing advances the instrument's next due date by its interval.
 
 See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
-`docs/backup-restore.md` and `docs/procedures.md`.
+`docs/backup-restore.md`, `docs/procedures.md` and
+`docs/scheduling.md`.
 
 ## Exit codes
 

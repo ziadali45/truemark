@@ -3,40 +3,21 @@ from pathlib import Path
 
 import pytest
 
+from helpers import create_standard_cli
 from helpers import run_cli as run
 
 
-def test_standard_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run(db, "init")
     capsys.readouterr()
-    assert (
-        run(
-            db,
-            "standard",
-            "create",
-            "--actor",
-            "alice",
-            "--code",
-            "STD-1",
-            "--name",
-            "Gauge block set",
-            "--serial",
-            "GB-100",
-            "--traceability",
-            "NMI-2026-441",
-            "--calibrated-on",
-            "2026-07-01",
-            "--expires-on",
-            "2027-06-30",
-            "--uncertainty",
-            "0.002",
-            "--unit",
-            "mm",
-            "--json",
-        )
-        == 0
+    created = create_standard_cli(
+        db,
+        name="Gauge block set",
+        serial="GB-100",
+        traceability="NMI-2026-441",
+        extra=("--json",),
     )
+    assert created == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["traceability_ref"] == "NMI-2026-441"
     assert payload["expires_on"] == "2027-06-30"
@@ -47,33 +28,18 @@ def test_standard_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     assert "active: no" in capsys.readouterr().out
 
 
-def test_standard_bad_dates_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    db = tmp_path / "lab.db"
+def test_standard_bad_dates_exit_2(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run(db, "init")
     capsys.readouterr()
-    code = run(
+    code = create_standard_cli(
         db,
-        "standard",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "STD-1",
-        "--name",
-        "X",
-        "--serial",
-        "S",
-        "--traceability",
-        "T",
-        "--calibrated-on",
-        "2027-01-01",
-        "--expires-on",
-        "2026-01-01",
-        "--uncertainty",
-        "0.1",
-        "--unit",
-        "mm",
-        "--json",
+        name="X",
+        serial="S",
+        traceability="T",
+        calibrated_on="2027-01-01",
+        expires_on="2026-01-01",
+        uncertainty="0.1",
+        extra=("--json",),
     )
     assert code == 2
     assert json.loads(capsys.readouterr().out)["error"] == "validation_error"

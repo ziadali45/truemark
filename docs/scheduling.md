@@ -1,0 +1,34 @@
+# Scheduling reports
+
+All scheduling reports accept `--as-of YYYY-MM-DD` (default today) and
+`--json`. They only consider open jobs (`received`, `scheduled`,
+`in_progress`, `on_hold`, `awaiting_review`); completed and cancelled
+jobs never appear.
+
+```sh
+truemark --db lab.db schedule risk --within-days 7
+truemark --db lab.db schedule workload --active-only
+truemark --db lab.db schedule standard-impact --within-days 30
+truemark --db lab.db schedule escalation
+```
+
+- `schedule risk` lists open jobs promised on or before
+  `as_of + within-days`, most urgent first. Jobs already past their
+  promised date are included with `overdue: yes` and a negative
+  `days_until_promised`. Open jobs without a promised date are excluded
+  rather than guessed at.
+- `schedule workload` shows open, overdue and unpromised job counts per
+  technician in one aggregate query, busiest first. Technicians with no
+  open jobs appear with zero counts so they are visible for assignment;
+  `--active-only` hides deactivated technicians.
+- `schedule standard-impact` lists active reference standards expiring
+  on or before the horizon that open jobs still depend on, with the
+  number of affected jobs and the earliest promised date among them.
+  Already-expired standards are flagged, because their open jobs cannot
+  be completed against them. A standard with no open jobs is excluded.
+- `schedule escalation` lists open jobs past their promised date, worst
+  first, with a level: `warning` up to a week late, `escalated` up to a
+  month, `critical` beyond that. Unassigned overdue jobs are included
+  with no technician rather than hidden.
+
+A negative `--within-days` is refused with exit code `2`.
