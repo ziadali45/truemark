@@ -11,11 +11,12 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, page_clause, require_row
+from truemark.records import audit_created, require_row
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
     optional_text,
+    page_clause,
     require_actor,
     require_code,
     require_positive_int,

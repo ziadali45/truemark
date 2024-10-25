@@ -7,7 +7,9 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
+    add_pagination,
     fields_outcome,
+    page_kwargs,
     table_outcome,
 )
 from truemark.customers import (
@@ -33,7 +35,7 @@ def _customer_create(store: Store, args: argparse.Namespace) -> tuple[object, st
 
 def _customer_list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return table_outcome(
-        list_customers(store, active_only=args.active_only),
+        list_customers(store, active_only=args.active_only, **page_kwargs(args)),
         ["id", "code", "name", "email", "active"],
     )
 
@@ -66,7 +68,7 @@ def _technician_create(store: Store, args: argparse.Namespace) -> tuple[object, 
 
 def _technician_list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return table_outcome(
-        list_technicians(store, active_only=args.active_only),
+        list_technicians(store, active_only=args.active_only, **page_kwargs(args)),
         ["id", "code", "name", "competency_level", "active"],
     )
 
@@ -89,6 +91,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--email")
     parser = add_leaf(customers, "list", "list customers", _customer_list)
     parser.add_argument("--active-only", action="store_true")
+    add_pagination(parser)
     add_id_leaf(customers, "show", "show one customer", _customer_show)
     add_id_leaf(
         customers, "deactivate", "deactivate a customer", _customer_set_active(False), actor=True
@@ -105,6 +108,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--email")
     parser = add_leaf(technicians, "list", "list technicians", _technician_list)
     parser.add_argument("--active-only", action="store_true")
+    add_pagination(parser)
     add_id_leaf(technicians, "show", "show one technician", _technician_show)
     add_id_leaf(
         technicians, "deactivate", "deactivate a technician", _technician_deactivate, actor=True

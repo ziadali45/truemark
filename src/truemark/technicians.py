@@ -6,13 +6,13 @@ from truemark.records import (
     audit_created,
     ensure_unique_code,
     flip_active,
-    page_clause,
     require_row,
 )
 from truemark.specs import Technician
 from truemark.store import Store
 from truemark.validation import (
     optional_email,
+    page_clause,
     require_actor,
     require_code,
     require_positive_int,

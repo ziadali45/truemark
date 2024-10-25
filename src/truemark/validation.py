@@ -10,6 +10,25 @@ from decimal import Decimal, InvalidOperation
 
 from truemark.errors import ValidationError
 
+MAX_PAGE_SIZE = 500
+
+
+def page_clause(limit: int | None, offset: int) -> tuple[str, tuple[int, ...]]:
+    """Validated LIMIT/OFFSET fragment for list queries.
+
+    ``limit=None`` means no page size (the historical behaviour for
+    internal callers); an offset without a limit still pages from that
+    offset. Values are bound parameters, never interpolated.
+    """
+    if isinstance(offset, bool) or offset < 0:
+        raise ValidationError(f"offset must not be negative, got {offset}")
+    if limit is None:
+        return (" LIMIT -1 OFFSET ?", (offset,)) if offset else ("", ())
+    if isinstance(limit, bool) or not 1 <= limit <= MAX_PAGE_SIZE:
+        raise ValidationError(f"limit must be between 1 and {MAX_PAGE_SIZE}, got {limit}")
+    return " LIMIT ? OFFSET ?", (limit, offset)
+
+
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 

@@ -15,12 +15,12 @@ from truemark.records import (
     audit_created,
     ensure_unique_code,
     flip_active,
-    page_clause,
     require_row,
 )
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
+    page_clause,
     parse_point_spec,
     require_actor,
     require_code,

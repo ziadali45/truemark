@@ -22,12 +22,12 @@ from truemark.errors import (
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
-from truemark.records import audit_created, ensure_unique_code, page_clause, require_row
+from truemark.records import audit_created, ensure_unique_code, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
 from truemark.technicians import get_technician
-from truemark.validation import optional_text, require_actor, require_code
+from truemark.validation import optional_text, page_clause, require_actor, require_code
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "

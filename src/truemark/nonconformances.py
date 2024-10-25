@@ -10,10 +10,9 @@ from datetime import date
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import page_clause
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
-from truemark.validation import require_actor, require_code, require_text
+from truemark.validation import page_clause, require_actor, require_code, require_text
 
 _COLUMNS = (
     "id, job_id, code, severity, description, status, opened_by, opened_on, "

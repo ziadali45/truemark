@@ -6,6 +6,7 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
+import sqlite3
 from datetime import date
 
 from truemark.customers import get_customer
@@ -18,10 +19,20 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_created, page_clause, require_row
+from truemark.records import audit_created, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import require_actor, require_code
+from truemark.validation import page_clause, require_actor, require_code
+
+
+def _line_from_row(row: sqlite3.Row) -> InvoiceLine:
+    return InvoiceLine(
+        id=int(row["id"]),
+        invoice_id=int(row["invoice_id"]),
+        job_id=int(row["job_id"]),
+        description=str(row["description"]),
+        amount_cents=int(row["amount_cents"]),
+    )
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -30,16 +41,7 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
         " WHERE invoice_id = ? ORDER BY id",
         (invoice_id,),
     )
-    return tuple(
-        InvoiceLine(
-            id=int(row["id"]),
-            invoice_id=int(row["invoice_id"]),
-            job_id=int(row["job_id"]),
-            description=str(row["description"]),
-            amount_cents=int(row["amount_cents"]),
-        )
-        for row in rows
-    )
+    return tuple(_line_from_row(row) for row in rows)
 
 
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
@@ -185,15 +187,7 @@ def list_invoices(
     )
     lines_by_invoice: dict[int, list[InvoiceLine]] = {}
     for row in line_rows:
-        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(
-            InvoiceLine(
-                id=int(row["id"]),
-                invoice_id=int(row["invoice_id"]),
-                job_id=int(row["job_id"]),
-                description=str(row["description"]),
-                amount_cents=int(row["amount_cents"]),
-            )
-        )
+        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(_line_from_row(row))
     return [
         Invoice(
             id=int(row["id"]),

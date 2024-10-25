@@ -79,6 +79,16 @@ def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
     }
 
 
+def add_pagination(parser: argparse.ArgumentParser) -> None:
+    """Page arguments for list commands; default page size 50."""
+    parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
+    parser.add_argument("--offset", type=int, default=0, help="rows to skip")
+
+
+def page_kwargs(args: argparse.Namespace) -> dict[str, int]:
+    return {"limit": args.limit, "offset": args.offset}
+
+
 def add_group(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     name: str,

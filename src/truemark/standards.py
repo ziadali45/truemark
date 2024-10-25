@@ -15,13 +15,13 @@ from truemark.records import (
     audit_created,
     ensure_unique_code,
     flip_active,
-    page_clause,
     require_row,
 )
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
+    page_clause,
     parse_non_negative_decimal,
     require_actor,
     require_code,

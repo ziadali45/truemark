@@ -17,11 +17,10 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
-from truemark.records import page_clause
 from truemark.specs import Certificate, Decision, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
-from truemark.validation import require_actor, require_code
+from truemark.validation import page_clause, require_actor, require_code
 
 _COLUMNS = "id, job_id, number, issued_on, issued_by, result, next_due_on"
 
