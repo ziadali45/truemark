@@ -6,8 +6,10 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
+    add_pagination,
     add_point_arguments,
     fields_outcome,
+    page_kwargs,
     point_kwargs,
     table_outcome,
 )
@@ -37,7 +39,9 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return table_outcome(
-        list_procedures(store, instrument_type=args.type, active_only=args.active_only),
+        list_procedures(
+            store, instrument_type=args.type, active_only=args.active_only, **page_kwargs(args)
+        ),
         ["id", "code", "name", "instrument_type", "required_competency", "active"],
     )
 
@@ -86,6 +90,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(group, "list", "list procedure templates", _list)
     parser.add_argument("--type", help="only this instrument type")
     parser.add_argument("--active-only", action="store_true")
+    add_pagination(parser)
     add_id_leaf(group, "show", "show a procedure and its points", _show)
     add_id_leaf(group, "deactivate", "deactivate a procedure", _deactivate, actor=True)
     parser = add_leaf(group, "add-point", "add a template point", _add_point, actor=True)
