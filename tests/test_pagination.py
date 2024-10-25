@@ -8,11 +8,15 @@ from helpers import (
     make_standard,
     make_technician,
 )
+from truemark.billing import create_invoice, list_invoices
 from truemark.certificates import issue_certificate, list_certificates
 from truemark.customers import list_customers
 from truemark.errors import ValidationError
-from truemark.instruments import list_instruments
-from truemark.jobs import list_jobs
+from truemark.instruments import get_instrument, list_instruments
+from truemark.jobs import get_job, list_jobs
+from truemark.nonconformances import list_nonconformances, open_nonconformance
+from truemark.procedures import create_procedure, list_procedures
+from truemark.specs import Severity
 from truemark.standards import list_standards
 from truemark.store import Store
 from truemark.technicians import list_technicians
@@ -60,3 +64,37 @@ def test_job_instrument_certificate_pages(store: Store) -> None:
     assert len(list_instruments(store, limit=1, offset=1)) == 1
     assert [cert.number for cert in list_certificates(store, limit=1)] == ["CERT-1"]
     assert list_certificates(store, limit=1, offset=1) == []
+
+
+def test_invoice_procedure_nonconformance_pages(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    customer_id = get_instrument(store, get_job(store, job.id).instrument_id).customer_id
+    create_invoice(store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id])
+    other = make_completed_job(store, code="JOB-2")
+    other_customer = get_instrument(store, get_job(store, other.id).instrument_id).customer_id
+    create_invoice(
+        store, actor=ACTOR, customer_id=other_customer, number="INV-2", job_ids=[other.id]
+    )
+    page = list_invoices(store, limit=1, offset=1)
+    assert [invoice.number for invoice in page] == ["INV-2"]
+    assert page[0].lines[0].description == "Calibration JOB-2"
+    for index in range(2):
+        create_procedure(
+            store,
+            actor=ACTOR,
+            code=f"PROC-{index}",
+            name=f"Procedure {index}",
+            instrument_type="caliper",
+            required_competency=2,
+        )
+        open_nonconformance(
+            store,
+            actor=ACTOR,
+            job_id=job.id,
+            code=f"NC-{index}",
+            severity=Severity.MINOR,
+            description="Label smudged",
+            opened_on="2026-12-03",
+        )
+    assert [p.code for p in list_procedures(store, limit=1, offset=1)] == ["PROC-1"]
+    assert [nc.code for nc in list_nonconformances(store, limit=1, offset=1)] == ["NC-1"]

@@ -18,7 +18,7 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_created, require_row
+from truemark.records import audit_created, page_clause, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
 from truemark.validation import require_actor, require_code
@@ -149,31 +149,39 @@ def transition_invoice(
     return get_invoice(store, invoice_id)
 
 
-def list_invoices(store: Store, *, status: InvoiceStatus | None = None) -> list[Invoice]:
+def list_invoices(
+    store: Store,
+    *,
+    status: InvoiceStatus | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[Invoice]:
+    clause, page_params = page_clause(limit, offset)
     status_value = status.value if status else None
     rows = store.query_all(
-        """
+        f"""
         SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,
                COALESCE(SUM(l.amount_cents), 0) AS total_cents
         FROM invoices i
         LEFT JOIN invoice_lines l ON l.invoice_id = i.id
         WHERE (? IS NULL OR i.status = ?)
         GROUP BY i.id
-        ORDER BY i.number
+        ORDER BY i.number{clause}
         """,
-        (status_value, status_value),
+        (status_value, status_value, *page_params),
     )
     if not rows:
         return []
+    invoice_ids = [int(row["id"]) for row in rows]
+    placeholders = ", ".join("?" for _ in invoice_ids)
     line_rows = store.query_all(
-        """
-        SELECT l.id, l.invoice_id, l.job_id, l.description, l.amount_cents
-        FROM invoice_lines l
-        JOIN invoices i ON i.id = l.invoice_id
-        WHERE (? IS NULL OR i.status = ?)
-        ORDER BY l.invoice_id, l.id
+        f"""
+        SELECT id, invoice_id, job_id, description, amount_cents
+        FROM invoice_lines
+        WHERE invoice_id IN ({placeholders})
+        ORDER BY invoice_id, id
         """,
-        (status_value, status_value),
+        tuple(invoice_ids),
     )
     lines_by_invoice: dict[int, list[InvoiceLine]] = {}
     for row in line_rows:
