@@ -11,7 +11,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, require_row
+from truemark.records import audit_created, page_clause, require_row
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -125,16 +125,22 @@ def get_instrument(store: Store, instrument_id: int) -> Instrument:
 
 
 def list_instruments(
-    store: Store, *, customer_id: int | None = None, include_retired: bool = False
+    store: Store,
+    *,
+    customer_id: int | None = None,
+    include_retired: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Instrument]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM instruments
         WHERE (? IS NULL OR customer_id = ?)
           AND (? = 1 OR status = 'active')
-        ORDER BY customer_id, code
+        ORDER BY customer_id, code{clause}
         """,
-        (customer_id, customer_id, 1 if include_retired else 0),
+        (customer_id, customer_id, 1 if include_retired else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 

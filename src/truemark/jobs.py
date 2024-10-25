@@ -22,7 +22,7 @@ from truemark.errors import (
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
-from truemark.records import audit_created, ensure_unique_code, require_row
+from truemark.records import audit_created, ensure_unique_code, page_clause, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -141,20 +141,27 @@ def get_job_by_code(store: Store, code: str) -> CalibrationJob:
 
 
 def list_jobs(
-    store: Store, *, status: JobStatus | None = None, instrument_id: int | None = None
+    store: Store,
+    *,
+    status: JobStatus | None = None,
+    instrument_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[CalibrationJob]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM calibration_jobs
         WHERE (? IS NULL OR status = ?)
           AND (? IS NULL OR instrument_id = ?)
-        ORDER BY received_on, code
+        ORDER BY received_on, code{clause}
         """,
         (
             status.value if status else None,
             status.value if status else None,
             instrument_id,
             instrument_id,
+            *page_params,
         ),
     )
     return [_from_row(row) for row in rows]

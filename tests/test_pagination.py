@@ -1,8 +1,18 @@
 import pytest
 
-from helpers import make_customer, make_standard, make_technician
+from helpers import (
+    ACTOR,
+    make_completed_job,
+    make_customer,
+    make_job,
+    make_standard,
+    make_technician,
+)
+from truemark.certificates import issue_certificate, list_certificates
 from truemark.customers import list_customers
 from truemark.errors import ValidationError
+from truemark.instruments import list_instruments
+from truemark.jobs import list_jobs
 from truemark.standards import list_standards
 from truemark.store import Store
 from truemark.technicians import list_technicians
@@ -39,3 +49,14 @@ def test_technician_and_standard_pages(store: Store) -> None:
     assert [t.code for t in list_technicians(store, limit=2, offset=2)] == ["T2"]
     assert [s.code for s in list_standards(store, limit=2)] == ["STD-0", "STD-1"]
     assert [s.code for s in list_standards(store, limit=2, offset=2)] == ["STD-2"]
+
+
+def test_job_instrument_certificate_pages(store: Store) -> None:
+    first = make_completed_job(store, code="JOB-1")
+    make_job(store, code="JOB-2")
+    issue_certificate(store, actor=ACTOR, job_id=first.id, number="CERT-1", issued_on="2026-12-11")
+    assert [job.code for job in list_jobs(store, limit=1)] == ["JOB-1"]
+    assert [job.code for job in list_jobs(store, limit=1, offset=1)] == ["JOB-2"]
+    assert len(list_instruments(store, limit=1, offset=1)) == 1
+    assert [cert.number for cert in list_certificates(store, limit=1)] == ["CERT-1"]
+    assert list_certificates(store, limit=1, offset=1) == []
