@@ -1,0 +1,77 @@
+# Operations runbook
+
+## Daily opening
+
+Check what is due, at risk, and blocked before assigning work:
+
+```sh
+truemark --db lab.db due --within-days 30
+truemark --db lab.db schedule risk --within-days 7
+truemark --db lab.db schedule escalation
+truemark --db lab.db schedule workload --active-only
+truemark --db lab.db schedule standard-impact --within-days 30
+```
+
+Escalated or critical jobs need a named owner the same day. A standard
+expiring with open jobs against it must be recalibrated or the jobs
+reassigned to another standard before it expires; completion against an
+expired standard is refused.
+
+## End-to-end job walkthrough
+
+The commands below are executed by the test suite against a temporary
+database, so they are known to work in order:
+
+```sh
+truemark --db lab.db init
+truemark --db lab.db customer create --actor alice --code ACME --name Acme
+truemark --db lab.db technician create --actor alice --code T01 --name Sam --level 3
+truemark --db lab.db standard create --actor alice --code STD-1 --name Blocks --serial GB-1 --traceability NMI-1 --calibrated-on 2026-07-01 --expires-on 2027-06-30 --uncertainty 0.002 --unit mm
+truemark --db lab.db instrument create --actor alice --customer 1 --code CAL-1 --description Caliper --serial SN-1 --interval-months 12 --type caliper
+truemark --db lab.db procedure create --actor alice --code PROC-CAL --name Caliper --type caliper --required-level 3
+truemark --db lab.db procedure add-point --actor alice --procedure 1 --label P1 --nominal 10 --unit mm --tolerance-plus 0.5 --tolerance-minus 0.5 --uncertainty 0.1
+truemark --db lab.db job create --actor alice --code JOB-1 --instrument 1 --received-on 2026-12-01 --technician 1 --standard 1 --promised-on 2026-12-15 --price 150.00
+truemark --db lab.db job apply-procedure 1 --actor alice --procedure 1
+truemark --db lab.db measurement record 1 --actor alice --phase as_found --value 10.9
+truemark --db lab.db measurement record 1 --actor alice --phase as_left --value 10.1
+truemark --db lab.db job transition 1 --actor alice --to scheduled
+truemark --db lab.db job transition 1 --actor alice --to in_progress
+truemark --db lab.db job transition 1 --actor alice --to awaiting_review
+truemark --db lab.db job transition 1 --actor alice --to completed --on 2026-12-10
+truemark --db lab.db certificate check --job 1 --issued-on 2026-12-11
+truemark --db lab.db certificate issue --actor alice --job 1 --number CERT-1 --issued-on 2026-12-11
+truemark --db lab.db invoice create --actor alice --customer 1 --number INV-1 --jobs 1
+truemark --db lab.db invoice transition 1 --actor alice --to issued --on 2026-12-12
+truemark --db lab.db summary --as-of 2026-12-20
+truemark --db lab.db report revenue-period --from 2026-12-01 --to 2026-12-31
+truemark --db lab.db backup create --actor alice --output lab-backup.db
+truemark --db lab.db backup verify --file lab-backup.db
+truemark --db lab.db export jobs --output jobs.csv
+```
+
+## Weekly closing
+
+```sh
+truemark --db lab.db summary
+truemark --db lab.db report revenue-customer --from 2026-12-01 --to 2026-12-31
+truemark --db lab.db audit --limit 100
+```
+
+Reconcile outstanding invoices against the summary, review open
+nonconformances (`nonconformance list --open-only`), and take a backup
+before any bulk import.
+
+## Incidents
+
+- **Database will not open / integrity failure:** stop writing, verify
+  the latest backup with `backup verify`, then `restore --force` from
+  it. A refused restore leaves the target untouched.
+- **Partial import (exit 1):** the JSON report names each refused row;
+  good rows already landed. Fix the refused rows and re-import only
+  those; re-importing landed rows conflicts on their codes.
+- **Certificate blocked (exit 1):** read the error code —
+  `open_nonconformance`, `standard_expired`, `competency` and
+  `blocked` each name the specific gate. Resolve that gate; never edit
+  the database by hand.
+- **Overdue escalation:** reassign or re-promise explicitly through a
+  new job note; promised dates are history and are not rewritten.

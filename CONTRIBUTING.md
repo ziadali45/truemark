@@ -4,8 +4,14 @@
 
 ```sh
 python -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -r requirements-dev.lock
+.venv/bin/pip install -e . --no-deps
 ```
+
+`requirements-dev.lock` pins the exact development tool versions used
+by the quality gate (Python 3.12 on Linux, including transitive
+packages). On other platforms or Python versions, install the `dev`
+extra ranges instead: `.venv/bin/pip install -e ".[dev]"`.
 
 ## Checks (all must pass)
 
