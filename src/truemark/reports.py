@@ -262,3 +262,66 @@ def technician_performance(store: Store) -> list[TechnicianPerformance]:
             )
         )
     return result
+
+
+@dataclass(frozen=True)
+class CustomerActivity:
+    customer_id: int
+    code: str
+    active: bool
+    instruments: int
+    overdue_instruments: int
+    open_jobs: int
+    completed_jobs: int
+    certificates: int
+    outstanding_cents: int
+
+
+def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
+    """Per-customer operational picture in one aggregate query.
+
+    Customers with no instruments or jobs appear with zero counts.
+    Ordered by open jobs, then overdue instruments, then code, so the
+    customers needing attention surface first.
+    """
+    rows = store.query_all(
+        """
+        SELECT c.id, c.code, c.active,
+               COUNT(DISTINCT CASE WHEN i.status = 'active' THEN i.id END)
+                   AS instruments,
+               COUNT(DISTINCT CASE WHEN i.status = 'active'
+                                    AND i.next_due_on IS NOT NULL
+                                    AND i.next_due_on < ? THEN i.id END)
+                   AS overdue_instruments,
+               COUNT(DISTINCT CASE WHEN j.status NOT IN ('completed', 'cancelled')
+                                   THEN j.id END) AS open_jobs,
+               COUNT(DISTINCT CASE WHEN j.status = 'completed' THEN j.id END)
+                   AS completed_jobs,
+               COUNT(DISTINCT cert.id) AS certificates,
+               COALESCE((SELECT SUM(l.amount_cents) FROM invoice_lines l
+                          JOIN invoices inv ON inv.id = l.invoice_id
+                         WHERE inv.customer_id = c.id AND inv.status = 'issued'), 0)
+                   AS outstanding_cents
+        FROM customers c
+        LEFT JOIN instruments i ON i.customer_id = c.id
+        LEFT JOIN calibration_jobs j ON j.instrument_id = i.id
+        LEFT JOIN certificates cert ON cert.job_id = j.id
+        GROUP BY c.id, c.code, c.active
+        ORDER BY open_jobs DESC, overdue_instruments DESC, c.code
+        """,
+        (as_of.isoformat(),),
+    )
+    return [
+        CustomerActivity(
+            customer_id=int(row["id"]),
+            code=str(row["code"]),
+            active=bool(row["active"]),
+            instruments=int(row["instruments"]),
+            overdue_instruments=int(row["overdue_instruments"]),
+            open_jobs=int(row["open_jobs"]),
+            completed_jobs=int(row["completed_jobs"]),
+            certificates=int(row["certificates"]),
+            outstanding_cents=int(row["outstanding_cents"]),
+        )
+        for row in rows
+    ]

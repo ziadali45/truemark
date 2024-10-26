@@ -9,6 +9,7 @@ from truemark.errors import ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
+    customer_activity,
     lab_summary,
     revenue_by_customer,
     revenue_by_period,
@@ -107,3 +108,20 @@ def test_technician_performance(store: Store) -> None:
     assert rows[0].average_turnaround_days == 9.0
     assert rows[0].certificates_pass == 1
     assert rows[0].pass_rate_percent == 100.0
+
+
+def test_customer_activity(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    _issue_invoice(store, job.id, "INV-1", "2026-12-12", paid=False)
+    rows = customer_activity(store, as_of=date(2026, 12, 20))
+    assert len(rows) == 1
+    assert rows[0].code == "CUST-JOB-1"
+    assert rows[0].instruments == 1
+    assert rows[0].overdue_instruments == 0
+    assert rows[0].open_jobs == 0
+    assert rows[0].completed_jobs == 1
+    assert rows[0].certificates == 1
+    assert rows[0].outstanding_cents == 15000
+    later = customer_activity(store, as_of=date(2028, 6, 1))
+    assert later[0].overdue_instruments == 1
