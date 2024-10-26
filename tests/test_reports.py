@@ -10,6 +10,7 @@ from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
     customer_activity,
+    invoice_aging,
     lab_summary,
     revenue_by_customer,
     revenue_by_period,
@@ -125,3 +126,19 @@ def test_customer_activity(store: Store) -> None:
     assert rows[0].outstanding_cents == 15000
     later = customer_activity(store, as_of=date(2028, 6, 1))
     assert later[0].overdue_instruments == 1
+
+
+def test_invoice_aging_buckets(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    _issue_invoice(store, job.id, "INV-1", "2026-12-12", paid=False)
+    current = invoice_aging(store, as_of=date(2026, 12, 20))
+    assert [(row.bucket, row.invoices, row.outstanding_cents) for row in current] == [
+        ("current", 1, 15000),
+        ("31_60", 0, 0),
+        ("61_90", 0, 0),
+        ("over_90", 0, 0),
+    ]
+    aged = invoice_aging(store, as_of=date(2027, 4, 1))
+    assert aged[3].bucket == "over_90"
+    assert aged[3].invoices == 1
+    assert aged[3].outstanding_cents == 15000

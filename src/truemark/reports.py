@@ -325,3 +325,49 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
         )
         for row in rows
     ]
+
+
+@dataclass(frozen=True)
+class InvoiceAging:
+    bucket: str
+    invoices: int
+    outstanding_cents: int
+
+
+def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
+    """Outstanding issued invoices bucketed by age at ``as_of``.
+
+    Buckets are always returned in age order, including empty ones, so
+    a receivables review sees the whole shape: current (up to 30 days),
+    31-60, 61-90 and over 90 days. Paid, draft and void invoices are
+    excluded.
+    """
+    rows = store.query_all(
+        """
+        SELECT CASE
+                   WHEN julianday(?) - julianday(i.issued_on) > 90 THEN 'over_90'
+                   WHEN julianday(?) - julianday(i.issued_on) > 60 THEN '61_90'
+                   WHEN julianday(?) - julianday(i.issued_on) > 30 THEN '31_60'
+                   ELSE 'current'
+               END AS bucket,
+               COUNT(DISTINCT i.id) AS invoices,
+               COALESCE(SUM(l.amount_cents), 0) AS outstanding_cents
+        FROM invoices i
+        JOIN invoice_lines l ON l.invoice_id = i.id
+        WHERE i.status = 'issued' AND i.issued_on IS NOT NULL
+        GROUP BY bucket
+        """,
+        (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
+    )
+    by_bucket = {
+        str(row["bucket"]): InvoiceAging(
+            bucket=str(row["bucket"]),
+            invoices=int(row["invoices"]),
+            outstanding_cents=int(row["outstanding_cents"]),
+        )
+        for row in rows
+    }
+    return [
+        by_bucket.get(bucket, InvoiceAging(bucket=bucket, invoices=0, outstanding_cents=0))
+        for bucket in ("current", "31_60", "61_90", "over_90")
+    ]
