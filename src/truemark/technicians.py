@@ -2,11 +2,17 @@
 
 import sqlite3
 
-from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    require_row,
+)
 from truemark.specs import Technician
 from truemark.store import Store
 from truemark.validation import (
     optional_email,
+    page_clause,
     require_actor,
     require_code,
     require_positive_int,
@@ -73,10 +79,13 @@ def get_technician_by_code(store: Store, code: str) -> Technician:
     return _from_row(row)
 
 
-def list_technicians(store: Store, *, active_only: bool = False) -> list[Technician]:
+def list_technicians(
+    store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
+) -> list[Technician]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
-        f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
+        f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
+        (1 if active_only else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 

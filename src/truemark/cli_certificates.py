@@ -3,7 +3,14 @@
 import argparse
 
 from truemark.certificates import check_issuable, issue_certificate, list_certificates
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import (
+    add_group,
+    add_leaf,
+    add_pagination,
+    fields_outcome,
+    page_kwargs,
+    table_outcome,
+)
 from truemark.dates import parse_date
 from truemark.store import Store
 
@@ -21,7 +28,7 @@ def _issue(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return table_outcome(
-        list_certificates(store),
+        list_certificates(store, **page_kwargs(args)),
         ["id", "job_id", "number", "issued_on", "result", "next_due_on"],
     )
 
@@ -38,7 +45,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--number", required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
-    add_leaf(group, "list", "list certificates", _list)
+    parser = add_leaf(group, "list", "list certificates", _list)
+    add_pagination(parser)
     parser = add_leaf(group, "check", "check whether a job can be certified", _check)
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")

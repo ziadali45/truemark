@@ -20,7 +20,7 @@ from truemark.nonconformances import open_count_for_job
 from truemark.specs import Certificate, Decision, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
-from truemark.validation import require_actor, require_code
+from truemark.validation import page_clause, require_actor, require_code
 
 _COLUMNS = "id, job_id, number, issued_on, issued_by, result, next_due_on"
 
@@ -105,6 +105,12 @@ def get_certificate(store: Store, certificate_id: int) -> Certificate:
     return _from_row(row)
 
 
-def list_certificates(store: Store) -> list[Certificate]:
-    rows = store.query_all(f"SELECT {_COLUMNS} FROM certificates ORDER BY issued_on, number")
+def list_certificates(
+    store: Store, *, limit: int | None = None, offset: int = 0
+) -> list[Certificate]:
+    clause, page_params = page_clause(limit, offset)
+    rows = store.query_all(
+        f"SELECT {_COLUMNS} FROM certificates ORDER BY issued_on, number{clause}",
+        page_params,
+    )
     return [_from_row(row) for row in rows]

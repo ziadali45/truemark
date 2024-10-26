@@ -6,6 +6,7 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
+import sqlite3
 from datetime import date
 
 from truemark.customers import get_customer
@@ -21,7 +22,17 @@ from truemark.jobs import get_job
 from truemark.records import audit_created, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import require_actor, require_code
+from truemark.validation import page_clause, require_actor, require_code
+
+
+def _line_from_row(row: sqlite3.Row) -> InvoiceLine:
+    return InvoiceLine(
+        id=int(row["id"]),
+        invoice_id=int(row["invoice_id"]),
+        job_id=int(row["job_id"]),
+        description=str(row["description"]),
+        amount_cents=int(row["amount_cents"]),
+    )
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -30,16 +41,7 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
         " WHERE invoice_id = ? ORDER BY id",
         (invoice_id,),
     )
-    return tuple(
-        InvoiceLine(
-            id=int(row["id"]),
-            invoice_id=int(row["invoice_id"]),
-            job_id=int(row["job_id"]),
-            description=str(row["description"]),
-            amount_cents=int(row["amount_cents"]),
-        )
-        for row in rows
-    )
+    return tuple(_line_from_row(row) for row in rows)
 
 
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
@@ -149,43 +151,43 @@ def transition_invoice(
     return get_invoice(store, invoice_id)
 
 
-def list_invoices(store: Store, *, status: InvoiceStatus | None = None) -> list[Invoice]:
+def list_invoices(
+    store: Store,
+    *,
+    status: InvoiceStatus | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[Invoice]:
+    clause, page_params = page_clause(limit, offset)
     status_value = status.value if status else None
     rows = store.query_all(
-        """
+        f"""
         SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,
                COALESCE(SUM(l.amount_cents), 0) AS total_cents
         FROM invoices i
         LEFT JOIN invoice_lines l ON l.invoice_id = i.id
         WHERE (? IS NULL OR i.status = ?)
         GROUP BY i.id
-        ORDER BY i.number
+        ORDER BY i.number{clause}
         """,
-        (status_value, status_value),
+        (status_value, status_value, *page_params),
     )
     if not rows:
         return []
+    invoice_ids = [int(row["id"]) for row in rows]
+    placeholders = ", ".join("?" for _ in invoice_ids)
     line_rows = store.query_all(
-        """
-        SELECT l.id, l.invoice_id, l.job_id, l.description, l.amount_cents
-        FROM invoice_lines l
-        JOIN invoices i ON i.id = l.invoice_id
-        WHERE (? IS NULL OR i.status = ?)
-        ORDER BY l.invoice_id, l.id
+        f"""
+        SELECT id, invoice_id, job_id, description, amount_cents
+        FROM invoice_lines
+        WHERE invoice_id IN ({placeholders})
+        ORDER BY invoice_id, id
         """,
-        (status_value, status_value),
+        tuple(invoice_ids),
     )
     lines_by_invoice: dict[int, list[InvoiceLine]] = {}
     for row in line_rows:
-        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(
-            InvoiceLine(
-                id=int(row["id"]),
-                invoice_id=int(row["invoice_id"]),
-                job_id=int(row["job_id"]),
-                description=str(row["description"]),
-                amount_cents=int(row["amount_cents"]),
-            )
-        )
+        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(_line_from_row(row))
     return [
         Invoice(
             id=int(row["id"]),

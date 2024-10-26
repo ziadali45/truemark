@@ -1,8 +1,10 @@
 """Operational summary: counts and money totals computed in SQL."""
 
+import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
+from truemark.errors import ValidationError
 from truemark.store import Store
 
 
@@ -17,6 +19,13 @@ class LabSummary:
     certificates_issued: int
     outstanding_cents: int
     paid_cents: int
+    average_turnaround_days: float | None
+    fastest_turnaround_days: int | None
+    slowest_turnaround_days: int | None
+    certificates_pass: int
+    certificates_fail: int
+    certificates_indeterminate: int
+    pass_rate_percent: float | None
 
 
 def lab_summary(store: Store, *, as_of: date) -> LabSummary:
@@ -41,11 +50,31 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
               AS outstanding_cents,
           (SELECT COALESCE(SUM(l.amount_cents), 0) FROM invoice_lines l
             JOIN invoices i ON i.id = l.invoice_id WHERE i.status = 'paid')
-              AS paid_cents
+              AS paid_cents,
+          (SELECT AVG(julianday(completed_on) - julianday(received_on))
+             FROM calibration_jobs
+            WHERE status = 'completed' AND completed_on IS NOT NULL)
+              AS average_turnaround_days,
+          (SELECT MIN(CAST(julianday(completed_on) - julianday(received_on) AS INTEGER))
+             FROM calibration_jobs
+            WHERE status = 'completed' AND completed_on IS NOT NULL)
+              AS fastest_turnaround_days,
+          (SELECT MAX(CAST(julianday(completed_on) - julianday(received_on) AS INTEGER))
+             FROM calibration_jobs
+            WHERE status = 'completed' AND completed_on IS NOT NULL)
+              AS slowest_turnaround_days,
+          (SELECT COUNT(*) FROM certificates WHERE result = 'pass')
+              AS certificates_pass,
+          (SELECT COUNT(*) FROM certificates WHERE result = 'fail')
+              AS certificates_fail,
+          (SELECT COUNT(*) FROM certificates WHERE result = 'indeterminate')
+              AS certificates_indeterminate
         """,
         (as_of.isoformat(),),
     )
     assert row is not None  # aggregate query always returns one row
+    certificates = int(row["certificates_issued"])
+    passed = int(row["certificates_pass"])
     return LabSummary(
         customers=int(row["customers"]),
         active_instruments=int(row["active_instruments"]),
@@ -53,7 +82,120 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         open_jobs=int(row["open_jobs"]),
         completed_jobs=int(row["completed_jobs"]),
         open_nonconformances=int(row["open_nonconformances"]),
-        certificates_issued=int(row["certificates_issued"]),
+        certificates_issued=certificates,
         outstanding_cents=int(row["outstanding_cents"]),
         paid_cents=int(row["paid_cents"]),
+        average_turnaround_days=(
+            float(row["average_turnaround_days"])
+            if row["average_turnaround_days"] is not None
+            else None
+        ),
+        fastest_turnaround_days=(
+            int(row["fastest_turnaround_days"])
+            if row["fastest_turnaround_days"] is not None
+            else None
+        ),
+        slowest_turnaround_days=(
+            int(row["slowest_turnaround_days"])
+            if row["slowest_turnaround_days"] is not None
+            else None
+        ),
+        certificates_pass=passed,
+        certificates_fail=int(row["certificates_fail"]),
+        certificates_indeterminate=int(row["certificates_indeterminate"]),
+        pass_rate_percent=(100.0 * passed / certificates) if certificates else None,
     )
+
+
+@dataclass(frozen=True)
+class CustomerRevenue:
+    customer_id: int
+    customer_code: str
+    invoices: int
+    revenue_cents: int
+    outstanding_cents: int
+    paid_cents: int
+
+
+@dataclass(frozen=True)
+class PeriodRevenue:
+    period: str
+    invoices: int
+    revenue_cents: int
+    outstanding_cents: int
+    paid_cents: int
+
+
+def _validate_range(start: date, end: date) -> None:
+    if end < start:
+        raise ValidationError(f"end {end} is before start {start}")
+
+
+_REVENUE_AGGREGATES = """
+               COUNT(DISTINCT i.id) AS invoices,
+               COALESCE(SUM(l.amount_cents), 0) AS revenue_cents,
+               COALESCE(SUM(CASE WHEN i.status = 'issued'
+                                 THEN l.amount_cents ELSE 0 END), 0)
+                   AS outstanding_cents,
+               COALESCE(SUM(CASE WHEN i.status = 'paid'
+                                 THEN l.amount_cents ELSE 0 END), 0)
+                   AS paid_cents
+"""
+
+
+def _revenue_rows(store: Store, start: date, end: date, *, by_customer: bool) -> list[sqlite3.Row]:
+    _validate_range(start, end)
+    if by_customer:
+        select = "c.id AS customer_id, c.code AS customer_code,"
+        join = "JOIN customers c ON c.id = i.customer_id"
+        group_order = "GROUP BY c.id, c.code ORDER BY revenue_cents DESC, c.code"
+    else:
+        select = "substr(i.issued_on, 1, 7) AS period,"
+        join = ""
+        group_order = "GROUP BY period ORDER BY period"
+    return list(
+        store.query_all(
+            f"""
+        SELECT {select} {_REVENUE_AGGREGATES}
+        FROM invoices i
+        {join}
+        JOIN invoice_lines l ON l.invoice_id = i.id
+        WHERE i.status IN ('issued', 'paid')
+          AND i.issued_on >= ? AND i.issued_on <= ?
+        {group_order}
+        """,
+            (start.isoformat(), end.isoformat()),
+        )
+    )
+
+
+def _revenue_amounts(row: sqlite3.Row) -> dict[str, int]:
+    return {
+        "invoices": int(row["invoices"]),
+        "revenue_cents": int(row["revenue_cents"]),
+        "outstanding_cents": int(row["outstanding_cents"]),
+        "paid_cents": int(row["paid_cents"]),
+    }
+
+
+def revenue_by_customer(store: Store, *, start: date, end: date) -> list[CustomerRevenue]:
+    """Recognised revenue per customer for invoices issued in range.
+
+    Draft and void invoices are not revenue; issued invoices are
+    outstanding and paid invoices are collected. Largest first.
+    """
+    rows = _revenue_rows(store, start, end, by_customer=True)
+    return [
+        CustomerRevenue(
+            customer_id=int(row["customer_id"]),
+            customer_code=str(row["customer_code"]),
+            **_revenue_amounts(row),
+        )
+        for row in rows
+    ]
+
+
+def revenue_by_period(store: Store, *, start: date, end: date) -> list[PeriodRevenue]:
+    """Recognised revenue per calendar month (``YYYY-MM``) in range."""
+    rows = _revenue_rows(store, start, end, by_customer=False)
+    return [PeriodRevenue(period=str(row["period"]), **_revenue_amounts(row)) for row in rows]

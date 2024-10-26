@@ -2,7 +2,15 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import (
+    add_group,
+    add_id_leaf,
+    add_leaf,
+    add_pagination,
+    fields_outcome,
+    page_kwargs,
+    table_outcome,
+)
 from truemark.dates import optional_date
 from truemark.standards import (
     create_standard,
@@ -33,7 +41,9 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return table_outcome(
         list_standards(
-            store, expiring_before=optional_date("expiring_before", args.expiring_before)
+            store,
+            expiring_before=optional_date("expiring_before", args.expiring_before),
+            **page_kwargs(args),
         ),
         ["id", "code", "name", "expires_on", "uncertainty", "unit", "active"],
     )
@@ -60,5 +70,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--unit", required=True)
     parser = add_leaf(standards, "list", "list reference standards", _list)
     parser.add_argument("--expiring-before", help="only standards expiring by YYYY-MM-DD")
+    add_pagination(parser)
     add_id_leaf(standards, "show", "show one reference standard", _show)
     add_id_leaf(standards, "retire", "retire a reference standard", _retire, actor=True)

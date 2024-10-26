@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job
+from helpers import ACTOR, make_completed_job, make_job, make_nonconformance
 from truemark.certificates import check_issuable, issue_certificate, list_certificates
 from truemark.errors import (
     BlockedError,
@@ -12,7 +12,6 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.nonconformances import open_nonconformance
 from truemark.specs import Decision, Severity
 from truemark.store import Store
 
@@ -35,14 +34,8 @@ def test_uncompleted_job_blocked(store: Store) -> None:
 
 def test_open_nonconformance_blocks(store: Store) -> None:
     job = make_completed_job(store)
-    open_nonconformance(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        code="NC-1",
-        severity=Severity.MAJOR,
-        description="Review pending",
-        opened_on="2026-12-09",
+    make_nonconformance(
+        store, job.id, severity=Severity.MAJOR, description="Review pending", opened_on="2026-12-09"
     )
     with pytest.raises(OpenNonconformanceError) as excinfo:
         check_issuable(store, job.id, issued_on=date(2026, 12, 11))

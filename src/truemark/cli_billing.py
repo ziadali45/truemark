@@ -8,7 +8,15 @@ from truemark.billing import (
     list_invoices,
     transition_invoice,
 )
-from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import (
+    add_group,
+    add_id_leaf,
+    add_leaf,
+    add_pagination,
+    fields_outcome,
+    page_kwargs,
+    table_outcome,
+)
 from truemark.errors import ValidationError
 from truemark.money import format_cents
 from truemark.render import to_jsonable
@@ -43,7 +51,9 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     invoices = list_invoices(
-        store, status=parse_invoice_status(args.status) if args.status else None
+        store,
+        status=parse_invoice_status(args.status) if args.status else None,
+        **page_kwargs(args),
     )
     payload = [invoice_payload(invoice) for invoice in invoices]
     return table_outcome(payload, ["id", "number", "customer_id", "status", "total"])
@@ -72,6 +82,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--jobs", type=int, nargs="+", required=True)
     parser = add_leaf(group, "list", "list invoices", _list)
     parser.add_argument("--status")
+    add_pagination(parser)
     add_id_leaf(group, "show", "show one invoice", _show)
     parser = add_id_leaf(
         group, "transition", "move an invoice to a new status", _transition, actor=True

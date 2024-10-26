@@ -26,6 +26,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | --- | --- |
 | Database | `init`, `summary`, `due`, `audit` |
 | Scheduling | `schedule risk/workload/standard-impact/escalation` |
+| Reporting | `report revenue-customer/revenue-period` |
 | Customers | `customer create/list/show/activate/deactivate` |
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
@@ -51,7 +52,8 @@ issuing advances the instrument's next due date by its interval.
 
 See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
 `docs/backup-restore.md`, `docs/procedures.md` and
-`docs/scheduling.md`.
+`docs/scheduling.md` and `docs/reporting.md`. List commands accept
+`--limit`/`--offset` pagination.
 
 ## Exit codes
 

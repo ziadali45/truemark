@@ -2,7 +2,15 @@
 
 import argparse
 
-from truemark.cli_common import add_group, add_id_leaf, add_leaf, fields_outcome, table_outcome
+from truemark.cli_common import (
+    add_group,
+    add_id_leaf,
+    add_leaf,
+    add_pagination,
+    fields_outcome,
+    page_kwargs,
+    table_outcome,
+)
 from truemark.dates import optional_date
 from truemark.errors import ValidationError
 from truemark.jobs import (
@@ -48,6 +56,7 @@ def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         store,
         status=parse_status(args.status) if args.status else None,
         instrument_id=args.instrument,
+        **page_kwargs(args),
     )
     return table_outcome(
         jobs, ["id", "code", "instrument_id", "status", "received_on", "promised_on"]
@@ -102,6 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(jobs, "list", "list calibration jobs", _list)
     parser.add_argument("--status")
     parser.add_argument("--instrument", type=int)
+    add_pagination(parser)
     add_id_leaf(jobs, "show", "show one job", _show)
     parser = add_id_leaf(jobs, "assign", "assign technician/standard", _assign, actor=True)
     parser.add_argument("--technician", type=int)

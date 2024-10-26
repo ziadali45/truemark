@@ -11,10 +11,16 @@ import sqlite3
 from decimal import Decimal
 
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.records import audit_created, ensure_unique_code, flip_active, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    require_row,
+)
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
+    page_clause,
     parse_point_spec,
     require_actor,
     require_code,
@@ -78,16 +84,22 @@ def get_procedure(store: Store, procedure_id: int) -> Procedure:
 
 
 def list_procedures(
-    store: Store, *, instrument_type: str | None = None, active_only: bool = False
+    store: Store,
+    *,
+    instrument_type: str | None = None,
+    active_only: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Procedure]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM procedures
         WHERE (? IS NULL OR instrument_type = ?)
           AND (? = 0 OR active = 1)
-        ORDER BY instrument_type, code
+        ORDER BY instrument_type, code{clause}
         """,
-        (instrument_type, instrument_type, 1 if active_only else 0),
+        (instrument_type, instrument_type, 1 if active_only else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 

@@ -16,6 +16,7 @@ from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
     optional_text,
+    page_clause,
     require_actor,
     require_code,
     require_positive_int,
@@ -125,16 +126,22 @@ def get_instrument(store: Store, instrument_id: int) -> Instrument:
 
 
 def list_instruments(
-    store: Store, *, customer_id: int | None = None, include_retired: bool = False
+    store: Store,
+    *,
+    customer_id: int | None = None,
+    include_retired: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Instrument]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM instruments
         WHERE (? IS NULL OR customer_id = ?)
           AND (? = 1 OR status = 'active')
-        ORDER BY customer_id, code
+        ORDER BY customer_id, code{clause}
         """,
-        (customer_id, customer_id, 1 if include_retired else 0),
+        (customer_id, customer_id, 1 if include_retired else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 

@@ -8,13 +8,16 @@ from truemark.customers import create_customer
 from truemark.instruments import create_instrument
 from truemark.jobs import create_job, transition_job
 from truemark.measurements import add_point, record_reading
+from truemark.nonconformances import open_nonconformance
 from truemark.specs import (
     CalibrationJob,
     Customer,
     Instrument,
     JobStatus,
     MeasurementPoint,
+    Nonconformance,
     ReferenceStandard,
+    Severity,
     Technician,
 )
 from truemark.standards import create_standard
@@ -113,6 +116,26 @@ def make_point(
     )
 
 
+def make_nonconformance(
+    store: Store,
+    job_id: int,
+    *,
+    code: str = "NC-1",
+    severity: Severity = Severity.MINOR,
+    description: str = "Label smudged",
+    opened_on: str = "2026-12-03",
+) -> Nonconformance:
+    return open_nonconformance(
+        store,
+        actor=ACTOR,
+        job_id=job_id,
+        code=code,
+        severity=severity,
+        description=description,
+        opened_on=opened_on,
+    )
+
+
 def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1") -> CalibrationJob:
     """A completed job with one measured point (nominal 10, tolerance 0.5)."""
     job = make_job(store, code=code)
@@ -172,10 +195,18 @@ def create_standard_cli(
     )
 
 
+def create_customer_cli(
+    db: Path, *, code: str = "ACME", name: str = "Acme", extra: tuple[str, ...] = ()
+) -> int:
+    return run_cli(
+        db, "customer", "create", "--actor", "alice", "--code", code, "--name", name, *extra
+    )
+
+
 def seed_lab_cli(db: Path) -> None:
     """One customer, technician, standard and instrument, ids all 1."""
     run_cli(db, "init")
-    run_cli(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
+    create_customer_cli(db)
     run_cli(
         db,
         "technician",
@@ -270,6 +301,23 @@ def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ())
         phase,
         "--value",
         value,
+        *extra,
+    )
+
+
+def create_invoice_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "invoice",
+        "create",
+        "--actor",
+        "alice",
+        "--customer",
+        "1",
+        "--number",
+        "INV-1",
+        "--jobs",
+        "1",
         *extra,
     )
 

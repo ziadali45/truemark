@@ -1,11 +1,14 @@
 from datetime import date
 
+import pytest
+
 from helpers import ACTOR, make_completed_job
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
+from truemark.errors import ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.reports import lab_summary
+from truemark.reports import lab_summary, revenue_by_customer, revenue_by_period
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
@@ -34,5 +37,56 @@ def test_lab_summary_exact_numbers(store: Store) -> None:
     assert summary.certificates_issued == 1
     assert summary.outstanding_cents == 15000
     assert summary.paid_cents == 0
+    # Received 2026-12-01, completed 2026-12-10.
+    assert summary.average_turnaround_days == 9.0
+    assert summary.fastest_turnaround_days == 9
+    assert summary.slowest_turnaround_days == 9
+    assert summary.certificates_pass == 1
+    assert summary.certificates_fail == 0
+    assert summary.certificates_indeterminate == 0
+    assert summary.pass_rate_percent == 100.0
     later = lab_summary(store, as_of=date(2028, 1, 1))
     assert later.overdue_instruments == 1
+
+
+def test_empty_lab_summary_has_no_rates(store: Store) -> None:
+    summary = lab_summary(store, as_of=date(2026, 12, 20))
+    assert summary.average_turnaround_days is None
+    assert summary.fastest_turnaround_days is None
+    assert summary.slowest_turnaround_days is None
+    assert summary.pass_rate_percent is None
+
+
+def _issue_invoice(store: Store, job_id: int, number: str, on: str, *, paid: bool) -> None:
+    customer_id = get_instrument(store, get_job(store, job_id).instrument_id).customer_id
+    invoice = create_invoice(
+        store, actor=ACTOR, customer_id=customer_id, number=number, job_ids=[job_id]
+    )
+    transition_invoice(
+        store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on=on
+    )
+    if paid:
+        transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
+
+
+def test_revenue_by_customer_and_period(store: Store) -> None:
+    first = make_completed_job(store, code="JOB-1")
+    second = make_completed_job(store, code="JOB-2")
+    _issue_invoice(store, first.id, "INV-1", "2026-12-12", paid=True)
+    _issue_invoice(store, second.id, "INV-2", "2027-01-05", paid=False)
+    by_customer = revenue_by_customer(store, start=date(2026, 12, 1), end=date(2027, 1, 31))
+    assert [(row.customer_code, row.revenue_cents) for row in by_customer] == [
+        ("CUST-JOB-1", 15000),
+        ("CUST-JOB-2", 15000),
+    ]
+    assert by_customer[0].paid_cents == 15000
+    assert by_customer[1].outstanding_cents == 15000
+    by_period = revenue_by_period(store, start=date(2026, 12, 1), end=date(2027, 1, 31))
+    assert [(row.period, row.invoices, row.revenue_cents) for row in by_period] == [
+        ("2026-12", 1, 15000),
+        ("2027-01", 1, 15000),
+    ]
+    december = revenue_by_period(store, start=date(2026, 12, 1), end=date(2026, 12, 31))
+    assert [row.period for row in december] == ["2026-12"]
+    with pytest.raises(ValidationError):
+        revenue_by_customer(store, start=date(2027, 1, 1), end=date(2026, 12, 1))

@@ -1,12 +1,11 @@
 import pytest
 
-from helpers import ACTOR, make_job
+from helpers import ACTOR, make_job, make_nonconformance
 from truemark.errors import ConflictError, ValidationError
 from truemark.nonconformances import (
     close_nonconformance,
     list_nonconformances,
     open_count_for_job,
-    open_nonconformance,
     parse_severity,
 )
 from truemark.specs import NonconformanceStatus, Severity
@@ -15,14 +14,8 @@ from truemark.store import Store
 
 def test_open_nonconformance(store: Store) -> None:
     job = make_job(store)
-    nc = open_nonconformance(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        code="NC-1",
-        severity=Severity.MAJOR,
-        description="Standard dropped during handling",
-        opened_on="2026-12-03",
+    nc = make_nonconformance(
+        store, job.id, severity=Severity.MAJOR, description="Standard dropped during handling"
     )
     assert nc.status is NonconformanceStatus.OPEN
     assert nc.opened_by == ACTOR
@@ -33,34 +26,10 @@ def test_open_nonconformance(store: Store) -> None:
 def test_open_validation(store: Store) -> None:
     job = make_job(store)
     with pytest.raises(ValidationError, match="before job received_on"):
-        open_nonconformance(
-            store,
-            actor=ACTOR,
-            job_id=job.id,
-            code="NC-1",
-            severity=Severity.MINOR,
-            description="Too early",
-            opened_on="2026-11-01",
-        )
-    open_nonconformance(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        code="NC-1",
-        severity=Severity.MINOR,
-        description="Label smudged",
-        opened_on="2026-12-03",
-    )
+        make_nonconformance(store, job.id, description="Too early", opened_on="2026-11-01")
+    make_nonconformance(store, job.id)
     with pytest.raises(ConflictError):
-        open_nonconformance(
-            store,
-            actor=ACTOR,
-            job_id=job.id,
-            code="NC-1",
-            severity=Severity.MINOR,
-            description="Duplicate",
-            opened_on="2026-12-04",
-        )
+        make_nonconformance(store, job.id, description="Duplicate", opened_on="2026-12-04")
 
 
 def test_parse_severity() -> None:
@@ -71,14 +40,8 @@ def test_parse_severity() -> None:
 
 def test_close_requires_resolution_and_valid_date(store: Store) -> None:
     job = make_job(store)
-    nc = open_nonconformance(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        code="NC-9",
-        severity=Severity.MAJOR,
-        description="Fixture slipped",
-        opened_on="2026-12-03",
+    nc = make_nonconformance(
+        store, job.id, code="NC-9", severity=Severity.MAJOR, description="Fixture slipped"
     )
     with pytest.raises(ValidationError, match="resolution"):
         close_nonconformance(

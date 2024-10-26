@@ -12,7 +12,7 @@ from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
-from truemark.validation import require_actor, require_code, require_text
+from truemark.validation import page_clause, require_actor, require_code, require_text
 
 _COLUMNS = (
     "id, job_id, code, severity, description, status, opened_by, opened_on, "
@@ -87,16 +87,22 @@ def get_nonconformance(store: Store, nc_id: int) -> Nonconformance:
 
 
 def list_nonconformances(
-    store: Store, *, job_id: int | None = None, open_only: bool = False
+    store: Store,
+    *,
+    job_id: int | None = None,
+    open_only: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Nonconformance]:
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"""
         SELECT {_COLUMNS} FROM nonconformances
         WHERE (? IS NULL OR job_id = ?)
           AND (? = 0 OR status = 'open')
-        ORDER BY opened_on, code
+        ORDER BY opened_on, code{clause}
         """,
-        (job_id, job_id, 1 if open_only else 0),
+        (job_id, job_id, 1 if open_only else 0, *page_params),
     )
     return [_from_row(row) for row in rows]
 
