@@ -2,10 +2,11 @@
 
 import argparse
 from datetime import date
+from typing import Any
 
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.dates import parse_date
-from truemark.reports import lab_summary
+from truemark.reports import lab_summary, revenue_by_customer, revenue_by_period
 from truemark.scheduling import (
     due_instruments,
     expiring_standard_impact,
@@ -95,8 +96,36 @@ def _escalation(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     )
 
 
+def _revenue(store: Store, args: argparse.Namespace, *, by_customer: bool) -> tuple[object, str]:
+    start = parse_date("from", args.start)
+    end = parse_date("to", args.end)
+    items: list[Any]
+    if by_customer:
+        items = revenue_by_customer(store, start=start, end=end)
+        first = "customer_code"
+    else:
+        items = revenue_by_period(store, start=start, end=end)
+        first = "period"
+    return table_outcome(
+        items, [first, "invoices", "revenue_cents", "outstanding_cents", "paid_cents"]
+    )
+
+
+def _revenue_customer(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    return _revenue(store, args, by_customer=True)
+
+
+def _revenue_period(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    return _revenue(store, args, by_customer=False)
+
+
 def _add_as_of(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
+
+
+def _add_range(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--from", dest="start", required=True, help="YYYY-MM-DD")
+    parser.add_argument("--to", dest="end", required=True, help="YYYY-MM-DD")
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -123,3 +152,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--within-days", type=int, default=30)
     parser = add_leaf(schedule, "escalation", "overdue job escalations", _escalation)
     _add_as_of(parser)
+    report = add_group(subparsers, "report", "revenue reports")
+    parser = add_leaf(report, "revenue-customer", "revenue by customer", _revenue_customer)
+    _add_range(parser)
+    parser = add_leaf(report, "revenue-period", "revenue by month", _revenue_period)
+    _add_range(parser)

@@ -305,6 +305,23 @@ def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ())
     )
 
 
+def create_invoice_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "invoice",
+        "create",
+        "--actor",
+        "alice",
+        "--customer",
+        "1",
+        "--number",
+        "INV-1",
+        "--jobs",
+        "1",
+        *extra,
+    )
+
+
 def issue_certificate_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     return run_cli(
         db,

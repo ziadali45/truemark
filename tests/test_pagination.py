@@ -5,6 +5,7 @@ from helpers import (
     make_completed_job,
     make_customer,
     make_job,
+    make_nonconformance,
     make_standard,
     make_technician,
 )
@@ -14,9 +15,8 @@ from truemark.customers import list_customers
 from truemark.errors import ValidationError
 from truemark.instruments import get_instrument, list_instruments
 from truemark.jobs import get_job, list_jobs
-from truemark.nonconformances import list_nonconformances, open_nonconformance
+from truemark.nonconformances import list_nonconformances
 from truemark.procedures import create_procedure, list_procedures
-from truemark.specs import Severity
 from truemark.standards import list_standards
 from truemark.store import Store
 from truemark.technicians import list_technicians
@@ -87,14 +87,6 @@ def test_invoice_procedure_nonconformance_pages(store: Store) -> None:
             instrument_type="caliper",
             required_competency=2,
         )
-        open_nonconformance(
-            store,
-            actor=ACTOR,
-            job_id=job.id,
-            code=f"NC-{index}",
-            severity=Severity.MINOR,
-            description="Label smudged",
-            opened_on="2026-12-03",
-        )
+        make_nonconformance(store, job.id, code=f"NC-{index}")
     assert [p.code for p in list_procedures(store, limit=1, offset=1)] == ["PROC-1"]
     assert [nc.code for nc in list_nonconformances(store, limit=1, offset=1)] == ["NC-1"]
