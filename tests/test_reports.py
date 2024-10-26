@@ -34,5 +34,21 @@ def test_lab_summary_exact_numbers(store: Store) -> None:
     assert summary.certificates_issued == 1
     assert summary.outstanding_cents == 15000
     assert summary.paid_cents == 0
+    # Received 2026-12-01, completed 2026-12-10.
+    assert summary.average_turnaround_days == 9.0
+    assert summary.fastest_turnaround_days == 9
+    assert summary.slowest_turnaround_days == 9
+    assert summary.certificates_pass == 1
+    assert summary.certificates_fail == 0
+    assert summary.certificates_indeterminate == 0
+    assert summary.pass_rate_percent == 100.0
     later = lab_summary(store, as_of=date(2028, 1, 1))
     assert later.overdue_instruments == 1
+
+
+def test_empty_lab_summary_has_no_rates(store: Store) -> None:
+    summary = lab_summary(store, as_of=date(2026, 12, 20))
+    assert summary.average_turnaround_days is None
+    assert summary.fastest_turnaround_days is None
+    assert summary.slowest_turnaround_days is None
+    assert summary.pass_rate_percent is None
