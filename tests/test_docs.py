@@ -30,6 +30,18 @@ def test_readme_links_existing_docs() -> None:
         assert (ROOT / guide).is_file(), guide
 
 
+def test_dev_lockfile_pins_every_direct_tool() -> None:
+    lock = (ROOT / "requirements-dev.lock").read_text(encoding="utf-8")
+    pinned = dict(
+        line.split("==", 1) for line in lock.splitlines() if line and not line.startswith("#")
+    )
+    for tool in ("pytest", "ruff", "mypy", "coverage"):
+        assert tool in pinned
+        assert pinned[tool][0].isdigit()
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "pip install -r requirements-dev.lock" in ci
+
+
 def test_runbook_walkthrough_commands_all_succeed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
