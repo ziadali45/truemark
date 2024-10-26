@@ -8,7 +8,12 @@ from truemark.certificates import issue_certificate
 from truemark.errors import ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.reports import lab_summary, revenue_by_customer, revenue_by_period
+from truemark.reports import (
+    lab_summary,
+    revenue_by_customer,
+    revenue_by_period,
+    technician_performance,
+)
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
@@ -90,3 +95,15 @@ def test_revenue_by_customer_and_period(store: Store) -> None:
     assert [row.period for row in december] == ["2026-12"]
     with pytest.raises(ValidationError):
         revenue_by_customer(store, start=date(2027, 1, 1), end=date(2026, 12, 1))
+
+
+def test_technician_performance(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = technician_performance(store)
+    assert len(rows) == 1
+    assert rows[0].code == "TECH-JOB-1"
+    assert rows[0].completed_jobs == 1
+    assert rows[0].average_turnaround_days == 9.0
+    assert rows[0].certificates_pass == 1
+    assert rows[0].pass_rate_percent == 100.0

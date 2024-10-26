@@ -199,3 +199,66 @@ def revenue_by_period(store: Store, *, start: date, end: date) -> list[PeriodRev
     """Recognised revenue per calendar month (``YYYY-MM``) in range."""
     rows = _revenue_rows(store, start, end, by_customer=False)
     return [PeriodRevenue(period=str(row["period"]), **_revenue_amounts(row)) for row in rows]
+
+
+@dataclass(frozen=True)
+class TechnicianPerformance:
+    technician_id: int
+    code: str
+    completed_jobs: int
+    average_turnaround_days: float | None
+    certificates_pass: int
+    certificates_fail: int
+    certificates_indeterminate: int
+    pass_rate_percent: float | None
+
+
+def technician_performance(store: Store) -> list[TechnicianPerformance]:
+    """Completed work, turnaround and certificate outcomes per technician.
+
+    Technicians with no completed jobs are included with zero counts and
+    no rates, so a new technician is visible rather than missing.
+    Most completed first, then by code. One aggregate query.
+    """
+    rows = store.query_all(
+        """
+        SELECT t.id, t.code,
+               COUNT(DISTINCT CASE WHEN j.status = 'completed' THEN j.id END)
+                   AS completed_jobs,
+               AVG(CASE WHEN j.status = 'completed' AND j.completed_on IS NOT NULL
+                        THEN julianday(j.completed_on) - julianday(j.received_on) END)
+                   AS average_turnaround_days,
+               COUNT(DISTINCT CASE WHEN cert.result = 'pass' THEN cert.id END)
+                   AS certificates_pass,
+               COUNT(DISTINCT CASE WHEN cert.result = 'fail' THEN cert.id END)
+                   AS certificates_fail,
+               COUNT(DISTINCT CASE WHEN cert.result = 'indeterminate' THEN cert.id END)
+                   AS certificates_indeterminate
+        FROM technicians t
+        LEFT JOIN calibration_jobs j ON j.technician_id = t.id
+        LEFT JOIN certificates cert ON cert.job_id = j.id
+        GROUP BY t.id, t.code
+        ORDER BY completed_jobs DESC, t.code
+        """
+    )
+    result: list[TechnicianPerformance] = []
+    for row in rows:
+        passed = int(row["certificates_pass"])
+        total = passed + int(row["certificates_fail"]) + int(row["certificates_indeterminate"])
+        result.append(
+            TechnicianPerformance(
+                technician_id=int(row["id"]),
+                code=str(row["code"]),
+                completed_jobs=int(row["completed_jobs"]),
+                average_turnaround_days=(
+                    float(row["average_turnaround_days"])
+                    if row["average_turnaround_days"] is not None
+                    else None
+                ),
+                certificates_pass=passed,
+                certificates_fail=int(row["certificates_fail"]),
+                certificates_indeterminate=int(row["certificates_indeterminate"]),
+                pass_rate_percent=(100.0 * passed / total) if total else None,
+            )
+        )
+    return result
