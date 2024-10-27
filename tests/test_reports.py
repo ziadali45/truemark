@@ -11,6 +11,7 @@ from truemark.jobs import get_job
 from truemark.reports import (
     customer_activity,
     due_forecast,
+    instrument_history,
     invoice_aging,
     lab_summary,
     nonconformance_aging,
@@ -188,3 +189,18 @@ def test_due_forecast_periods_and_validation(store: Store) -> None:
         due_forecast(store, as_of=date(2027, 1, 1), months=0)
     with pytest.raises(ValidationError):
         due_forecast(store, as_of=date(2027, 1, 1), months=37)
+
+
+def test_instrument_history_timeline(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    instrument_id = get_job(store, job.id).instrument_id
+    rows = instrument_history(store, instrument_id=instrument_id)
+    assert len(rows) == 1
+    assert rows[0].job_code == "JOB-1"
+    assert rows[0].status == "completed"
+    assert rows[0].certificate_number == "CERT-1"
+    assert rows[0].certificate_result == "pass"
+    assert rows[0].price_cents == 15000
+    with pytest.raises(Exception, match="instrument not found: 999"):
+        instrument_history(store, instrument_id=999)

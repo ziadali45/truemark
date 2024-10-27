@@ -510,3 +510,60 @@ def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueFore
         )
         for row in rows
     ]
+
+
+class InstrumentHistoryEntry(NamedTuple):
+    job_code: str
+    status: str
+    received_on: date
+    promised_on: date | None
+    completed_on: date | None
+    technician_code: str
+    standard_code: str
+    certificate_number: str
+    certificate_result: str
+    price_cents: int
+
+
+def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHistoryEntry]:
+    """Every calibration job for one instrument, newest first.
+
+    Certificate and assignment codes are blank when a job has not
+    reached that stage, so the timeline shows gaps honestly rather
+    than dropping unfinished work. Unknown instruments are refused.
+    """
+    from truemark.instruments import get_instrument
+
+    get_instrument(store, instrument_id)
+    rows = store.query_all(
+        """
+        SELECT j.code AS job_code, j.status, j.received_on, j.promised_on,
+               j.completed_on, COALESCE(t.code, '') AS technician_code,
+               COALESCE(s.code, '') AS standard_code,
+               COALESCE(cert.number, '') AS certificate_number,
+               COALESCE(cert.result, '') AS certificate_result,
+               j.price_cents
+        FROM calibration_jobs j
+        LEFT JOIN technicians t ON t.id = j.technician_id
+        LEFT JOIN reference_standards s ON s.id = j.standard_id
+        LEFT JOIN certificates cert ON cert.job_id = j.id
+        WHERE j.instrument_id = ?
+        ORDER BY j.received_on DESC, j.id DESC
+        """,
+        (instrument_id,),
+    )
+    return [
+        InstrumentHistoryEntry(
+            job_code=str(row["job_code"]),
+            status=str(row["status"]),
+            received_on=date.fromisoformat(str(row["received_on"])),
+            promised_on=_optional_date(row["promised_on"]),
+            completed_on=_optional_date(row["completed_on"]),
+            technician_code=str(row["technician_code"]),
+            standard_code=str(row["standard_code"]),
+            certificate_number=str(row["certificate_number"]),
+            certificate_result=str(row["certificate_result"]),
+            price_cents=int(row["price_cents"]),
+        )
+        for row in rows
+    ]
