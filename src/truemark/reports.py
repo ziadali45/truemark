@@ -371,3 +371,48 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
         by_bucket.get(bucket, InvoiceAging(bucket=bucket, invoices=0, outstanding_cents=0))
         for bucket in ("current", "31_60", "61_90", "over_90")
     ]
+
+
+@dataclass(frozen=True)
+class NonconformanceAging:
+    code: str
+    job_code: str
+    severity: str
+    opened_on: date
+    age_days: int
+    level: str
+
+
+def nonconformance_aging(store: Store, *, as_of: date) -> list[NonconformanceAging]:
+    """Open nonconformances by age, oldest first, with an escalation level.
+
+    Levels: ``watch`` up to a week, ``stale`` up to a month, ``overdue``
+    beyond that. Closed nonconformances never appear.
+    """
+    rows = store.query_all(
+        """
+        SELECT nc.code, j.code AS job_code, nc.severity, nc.opened_on,
+               CAST(julianday(?) - julianday(nc.opened_on) AS INTEGER) AS age_days,
+               CASE
+                   WHEN julianday(?) - julianday(nc.opened_on) > 30 THEN 'overdue'
+                   WHEN julianday(?) - julianday(nc.opened_on) > 7 THEN 'stale'
+                   ELSE 'watch'
+               END AS level
+        FROM nonconformances nc
+        JOIN calibration_jobs j ON j.id = nc.job_id
+        WHERE nc.status = 'open'
+        ORDER BY age_days DESC, nc.code
+        """,
+        (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
+    )
+    return [
+        NonconformanceAging(
+            code=str(row["code"]),
+            job_code=str(row["job_code"]),
+            severity=str(row["severity"]),
+            opened_on=date.fromisoformat(str(row["opened_on"])),
+            age_days=int(row["age_days"]),
+            level=str(row["level"]),
+        )
+        for row in rows
+    ]

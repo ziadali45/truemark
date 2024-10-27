@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR, make_completed_job, make_nonconformance
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.errors import ValidationError
@@ -12,6 +12,7 @@ from truemark.reports import (
     customer_activity,
     invoice_aging,
     lab_summary,
+    nonconformance_aging,
     revenue_by_customer,
     revenue_by_period,
     technician_performance,
@@ -142,3 +143,16 @@ def test_invoice_aging_buckets(store: Store) -> None:
     assert aged[3].bucket == "over_90"
     assert aged[3].invoices == 1
     assert aged[3].outstanding_cents == 15000
+
+
+def test_nonconformance_aging_levels(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    make_nonconformance(store, job.id, opened_on="2026-12-03")
+    watch = nonconformance_aging(store, as_of=date(2026, 12, 8))
+    assert [(row.code, row.age_days, row.level) for row in watch] == [("NC-1", 5, "watch")]
+    assert watch[0].job_code == "JOB-1"
+    stale = nonconformance_aging(store, as_of=date(2026, 12, 20))
+    assert stale[0].level == "stale"
+    overdue = nonconformance_aging(store, as_of=date(2027, 2, 1))
+    assert overdue[0].age_days == 60
+    assert overdue[0].level == "overdue"
