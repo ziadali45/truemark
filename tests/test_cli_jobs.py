@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import create_job_cli
+from helpers import captured_json, create_job_cli
 from helpers import run_cli as run
 
 
@@ -32,7 +31,7 @@ def test_job_flow_with_dollar_price(lab_db: Path, capsys: pytest.CaptureFixture[
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["price_cents"] == 15050
     assert payload["status"] == "received"
     assert run(db, "job", "transition", "1", "--actor", "alice", "--to", "scheduled") == 0
@@ -64,8 +63,8 @@ def test_job_fractional_cents_and_bad_transition(
         )
         == 2
     )
-    assert json.loads(capsys.readouterr().out)["error"] == "validation_error"
+    assert captured_json(capsys)["error"] == "validation_error"
     create_job_cli(db, assigned=False)
     capsys.readouterr()
     assert run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--json") == 1
-    assert json.loads(capsys.readouterr().out)["error"] == "invalid_transition"
+    assert captured_json(capsys)["error"] == "invalid_transition"

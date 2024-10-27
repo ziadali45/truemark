@@ -1,8 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
+from helpers import captured_json
 from helpers import run_cli as run
 
 
@@ -34,10 +34,10 @@ def test_instrument_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["next_due_on"] == "2027-01-31"
     assert payload["status"] == "active"
     assert run(db, "instrument", "list", "--customer", "1") == 0
     assert "CAL-1" in capsys.readouterr().out
     assert run(db, "instrument", "show", "99", "--json") == 2
-    assert json.loads(capsys.readouterr().out)["error"] == "not_found"
+    assert captured_json(capsys)["error"] == "not_found"

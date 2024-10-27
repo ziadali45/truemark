@@ -44,6 +44,17 @@ def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
     return rows, render_table(rows, columns)
 
 
+def table_handler(
+    produce: Callable[[Store, argparse.Namespace], list[Any]], columns: list[str]
+) -> Handler:
+    """Handler for a read-only report: produce rows, render as a table."""
+
+    def handler(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+        return table_outcome(produce(store, args), columns)
+
+    return handler
+
+
 def add_id_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     name: str,
@@ -87,6 +98,17 @@ def add_pagination(parser: argparse.ArgumentParser) -> None:
 
 def page_kwargs(args: argparse.Namespace) -> dict[str, int]:
     return {"limit": args.limit, "offset": args.offset}
+
+
+def add_list_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    help_text: str,
+    handler: Handler,
+) -> argparse.ArgumentParser:
+    """A ``list`` leaf with pagination arguments already registered."""
+    parser = add_leaf(subparsers, "list", help_text, handler)
+    add_pagination(parser)
+    return parser
 
 
 def add_group(

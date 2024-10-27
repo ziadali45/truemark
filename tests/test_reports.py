@@ -2,13 +2,25 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR, make_completed_job, make_nonconformance
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.errors import ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.reports import lab_summary, revenue_by_customer, revenue_by_period
+from truemark.reports import (
+    customer_activity,
+    due_forecast,
+    instrument_history,
+    invoice_aging,
+    job_timeline,
+    lab_summary,
+    nonconformance_aging,
+    revenue_by_customer,
+    revenue_by_period,
+    standard_usage,
+    technician_performance,
+)
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
@@ -90,3 +102,118 @@ def test_revenue_by_customer_and_period(store: Store) -> None:
     assert [row.period for row in december] == ["2026-12"]
     with pytest.raises(ValidationError):
         revenue_by_customer(store, start=date(2027, 1, 1), end=date(2026, 12, 1))
+
+
+def test_technician_performance(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = technician_performance(store)
+    assert len(rows) == 1
+    assert rows[0].code == "TECH-JOB-1"
+    assert rows[0].completed_jobs == 1
+    assert rows[0].average_turnaround_days == 9.0
+    assert rows[0].certificates_pass == 1
+    assert rows[0].pass_rate_percent == 100.0
+
+
+def test_customer_activity(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    _issue_invoice(store, job.id, "INV-1", "2026-12-12", paid=False)
+    rows = customer_activity(store, as_of=date(2026, 12, 20))
+    assert len(rows) == 1
+    assert rows[0].code == "CUST-JOB-1"
+    assert rows[0].instruments == 1
+    assert rows[0].overdue_instruments == 0
+    assert rows[0].open_jobs == 0
+    assert rows[0].completed_jobs == 1
+    assert rows[0].certificates == 1
+    assert rows[0].outstanding_cents == 15000
+    later = customer_activity(store, as_of=date(2028, 6, 1))
+    assert later[0].overdue_instruments == 1
+
+
+def test_invoice_aging_buckets(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    _issue_invoice(store, job.id, "INV-1", "2026-12-12", paid=False)
+    current = invoice_aging(store, as_of=date(2026, 12, 20))
+    assert [(row.bucket, row.invoices, row.outstanding_cents) for row in current] == [
+        ("current", 1, 15000),
+        ("31_60", 0, 0),
+        ("61_90", 0, 0),
+        ("over_90", 0, 0),
+    ]
+    aged = invoice_aging(store, as_of=date(2027, 4, 1))
+    assert aged[3].bucket == "over_90"
+    assert aged[3].invoices == 1
+    assert aged[3].outstanding_cents == 15000
+
+
+def test_nonconformance_aging_levels(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    make_nonconformance(store, job.id, opened_on="2026-12-03")
+    watch = nonconformance_aging(store, as_of=date(2026, 12, 8))
+    assert [(row.code, row.age_days, row.level) for row in watch] == [("NC-1", 5, "watch")]
+    assert watch[0].job_code == "JOB-1"
+    stale = nonconformance_aging(store, as_of=date(2026, 12, 20))
+    assert stale[0].level == "stale"
+    overdue = nonconformance_aging(store, as_of=date(2027, 2, 1))
+    assert overdue[0].age_days == 60
+    assert overdue[0].level == "overdue"
+
+
+def test_standard_usage(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = standard_usage(store)
+    assert len(rows) == 1
+    assert rows[0].code == "STD-JOB-1"
+    assert rows[0].jobs == 1
+    assert rows[0].open_jobs == 0
+    assert rows[0].completed_jobs == 1
+    assert rows[0].certificates == 1
+    assert rows[0].last_used_on == date(2026, 12, 1)
+    assert rows[0].expires_on == date(2027, 6, 30)
+
+
+def test_due_forecast_periods_and_validation(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = due_forecast(store, as_of=date(2027, 1, 1), months=12)
+    assert [(row.period, row.instruments, row.customers, row.overdue) for row in rows] == [
+        ("2027-12", 1, 1, 0)
+    ]
+    assert due_forecast(store, as_of=date(2027, 1, 1), months=6) == []
+    overdue = due_forecast(store, as_of=date(2028, 1, 1), months=12)
+    assert [(row.period, row.overdue) for row in overdue] == [("overdue", 1)]
+    with pytest.raises(ValidationError):
+        due_forecast(store, as_of=date(2027, 1, 1), months=0)
+    with pytest.raises(ValidationError):
+        due_forecast(store, as_of=date(2027, 1, 1), months=37)
+
+
+def test_instrument_history_timeline(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    instrument_id = get_job(store, job.id).instrument_id
+    rows = instrument_history(store, instrument_id=instrument_id)
+    assert len(rows) == 1
+    assert rows[0].job_code == "JOB-1"
+    assert rows[0].status == "completed"
+    assert rows[0].certificate_number == "CERT-1"
+    assert rows[0].certificate_result == "pass"
+    assert rows[0].price_cents == 15000
+    with pytest.raises(Exception, match="instrument not found: 999"):
+        instrument_history(store, instrument_id=999)
+
+
+def test_job_timeline_replays_audit(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = job_timeline(store, job_id=job.id)
+    actions = [row.action for row in rows]
+    assert actions[0] == "job.create"
+    assert "certificate.issue" in actions
+    assert all(row.actor for row in rows)
+    with pytest.raises(Exception, match="job not found: 999"):
+        job_timeline(store, job_id=999)

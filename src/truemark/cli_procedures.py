@@ -6,7 +6,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     add_point_arguments,
     fields_outcome,
     page_kwargs,
@@ -87,10 +87,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--name", required=True)
     parser.add_argument("--type", required=True, help="instrument type, e.g. caliper")
     parser.add_argument("--required-level", type=int, required=True, help="competency 1-5")
-    parser = add_leaf(group, "list", "list procedure templates", _list)
+    parser = add_list_leaf(group, "list procedure templates", _list)
     parser.add_argument("--type", help="only this instrument type")
     parser.add_argument("--active-only", action="store_true")
-    add_pagination(parser)
     add_id_leaf(group, "show", "show a procedure and its points", _show)
     add_id_leaf(group, "deactivate", "deactivate a procedure", _deactivate, actor=True)
     parser = add_leaf(group, "add-point", "add a template point", _add_point, actor=True)

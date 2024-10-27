@@ -1,7 +1,7 @@
 """Due-date scheduling queries over instruments and open jobs."""
 
-from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import NamedTuple
 
 from truemark.errors import ValidationError
 from truemark.specs import JobStatus
@@ -10,8 +10,7 @@ from truemark.store import Store
 OPEN_STATUSES = ("received", "scheduled", "in_progress", "on_hold", "awaiting_review")
 
 
-@dataclass(frozen=True)
-class DueInstrument:
+class DueInstrument(NamedTuple):
     instrument_id: int
     customer_id: int
     code: str
@@ -74,8 +73,7 @@ def _optional_date(value: object) -> date | None:
     return date.fromisoformat(str(value)) if value is not None else None
 
 
-@dataclass(frozen=True)
-class PromisedRisk:
+class PromisedRisk(NamedTuple):
     job_id: int
     code: str
     status: JobStatus
@@ -131,8 +129,7 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
     ]
 
 
-@dataclass(frozen=True)
-class TechnicianWorkload:
+class TechnicianWorkload(NamedTuple):
     technician_id: int
     code: str
     name: str
@@ -188,8 +185,7 @@ def technician_workload(
     ]
 
 
-@dataclass(frozen=True)
-class StandardImpact:
+class StandardImpact(NamedTuple):
     standard_id: int
     code: str
     expires_on: date
@@ -240,8 +236,7 @@ def expiring_standard_impact(
     ]
 
 
-@dataclass(frozen=True)
-class OverdueEscalation:
+class OverdueEscalation(NamedTuple):
     job_id: int
     code: str
     status: JobStatus

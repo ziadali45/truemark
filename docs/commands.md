@@ -54,8 +54,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure list`
 - `truemark procedure points`
 - `truemark procedure show`
+- `truemark report customers`
+- `truemark report due-forecast`
+- `truemark report instrument-history`
+- `truemark report invoice-aging`
+- `truemark report job-timeline`
+- `truemark report nonconformance-aging`
 - `truemark report revenue-customer`
 - `truemark report revenue-period`
+- `truemark report standard-usage`
+- `truemark report technicians`
 - `truemark restore`
 - `truemark schedule escalation`
 - `truemark schedule risk`

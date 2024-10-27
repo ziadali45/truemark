@@ -1,7 +1,11 @@
 """Shared seeding through domain creators, never raw inserts."""
 
+import json
 from datetime import date
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from truemark.cli import main
 from truemark.customers import create_customer
@@ -156,6 +160,11 @@ def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1")
 def run_cli(db: Path, *argv: str) -> int:
     """Invoke the real CLI entry point against a file database."""
     return main(["--db", str(db), *argv])
+
+
+def captured_json(capsys: pytest.CaptureFixture[str]) -> Any:
+    """Parse the JSON document the CLI just printed to stdout."""
+    return json.loads(capsys.readouterr().out)
 
 
 def create_standard_cli(

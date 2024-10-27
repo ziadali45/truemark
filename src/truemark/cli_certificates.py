@@ -6,7 +6,7 @@ from truemark.certificates import check_issuable, issue_certificate, list_certif
 from truemark.cli_common import (
     add_group,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -45,8 +45,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--number", required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
-    parser = add_leaf(group, "list", "list certificates", _list)
-    add_pagination(parser)
+    add_list_leaf(group, "list certificates", _list)
     parser = add_leaf(group, "check", "check whether a job can be certified", _check)
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")

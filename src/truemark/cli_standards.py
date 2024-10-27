@@ -6,7 +6,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -68,8 +68,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--expires-on", required=True, help="YYYY-MM-DD")
     parser.add_argument("--uncertainty", required=True)
     parser.add_argument("--unit", required=True)
-    parser = add_leaf(standards, "list", "list reference standards", _list)
+    parser = add_list_leaf(standards, "list reference standards", _list)
     parser.add_argument("--expiring-before", help="only standards expiring by YYYY-MM-DD")
-    add_pagination(parser)
     add_id_leaf(standards, "show", "show one reference standard", _show)
     add_id_leaf(standards, "retire", "retire a reference standard", _retire, actor=True)

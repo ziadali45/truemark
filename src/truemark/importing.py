@@ -12,8 +12,8 @@ import io
 import json
 import sqlite3
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from truemark.errors import TruemarkError, ValidationError
 from truemark.store import Store
@@ -22,15 +22,13 @@ from truemark.validation import require_actor
 Row = Mapping[str, object]
 
 
-@dataclass(frozen=True)
-class RowError:
+class RowError(NamedTuple):
     row: int
     code: str
     message: str
 
 
-@dataclass(frozen=True)
-class ImportReport:
+class ImportReport(NamedTuple):
     entity: str
     total: int
     imported: int

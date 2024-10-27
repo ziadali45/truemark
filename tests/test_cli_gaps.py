@@ -1,4 +1,3 @@
-import json
 import os
 import subprocess
 import sys
@@ -6,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import create_job_cli
+from helpers import captured_json, create_job_cli
 from helpers import run_cli as run
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,11 +44,11 @@ def test_job_assign_and_bad_status(lab_db: Path, capsys: pytest.CaptureFixture[s
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["technician_id"] == 1
     assert payload["standard_id"] == 1
     assert run(db, "job", "list", "--status", "bogus", "--json") == 2
-    assert json.loads(capsys.readouterr().out)["error"] == "validation_error"
+    assert captured_json(capsys)["error"] == "validation_error"
     assert run(db, "job", "show", "1") == 0
     assert "code: JOB-1" in capsys.readouterr().out
 

@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import create_job_cli
+from helpers import captured_json, create_job_cli
 from helpers import run_cli as run
 
 
@@ -32,7 +31,7 @@ def test_open_and_list_nonconformance(lab_db: Path, capsys: pytest.CaptureFixtur
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["status"] == "open"
     assert payload["severity"] == "major"
     assert run(db, "nonconformance", "list", "--open-only") == 0
@@ -76,6 +75,6 @@ def test_close_nonconformance(lab_db: Path, capsys: pytest.CaptureFixture[str]) 
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["status"] == "closed"
     assert payload["closed_by"] == "bob"

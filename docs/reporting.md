@@ -45,3 +45,15 @@ invoice count, total revenue, outstanding (issued) and collected (paid)
 amounts in cents. `revenue-customer` is largest first;
 `revenue-period` groups by calendar month (`YYYY-MM`). An end date
 before the start date is refused with exit code `2`.
+
+## Reference standard usage
+
+```sh
+truemark --db lab.db report standard-usage
+```
+
+Each reference standard shows how many jobs it supported (open and
+completed), how many certificates those jobs produced, and when it was
+last used. Standards never used appear with zero counts, which is how
+an unused or newly registered standard is spotted before its
+calibration expires. Most used first.
