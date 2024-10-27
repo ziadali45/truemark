@@ -20,6 +20,18 @@ def _optional_date(value: object) -> date | None:
     return date.fromisoformat(str(value)) if value is not None else None
 
 
+def _text(row: sqlite3.Row, key: str) -> str:
+    return str(row[key])
+
+
+def _count(row: sqlite3.Row, key: str) -> int:
+    return int(row[key])
+
+
+def _day(row: sqlite3.Row, key: str) -> date:
+    return date.fromisoformat(str(row[key]))
+
+
 def _pass_rate(passed: int, total: int) -> float | None:
     """Pass percentage, or ``None`` when nothing was certified yet."""
     return (100.0 * passed / total) if total else None
@@ -89,24 +101,24 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         (as_of.isoformat(),),
     )
     assert row is not None  # aggregate query always returns one row
-    certificates = int(row["certificates_issued"])
-    passed = int(row["certificates_pass"])
+    certificates = _count(row, "certificates_issued")
+    passed = _count(row, "certificates_pass")
     return LabSummary(
-        customers=int(row["customers"]),
-        active_instruments=int(row["active_instruments"]),
-        overdue_instruments=int(row["overdue_instruments"]),
-        open_jobs=int(row["open_jobs"]),
-        completed_jobs=int(row["completed_jobs"]),
-        open_nonconformances=int(row["open_nonconformances"]),
+        customers=_count(row, "customers"),
+        active_instruments=_count(row, "active_instruments"),
+        overdue_instruments=_count(row, "overdue_instruments"),
+        open_jobs=_count(row, "open_jobs"),
+        completed_jobs=_count(row, "completed_jobs"),
+        open_nonconformances=_count(row, "open_nonconformances"),
         certificates_issued=certificates,
-        outstanding_cents=int(row["outstanding_cents"]),
-        paid_cents=int(row["paid_cents"]),
+        outstanding_cents=_count(row, "outstanding_cents"),
+        paid_cents=_count(row, "paid_cents"),
         average_turnaround_days=_optional_float(row["average_turnaround_days"]),
         fastest_turnaround_days=_optional_int(row["fastest_turnaround_days"]),
         slowest_turnaround_days=_optional_int(row["slowest_turnaround_days"]),
         certificates_pass=passed,
-        certificates_fail=int(row["certificates_fail"]),
-        certificates_indeterminate=int(row["certificates_indeterminate"]),
+        certificates_fail=_count(row, "certificates_fail"),
+        certificates_indeterminate=_count(row, "certificates_indeterminate"),
         pass_rate_percent=_pass_rate(passed, certificates),
     )
 
@@ -173,10 +185,10 @@ def _revenue_rows(store: Store, start: date, end: date, *, by_customer: bool) ->
 
 def _revenue_amounts(row: sqlite3.Row) -> dict[str, int]:
     return {
-        "invoices": int(row["invoices"]),
-        "revenue_cents": int(row["revenue_cents"]),
-        "outstanding_cents": int(row["outstanding_cents"]),
-        "paid_cents": int(row["paid_cents"]),
+        "invoices": _count(row, "invoices"),
+        "revenue_cents": _count(row, "revenue_cents"),
+        "outstanding_cents": _count(row, "outstanding_cents"),
+        "paid_cents": _count(row, "paid_cents"),
     }
 
 
@@ -189,8 +201,8 @@ def revenue_by_customer(store: Store, *, start: date, end: date) -> list[Custome
     rows = _revenue_rows(store, start, end, by_customer=True)
     return [
         CustomerRevenue(
-            customer_id=int(row["customer_id"]),
-            customer_code=str(row["customer_code"]),
+            customer_id=_count(row, "customer_id"),
+            customer_code=_text(row, "customer_code"),
             **_revenue_amounts(row),
         )
         for row in rows
@@ -200,7 +212,7 @@ def revenue_by_customer(store: Store, *, start: date, end: date) -> list[Custome
 def revenue_by_period(store: Store, *, start: date, end: date) -> list[PeriodRevenue]:
     """Recognised revenue per calendar month (``YYYY-MM``) in range."""
     rows = _revenue_rows(store, start, end, by_customer=False)
-    return [PeriodRevenue(period=str(row["period"]), **_revenue_amounts(row)) for row in rows]
+    return [PeriodRevenue(period=_text(row, "period"), **_revenue_amounts(row)) for row in rows]
 
 
 class TechnicianPerformance(NamedTuple):
@@ -244,17 +256,19 @@ def technician_performance(store: Store) -> list[TechnicianPerformance]:
     )
     result: list[TechnicianPerformance] = []
     for row in rows:
-        passed = int(row["certificates_pass"])
-        total = passed + int(row["certificates_fail"]) + int(row["certificates_indeterminate"])
+        passed = _count(row, "certificates_pass")
+        total = (
+            passed + _count(row, "certificates_fail") + _count(row, "certificates_indeterminate")
+        )
         result.append(
             TechnicianPerformance(
-                technician_id=int(row["id"]),
-                code=str(row["code"]),
-                completed_jobs=int(row["completed_jobs"]),
+                technician_id=_count(row, "id"),
+                code=_text(row, "code"),
+                completed_jobs=_count(row, "completed_jobs"),
                 average_turnaround_days=_optional_float(row["average_turnaround_days"]),
                 certificates_pass=passed,
-                certificates_fail=int(row["certificates_fail"]),
-                certificates_indeterminate=int(row["certificates_indeterminate"]),
+                certificates_fail=_count(row, "certificates_fail"),
+                certificates_indeterminate=_count(row, "certificates_indeterminate"),
                 pass_rate_percent=_pass_rate(passed, total),
             )
         )
@@ -309,15 +323,15 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
     )
     return [
         CustomerActivity(
-            customer_id=int(row["id"]),
-            code=str(row["code"]),
+            customer_id=_count(row, "id"),
+            code=_text(row, "code"),
             active=bool(row["active"]),
-            instruments=int(row["instruments"]),
-            overdue_instruments=int(row["overdue_instruments"]),
-            open_jobs=int(row["open_jobs"]),
-            completed_jobs=int(row["completed_jobs"]),
-            certificates=int(row["certificates"]),
-            outstanding_cents=int(row["outstanding_cents"]),
+            instruments=_count(row, "instruments"),
+            overdue_instruments=_count(row, "overdue_instruments"),
+            open_jobs=_count(row, "open_jobs"),
+            completed_jobs=_count(row, "completed_jobs"),
+            certificates=_count(row, "certificates"),
+            outstanding_cents=_count(row, "outstanding_cents"),
         )
         for row in rows
     ]
@@ -605,11 +619,72 @@ def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
     )
     return [
         JobTimelineEntry(
-            created_at=str(row["created_at"]),
-            actor=str(row["actor"]),
-            action=str(row["action"]),
-            entity_type=str(row["entity_type"]),
-            detail=str(row["detail"]),
+            created_at=_text(row, "created_at"),
+            actor=_text(row, "actor"),
+            action=_text(row, "action"),
+            entity_type=_text(row, "entity_type"),
+            detail=_text(row, "detail"),
+        )
+        for row in rows
+    ]
+
+
+class CertificateRegisterEntry(NamedTuple):
+    number: str
+    issued_on: date
+    issued_by: str
+    result: str
+    job_code: str
+    instrument_code: str
+    customer_code: str
+    technician_code: str
+    standard_code: str
+    next_due_on: date
+
+
+def certificate_register(
+    store: Store, *, start: date, end: date, result: str | None = None
+) -> list[CertificateRegisterEntry]:
+    """Certificates issued in a date range, newest first.
+
+    This is the register an auditor asks for: every certificate with
+    the job, instrument, customer, technician and reference standard
+    behind it, in one set-based query. ``result`` optionally filters
+    to pass, fail or indeterminate; anything else is refused.
+    """
+    _validate_range(start, end)
+    if result is not None and result not in ("pass", "fail", "indeterminate"):
+        raise ValidationError(f"result must be pass, fail or indeterminate, got {result!r}")
+    rows = store.query_all(
+        """
+        SELECT cert.number, cert.issued_on, cert.issued_by, cert.result,
+               j.code AS job_code, i.code AS instrument_code,
+               c.code AS customer_code, COALESCE(t.code, '') AS technician_code,
+               COALESCE(s.code, '') AS standard_code, cert.next_due_on
+        FROM certificates cert
+        JOIN calibration_jobs j ON j.id = cert.job_id
+        JOIN instruments i ON i.id = j.instrument_id
+        JOIN customers c ON c.id = i.customer_id
+        LEFT JOIN technicians t ON t.id = j.technician_id
+        LEFT JOIN reference_standards s ON s.id = j.standard_id
+        WHERE cert.issued_on >= ? AND cert.issued_on <= ?
+          AND (? IS NULL OR cert.result = ?)
+        ORDER BY cert.issued_on DESC, cert.number DESC
+        """,
+        (start.isoformat(), end.isoformat(), result, result),
+    )
+    return [
+        CertificateRegisterEntry(
+            number=_text(row, "number"),
+            issued_on=_day(row, "issued_on"),
+            issued_by=_text(row, "issued_by"),
+            result=_text(row, "result"),
+            job_code=_text(row, "job_code"),
+            instrument_code=_text(row, "instrument_code"),
+            customer_code=_text(row, "customer_code"),
+            technician_code=_text(row, "technician_code"),
+            standard_code=_text(row, "standard_code"),
+            next_due_on=_day(row, "next_due_on"),
         )
         for row in rows
     ]

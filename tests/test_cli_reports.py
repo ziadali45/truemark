@@ -103,3 +103,16 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     timeline = captured_json(capsys)
     assert timeline[0]["action"] == "job.create"
     assert run(db, "report", "job-timeline", "--job", "999", "--json") == 2
+    capsys.readouterr()
+    register = run(
+        db,
+        "report",
+        "certificates",
+        "--from",
+        "2026-12-01",
+        "--to",
+        "2026-12-31",
+        "--json",
+    )
+    assert register == 0
+    assert captured_json(capsys) == []

@@ -7,6 +7,7 @@ from typing import Any
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.reports import (
+    certificate_register,
     customer_activity,
     due_forecast,
     instrument_history,
@@ -235,3 +236,26 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "job-timeline", "audit timeline for one job", timeline)
     parser.add_argument("--job", type=int, required=True)
+    register = table_handler(
+        lambda store, args: certificate_register(
+            store,
+            start=parse_date("from", args.start),
+            end=parse_date("to", args.end),
+            result=args.result,
+        ),
+        [
+            "number",
+            "issued_on",
+            "issued_by",
+            "result",
+            "job_code",
+            "instrument_code",
+            "customer_code",
+            "technician_code",
+            "standard_code",
+            "next_due_on",
+        ],
+    )
+    parser = add_leaf(report, "certificates", "certificate register for a date range", register)
+    _add_range(parser)
+    parser.add_argument("--result", help="pass, fail or indeterminate")
