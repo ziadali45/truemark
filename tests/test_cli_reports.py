@@ -99,3 +99,7 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     history = run(db, "report", "instrument-history", "--instrument", "1", "--json")
     assert history == 0
     assert captured_json(capsys)[0]["job_code"] == "JOB-1"
+    assert run(db, "report", "job-timeline", "--job", "1", "--json") == 0
+    timeline = captured_json(capsys)
+    assert timeline[0]["action"] == "job.create"
+    assert run(db, "report", "job-timeline", "--job", "999", "--json") == 2

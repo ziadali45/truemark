@@ -567,3 +567,49 @@ def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHi
         )
         for row in rows
     ]
+
+
+class JobTimelineEntry(NamedTuple):
+    created_at: str
+    actor: str
+    action: str
+    entity_type: str
+    detail: str
+
+
+def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
+    """Audit timeline for one job and the records it produced.
+
+    Includes the job itself plus its measurement points, certificates
+    and nonconformances, oldest first, so a reviewer can replay what
+    happened without stitching four audit queries together. Unknown
+    jobs are refused.
+    """
+    from truemark.jobs import get_job
+
+    get_job(store, job_id)
+    rows = store.query_all(
+        """
+        SELECT created_at, actor, action, entity_type, detail
+        FROM audit_entries
+        WHERE (entity_type = 'job' AND entity_id = ?)
+           OR (entity_type = 'measurement'
+               AND entity_id IN (SELECT id FROM measurement_points WHERE job_id = ?))
+           OR (entity_type = 'certificate'
+               AND entity_id IN (SELECT id FROM certificates WHERE job_id = ?))
+           OR (entity_type = 'nonconformance'
+               AND entity_id IN (SELECT id FROM nonconformances WHERE job_id = ?))
+        ORDER BY id
+        """,
+        (job_id, job_id, job_id, job_id),
+    )
+    return [
+        JobTimelineEntry(
+            created_at=str(row["created_at"]),
+            actor=str(row["actor"]),
+            action=str(row["action"]),
+            entity_type=str(row["entity_type"]),
+            detail=str(row["detail"]),
+        )
+        for row in rows
+    ]

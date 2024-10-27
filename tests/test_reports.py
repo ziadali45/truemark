@@ -13,6 +13,7 @@ from truemark.reports import (
     due_forecast,
     instrument_history,
     invoice_aging,
+    job_timeline,
     lab_summary,
     nonconformance_aging,
     revenue_by_customer,
@@ -204,3 +205,15 @@ def test_instrument_history_timeline(store: Store) -> None:
     assert rows[0].price_cents == 15000
     with pytest.raises(Exception, match="instrument not found: 999"):
         instrument_history(store, instrument_id=999)
+
+
+def test_job_timeline_replays_audit(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = job_timeline(store, job_id=job.id)
+    actions = [row.action for row in rows]
+    assert actions[0] == "job.create"
+    assert "certificate.issue" in actions
+    assert all(row.actor for row in rows)
+    with pytest.raises(Exception, match="job not found: 999"):
+        job_timeline(store, job_id=999)

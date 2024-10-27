@@ -11,6 +11,7 @@ from truemark.reports import (
     due_forecast,
     instrument_history,
     invoice_aging,
+    job_timeline,
     lab_summary,
     nonconformance_aging,
     revenue_by_customer,
@@ -228,3 +229,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         report, "instrument-history", "calibration history for an instrument", history
     )
     parser.add_argument("--instrument", type=int, required=True)
+    timeline = table_handler(
+        lambda store, args: job_timeline(store, job_id=args.job),
+        ["created_at", "actor", "action", "entity_type", "detail"],
+    )
+    parser = add_leaf(report, "job-timeline", "audit timeline for one job", timeline)
+    parser.add_argument("--job", type=int, required=True)
