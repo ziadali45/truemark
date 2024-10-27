@@ -13,6 +13,8 @@ from typing import Any
 
 
 def to_jsonable(value: Any) -> Any:
+    if hasattr(value, "_asdict"):
+        return {key: to_jsonable(item) for key, item in value._asdict().items()}
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {
             field.name: to_jsonable(getattr(value, field.name))

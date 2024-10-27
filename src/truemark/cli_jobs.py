@@ -6,7 +6,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -108,10 +108,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--promised-on", help="YYYY-MM-DD")
     parser.add_argument("--price", help="USD amount, e.g. 150.00")
     parser.add_argument("--notes")
-    parser = add_leaf(jobs, "list", "list calibration jobs", _list)
+    parser = add_list_leaf(jobs, "list calibration jobs", _list)
     parser.add_argument("--status")
     parser.add_argument("--instrument", type=int)
-    add_pagination(parser)
     add_id_leaf(jobs, "show", "show one job", _show)
     parser = add_id_leaf(jobs, "assign", "assign technician/standard", _assign, actor=True)
     parser.add_argument("--technician", type=int)

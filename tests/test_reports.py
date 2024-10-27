@@ -15,6 +15,7 @@ from truemark.reports import (
     nonconformance_aging,
     revenue_by_customer,
     revenue_by_period,
+    standard_usage,
     technician_performance,
 )
 from truemark.specs import InvoiceStatus
@@ -156,3 +157,17 @@ def test_nonconformance_aging_levels(store: Store) -> None:
     overdue = nonconformance_aging(store, as_of=date(2027, 2, 1))
     assert overdue[0].age_days == 60
     assert overdue[0].level == "overdue"
+
+
+def test_standard_usage(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = standard_usage(store)
+    assert len(rows) == 1
+    assert rows[0].code == "STD-JOB-1"
+    assert rows[0].jobs == 1
+    assert rows[0].open_jobs == 0
+    assert rows[0].completed_jobs == 1
+    assert rows[0].certificates == 1
+    assert rows[0].last_used_on == date(2026, 12, 1)
+    assert rows[0].expires_on == date(2027, 6, 30)

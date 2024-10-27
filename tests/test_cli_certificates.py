@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import add_point_cli, create_job_cli, issue_certificate_cli, record_cli
+from helpers import add_point_cli, captured_json, create_job_cli, issue_certificate_cli, record_cli
 from helpers import run_cli as run
 
 
@@ -22,7 +21,7 @@ def test_issue_certificate_end_to_end(lab_db: Path, capsys: pytest.CaptureFixtur
     complete_job(db)
     capsys.readouterr()
     assert issue_certificate_cli(db, extra=("--json",)) == 0
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["result"] == "pass"
     assert payload["next_due_on"] == "2027-12-10"
 
@@ -32,7 +31,7 @@ def test_check_and_list_certificates(lab_db: Path, capsys: pytest.CaptureFixture
     complete_job(db)
     capsys.readouterr()
     assert run(db, "certificate", "check", "--job", "1", "--issued-on", "2026-12-11", "--json") == 0
-    assert json.loads(capsys.readouterr().out) == {
+    assert captured_json(capsys) == {
         "issuable": True,
         "job_id": 1,
         "result": "pass",

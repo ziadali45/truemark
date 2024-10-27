@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers import captured_json
 from helpers import run_cli as run
 
 
@@ -43,7 +44,7 @@ def test_import_clean_exits_0_and_export_round_trip(
     assert run(db, "export", "due", "--output", str(output)) == 1  # exists, no --force
     capsys.readouterr()
     assert run(db, "export", "certificates", "--format", "json", "--json") == 0
-    assert json.loads(capsys.readouterr().out) == []
+    assert captured_json(capsys) == []
 
 
 def test_import_unusable_file_exits_2(

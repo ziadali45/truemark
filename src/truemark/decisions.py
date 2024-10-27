@@ -7,15 +7,14 @@ rather than a coin-flip pass — this mirrors guard-banding practice in
 calibration laboratories (acceptance limits tightened by uncertainty).
 """
 
-from dataclasses import dataclass
 from decimal import Decimal
+from typing import NamedTuple
 
 from truemark.errors import ValidationError
 from truemark.specs import Decision, MeasurementPoint
 
 
-@dataclass(frozen=True)
-class PointDecision:
+class PointDecision(NamedTuple):
     decision: Decision
     error: Decimal
     lower_limit: Decimal

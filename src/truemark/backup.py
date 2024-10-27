@@ -10,8 +10,8 @@ replacement itself is an atomic rename in the target directory.
 import os
 import sqlite3
 import tempfile
-from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from truemark.errors import ConflictError, DatabaseError, ValidationError
 from truemark.schema import MIGRATIONS
@@ -39,8 +39,7 @@ REQUIRED_TABLES: dict[str, int] = {
 }
 
 
-@dataclass(frozen=True)
-class BackupInfo:
+class BackupInfo(NamedTuple):
     path: str
     schema_version: int
     integrity: str

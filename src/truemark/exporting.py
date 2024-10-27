@@ -9,8 +9,8 @@ import csv
 import io
 import json
 import os
-from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from truemark.errors import ConflictError, ValidationError
 from truemark.render import to_jsonable
@@ -18,8 +18,7 @@ from truemark.render import to_jsonable
 Scalar = str | int | bool | None
 
 
-@dataclass(frozen=True)
-class ExportResult:
+class ExportResult(NamedTuple):
     entity: str
     format: str
     rows: int

@@ -7,7 +7,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -89,9 +89,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--code", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--email")
-    parser = add_leaf(customers, "list", "list customers", _customer_list)
+    parser = add_list_leaf(customers, "list customers", _customer_list)
     parser.add_argument("--active-only", action="store_true")
-    add_pagination(parser)
     add_id_leaf(customers, "show", "show one customer", _customer_show)
     add_id_leaf(
         customers, "deactivate", "deactivate a customer", _customer_set_active(False), actor=True
@@ -106,9 +105,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--name", required=True)
     parser.add_argument("--level", type=int, required=True, help="competency level 1-5")
     parser.add_argument("--email")
-    parser = add_leaf(technicians, "list", "list technicians", _technician_list)
+    parser = add_list_leaf(technicians, "list technicians", _technician_list)
     parser.add_argument("--active-only", action="store_true")
-    add_pagination(parser)
     add_id_leaf(technicians, "show", "show one technician", _technician_show)
     add_id_leaf(
         technicians, "deactivate", "deactivate a technician", _technician_deactivate, actor=True

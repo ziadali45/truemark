@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import create_standard_cli
+from helpers import captured_json, create_standard_cli
 from helpers import run_cli as run
 
 
@@ -18,7 +17,7 @@ def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
         extra=("--json",),
     )
     assert created == 0
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["traceability_ref"] == "NMI-2026-441"
     assert payload["expires_on"] == "2027-06-30"
     assert payload["uncertainty"] == "0.002"
@@ -42,4 +41,4 @@ def test_standard_bad_dates_exit_2(db: Path, capsys: pytest.CaptureFixture[str])
         extra=("--json",),
     )
     assert code == 2
-    assert json.loads(capsys.readouterr().out)["error"] == "validation_error"
+    assert captured_json(capsys)["error"] == "validation_error"

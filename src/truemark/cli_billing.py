@@ -12,7 +12,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -80,9 +80,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--customer", type=int, required=True)
     parser.add_argument("--number", required=True)
     parser.add_argument("--jobs", type=int, nargs="+", required=True)
-    parser = add_leaf(group, "list", "list invoices", _list)
+    parser = add_list_leaf(group, "list invoices", _list)
     parser.add_argument("--status")
-    add_pagination(parser)
     add_id_leaf(group, "show", "show one invoice", _show)
     parser = add_id_leaf(
         group, "transition", "move an invoice to a new status", _transition, actor=True

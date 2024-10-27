@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import create_job_cli, run_cli
+from helpers import captured_json, create_job_cli, run_cli
 
 
 def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -27,7 +26,7 @@ def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
         "--json",
     )
     assert created == 0
-    assert json.loads(capsys.readouterr().out)["required_competency"] == 3
+    assert captured_json(capsys)["required_competency"] == 3
     added = run_cli(
         db,
         "procedure",
@@ -54,15 +53,15 @@ def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     assert run_cli(db, "procedure", "points", "--procedure", "1") == 0
     assert "P1" in capsys.readouterr().out
     assert run_cli(db, "procedure", "list", "--type", "caliper", "--json") == 0
-    assert json.loads(capsys.readouterr().out)[0]["code"] == "PROC-CAL"
+    assert captured_json(capsys)[0]["code"] == "PROC-CAL"
     assert run_cli(db, "procedure", "show", "1", "--json") == 0
-    shown = json.loads(capsys.readouterr().out)
+    shown = captured_json(capsys)
     assert shown["points"][0]["label"] == "P1"
     applied = run_cli(
         db, "job", "apply-procedure", "1", "--actor", "alice", "--procedure", "1", "--json"
     )
     assert applied == 0
-    assert json.loads(capsys.readouterr().out)["procedure_id"] == 1
+    assert captured_json(capsys)["procedure_id"] == 1
     assert run_cli(db, "measurement", "list", "--job", "1") == 0
     assert "P1" in capsys.readouterr().out
     assert run_cli(db, "procedure", "deactivate", "1", "--actor", "alice") == 0

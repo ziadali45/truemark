@@ -1,8 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
+from helpers import captured_json
 from helpers import run_cli as run
 
 
@@ -17,7 +17,7 @@ def test_backup_verify_restore_flow(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert run(db, "backup", "create", "--actor", "alice", "--output", str(backup)) == 1
     capsys.readouterr()
     assert run(db, "backup", "verify", "--file", str(backup), "--json") == 0
-    assert json.loads(capsys.readouterr().out)["customers"] == 1
+    assert captured_json(capsys)["customers"] == 1
     # Restore over the live database needs --force, then succeeds.
     assert run(db, "restore", "--actor", "alice", "--from", str(backup)) == 1
     capsys.readouterr()

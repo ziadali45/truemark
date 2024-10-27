@@ -6,7 +6,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -59,10 +59,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--severity", required=True, help="minor, major or critical")
     parser.add_argument("--description", required=True)
     parser.add_argument("--opened-on", required=True, help="YYYY-MM-DD")
-    parser = add_leaf(group, "list", "list nonconformances", _list)
+    parser = add_list_leaf(group, "list nonconformances", _list)
     parser.add_argument("--job", type=int)
     parser.add_argument("--open-only", action="store_true")
-    add_pagination(parser)
     parser = add_id_leaf(group, "close", "close a nonconformance", _close, actor=True)
     parser.add_argument("--resolution", required=True)
     parser.add_argument("--closed-on", required=True, help="YYYY-MM-DD")

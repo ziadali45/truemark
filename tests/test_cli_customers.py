@@ -1,8 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
+from helpers import captured_json
 from helpers import run_cli as run
 
 
@@ -25,7 +25,7 @@ def test_init_then_customer_flow(tmp_path: Path, capsys: pytest.CaptureFixture[s
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload == {
         "active": True,
         "code": "ACME",
@@ -60,13 +60,13 @@ def test_duplicate_customer_exit_1_with_error_code(
         "--json",
     )
     assert code == 1
-    assert json.loads(capsys.readouterr().out)["error"] == "conflict"
+    assert captured_json(capsys)["error"] == "conflict"
 
 
 def test_missing_database_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "nope.db"
     assert run(db, "customer", "list", "--json") == 2
-    assert json.loads(capsys.readouterr().out)["error"] == "database_error"
+    assert captured_json(capsys)["error"] == "database_error"
 
 
 def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -90,7 +90,7 @@ def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
         )
         == 0
     )
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["competency_level"] == 4
     assert run(db, "technician", "deactivate", "1", "--actor", "alice") == 0
     assert "active: no" in capsys.readouterr().out

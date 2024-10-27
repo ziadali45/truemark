@@ -6,7 +6,7 @@ from truemark.cli_common import (
     add_group,
     add_id_leaf,
     add_leaf,
-    add_pagination,
+    add_list_leaf,
     fields_outcome,
     page_kwargs,
     table_outcome,
@@ -70,9 +70,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--manufacturer")
     parser.add_argument("--model")
     parser.add_argument("--last-calibrated-on", help="YYYY-MM-DD")
-    parser = add_leaf(instruments, "list", "list instruments", _list)
+    parser = add_list_leaf(instruments, "list instruments", _list)
     parser.add_argument("--customer", type=int)
     parser.add_argument("--include-retired", action="store_true")
-    add_pagination(parser)
     add_id_leaf(instruments, "show", "show one instrument", _show)
     add_id_leaf(instruments, "retire", "retire an instrument", _retire, actor=True)

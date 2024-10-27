@@ -5,8 +5,8 @@ Nothing here silently clamps, defaults or skips: invalid input raises
 """
 
 import re
-from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from typing import NamedTuple
 
 from truemark.errors import ValidationError
 
@@ -125,8 +125,7 @@ def parse_non_negative_decimal(field: str, value: str) -> Decimal:
     return number
 
 
-@dataclass(frozen=True)
-class PointSpec:
+class PointSpec(NamedTuple):
     """Validated measurement-point quantities, shared by jobs and templates."""
 
     label: str

@@ -56,6 +56,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure show`
 - `truemark report revenue-customer`
 - `truemark report revenue-period`
+- `truemark report standard-usage`
 - `truemark restore`
 - `truemark schedule escalation`
 - `truemark schedule risk`

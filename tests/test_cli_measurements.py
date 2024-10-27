@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import add_point_cli, create_job_cli, record_cli
+from helpers import add_point_cli, captured_json, create_job_cli, record_cli
 from helpers import run_cli as run
 
 
@@ -16,11 +15,11 @@ def test_measurement_flow_shows_decisions(lab_db: Path, capsys: pytest.CaptureFi
     record_cli(db, "as_found", "10.9")
     capsys.readouterr()
     assert record_cli(db, "as_left", "10.45", extra=("--json",)) == 0
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["as_found_decision"] == "fail"
     assert payload["as_left_decision"] == "indeterminate"
     assert payload["as_left_error"] == "0.45"
     assert run(db, "measurement", "list", "--job", "1", "--json") == 0
-    listing = json.loads(capsys.readouterr().out)
+    listing = captured_json(capsys)
     assert listing["overall_decision"] == "indeterminate"
     assert listing["points"][0]["label"] == "P1"

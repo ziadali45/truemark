@@ -1,15 +1,31 @@
 """Operational summary: counts and money totals computed in SQL."""
 
 import sqlite3
-from dataclasses import dataclass
 from datetime import date
+from typing import NamedTuple
 
 from truemark.errors import ValidationError
 from truemark.store import Store
 
 
-@dataclass(frozen=True)
-class LabSummary:
+def _optional_float(value: float | int | str | None) -> float | None:
+    return float(value) if value is not None else None
+
+
+def _optional_int(value: float | int | str | None) -> int | None:
+    return int(value) if value is not None else None
+
+
+def _optional_date(value: object) -> date | None:
+    return date.fromisoformat(str(value)) if value is not None else None
+
+
+def _pass_rate(passed: int, total: int) -> float | None:
+    """Pass percentage, or ``None`` when nothing was certified yet."""
+    return (100.0 * passed / total) if total else None
+
+
+class LabSummary(NamedTuple):
     customers: int
     active_instruments: int
     overdue_instruments: int
@@ -85,30 +101,17 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         certificates_issued=certificates,
         outstanding_cents=int(row["outstanding_cents"]),
         paid_cents=int(row["paid_cents"]),
-        average_turnaround_days=(
-            float(row["average_turnaround_days"])
-            if row["average_turnaround_days"] is not None
-            else None
-        ),
-        fastest_turnaround_days=(
-            int(row["fastest_turnaround_days"])
-            if row["fastest_turnaround_days"] is not None
-            else None
-        ),
-        slowest_turnaround_days=(
-            int(row["slowest_turnaround_days"])
-            if row["slowest_turnaround_days"] is not None
-            else None
-        ),
+        average_turnaround_days=_optional_float(row["average_turnaround_days"]),
+        fastest_turnaround_days=_optional_int(row["fastest_turnaround_days"]),
+        slowest_turnaround_days=_optional_int(row["slowest_turnaround_days"]),
         certificates_pass=passed,
         certificates_fail=int(row["certificates_fail"]),
         certificates_indeterminate=int(row["certificates_indeterminate"]),
-        pass_rate_percent=(100.0 * passed / certificates) if certificates else None,
+        pass_rate_percent=_pass_rate(passed, certificates),
     )
 
 
-@dataclass(frozen=True)
-class CustomerRevenue:
+class CustomerRevenue(NamedTuple):
     customer_id: int
     customer_code: str
     invoices: int
@@ -117,8 +120,7 @@ class CustomerRevenue:
     paid_cents: int
 
 
-@dataclass(frozen=True)
-class PeriodRevenue:
+class PeriodRevenue(NamedTuple):
     period: str
     invoices: int
     revenue_cents: int
@@ -201,8 +203,7 @@ def revenue_by_period(store: Store, *, start: date, end: date) -> list[PeriodRev
     return [PeriodRevenue(period=str(row["period"]), **_revenue_amounts(row)) for row in rows]
 
 
-@dataclass(frozen=True)
-class TechnicianPerformance:
+class TechnicianPerformance(NamedTuple):
     technician_id: int
     code: str
     completed_jobs: int
@@ -250,22 +251,17 @@ def technician_performance(store: Store) -> list[TechnicianPerformance]:
                 technician_id=int(row["id"]),
                 code=str(row["code"]),
                 completed_jobs=int(row["completed_jobs"]),
-                average_turnaround_days=(
-                    float(row["average_turnaround_days"])
-                    if row["average_turnaround_days"] is not None
-                    else None
-                ),
+                average_turnaround_days=_optional_float(row["average_turnaround_days"]),
                 certificates_pass=passed,
                 certificates_fail=int(row["certificates_fail"]),
                 certificates_indeterminate=int(row["certificates_indeterminate"]),
-                pass_rate_percent=(100.0 * passed / total) if total else None,
+                pass_rate_percent=_pass_rate(passed, total),
             )
         )
     return result
 
 
-@dataclass(frozen=True)
-class CustomerActivity:
+class CustomerActivity(NamedTuple):
     customer_id: int
     code: str
     active: bool
@@ -327,8 +323,7 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
     ]
 
 
-@dataclass(frozen=True)
-class InvoiceAging:
+class InvoiceAging(NamedTuple):
     bucket: str
     invoices: int
     outstanding_cents: int
@@ -373,8 +368,7 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
     ]
 
 
-@dataclass(frozen=True)
-class NonconformanceAging:
+class NonconformanceAging(NamedTuple):
     code: str
     job_code: str
     severity: str
@@ -413,6 +407,57 @@ def nonconformance_aging(store: Store, *, as_of: date) -> list[NonconformanceAgi
             opened_on=date.fromisoformat(str(row["opened_on"])),
             age_days=int(row["age_days"]),
             level=str(row["level"]),
+        )
+        for row in rows
+    ]
+
+
+class StandardUsage(NamedTuple):
+    standard_id: int
+    code: str
+    active: bool
+    expires_on: date
+    jobs: int
+    open_jobs: int
+    completed_jobs: int
+    certificates: int
+    last_used_on: date | None
+
+
+def standard_usage(store: Store) -> list[StandardUsage]:
+    """How much work each reference standard has supported.
+
+    Standards never used appear with zero counts, which is how an
+    unused or newly registered standard is spotted. Most used first.
+    """
+    rows = store.query_all(
+        """
+        SELECT s.id, s.code, s.active, s.expires_on,
+               COUNT(DISTINCT j.id) AS jobs,
+               COUNT(DISTINCT CASE WHEN j.status NOT IN ('completed', 'cancelled')
+                                   THEN j.id END) AS open_jobs,
+               COUNT(DISTINCT CASE WHEN j.status = 'completed' THEN j.id END)
+                   AS completed_jobs,
+               COUNT(DISTINCT cert.id) AS certificates,
+               MAX(j.received_on) AS last_used_on
+        FROM reference_standards s
+        LEFT JOIN calibration_jobs j ON j.standard_id = s.id
+        LEFT JOIN certificates cert ON cert.job_id = j.id
+        GROUP BY s.id, s.code, s.active, s.expires_on
+        ORDER BY jobs DESC, s.code
+        """
+    )
+    return [
+        StandardUsage(
+            standard_id=int(row["id"]),
+            code=str(row["code"]),
+            active=bool(row["active"]),
+            expires_on=date.fromisoformat(str(row["expires_on"])),
+            jobs=int(row["jobs"]),
+            open_jobs=int(row["open_jobs"]),
+            completed_jobs=int(row["completed_jobs"]),
+            certificates=int(row["certificates"]),
+            last_used_on=_optional_date(row["last_used_on"]),
         )
         for row in rows
     ]

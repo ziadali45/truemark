@@ -1,9 +1,8 @@
-import json
 from pathlib import Path
 
 import pytest
 
-from helpers import create_invoice_cli
+from helpers import captured_json, create_invoice_cli
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -13,7 +12,7 @@ def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str
     complete_job(db)
     capsys.readouterr()
     assert create_invoice_cli(db, extra=("--json",)) == 0
-    payload = json.loads(capsys.readouterr().out)
+    payload = captured_json(capsys)
     assert payload["total_cents"] == 15000
     assert payload["total"] == "150.00"
     assert payload["status"] == "draft"
@@ -29,7 +28,7 @@ def test_invoice_transition_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
     create_invoice_cli(db)
     capsys.readouterr()
     assert run(db, "invoice", "transition", "1", "--actor", "alice", "--to", "paid", "--json") == 1
-    assert json.loads(capsys.readouterr().out)["error"] == "invalid_transition"
+    assert captured_json(capsys)["error"] == "invalid_transition"
     assert (
         run(
             db,
