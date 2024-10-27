@@ -26,7 +26,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | --- | --- |
 | Database | `init`, `summary`, `due`, `audit` |
 | Scheduling | `schedule risk/workload/standard-impact/escalation` |
-| Reporting | `report revenue-customer/revenue-period/standard-usage` |
+| Reporting | `report revenue-customer/revenue-period/standard-usage/technicians/customers/invoice-aging/nonconformance-aging` |
 | Customers | `customer create/list/show/activate/deactivate` |
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |

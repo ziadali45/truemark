@@ -8,7 +8,6 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 """
 
 import sqlite3
-from dataclasses import replace
 from datetime import date
 
 from truemark.dates import optional_date, parse_date
@@ -220,7 +219,7 @@ def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int)
                 f"job {job.code} already has a measurement point labelled {clash['label']}"
             )
         if job.technician_id is not None:
-            require_competency(store, replace(job, procedure_id=procedure_id), job.technician_id)
+            require_competency(store, job._replace(procedure_id=procedure_id), job.technician_id)
         store.execute(
             """
             INSERT INTO measurement_points

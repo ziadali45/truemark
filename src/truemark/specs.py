@@ -1,13 +1,14 @@
 """Declarations: entity shapes and enumerations shared across layers.
 
-These dataclasses are the vocabulary of the domain. Persistence maps rows to
-them; the CLI renders them; neither invents its own field names.
+These immutable records are the vocabulary of the domain. Persistence
+maps rows to them; the CLI renders them; neither invents its own field
+names.
 """
 
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import Enum
+from typing import NamedTuple
 
 
 class JobStatus(str, Enum):
@@ -49,8 +50,7 @@ class InstrumentStatus(str, Enum):
     RETIRED = "retired"
 
 
-@dataclass(frozen=True)
-class Customer:
+class Customer(NamedTuple):
     id: int
     code: str
     name: str
@@ -58,8 +58,7 @@ class Customer:
     active: bool
 
 
-@dataclass(frozen=True)
-class Technician:
+class Technician(NamedTuple):
     id: int
     code: str
     name: str
@@ -68,8 +67,7 @@ class Technician:
     active: bool
 
 
-@dataclass(frozen=True)
-class ReferenceStandard:
+class ReferenceStandard(NamedTuple):
     id: int
     code: str
     name: str
@@ -85,8 +83,7 @@ class ReferenceStandard:
         return day > self.expires_on
 
 
-@dataclass(frozen=True)
-class Instrument:
+class Instrument(NamedTuple):
     id: int
     customer_id: int
     code: str
@@ -101,8 +98,7 @@ class Instrument:
     status: InstrumentStatus
 
 
-@dataclass(frozen=True)
-class CalibrationJob:
+class CalibrationJob(NamedTuple):
     id: int
     code: str
     instrument_id: int
@@ -117,8 +113,7 @@ class CalibrationJob:
     procedure_id: int | None = None
 
 
-@dataclass(frozen=True)
-class MeasurementPoint:
+class MeasurementPoint(NamedTuple):
     id: int
     job_id: int
     label: str
@@ -131,8 +126,7 @@ class MeasurementPoint:
     as_left: Decimal | None
 
 
-@dataclass(frozen=True)
-class Nonconformance:
+class Nonconformance(NamedTuple):
     id: int
     job_id: int
     code: str
@@ -146,8 +140,7 @@ class Nonconformance:
     resolution: str
 
 
-@dataclass(frozen=True)
-class Certificate:
+class Certificate(NamedTuple):
     id: int
     job_id: int
     number: str
@@ -157,8 +150,7 @@ class Certificate:
     next_due_on: date
 
 
-@dataclass(frozen=True)
-class InvoiceLine:
+class InvoiceLine(NamedTuple):
     id: int
     invoice_id: int
     job_id: int
@@ -166,8 +158,7 @@ class InvoiceLine:
     amount_cents: int
 
 
-@dataclass(frozen=True)
-class Invoice:
+class Invoice(NamedTuple):
     id: int
     customer_id: int
     number: str
@@ -177,8 +168,7 @@ class Invoice:
     lines: tuple[InvoiceLine, ...]
 
 
-@dataclass(frozen=True)
-class Procedure:
+class Procedure(NamedTuple):
     """A calibration procedure template for one instrument type."""
 
     id: int
@@ -189,8 +179,7 @@ class Procedure:
     active: bool
 
 
-@dataclass(frozen=True)
-class ProcedurePoint:
+class ProcedurePoint(NamedTuple):
     id: int
     procedure_id: int
     label: str
@@ -202,8 +191,7 @@ class ProcedurePoint:
     sort_order: int
 
 
-@dataclass(frozen=True)
-class AuditEntry:
+class AuditEntry(NamedTuple):
     id: int
     actor: str
     action: str

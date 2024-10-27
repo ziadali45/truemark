@@ -44,6 +44,17 @@ def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
     return rows, render_table(rows, columns)
 
 
+def table_handler(
+    produce: Callable[[Store, argparse.Namespace], list[Any]], columns: list[str]
+) -> Handler:
+    """Handler for a read-only report: produce rows, render as a table."""
+
+    def handler(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+        return table_outcome(produce(store, args), columns)
+
+    return handler
+
+
 def add_id_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     name: str,

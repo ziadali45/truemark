@@ -74,3 +74,18 @@ def test_standard_usage_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     assert rows[0]["completed_jobs"] == 1
     assert run(db, "report", "standard-usage") == 0
     assert "STD-1" in capsys.readouterr().out
+
+
+def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
+    complete_job(db)
+    capsys.readouterr()
+    assert run(db, "report", "technicians", "--json") == 0
+    assert captured_json(capsys)[0]["completed_jobs"] == 1
+    assert run(db, "report", "customers", "--as-of", "2026-12-20", "--json") == 0
+    assert captured_json(capsys)[0]["code"] == "ACME"
+    assert run(db, "report", "invoice-aging", "--as-of", "2026-12-20", "--json") == 0
+    buckets = [row["bucket"] for row in captured_json(capsys)]
+    assert buckets == ["current", "31_60", "61_90", "over_90"]
+    assert run(db, "report", "nonconformance-aging", "--as-of", "2026-12-20") == 0
+    assert capsys.readouterr().out.strip() == "(none)"
