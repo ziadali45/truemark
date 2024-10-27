@@ -4,23 +4,9 @@ import argparse
 from datetime import date
 from typing import Any
 
+from truemark import reports
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
-from truemark.reports import (
-    certificate_register,
-    customer_activity,
-    due_forecast,
-    instrument_history,
-    invoice_aging,
-    invoice_register,
-    job_timeline,
-    lab_summary,
-    nonconformance_aging,
-    revenue_by_customer,
-    revenue_by_period,
-    standard_usage,
-    technician_performance,
-)
 from truemark.scheduling import (
     due_instruments,
     expiring_standard_impact,
@@ -36,7 +22,7 @@ def _as_of(args: argparse.Namespace) -> date:
 
 
 def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(lab_summary(store, as_of=_as_of(args)))
+    return fields_outcome(reports.lab_summary(store, as_of=_as_of(args)))
 
 
 def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -51,10 +37,10 @@ def _revenue(store: Store, args: argparse.Namespace, *, by_customer: bool) -> tu
     end = parse_date("to", args.end)
     items: list[Any]
     if by_customer:
-        items = revenue_by_customer(store, start=start, end=end)
+        items = reports.revenue_by_customer(store, start=start, end=end)
         first = "customer_code"
     else:
-        items = revenue_by_period(store, start=start, end=end)
+        items = reports.revenue_by_period(store, start=start, end=end)
         first = "period"
     return table_outcome(
         items, [first, "invoices", "revenue_cents", "outstanding_cents", "paid_cents"]
@@ -155,7 +141,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _add_range(parser)
     usage = table_handler(
-        lambda store, args: standard_usage(store),
+        lambda store, args: reports.standard_usage(store),
         [
             "code",
             "active",
@@ -169,7 +155,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_leaf(report, "standard-usage", "work supported by each reference standard", usage)
     technicians = table_handler(
-        lambda store, args: technician_performance(store),
+        lambda store, args: reports.technician_performance(store),
         [
             "code",
             "completed_jobs",
@@ -182,7 +168,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_leaf(report, "technicians", "technician performance", technicians)
     customers = table_handler(
-        lambda store, args: customer_activity(store, as_of=_as_of(args)),
+        lambda store, args: reports.customer_activity(store, as_of=_as_of(args)),
         [
             "code",
             "active",
@@ -196,17 +182,17 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _add_as_of(add_leaf(report, "customers", "customer activity", customers))
     aging = table_handler(
-        lambda store, args: invoice_aging(store, as_of=_as_of(args)),
+        lambda store, args: reports.invoice_aging(store, as_of=_as_of(args)),
         ["bucket", "invoices", "outstanding_cents"],
     )
     _add_as_of(add_leaf(report, "invoice-aging", "outstanding invoice aging", aging))
     nc_aging = table_handler(
-        lambda store, args: nonconformance_aging(store, as_of=_as_of(args)),
+        lambda store, args: reports.nonconformance_aging(store, as_of=_as_of(args)),
         ["code", "job_code", "severity", "opened_on", "age_days", "level"],
     )
     _add_as_of(add_leaf(report, "nonconformance-aging", "open nonconformance aging", nc_aging))
     forecast = table_handler(
-        lambda store, args: due_forecast(store, as_of=_as_of(args), months=args.months),
+        lambda store, args: reports.due_forecast(store, as_of=_as_of(args), months=args.months),
         ["period", "instruments", "customers", "overdue"],
     )
     parser = _add_as_of(
@@ -214,7 +200,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--months", type=int, default=12, help="forecast horizon, 1-36")
     history = table_handler(
-        lambda store, args: instrument_history(store, instrument_id=args.instrument),
+        lambda store, args: reports.instrument_history(store, instrument_id=args.instrument),
         [
             "job_code",
             "status",
@@ -232,13 +218,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--instrument", type=int, required=True)
     timeline = table_handler(
-        lambda store, args: job_timeline(store, job_id=args.job),
+        lambda store, args: reports.job_timeline(store, job_id=args.job),
         ["created_at", "actor", "action", "entity_type", "detail"],
     )
     parser = add_leaf(report, "job-timeline", "audit timeline for one job", timeline)
     parser.add_argument("--job", type=int, required=True)
     register = table_handler(
-        lambda store, args: certificate_register(
+        lambda store, args: reports.certificate_register(
             store,
             start=parse_date("from", args.start),
             end=parse_date("to", args.end),
@@ -261,7 +247,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _add_range(parser)
     parser.add_argument("--result", help="pass, fail or indeterminate")
     invoices = table_handler(
-        lambda store, args: invoice_register(store, as_of=_as_of(args), status=args.status),
+        lambda store, args: reports.invoice_register(store, as_of=_as_of(args), status=args.status),
         [
             "number",
             "status",
@@ -275,3 +261,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = _add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
     parser.add_argument("--status", help="draft, issued, paid or void")
+    promised = table_handler(
+        lambda store, args: reports.promised_forecast(store, as_of=_as_of(args), weeks=args.weeks),
+        ["period", "jobs", "customers", "technicians", "value_cents"],
+    )
+    parser = _add_as_of(add_leaf(report, "promised-forecast", "promised jobs by week", promised))
+    parser.add_argument("--weeks", type=int, default=8, help="forecast horizon, 1-26")

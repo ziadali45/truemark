@@ -7,6 +7,8 @@ from truemark.records import (
     ensure_unique_code,
     flip_active,
     require_row,
+    row_int,
+    row_text,
 )
 from truemark.specs import Technician
 from truemark.store import Store
@@ -24,11 +26,11 @@ _COLUMNS = "id, code, name, email, competency_level, active"
 
 def _from_row(row: sqlite3.Row) -> Technician:
     return Technician(
-        id=int(row["id"]),
-        code=str(row["code"]),
-        name=str(row["name"]),
-        email=str(row["email"]),
-        competency_level=int(row["competency_level"]),
+        id=row_int(row, "id"),
+        code=row_text(row, "code"),
+        name=row_text(row, "name"),
+        email=row_text(row, "email"),
+        competency_level=row_int(row, "competency_level"),
         active=bool(row["active"]),
     )
 

@@ -48,6 +48,11 @@ def row_optional_day(row: sqlite3.Row, key: str) -> date | None:
     return date.fromisoformat(str(value)) if value is not None else None
 
 
+def row_optional_int(row: sqlite3.Row, key: str) -> int | None:
+    value = row[key]
+    return int(value) if value is not None else None
+
+
 def require_row(store: Store, sql: str, params: Sequence[Any], message: str) -> sqlite3.Row:
     row = store.query_one(sql, params)
     if row is None:

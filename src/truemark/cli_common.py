@@ -44,6 +44,15 @@ def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
     return rows, render_table(rows, columns)
 
 
+def fields_handler(produce: Callable[[Store, argparse.Namespace], Any]) -> Handler:
+    """Handler for a single-object command: produce it, render fields."""
+
+    def handler(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+        return fields_outcome(produce(store, args))
+
+    return handler
+
+
 def table_handler(
     produce: Callable[[Store, argparse.Namespace], list[Any]], columns: list[str]
 ) -> Handler:

@@ -16,6 +16,9 @@ from truemark.records import (
     ensure_unique_code,
     flip_active,
     require_row,
+    row_day,
+    row_int,
+    row_text,
 )
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
@@ -35,15 +38,15 @@ _COLUMNS = (
 
 def _from_row(row: sqlite3.Row) -> ReferenceStandard:
     return ReferenceStandard(
-        id=int(row["id"]),
-        code=str(row["code"]),
-        name=str(row["name"]),
-        serial=str(row["serial"]),
-        traceability_ref=str(row["traceability_ref"]),
-        calibrated_on=date.fromisoformat(str(row["calibrated_on"])),
-        expires_on=date.fromisoformat(str(row["expires_on"])),
-        uncertainty=Decimal(str(row["uncertainty"])),
-        unit=str(row["unit"]),
+        id=row_int(row, "id"),
+        code=row_text(row, "code"),
+        name=row_text(row, "name"),
+        serial=row_text(row, "serial"),
+        traceability_ref=row_text(row, "traceability_ref"),
+        calibrated_on=row_day(row, "calibrated_on"),
+        expires_on=row_day(row, "expires_on"),
+        uncertainty=Decimal(row_text(row, "uncertainty")),
+        unit=row_text(row, "unit"),
         active=bool(row["active"]),
     )
 
