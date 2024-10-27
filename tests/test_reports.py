@@ -9,10 +9,12 @@ from truemark.errors import ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
+    certificate_register,
     customer_activity,
     due_forecast,
     instrument_history,
     invoice_aging,
+    invoice_register,
     job_timeline,
     lab_summary,
     nonconformance_aging,
@@ -217,3 +219,40 @@ def test_job_timeline_replays_audit(store: Store) -> None:
     assert all(row.actor for row in rows)
     with pytest.raises(Exception, match="job not found: 999"):
         job_timeline(store, job_id=999)
+
+
+def test_certificate_register_range_and_result_filter(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = certificate_register(store, start=date(2026, 12, 1), end=date(2026, 12, 31))
+    assert len(rows) == 1
+    assert rows[0].number == "CERT-1"
+    assert rows[0].job_code == "JOB-1"
+    assert rows[0].result == "pass"
+    assert rows[0].customer_code == "CUST-JOB-1"
+    assert certificate_register(store, start=date(2027, 1, 1), end=date(2027, 1, 31)) == []
+    failed = certificate_register(
+        store, start=date(2026, 12, 1), end=date(2026, 12, 31), result="fail"
+    )
+    assert failed == []
+    with pytest.raises(ValidationError):
+        certificate_register(store, start=date(2026, 12, 1), end=date(2026, 12, 31), result="bogus")
+    with pytest.raises(ValidationError):
+        certificate_register(store, start=date(2027, 1, 1), end=date(2026, 12, 1))
+
+
+def test_invoice_register_status_and_age(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    _issue_invoice(store, job.id, "INV-1", "2026-12-12", paid=False)
+    rows = invoice_register(store, as_of=date(2026, 12, 20))
+    assert len(rows) == 1
+    assert rows[0].number == "INV-1"
+    assert rows[0].status == "issued"
+    assert rows[0].customer_code == "CUST-JOB-1"
+    assert rows[0].lines == 1
+    assert rows[0].jobs == 1
+    assert rows[0].total_cents == 15000
+    assert rows[0].age_days == 8
+    assert invoice_register(store, as_of=date(2026, 12, 20), status="paid") == []
+    with pytest.raises(ValidationError):
+        invoice_register(store, as_of=date(2026, 12, 20), status="bogus")

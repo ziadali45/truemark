@@ -7,10 +7,12 @@ from typing import Any
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.reports import (
+    certificate_register,
     customer_activity,
     due_forecast,
     instrument_history,
     invoice_aging,
+    invoice_register,
     job_timeline,
     lab_summary,
     nonconformance_aging,
@@ -235,3 +237,41 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "job-timeline", "audit timeline for one job", timeline)
     parser.add_argument("--job", type=int, required=True)
+    register = table_handler(
+        lambda store, args: certificate_register(
+            store,
+            start=parse_date("from", args.start),
+            end=parse_date("to", args.end),
+            result=args.result,
+        ),
+        [
+            "number",
+            "issued_on",
+            "issued_by",
+            "result",
+            "job_code",
+            "instrument_code",
+            "customer_code",
+            "technician_code",
+            "standard_code",
+            "next_due_on",
+        ],
+    )
+    parser = add_leaf(report, "certificates", "certificate register for a date range", register)
+    _add_range(parser)
+    parser.add_argument("--result", help="pass, fail or indeterminate")
+    invoices = table_handler(
+        lambda store, args: invoice_register(store, as_of=_as_of(args), status=args.status),
+        [
+            "number",
+            "status",
+            "issued_on",
+            "customer_code",
+            "lines",
+            "jobs",
+            "total_cents",
+            "age_days",
+        ],
+    )
+    parser = _add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
+    parser.add_argument("--status", help="draft, issued, paid or void")
