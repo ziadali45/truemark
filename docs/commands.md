@@ -59,6 +59,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report due-forecast`
 - `truemark report instrument-history`
 - `truemark report invoice-aging`
+- `truemark report invoices`
 - `truemark report job-timeline`
 - `truemark report nonconformance-aging`
 - `truemark report revenue-customer`

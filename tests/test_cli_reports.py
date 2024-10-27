@@ -116,3 +116,6 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     )
     assert register == 0
     assert captured_json(capsys) == []
+    assert run(db, "report", "invoices", "--as-of", "2026-12-20", "--json") == 0
+    assert captured_json(capsys) == []
+    assert run(db, "report", "invoices", "--status", "bogus", "--json") == 2

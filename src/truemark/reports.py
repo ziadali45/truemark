@@ -5,6 +5,10 @@ from datetime import date
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
+from truemark.records import row_day as _day
+from truemark.records import row_int as _count
+from truemark.records import row_optional_day
+from truemark.records import row_text as _text
 from truemark.store import Store
 
 
@@ -14,22 +18,6 @@ def _optional_float(value: float | int | str | None) -> float | None:
 
 def _optional_int(value: float | int | str | None) -> int | None:
     return int(value) if value is not None else None
-
-
-def _optional_date(value: object) -> date | None:
-    return date.fromisoformat(str(value)) if value is not None else None
-
-
-def _text(row: sqlite3.Row, key: str) -> str:
-    return str(row[key])
-
-
-def _count(row: sqlite3.Row, key: str) -> int:
-    return int(row[key])
-
-
-def _day(row: sqlite3.Row, key: str) -> date:
-    return date.fromisoformat(str(row[key]))
 
 
 def _pass_rate(passed: int, total: int) -> float | None:
@@ -369,10 +357,10 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
         (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
     )
     by_bucket = {
-        str(row["bucket"]): InvoiceAging(
-            bucket=str(row["bucket"]),
-            invoices=int(row["invoices"]),
-            outstanding_cents=int(row["outstanding_cents"]),
+        _text(row, "bucket"): InvoiceAging(
+            bucket=_text(row, "bucket"),
+            invoices=_count(row, "invoices"),
+            outstanding_cents=_count(row, "outstanding_cents"),
         )
         for row in rows
     }
@@ -415,12 +403,12 @@ def nonconformance_aging(store: Store, *, as_of: date) -> list[NonconformanceAgi
     )
     return [
         NonconformanceAging(
-            code=str(row["code"]),
-            job_code=str(row["job_code"]),
-            severity=str(row["severity"]),
-            opened_on=date.fromisoformat(str(row["opened_on"])),
-            age_days=int(row["age_days"]),
-            level=str(row["level"]),
+            code=_text(row, "code"),
+            job_code=_text(row, "job_code"),
+            severity=_text(row, "severity"),
+            opened_on=_day(row, "opened_on"),
+            age_days=_count(row, "age_days"),
+            level=_text(row, "level"),
         )
         for row in rows
     ]
@@ -463,15 +451,15 @@ def standard_usage(store: Store) -> list[StandardUsage]:
     )
     return [
         StandardUsage(
-            standard_id=int(row["id"]),
-            code=str(row["code"]),
+            standard_id=_count(row, "id"),
+            code=_text(row, "code"),
             active=bool(row["active"]),
-            expires_on=date.fromisoformat(str(row["expires_on"])),
-            jobs=int(row["jobs"]),
-            open_jobs=int(row["open_jobs"]),
-            completed_jobs=int(row["completed_jobs"]),
-            certificates=int(row["certificates"]),
-            last_used_on=_optional_date(row["last_used_on"]),
+            expires_on=_day(row, "expires_on"),
+            jobs=_count(row, "jobs"),
+            open_jobs=_count(row, "open_jobs"),
+            completed_jobs=_count(row, "completed_jobs"),
+            certificates=_count(row, "certificates"),
+            last_used_on=row_optional_day(row, "last_used_on"),
         )
         for row in rows
     ]
@@ -517,10 +505,10 @@ def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueFore
     )
     return [
         DueForecast(
-            period=str(row["period"]),
-            instruments=int(row["instruments"]),
-            customers=int(row["customers"]),
-            overdue=int(row["overdue"]),
+            period=_text(row, "period"),
+            instruments=_count(row, "instruments"),
+            customers=_count(row, "customers"),
+            overdue=_count(row, "overdue"),
         )
         for row in rows
     ]
@@ -568,16 +556,16 @@ def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHi
     )
     return [
         InstrumentHistoryEntry(
-            job_code=str(row["job_code"]),
-            status=str(row["status"]),
-            received_on=date.fromisoformat(str(row["received_on"])),
-            promised_on=_optional_date(row["promised_on"]),
-            completed_on=_optional_date(row["completed_on"]),
-            technician_code=str(row["technician_code"]),
-            standard_code=str(row["standard_code"]),
-            certificate_number=str(row["certificate_number"]),
-            certificate_result=str(row["certificate_result"]),
-            price_cents=int(row["price_cents"]),
+            job_code=_text(row, "job_code"),
+            status=_text(row, "status"),
+            received_on=_day(row, "received_on"),
+            promised_on=row_optional_day(row, "promised_on"),
+            completed_on=row_optional_day(row, "completed_on"),
+            technician_code=_text(row, "technician_code"),
+            standard_code=_text(row, "standard_code"),
+            certificate_number=_text(row, "certificate_number"),
+            certificate_result=_text(row, "certificate_result"),
+            price_cents=_count(row, "price_cents"),
         )
         for row in rows
     ]
@@ -685,6 +673,62 @@ def certificate_register(
             technician_code=_text(row, "technician_code"),
             standard_code=_text(row, "standard_code"),
             next_due_on=_day(row, "next_due_on"),
+        )
+        for row in rows
+    ]
+
+
+class InvoiceRegisterEntry(NamedTuple):
+    number: str
+    status: str
+    issued_on: date | None
+    customer_code: str
+    lines: int
+    jobs: int
+    total_cents: int
+    age_days: int | None
+
+
+def invoice_register(
+    store: Store, *, as_of: date, status: str | None = None
+) -> list[InvoiceRegisterEntry]:
+    """Every invoice with its customer, line count and total.
+
+    Drafts have no issue date or age; issued invoices show their age
+    at ``as_of`` so a receivables review can sort by it. ``status``
+    optionally filters to draft, issued, paid or void.
+    """
+    if status is not None and status not in ("draft", "issued", "paid", "void"):
+        raise ValidationError(f"status must be draft, issued, paid or void, got {status!r}")
+    rows = store.query_all(
+        """
+        SELECT i.number, i.status, i.issued_on, c.code AS customer_code,
+               COUNT(l.id) AS lines,
+               COUNT(DISTINCT l.job_id) AS jobs,
+               COALESCE(SUM(l.amount_cents), 0) AS total_cents,
+               CASE WHEN i.issued_on IS NULL THEN NULL
+                    ELSE CAST(julianday(?) - julianday(i.issued_on) AS INTEGER)
+               END AS age_days
+        FROM invoices i
+        JOIN customers c ON c.id = i.customer_id
+        LEFT JOIN invoice_lines l ON l.invoice_id = i.id
+        WHERE (? IS NULL OR i.status = ?)
+        GROUP BY i.id, i.number, i.status, i.issued_on, c.code
+        ORDER BY CASE WHEN i.issued_on IS NULL THEN '' ELSE i.issued_on END DESC,
+                 i.number DESC
+        """,
+        (as_of.isoformat(), status, status),
+    )
+    return [
+        InvoiceRegisterEntry(
+            number=_text(row, "number"),
+            status=_text(row, "status"),
+            issued_on=row_optional_day(row, "issued_on"),
+            customer_code=_text(row, "customer_code"),
+            lines=_count(row, "lines"),
+            jobs=_count(row, "jobs"),
+            total_cents=_count(row, "total_cents"),
+            age_days=_optional_int(row["age_days"]),
         )
         for row in rows
     ]

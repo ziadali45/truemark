@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
+from truemark.records import row_day, row_int, row_optional_day, row_text
 from truemark.specs import JobStatus
 from truemark.store import Store
 
@@ -41,13 +42,13 @@ def due_instruments(store: Store, *, as_of: date, within_days: int = 30) -> list
     )
     result: list[DueInstrument] = []
     for row in rows:
-        due = date.fromisoformat(str(row["next_due_on"]))
+        due = row_day(row, "next_due_on")
         result.append(
             DueInstrument(
-                instrument_id=int(row["id"]),
-                customer_id=int(row["customer_id"]),
-                code=str(row["code"]),
-                description=str(row["description"]),
+                instrument_id=row_int(row, "id"),
+                customer_id=row_int(row, "customer_id"),
+                code=row_text(row, "code"),
+                description=row_text(row, "description"),
                 next_due_on=due,
                 days_until_due=(due - as_of).days,
                 overdue=due < as_of,
@@ -61,16 +62,12 @@ def never_calibrated(store: Store) -> list[int]:
         "SELECT id FROM instruments"
         " WHERE status = 'active' AND last_calibrated_on IS NULL ORDER BY code"
     )
-    return [int(row["id"]) for row in rows]
+    return [row_int(row, "id") for row in rows]
 
 
 def _validate_within(within_days: int) -> None:
     if within_days < 0:
         raise ValidationError(f"within_days must not be negative, got {within_days}")
-
-
-def _optional_date(value: object) -> date | None:
-    return date.fromisoformat(str(value)) if value is not None else None
 
 
 class PromisedRisk(NamedTuple):
@@ -113,17 +110,17 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
     )
     return [
         PromisedRisk(
-            job_id=int(row["id"]),
-            code=str(row["code"]),
-            status=JobStatus(str(row["status"])),
-            customer_code=str(row["customer_code"]),
-            instrument_code=str(row["instrument_code"]),
+            job_id=row_int(row, "id"),
+            code=row_text(row, "code"),
+            status=JobStatus(row_text(row, "status")),
+            customer_code=row_text(row, "customer_code"),
+            instrument_code=row_text(row, "instrument_code"),
             technician_code=(
-                str(row["technician_code"]) if row["technician_code"] is not None else None
+                row_text(row, "technician_code") if row["technician_code"] is not None else None
             ),
-            promised_on=date.fromisoformat(str(row["promised_on"])),
-            days_until_promised=int(row["days_left"]),
-            overdue=int(row["days_left"]) < 0,
+            promised_on=row_day(row, "promised_on"),
+            days_until_promised=row_int(row, "days_left"),
+            overdue=row_int(row, "days_left") < 0,
         )
         for row in rows
     ]
@@ -172,14 +169,14 @@ def technician_workload(
     )
     return [
         TechnicianWorkload(
-            technician_id=int(row["id"]),
-            code=str(row["code"]),
-            name=str(row["name"]),
+            technician_id=row_int(row, "id"),
+            code=row_text(row, "code"),
+            name=row_text(row, "name"),
             active=bool(row["active"]),
-            open_jobs=int(row["open_jobs"]),
-            overdue_jobs=int(row["overdue_jobs"]),
-            unpromised_jobs=int(row["unpromised_jobs"]),
-            next_promised_on=_optional_date(row["next_promised_on"]),
+            open_jobs=row_int(row, "open_jobs"),
+            overdue_jobs=row_int(row, "overdue_jobs"),
+            unpromised_jobs=row_int(row, "unpromised_jobs"),
+            next_promised_on=row_optional_day(row, "next_promised_on"),
         )
         for row in rows
     ]
@@ -224,13 +221,13 @@ def expiring_standard_impact(
     )
     return [
         StandardImpact(
-            standard_id=int(row["id"]),
-            code=str(row["code"]),
-            expires_on=date.fromisoformat(str(row["expires_on"])),
-            days_until_expiry=int(row["days_left"]),
-            expired=int(row["days_left"]) < 0,
-            open_jobs=int(row["open_jobs"]),
-            earliest_promised_on=_optional_date(row["earliest_promised_on"]),
+            standard_id=row_int(row, "id"),
+            code=row_text(row, "code"),
+            expires_on=row_day(row, "expires_on"),
+            days_until_expiry=row_int(row, "days_left"),
+            expired=row_int(row, "days_left") < 0,
+            open_jobs=row_int(row, "open_jobs"),
+            earliest_promised_on=row_optional_day(row, "earliest_promised_on"),
         )
         for row in rows
     ]
@@ -283,16 +280,16 @@ def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]
     )
     return [
         OverdueEscalation(
-            job_id=int(row["id"]),
-            code=str(row["code"]),
-            status=JobStatus(str(row["status"])),
-            customer_code=str(row["customer_code"]),
+            job_id=row_int(row, "id"),
+            code=row_text(row, "code"),
+            status=JobStatus(row_text(row, "status")),
+            customer_code=row_text(row, "customer_code"),
             technician_code=(
-                str(row["technician_code"]) if row["technician_code"] is not None else None
+                row_text(row, "technician_code") if row["technician_code"] is not None else None
             ),
-            promised_on=date.fromisoformat(str(row["promised_on"])),
-            days_overdue=int(row["days_overdue"]),
-            level=str(row["level"]),
+            promised_on=row_day(row, "promised_on"),
+            days_overdue=row_int(row, "days_overdue"),
+            level=row_text(row, "level"),
         )
         for row in rows
     ]

@@ -7,6 +7,7 @@ a closed allowlist (never caller input), values are always bound.
 
 import sqlite3
 from collections.abc import Sequence
+from datetime import date
 from typing import Any
 
 from truemark.errors import ConflictError, NotFoundError, ValidationError
@@ -28,6 +29,23 @@ def _table(name: str) -> str:
     if name not in _TABLES:
         raise ValidationError(f"unknown table: {name}")
     return name
+
+
+def row_text(row: sqlite3.Row, key: str) -> str:
+    return str(row[key])
+
+
+def row_int(row: sqlite3.Row, key: str) -> int:
+    return int(row[key])
+
+
+def row_day(row: sqlite3.Row, key: str) -> date:
+    return date.fromisoformat(str(row[key]))
+
+
+def row_optional_day(row: sqlite3.Row, key: str) -> date | None:
+    value = row[key]
+    return date.fromisoformat(str(value)) if value is not None else None
 
 
 def require_row(store: Store, sql: str, params: Sequence[Any], message: str) -> sqlite3.Row:

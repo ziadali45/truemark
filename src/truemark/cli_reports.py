@@ -12,6 +12,7 @@ from truemark.reports import (
     due_forecast,
     instrument_history,
     invoice_aging,
+    invoice_register,
     job_timeline,
     lab_summary,
     nonconformance_aging,
@@ -259,3 +260,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(report, "certificates", "certificate register for a date range", register)
     _add_range(parser)
     parser.add_argument("--result", help="pass, fail or indeterminate")
+    invoices = table_handler(
+        lambda store, args: invoice_register(store, as_of=_as_of(args), status=args.status),
+        [
+            "number",
+            "status",
+            "issued_on",
+            "customer_code",
+            "lines",
+            "jobs",
+            "total_cents",
+            "age_days",
+        ],
+    )
+    parser = _add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
+    parser.add_argument("--status", help="draft, issued, paid or void")
