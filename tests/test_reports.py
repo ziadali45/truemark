@@ -10,6 +10,7 @@ from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
     customer_activity,
+    due_forecast,
     invoice_aging,
     lab_summary,
     nonconformance_aging,
@@ -171,3 +172,19 @@ def test_standard_usage(store: Store) -> None:
     assert rows[0].certificates == 1
     assert rows[0].last_used_on == date(2026, 12, 1)
     assert rows[0].expires_on == date(2027, 6, 30)
+
+
+def test_due_forecast_periods_and_validation(store: Store) -> None:
+    job = make_completed_job(store, code="JOB-1")
+    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+    rows = due_forecast(store, as_of=date(2027, 1, 1), months=12)
+    assert [(row.period, row.instruments, row.customers, row.overdue) for row in rows] == [
+        ("2027-12", 1, 1, 0)
+    ]
+    assert due_forecast(store, as_of=date(2027, 1, 1), months=6) == []
+    overdue = due_forecast(store, as_of=date(2028, 1, 1), months=12)
+    assert [(row.period, row.overdue) for row in overdue] == [("overdue", 1)]
+    with pytest.raises(ValidationError):
+        due_forecast(store, as_of=date(2027, 1, 1), months=0)
+    with pytest.raises(ValidationError):
+        due_forecast(store, as_of=date(2027, 1, 1), months=37)

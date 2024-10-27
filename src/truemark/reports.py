@@ -461,3 +461,52 @@ def standard_usage(store: Store) -> list[StandardUsage]:
         )
         for row in rows
     ]
+
+
+class DueForecast(NamedTuple):
+    period: str
+    instruments: int
+    customers: int
+    overdue: int
+
+
+def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueForecast]:
+    """Instruments coming due per calendar month from ``as_of``.
+
+    The first period is ``overdue`` for instruments already past due at
+    ``as_of``; following periods are ``YYYY-MM`` for the next ``months``
+    calendar months. Months with nothing due are omitted, retired
+    instruments never appear, and instruments with no due date cannot
+    be forecast. ``months`` must be between 1 and 36.
+    """
+    if isinstance(months, bool) or not 1 <= months <= 36:
+        raise ValidationError(f"months must be between 1 and 36, got {months!r}")
+    rows = store.query_all(
+        """
+        SELECT CASE WHEN i.next_due_on < ? THEN 'overdue'
+                    ELSE substr(i.next_due_on, 1, 7) END AS period,
+               COUNT(*) AS instruments,
+               COUNT(DISTINCT i.customer_id) AS customers,
+               SUM(CASE WHEN i.next_due_on < ? THEN 1 ELSE 0 END) AS overdue
+        FROM instruments i
+        WHERE i.status = 'active' AND i.next_due_on IS NOT NULL
+          AND i.next_due_on < date(?, 'start of month', ?)
+        GROUP BY period
+        ORDER BY CASE WHEN period = 'overdue' THEN '' ELSE period END
+        """,
+        (
+            as_of.isoformat(),
+            as_of.isoformat(),
+            as_of.isoformat(),
+            f"+{months} months",
+        ),
+    )
+    return [
+        DueForecast(
+            period=str(row["period"]),
+            instruments=int(row["instruments"]),
+            customers=int(row["customers"]),
+            overdue=int(row["overdue"]),
+        )
+        for row in rows
+    ]
