@@ -89,3 +89,13 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     assert buckets == ["current", "31_60", "61_90", "over_90"]
     assert run(db, "report", "nonconformance-aging", "--as-of", "2026-12-20") == 0
     assert capsys.readouterr().out.strip() == "(none)"
+    forecast = run(
+        db, "report", "due-forecast", "--as-of", "2027-01-01", "--months", "12", "--json"
+    )
+    assert forecast == 0
+    assert captured_json(capsys) == []
+    assert run(db, "report", "due-forecast", "--months", "0", "--json") == 2
+    capsys.readouterr()
+    history = run(db, "report", "instrument-history", "--instrument", "1", "--json")
+    assert history == 0
+    assert captured_json(capsys)[0]["job_code"] == "JOB-1"

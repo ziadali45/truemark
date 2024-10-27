@@ -8,6 +8,8 @@ from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handl
 from truemark.dates import parse_date
 from truemark.reports import (
     customer_activity,
+    due_forecast,
+    instrument_history,
     invoice_aging,
     lab_summary,
     nonconformance_aging,
@@ -56,8 +58,9 @@ def _revenue(store: Store, args: argparse.Namespace, *, by_customer: bool) -> tu
     )
 
 
-def _add_as_of(parser: argparse.ArgumentParser) -> None:
+def _add_as_of(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
+    return parser
 
 
 def _add_range(parser: argparse.ArgumentParser) -> None:
@@ -72,11 +75,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["instrument_id", "code", "description", "next_due_on", "days_until_due", "overdue"],
     )
-    parser = add_leaf(subparsers, "due", "instruments due for calibration", due)
-    _add_as_of(parser)
+    parser = _add_as_of(add_leaf(subparsers, "due", "instruments due for calibration", due))
     parser.add_argument("--within-days", type=int, default=30)
-    parser = add_leaf(subparsers, "summary", "laboratory summary", _summary)
-    _add_as_of(parser)
+    _add_as_of(add_leaf(subparsers, "summary", "laboratory summary", _summary))
     parser = add_leaf(subparsers, "audit", "audit trail", _audit)
     parser.add_argument("--entity-type")
     parser.add_argument("--entity-id", type=int)
@@ -94,8 +95,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "overdue",
         ],
     )
-    parser = add_leaf(schedule, "risk", "jobs at promised-date risk", risk)
-    _add_as_of(parser)
+    parser = _add_as_of(add_leaf(schedule, "risk", "jobs at promised-date risk", risk))
     parser.add_argument("--within-days", type=int, default=7)
     workload = table_handler(
         lambda store, args: technician_workload(
@@ -111,8 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "next_promised_on",
         ],
     )
-    parser = add_leaf(schedule, "workload", "technician workload", workload)
-    _add_as_of(parser)
+    parser = _add_as_of(add_leaf(schedule, "workload", "technician workload", workload))
     parser.add_argument("--active-only", action="store_true")
     impact = table_handler(
         lambda store, args: expiring_standard_impact(
@@ -120,8 +119,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["code", "expires_on", "days_until_expiry", "expired", "open_jobs", "earliest_promised_on"],
     )
-    parser = add_leaf(schedule, "standard-impact", "expiring standards affecting open jobs", impact)
-    _add_as_of(parser)
+    parser = _add_as_of(
+        add_leaf(schedule, "standard-impact", "expiring standards affecting open jobs", impact)
+    )
     parser.add_argument("--within-days", type=int, default=30)
     escalation = table_handler(
         lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
@@ -135,8 +135,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "level",
         ],
     )
-    parser = add_leaf(schedule, "escalation", "overdue job escalations", escalation)
-    _add_as_of(parser)
+    _add_as_of(add_leaf(schedule, "escalation", "overdue job escalations", escalation))
     report = add_group(subparsers, "report", "operational reports")
     parser = add_leaf(
         report,
@@ -192,17 +191,40 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "outstanding_cents",
         ],
     )
-    parser = add_leaf(report, "customers", "customer activity", customers)
-    _add_as_of(parser)
+    _add_as_of(add_leaf(report, "customers", "customer activity", customers))
     aging = table_handler(
         lambda store, args: invoice_aging(store, as_of=_as_of(args)),
         ["bucket", "invoices", "outstanding_cents"],
     )
-    parser = add_leaf(report, "invoice-aging", "outstanding invoice aging", aging)
-    _add_as_of(parser)
+    _add_as_of(add_leaf(report, "invoice-aging", "outstanding invoice aging", aging))
     nc_aging = table_handler(
         lambda store, args: nonconformance_aging(store, as_of=_as_of(args)),
         ["code", "job_code", "severity", "opened_on", "age_days", "level"],
     )
-    parser = add_leaf(report, "nonconformance-aging", "open nonconformance aging", nc_aging)
-    _add_as_of(parser)
+    _add_as_of(add_leaf(report, "nonconformance-aging", "open nonconformance aging", nc_aging))
+    forecast = table_handler(
+        lambda store, args: due_forecast(store, as_of=_as_of(args), months=args.months),
+        ["period", "instruments", "customers", "overdue"],
+    )
+    parser = _add_as_of(
+        add_leaf(report, "due-forecast", "instruments coming due by month", forecast)
+    )
+    parser.add_argument("--months", type=int, default=12, help="forecast horizon, 1-36")
+    history = table_handler(
+        lambda store, args: instrument_history(store, instrument_id=args.instrument),
+        [
+            "job_code",
+            "status",
+            "received_on",
+            "completed_on",
+            "technician_code",
+            "standard_code",
+            "certificate_number",
+            "certificate_result",
+            "price_cents",
+        ],
+    )
+    parser = add_leaf(
+        report, "instrument-history", "calibration history for an instrument", history
+    )
+    parser.add_argument("--instrument", type=int, required=True)
