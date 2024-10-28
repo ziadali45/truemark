@@ -62,6 +62,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report invoices`
 - `truemark report job-timeline`
 - `truemark report nonconformance-aging`
+- `truemark report promised-forecast`
 - `truemark report revenue-customer`
 - `truemark report revenue-period`
 - `truemark report standard-usage`

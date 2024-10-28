@@ -20,6 +20,16 @@ def _optional_int(value: float | int | str | None) -> int | None:
     return int(value) if value is not None else None
 
 
+def _validate_choice(value: str | None, *, field: str, choices: tuple[str, ...]) -> None:
+    if value is not None and value not in choices:
+        raise ValidationError(f"{field} must be {', '.join(choices)}, got {value!r}")
+
+
+def _validate_horizon(value: int, *, unit: str, maximum: int) -> None:
+    if isinstance(value, bool) or not 1 <= value <= maximum:
+        raise ValidationError(f"{unit} must be between 1 and {maximum}, got {value!r}")
+
+
 def _pass_rate(passed: int, total: int) -> float | None:
     """Pass percentage, or ``None`` when nothing was certified yet."""
     return (100.0 * passed / total) if total else None
@@ -481,8 +491,7 @@ def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueFore
     instruments never appear, and instruments with no due date cannot
     be forecast. ``months`` must be between 1 and 36.
     """
-    if isinstance(months, bool) or not 1 <= months <= 36:
-        raise ValidationError(f"months must be between 1 and 36, got {months!r}")
+    _validate_horizon(months, unit="months", maximum=36)
     rows = store.query_all(
         """
         SELECT CASE WHEN i.next_due_on < ? THEN 'overdue'
@@ -641,8 +650,7 @@ def certificate_register(
     to pass, fail or indeterminate; anything else is refused.
     """
     _validate_range(start, end)
-    if result is not None and result not in ("pass", "fail", "indeterminate"):
-        raise ValidationError(f"result must be pass, fail or indeterminate, got {result!r}")
+    _validate_choice(result, field="result", choices=("pass", "fail", "indeterminate"))
     rows = store.query_all(
         """
         SELECT cert.number, cert.issued_on, cert.issued_by, cert.result,
@@ -698,8 +706,7 @@ def invoice_register(
     at ``as_of`` so a receivables review can sort by it. ``status``
     optionally filters to draft, issued, paid or void.
     """
-    if status is not None and status not in ("draft", "issued", "paid", "void"):
-        raise ValidationError(f"status must be draft, issued, paid or void, got {status!r}")
+    _validate_choice(status, field="status", choices=("draft", "issued", "paid", "void"))
     rows = store.query_all(
         """
         SELECT i.number, i.status, i.issued_on, c.code AS customer_code,
@@ -729,6 +736,54 @@ def invoice_register(
             jobs=_count(row, "jobs"),
             total_cents=_count(row, "total_cents"),
             age_days=_optional_int(row["age_days"]),
+        )
+        for row in rows
+    ]
+
+
+class PromisedForecast(NamedTuple):
+    period: str
+    jobs: int
+    customers: int
+    technicians: int
+    value_cents: int
+
+
+def promised_forecast(store: Store, *, as_of: date, weeks: int = 8) -> list[PromisedForecast]:
+    """Open jobs promised per ISO week from ``as_of``.
+
+    The first period is ``overdue`` for jobs already past their
+    promised date; following periods are ``YYYY-Www`` ISO weeks for
+    the next ``weeks`` weeks. Unpromised open jobs cannot be forecast
+    and are excluded, as are completed and cancelled jobs. ``weeks``
+    must be between 1 and 26.
+    """
+    _validate_horizon(weeks, unit="weeks", maximum=26)
+    rows = store.query_all(
+        """
+        SELECT CASE WHEN j.promised_on < ? THEN 'overdue'
+                    ELSE strftime('%Y-W%W', j.promised_on) END AS period,
+               COUNT(*) AS jobs,
+               COUNT(DISTINCT i.customer_id) AS customers,
+               COUNT(DISTINCT j.technician_id) AS technicians,
+               COALESCE(SUM(j.price_cents), 0) AS value_cents
+        FROM calibration_jobs j
+        JOIN instruments i ON i.id = j.instrument_id
+        WHERE j.status NOT IN ('completed', 'cancelled')
+          AND j.promised_on IS NOT NULL
+          AND j.promised_on < date(?, ?)
+        GROUP BY period
+        ORDER BY CASE WHEN period = 'overdue' THEN '' ELSE period END
+        """,
+        (as_of.isoformat(), as_of.isoformat(), f"+{weeks * 7} days"),
+    )
+    return [
+        PromisedForecast(
+            period=_text(row, "period"),
+            jobs=_count(row, "jobs"),
+            customers=_count(row, "customers"),
+            technicians=_count(row, "technicians"),
+            value_cents=_count(row, "value_cents"),
         )
         for row in rows
     ]

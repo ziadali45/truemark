@@ -11,7 +11,13 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, require_row
+from truemark.records import (
+    audit_created,
+    require_row,
+    row_int,
+    row_optional_day,
+    row_text,
+)
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -31,22 +37,18 @@ _COLUMNS = (
 
 def _from_row(row: sqlite3.Row) -> Instrument:
     return Instrument(
-        id=int(row["id"]),
-        customer_id=int(row["customer_id"]),
-        code=str(row["code"]),
-        instrument_type=str(row["instrument_type"]),
-        description=str(row["description"]),
-        manufacturer=str(row["manufacturer"]),
-        model=str(row["model"]),
-        serial=str(row["serial"]),
-        interval_months=int(row["interval_months"]),
-        last_calibrated_on=(
-            date.fromisoformat(str(row["last_calibrated_on"]))
-            if row["last_calibrated_on"]
-            else None
-        ),
-        next_due_on=(date.fromisoformat(str(row["next_due_on"])) if row["next_due_on"] else None),
-        status=InstrumentStatus(str(row["status"])),
+        id=row_int(row, "id"),
+        customer_id=row_int(row, "customer_id"),
+        code=row_text(row, "code"),
+        instrument_type=row_text(row, "instrument_type"),
+        description=row_text(row, "description"),
+        manufacturer=row_text(row, "manufacturer"),
+        model=row_text(row, "model"),
+        serial=row_text(row, "serial"),
+        interval_months=row_int(row, "interval_months"),
+        last_calibrated_on=row_optional_day(row, "last_calibrated_on"),
+        next_due_on=row_optional_day(row, "next_due_on"),
+        status=InstrumentStatus(row_text(row, "status")),
     )
 
 

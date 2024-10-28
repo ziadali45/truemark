@@ -2,15 +2,7 @@
 
 import argparse
 
-from truemark.cli_common import (
-    add_group,
-    add_id_leaf,
-    add_leaf,
-    add_list_leaf,
-    fields_outcome,
-    page_kwargs,
-    table_outcome,
-)
+from truemark import cli_common as cc
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -20,47 +12,27 @@ from truemark.instruments import (
 from truemark.store import Store
 
 
-def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(
-        create_instrument(
-            store,
-            actor=args.actor,
-            customer_id=args.customer,
-            code=args.code,
-            description=args.description,
-            serial=args.serial,
-            interval_months=args.interval_months,
-            instrument_type=args.type,
-            manufacturer=args.manufacturer,
-            model=args.model,
-            last_calibrated_on=args.last_calibrated_on,
-        )
+def _create(store: Store, args: argparse.Namespace) -> object:
+    return create_instrument(
+        store,
+        actor=args.actor,
+        customer_id=args.customer,
+        code=args.code,
+        description=args.description,
+        serial=args.serial,
+        interval_months=args.interval_months,
+        instrument_type=args.type,
+        manufacturer=args.manufacturer,
+        model=args.model,
+        last_calibrated_on=args.last_calibrated_on,
     )
-
-
-def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return table_outcome(
-        list_instruments(
-            store,
-            customer_id=args.customer,
-            include_retired=args.include_retired,
-            **page_kwargs(args),
-        ),
-        ["id", "customer_id", "code", "instrument_type", "serial", "next_due_on", "status"],
-    )
-
-
-def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(get_instrument(store, args.id))
-
-
-def _retire(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(retire_instrument(store, actor=args.actor, instrument_id=args.id))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    instruments = add_group(subparsers, "instrument", "customer instruments")
-    parser = add_leaf(instruments, "create", "register an instrument", _create, actor=True)
+    instruments = cc.add_group(subparsers, "instrument", "customer instruments")
+    parser = cc.add_leaf(
+        instruments, "create", "register an instrument", cc.fields_handler(_create), actor=True
+    )
     parser.add_argument("--customer", type=int, required=True)
     parser.add_argument("--code", required=True)
     parser.add_argument("--description", required=True)
@@ -70,8 +42,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--manufacturer")
     parser.add_argument("--model")
     parser.add_argument("--last-calibrated-on", help="YYYY-MM-DD")
-    parser = add_list_leaf(instruments, "list instruments", _list)
+    listing = cc.table_handler(
+        lambda store, args: list_instruments(
+            store,
+            customer_id=args.customer,
+            include_retired=args.include_retired,
+            **cc.page_kwargs(args),
+        ),
+        ["id", "customer_id", "code", "instrument_type", "serial", "next_due_on", "status"],
+    )
+    parser = cc.add_list_leaf(instruments, "list instruments", listing)
     parser.add_argument("--customer", type=int)
     parser.add_argument("--include-retired", action="store_true")
-    add_id_leaf(instruments, "show", "show one instrument", _show)
-    add_id_leaf(instruments, "retire", "retire an instrument", _retire, actor=True)
+    show = cc.fields_handler(lambda store, args: get_instrument(store, args.id))
+    cc.add_id_leaf(instruments, "show", "show one instrument", show)
+    retire = cc.fields_handler(
+        lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id)
+    )
+    cc.add_id_leaf(instruments, "retire", "retire an instrument", retire, actor=True)

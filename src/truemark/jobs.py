@@ -21,7 +21,16 @@ from truemark.errors import (
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
-from truemark.records import audit_created, ensure_unique_code, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    require_row,
+    row_day,
+    row_int,
+    row_optional_day,
+    row_optional_int,
+    row_text,
+)
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -52,20 +61,18 @@ OPEN_STATUSES = tuple(status for status, nxt in TRANSITIONS.items() if nxt)
 
 def _from_row(row: sqlite3.Row) -> CalibrationJob:
     return CalibrationJob(
-        id=int(row["id"]),
-        code=str(row["code"]),
-        instrument_id=int(row["instrument_id"]),
-        technician_id=int(row["technician_id"]) if row["technician_id"] else None,
-        standard_id=int(row["standard_id"]) if row["standard_id"] else None,
-        status=JobStatus(str(row["status"])),
-        received_on=date.fromisoformat(str(row["received_on"])),
-        promised_on=(date.fromisoformat(str(row["promised_on"])) if row["promised_on"] else None),
-        completed_on=(
-            date.fromisoformat(str(row["completed_on"])) if row["completed_on"] else None
-        ),
-        price_cents=int(row["price_cents"]),
-        notes=str(row["notes"]),
-        procedure_id=int(row["procedure_id"]) if row["procedure_id"] else None,
+        id=row_int(row, "id"),
+        code=row_text(row, "code"),
+        instrument_id=row_int(row, "instrument_id"),
+        technician_id=row_optional_int(row, "technician_id"),
+        standard_id=row_optional_int(row, "standard_id"),
+        status=JobStatus(row_text(row, "status")),
+        received_on=row_day(row, "received_on"),
+        promised_on=row_optional_day(row, "promised_on"),
+        completed_on=row_optional_day(row, "completed_on"),
+        price_cents=row_int(row, "price_cents"),
+        notes=row_text(row, "notes"),
+        procedure_id=row_optional_int(row, "procedure_id"),
     )
 
 

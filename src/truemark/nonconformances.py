@@ -5,11 +5,11 @@ recorded resolution so the quality record explains itself.
 """
 
 import sqlite3
-from datetime import date
 
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
+from truemark.records import row_day, row_int, row_optional_day, row_text
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
 from truemark.validation import page_clause, require_actor, require_code, require_text
@@ -22,17 +22,17 @@ _COLUMNS = (
 
 def _from_row(row: sqlite3.Row) -> Nonconformance:
     return Nonconformance(
-        id=int(row["id"]),
-        job_id=int(row["job_id"]),
-        code=str(row["code"]),
-        severity=Severity(str(row["severity"])),
-        description=str(row["description"]),
-        status=NonconformanceStatus(str(row["status"])),
-        opened_by=str(row["opened_by"]),
-        opened_on=date.fromisoformat(str(row["opened_on"])),
-        closed_by=str(row["closed_by"]),
-        closed_on=date.fromisoformat(str(row["closed_on"])) if row["closed_on"] else None,
-        resolution=str(row["resolution"]),
+        id=row_int(row, "id"),
+        job_id=row_int(row, "job_id"),
+        code=row_text(row, "code"),
+        severity=Severity(row_text(row, "severity")),
+        description=row_text(row, "description"),
+        status=NonconformanceStatus(row_text(row, "status")),
+        opened_by=row_text(row, "opened_by"),
+        opened_on=row_day(row, "opened_on"),
+        closed_by=row_text(row, "closed_by"),
+        closed_on=row_optional_day(row, "closed_on"),
+        resolution=row_text(row, "resolution"),
     )
 
 

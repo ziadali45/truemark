@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_nonconformance
+from helpers import ACTOR, make_completed_job, make_job, make_nonconformance
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.errors import ValidationError
@@ -18,6 +18,7 @@ from truemark.reports import (
     job_timeline,
     lab_summary,
     nonconformance_aging,
+    promised_forecast,
     revenue_by_customer,
     revenue_by_period,
     standard_usage,
@@ -256,3 +257,19 @@ def test_invoice_register_status_and_age(store: Store) -> None:
     assert invoice_register(store, as_of=date(2026, 12, 20), status="paid") == []
     with pytest.raises(ValidationError):
         invoice_register(store, as_of=date(2026, 12, 20), status="bogus")
+
+
+def test_promised_forecast_weeks_and_validation(store: Store) -> None:
+    make_job(store, code="JOB-1")
+    rows = promised_forecast(store, as_of=date(2026, 12, 1), weeks=8)
+    assert len(rows) == 1
+    assert rows[0].jobs == 1
+    assert rows[0].customers == 1
+    assert rows[0].value_cents == 15000
+    assert rows[0].period.startswith("2026-W")
+    overdue = promised_forecast(store, as_of=date(2027, 1, 1), weeks=8)
+    assert [(row.period, row.jobs) for row in overdue] == [("overdue", 1)]
+    with pytest.raises(ValidationError):
+        promised_forecast(store, as_of=date(2026, 12, 1), weeks=0)
+    with pytest.raises(ValidationError):
+        promised_forecast(store, as_of=date(2026, 12, 1), weeks=27)
