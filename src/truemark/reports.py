@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date
 from typing import NamedTuple
 
-from truemark.errors import ValidationError
+from truemark.errors import DatabaseError, ValidationError
 from truemark.records import row_day as _day
 from truemark.records import row_int as _count
 from truemark.records import row_optional_day
@@ -98,7 +98,8 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         """,
         (as_of.isoformat(),),
     )
-    assert row is not None  # aggregate query always returns one row
+    if row is None:  # aggregate query should always return one row
+        raise DatabaseError("lab summary query returned no row")
     certificates = _count(row, "certificates_issued")
     passed = _count(row, "certificates_pass")
     return LabSummary(

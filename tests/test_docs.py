@@ -43,12 +43,7 @@ def test_scheduling_guide_covers_every_schedule_command() -> None:
     text = (ROOT / "docs" / "scheduling.md").read_text(encoding="utf-8")
     leaves = leaf_commands(build_parser())
     schedule_leaves = [leaf for leaf in leaves if leaf.startswith("schedule ")]
-    assert schedule_leaves == [
-        "schedule escalation",
-        "schedule risk",
-        "schedule standard-impact",
-        "schedule workload",
-    ] or sorted(schedule_leaves) == [
+    assert sorted(schedule_leaves) == [
         "schedule escalation",
         "schedule risk",
         "schedule standard-impact",
