@@ -30,6 +30,34 @@ def test_readme_links_existing_docs() -> None:
         assert (ROOT / guide).is_file(), guide
 
 
+def test_reporting_guide_covers_every_report_command() -> None:
+    text = (ROOT / "docs" / "reporting.md").read_text(encoding="utf-8")
+    leaves = leaf_commands(build_parser())
+    report_leaves = [leaf for leaf in leaves if leaf.startswith("report ")]
+    assert len(report_leaves) >= 10
+    for leaf in report_leaves:
+        assert f"report {leaf.split(' ', 1)[1]}" in text, leaf
+
+
+def test_scheduling_guide_covers_every_schedule_command() -> None:
+    text = (ROOT / "docs" / "scheduling.md").read_text(encoding="utf-8")
+    leaves = leaf_commands(build_parser())
+    schedule_leaves = [leaf for leaf in leaves if leaf.startswith("schedule ")]
+    assert schedule_leaves == [
+        "schedule escalation",
+        "schedule risk",
+        "schedule standard-impact",
+        "schedule workload",
+    ] or sorted(schedule_leaves) == [
+        "schedule escalation",
+        "schedule risk",
+        "schedule standard-impact",
+        "schedule workload",
+    ]
+    for leaf in schedule_leaves:
+        assert leaf in text, leaf
+
+
 def test_dev_lockfile_pins_every_direct_tool() -> None:
     lock = (ROOT / "requirements-dev.lock").read_text(encoding="utf-8")
     pinned = dict(

@@ -57,3 +57,46 @@ completed), how many certificates those jobs produced, and when it was
 last used. Standards never used appear with zero counts, which is how
 an unused or newly registered standard is spotted before its
 calibration expires. Most used first.
+
+## Operations reports
+
+```sh
+truemark --db lab.db report technicians
+truemark --db lab.db report customers --as-of 2026-12-20
+truemark --db lab.db report invoice-aging --as-of 2026-12-20
+truemark --db lab.db report nonconformance-aging --as-of 2026-12-20
+truemark --db lab.db report due-forecast --as-of 2026-12-20 --months 12
+truemark --db lab.db report promised-forecast --as-of 2026-12-20 --weeks 8
+truemark --db lab.db report instrument-history --instrument 1
+truemark --db lab.db report job-timeline --job 1
+truemark --db lab.db report certificates --from 2026-12-01 --to 2026-12-31
+truemark --db lab.db report invoices --as-of 2026-12-20
+```
+
+- `technicians` shows completed jobs, average turnaround and
+  certificate outcomes per technician, including technicians with no
+  completed work yet.
+- `customers` shows instruments, overdue instruments, open and
+  completed jobs, certificates and outstanding cents per customer,
+  attention first.
+- `invoice-aging` buckets outstanding issued invoices into current,
+  31-60, 61-90 and over-90-day buckets; empty buckets are shown.
+- `nonconformance-aging` lists open nonconformances oldest first with
+  watch, stale or overdue levels.
+- `due-forecast` groups active instruments coming due by calendar
+  month, with an overdue period first; `--months` is 1-36.
+- `promised-forecast` groups open promised jobs by ISO week, with an
+  overdue period first; `--weeks` is 1-26.
+- `instrument-history` is the calibration timeline for one instrument:
+  every job with its technician, standard, certificate and price.
+- `job-timeline` replays the audit trail for one job and the
+  measurement, certificate and nonconformance records it produced.
+- `certificates` is the certificate register for an issue-date range,
+  optionally filtered with `--result pass|fail|indeterminate`.
+- `invoices` is the invoice register with customer, line and job
+  counts, totals and age; `--status` filters draft, issued, paid or
+  void.
+
+Every report accepts `--json`. Invalid ranges, horizons and filter
+values are refused with exit code `2`; unknown instrument or job ids
+are refused rather than returning an empty timeline.
