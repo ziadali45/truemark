@@ -34,6 +34,21 @@ def test_create_and_verify_backup(tmp_path: Path) -> None:
     assert "database.backup" in actions
 
 
+def test_backup_without_hardlink_support(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = seeded_db(tmp_path)
+    destination = tmp_path / "backup.db"
+
+    def no_link(source: Path, target: Path) -> None:
+        raise OSError("hard links not supported")
+
+    monkeypatch.setattr(os, "link", no_link)
+    with Store.open(db) as store:
+        info = create_backup(store, actor="alice", destination=destination)
+    assert info.integrity == "ok"
+    assert stat.S_IMODE(os.stat(destination).st_mode) == 0o600
+    assert verify_backup(destination).customers == 1
+
+
 def test_backup_refusals(tmp_path: Path) -> None:
     db = seeded_db(tmp_path)
     destination = tmp_path / "backup.db"
