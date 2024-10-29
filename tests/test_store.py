@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from truemark.errors import DatabaseError, ValidationError
+from truemark.errors import ConflictError, DatabaseError, ValidationError
 from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.store import Store
 
@@ -22,6 +22,13 @@ def test_created_database_is_0600_and_migrated(tmp_path: Path) -> None:
     # Reopening does not re-apply migrations.
     with Store.open(path) as store:
         assert store.schema_version() == len(MIGRATIONS)
+
+
+def test_integrity_error_is_typed_conflict() -> None:
+    with Store.open(":memory:") as store:
+        store.execute("INSERT INTO customers (code, name) VALUES ('ACME', 'Acme')")
+        with pytest.raises(ConflictError, match="integrity conflict"):
+            store.execute("INSERT INTO customers (code, name) VALUES ('ACME', 'Again')")
 
 
 def test_transaction_rolls_back_on_failure() -> None:

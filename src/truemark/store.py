@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from truemark.errors import DatabaseError
+from truemark.errors import ConflictError, DatabaseError
 from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.specs import AuditEntry
 from truemark.validation import require_actor
@@ -155,8 +155,8 @@ class Store:
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
         try:
             return self._conn.execute(sql, tuple(params))
-        except sqlite3.IntegrityError:
-            raise
+        except sqlite3.IntegrityError as exc:
+            raise ConflictError(f"database integrity conflict: {exc}") from exc
         except sqlite3.Error as exc:
             raise DatabaseError(f"database operation failed: {exc}") from exc
 
