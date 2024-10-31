@@ -24,6 +24,25 @@ from truemark.validation import require_actor
 UTC = timezone.utc
 
 
+def migration_statements(sql: str) -> list[str]:
+    """Split migration SQL into complete statements.
+
+    Uses sqlite3's own completeness check, so a semicolon inside a
+    string literal does not split a statement in half.
+    """
+    statements: list[str] = []
+    buffer = ""
+    for line in sql.splitlines(keepends=True):
+        buffer += line
+        if sqlite3.complete_statement(buffer):
+            if buffer.strip().strip(";").strip():
+                statements.append(buffer)
+            buffer = ""
+    if buffer.strip():
+        statements.append(buffer)
+    return statements
+
+
 class Store:
     def __init__(self, connection: sqlite3.Connection, path: Path | None) -> None:
         self._conn = connection
@@ -93,9 +112,8 @@ class Store:
             with self.transaction():
                 # executescript would implicitly commit and break atomicity,
                 # so migration statements run one by one in the transaction.
-                for statement in sql.split(";"):
-                    if statement.strip():
-                        self._conn.execute(statement)
+                for statement in migration_statements(sql):
+                    self._conn.execute(statement)
                 self._conn.execute(
                     "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
                     (version, name, _now()),
