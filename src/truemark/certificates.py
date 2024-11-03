@@ -17,7 +17,7 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
-from truemark.specs import Certificate, Decision, JobStatus
+from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
 from truemark.validation import page_clause, require_actor, require_code
@@ -27,7 +27,11 @@ _COLUMNS = "id, job_id, number, issued_on, issued_by, result, next_due_on"
 
 def check_issuable(store: Store, job_id: int, *, issued_on: date) -> Decision:
     """Return the overall decision, or raise the specific blocking error."""
-    job = get_job(store, job_id)
+    return _check_issuable_job(store, get_job(store, job_id), issued_on=issued_on)
+
+
+def _check_issuable_job(store: Store, job: CalibrationJob, *, issued_on: date) -> Decision:
+    job_id = job.id
     if job.status is not JobStatus.COMPLETED:
         raise BlockedError(
             f"job {job.code} is {job.status.value}; only completed jobs can be certified"
@@ -69,8 +73,8 @@ def issue_certificate(
     number = require_code("number", number)
     issued = parse_date("issued_on", issued_on)
     with store.transaction():
-        result = check_issuable(store, job_id, issued_on=issued)
         job = get_job(store, job_id)
+        result = _check_issuable_job(store, job, issued_on=issued)
         if job.completed_on is not None and issued < job.completed_on:
             raise BlockedError(f"issued_on {issued} is before job completion {job.completed_on}")
         if store.query_one(

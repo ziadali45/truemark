@@ -223,7 +223,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "job-timeline", "audit timeline for one job", timeline)
     parser.add_argument("--job", type=int, required=True)
-    register = table_handler(
+    certificates = table_handler(
         lambda store, args: reports.certificate_register(
             store,
             start=parse_date("from", args.start),
@@ -243,7 +243,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "next_due_on",
         ],
     )
-    parser = add_leaf(report, "certificates", "certificate register for a date range", register)
+    parser = add_leaf(report, "certificates", "certificate register for a date range", certificates)
     _add_range(parser)
     parser.add_argument("--result", help="pass, fail or indeterminate")
     invoices = table_handler(

@@ -28,8 +28,7 @@ def due_instruments(store: Store, *, as_of: date, within_days: int = 30) -> list
     instruments never calibrated have no due date and are reported by
     :func:`never_calibrated` instead of silently appearing here.
     """
-    if within_days < 0:
-        raise ValidationError(f"within_days must not be negative, got {within_days}")
+    _validate_within(within_days)
     horizon = as_of + timedelta(days=within_days)
     rows = store.query_all(
         """

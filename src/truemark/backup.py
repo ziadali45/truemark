@@ -55,13 +55,31 @@ def _temp_path(directory: Path) -> Path:
     return Path(name)
 
 
+def _place_no_overwrite(temp: Path, destination: Path) -> None:
+    try:
+        os.link(temp, destination)
+    except FileExistsError:
+        raise
+    except OSError:
+        # Filesystem without hard links: exclusive-create copy instead,
+        # which still refuses to overwrite an existing destination.
+        fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as out, temp.open("rb") as source:
+                while chunk := source.read(1024 * 1024):
+                    out.write(chunk)
+        except BaseException:
+            destination.unlink(missing_ok=True)
+            raise
+    temp.unlink()
+
+
 def _place(temp: Path, destination: Path, *, force: bool) -> None:
     try:
         if force:
             os.replace(temp, destination)
         else:
-            os.link(temp, destination)
-            temp.unlink()
+            _place_no_overwrite(temp, destination)
     except FileExistsError:
         temp.unlink(missing_ok=True)
         raise ConflictError(

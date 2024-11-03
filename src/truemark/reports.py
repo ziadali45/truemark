@@ -4,7 +4,9 @@ import sqlite3
 from datetime import date
 from typing import NamedTuple
 
-from truemark.errors import ValidationError
+from truemark.errors import DatabaseError, ValidationError
+from truemark.instruments import get_instrument
+from truemark.jobs import get_job
 from truemark.records import row_day as _day
 from truemark.records import row_int as _count
 from truemark.records import row_optional_day
@@ -98,7 +100,8 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         """,
         (as_of.isoformat(),),
     )
-    assert row is not None  # aggregate query always returns one row
+    if row is None:  # aggregate query should always return one row
+        raise DatabaseError("lab summary query returned no row")
     certificates = _count(row, "certificates_issued")
     passed = _count(row, "certificates_pass")
     return LabSummary(
@@ -543,8 +546,6 @@ def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHi
     reached that stage, so the timeline shows gaps honestly rather
     than dropping unfinished work. Unknown instruments are refused.
     """
-    from truemark.instruments import get_instrument
-
     get_instrument(store, instrument_id)
     rows = store.query_all(
         """
@@ -596,8 +597,6 @@ def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
     happened without stitching four audit queries together. Unknown
     jobs are refused.
     """
-    from truemark.jobs import get_job
-
     get_job(store, job_id)
     rows = store.query_all(
         """

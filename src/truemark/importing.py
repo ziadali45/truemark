@@ -10,7 +10,6 @@ misspelled column name would otherwise import plausible-looking blanks.
 import csv
 import io
 import json
-import sqlite3
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
@@ -143,8 +142,6 @@ def run_import(
                     created.append(create_one(row))
             except TruemarkError as error:
                 errors.append(RowError(row=index, code=error.code, message=error.message))
-            except sqlite3.IntegrityError as exc:
-                errors.append(RowError(row=index, code="conflict", message=str(exc)))
     return ImportReport(
         entity=entity,
         total=len(rows),

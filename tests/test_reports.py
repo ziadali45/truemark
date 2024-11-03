@@ -5,7 +5,7 @@ import pytest
 from helpers import ACTOR, make_completed_job, make_job, make_nonconformance
 from truemark.billing import create_invoice, transition_invoice
 from truemark.certificates import issue_certificate
-from truemark.errors import ValidationError
+from truemark.errors import DatabaseError, NotFoundError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
@@ -70,6 +70,14 @@ def test_empty_lab_summary_has_no_rates(store: Store) -> None:
     assert summary.fastest_turnaround_days is None
     assert summary.slowest_turnaround_days is None
     assert summary.pass_rate_percent is None
+
+
+def test_lab_summary_missing_aggregate_row_is_typed_error(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store, "query_one", lambda *args, **kwargs: None)
+    with pytest.raises(DatabaseError, match="lab summary query returned no row"):
+        lab_summary(store, as_of=date(2026, 12, 20))
 
 
 def _issue_invoice(store: Store, job_id: int, number: str, on: str, *, paid: bool) -> None:
@@ -206,7 +214,7 @@ def test_instrument_history_timeline(store: Store) -> None:
     assert rows[0].certificate_number == "CERT-1"
     assert rows[0].certificate_result == "pass"
     assert rows[0].price_cents == 15000
-    with pytest.raises(Exception, match="instrument not found: 999"):
+    with pytest.raises(NotFoundError, match="instrument not found: 999"):
         instrument_history(store, instrument_id=999)
 
 
@@ -218,7 +226,7 @@ def test_job_timeline_replays_audit(store: Store) -> None:
     assert actions[0] == "job.create"
     assert "certificate.issue" in actions
     assert all(row.actor for row in rows)
-    with pytest.raises(Exception, match="job not found: 999"):
+    with pytest.raises(NotFoundError, match="job not found: 999"):
         job_timeline(store, job_id=999)
 
 
