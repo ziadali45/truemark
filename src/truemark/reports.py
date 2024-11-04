@@ -1,40 +1,41 @@
-"""Operational summary: counts and money totals computed in SQL."""
+"""Operational reports facade.
 
-import sqlite3
+The implementations live in the ``reports_*`` modules, split at real
+seams (summary, revenue, people, aging, forecast, registers); this
+module re-exports their public names so existing callers keep one
+import site.
+"""
+
 from datetime import date
 from typing import NamedTuple
 
-from truemark.errors import DatabaseError, ValidationError
+from truemark.errors import DatabaseError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.records import row_day as _day
 from truemark.records import row_int as _count
 from truemark.records import row_optional_day
 from truemark.records import row_text as _text
+from truemark.reports_common import optional_float as _optional_float
+from truemark.reports_common import optional_int as _optional_int
+from truemark.reports_common import pass_rate as _pass_rate
+from truemark.reports_common import validate_choice as _validate_choice
+from truemark.reports_common import validate_horizon as _validate_horizon
+from truemark.reports_common import validate_range as _validate_range
+from truemark.reports_revenue import (
+    CustomerRevenue,
+    PeriodRevenue,
+    revenue_by_customer,
+    revenue_by_period,
+)
 from truemark.store import Store
 
-
-def _optional_float(value: float | int | str | None) -> float | None:
-    return float(value) if value is not None else None
-
-
-def _optional_int(value: float | int | str | None) -> int | None:
-    return int(value) if value is not None else None
-
-
-def _validate_choice(value: str | None, *, field: str, choices: tuple[str, ...]) -> None:
-    if value is not None and value not in choices:
-        raise ValidationError(f"{field} must be {', '.join(choices)}, got {value!r}")
-
-
-def _validate_horizon(value: int, *, unit: str, maximum: int) -> None:
-    if isinstance(value, bool) or not 1 <= value <= maximum:
-        raise ValidationError(f"{unit} must be between 1 and {maximum}, got {value!r}")
-
-
-def _pass_rate(passed: int, total: int) -> float | None:
-    """Pass percentage, or ``None`` when nothing was certified yet."""
-    return (100.0 * passed / total) if total else None
+__all__ = [
+    "CustomerRevenue",
+    "PeriodRevenue",
+    "revenue_by_customer",
+    "revenue_by_period",
+]
 
 
 class LabSummary(NamedTuple):
@@ -122,98 +123,6 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
         certificates_indeterminate=_count(row, "certificates_indeterminate"),
         pass_rate_percent=_pass_rate(passed, certificates),
     )
-
-
-class CustomerRevenue(NamedTuple):
-    customer_id: int
-    customer_code: str
-    invoices: int
-    revenue_cents: int
-    outstanding_cents: int
-    paid_cents: int
-
-
-class PeriodRevenue(NamedTuple):
-    period: str
-    invoices: int
-    revenue_cents: int
-    outstanding_cents: int
-    paid_cents: int
-
-
-def _validate_range(start: date, end: date) -> None:
-    if end < start:
-        raise ValidationError(f"end {end} is before start {start}")
-
-
-_REVENUE_AGGREGATES = """
-               COUNT(DISTINCT i.id) AS invoices,
-               COALESCE(SUM(l.amount_cents), 0) AS revenue_cents,
-               COALESCE(SUM(CASE WHEN i.status = 'issued'
-                                 THEN l.amount_cents ELSE 0 END), 0)
-                   AS outstanding_cents,
-               COALESCE(SUM(CASE WHEN i.status = 'paid'
-                                 THEN l.amount_cents ELSE 0 END), 0)
-                   AS paid_cents
-"""
-
-
-def _revenue_rows(store: Store, start: date, end: date, *, by_customer: bool) -> list[sqlite3.Row]:
-    _validate_range(start, end)
-    if by_customer:
-        select = "c.id AS customer_id, c.code AS customer_code,"
-        join = "JOIN customers c ON c.id = i.customer_id"
-        group_order = "GROUP BY c.id, c.code ORDER BY revenue_cents DESC, c.code"
-    else:
-        select = "substr(i.issued_on, 1, 7) AS period,"
-        join = ""
-        group_order = "GROUP BY period ORDER BY period"
-    return list(
-        store.query_all(
-            f"""
-        SELECT {select} {_REVENUE_AGGREGATES}
-        FROM invoices i
-        {join}
-        JOIN invoice_lines l ON l.invoice_id = i.id
-        WHERE i.status IN ('issued', 'paid')
-          AND i.issued_on >= ? AND i.issued_on <= ?
-        {group_order}
-        """,
-            (start.isoformat(), end.isoformat()),
-        )
-    )
-
-
-def _revenue_amounts(row: sqlite3.Row) -> dict[str, int]:
-    return {
-        "invoices": _count(row, "invoices"),
-        "revenue_cents": _count(row, "revenue_cents"),
-        "outstanding_cents": _count(row, "outstanding_cents"),
-        "paid_cents": _count(row, "paid_cents"),
-    }
-
-
-def revenue_by_customer(store: Store, *, start: date, end: date) -> list[CustomerRevenue]:
-    """Recognised revenue per customer for invoices issued in range.
-
-    Draft and void invoices are not revenue; issued invoices are
-    outstanding and paid invoices are collected. Largest first.
-    """
-    rows = _revenue_rows(store, start, end, by_customer=True)
-    return [
-        CustomerRevenue(
-            customer_id=_count(row, "customer_id"),
-            customer_code=_text(row, "customer_code"),
-            **_revenue_amounts(row),
-        )
-        for row in rows
-    ]
-
-
-def revenue_by_period(store: Store, *, start: date, end: date) -> list[PeriodRevenue]:
-    """Recognised revenue per calendar month (``YYYY-MM``) in range."""
-    rows = _revenue_rows(store, start, end, by_customer=False)
-    return [PeriodRevenue(period=_text(row, "period"), **_revenue_amounts(row)) for row in rows]
 
 
 class TechnicianPerformance(NamedTuple):
