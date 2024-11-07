@@ -14,7 +14,7 @@ from truemark.records import row_day as _day
 from truemark.records import row_int as _count
 from truemark.records import row_optional_day
 from truemark.records import row_text as _text
-from truemark.reports_common import validate_choice, validate_range
+from truemark.reports_common import optional_int, validate_choice, validate_range
 from truemark.store import Store
 
 
@@ -223,6 +223,61 @@ def certificate_register(
             technician_code=_text(row, "technician_code"),
             standard_code=_text(row, "standard_code"),
             next_due_on=_day(row, "next_due_on"),
+        )
+        for row in rows
+    ]
+
+
+class InvoiceRegisterEntry(NamedTuple):
+    number: str
+    status: str
+    issued_on: date | None
+    customer_code: str
+    lines: int
+    jobs: int
+    total_cents: int
+    age_days: int | None
+
+
+def invoice_register(
+    store: Store, *, as_of: date, status: str | None = None
+) -> list[InvoiceRegisterEntry]:
+    """Every invoice with its customer, line count and total.
+
+    Drafts have no issue date or age; issued invoices show their age
+    at ``as_of`` so a receivables review can sort by it. ``status``
+    optionally filters to draft, issued, paid or void.
+    """
+    validate_choice(status, field="status", choices=("draft", "issued", "paid", "void"))
+    rows = store.query_all(
+        """
+        SELECT i.number, i.status, i.issued_on, c.code AS customer_code,
+               COUNT(l.id) AS lines,
+               COUNT(DISTINCT l.job_id) AS jobs,
+               COALESCE(SUM(l.amount_cents), 0) AS total_cents,
+               CASE WHEN i.issued_on IS NULL THEN NULL
+                    ELSE CAST(julianday(?) - julianday(i.issued_on) AS INTEGER)
+               END AS age_days
+        FROM invoices i
+        JOIN customers c ON c.id = i.customer_id
+        LEFT JOIN invoice_lines l ON l.invoice_id = i.id
+        WHERE (? IS NULL OR i.status = ?)
+        GROUP BY i.id, i.number, i.status, i.issued_on, c.code
+        ORDER BY CASE WHEN i.issued_on IS NULL THEN '' ELSE i.issued_on END DESC,
+                 i.number DESC
+        """,
+        (as_of.isoformat(), status, status),
+    )
+    return [
+        InvoiceRegisterEntry(
+            number=_text(row, "number"),
+            status=_text(row, "status"),
+            issued_on=row_optional_day(row, "issued_on"),
+            customer_code=_text(row, "customer_code"),
+            lines=_count(row, "lines"),
+            jobs=_count(row, "jobs"),
+            total_cents=_count(row, "total_cents"),
+            age_days=optional_int(row["age_days"]),
         )
         for row in rows
     ]
