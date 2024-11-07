@@ -9,8 +9,6 @@ import site.
 from datetime import date
 from typing import NamedTuple
 
-from truemark.jobs import get_job
-from truemark.records import row_day as _day
 from truemark.records import row_int as _count
 from truemark.records import row_optional_day
 from truemark.records import row_text as _text
@@ -22,7 +20,6 @@ from truemark.reports_aging import (
 )
 from truemark.reports_common import optional_int as _optional_int
 from truemark.reports_common import validate_choice as _validate_choice
-from truemark.reports_common import validate_range as _validate_range
 from truemark.reports_forecast import (
     DueForecast,
     PromisedForecast,
@@ -36,9 +33,13 @@ from truemark.reports_people import (
     technician_performance,
 )
 from truemark.reports_registers import (
+    CertificateRegisterEntry,
     InstrumentHistoryEntry,
+    JobTimelineEntry,
     StandardUsage,
+    certificate_register,
     instrument_history,
+    job_timeline,
     standard_usage,
 )
 from truemark.reports_revenue import (
@@ -51,21 +52,25 @@ from truemark.reports_summary import LabSummary, lab_summary
 from truemark.store import Store
 
 __all__ = [
+    "CertificateRegisterEntry",
     "CustomerActivity",
     "CustomerRevenue",
     "DueForecast",
     "InstrumentHistoryEntry",
     "InvoiceAging",
+    "JobTimelineEntry",
     "LabSummary",
     "NonconformanceAging",
     "PeriodRevenue",
     "PromisedForecast",
     "StandardUsage",
     "TechnicianPerformance",
+    "certificate_register",
     "customer_activity",
     "due_forecast",
     "instrument_history",
     "invoice_aging",
+    "job_timeline",
     "lab_summary",
     "nonconformance_aging",
     "promised_forecast",
@@ -74,110 +79,6 @@ __all__ = [
     "standard_usage",
     "technician_performance",
 ]
-
-
-class JobTimelineEntry(NamedTuple):
-    created_at: str
-    actor: str
-    action: str
-    entity_type: str
-    detail: str
-
-
-def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
-    """Audit timeline for one job and the records it produced.
-
-    Includes the job itself plus its measurement points, certificates
-    and nonconformances, oldest first, so a reviewer can replay what
-    happened without stitching four audit queries together. Unknown
-    jobs are refused.
-    """
-    get_job(store, job_id)
-    rows = store.query_all(
-        """
-        SELECT created_at, actor, action, entity_type, detail
-        FROM audit_entries
-        WHERE (entity_type = 'job' AND entity_id = ?)
-           OR (entity_type = 'measurement'
-               AND entity_id IN (SELECT id FROM measurement_points WHERE job_id = ?))
-           OR (entity_type = 'certificate'
-               AND entity_id IN (SELECT id FROM certificates WHERE job_id = ?))
-           OR (entity_type = 'nonconformance'
-               AND entity_id IN (SELECT id FROM nonconformances WHERE job_id = ?))
-        ORDER BY id
-        """,
-        (job_id, job_id, job_id, job_id),
-    )
-    return [
-        JobTimelineEntry(
-            created_at=_text(row, "created_at"),
-            actor=_text(row, "actor"),
-            action=_text(row, "action"),
-            entity_type=_text(row, "entity_type"),
-            detail=_text(row, "detail"),
-        )
-        for row in rows
-    ]
-
-
-class CertificateRegisterEntry(NamedTuple):
-    number: str
-    issued_on: date
-    issued_by: str
-    result: str
-    job_code: str
-    instrument_code: str
-    customer_code: str
-    technician_code: str
-    standard_code: str
-    next_due_on: date
-
-
-def certificate_register(
-    store: Store, *, start: date, end: date, result: str | None = None
-) -> list[CertificateRegisterEntry]:
-    """Certificates issued in a date range, newest first.
-
-    This is the register an auditor asks for: every certificate with
-    the job, instrument, customer, technician and reference standard
-    behind it, in one set-based query. ``result`` optionally filters
-    to pass, fail or indeterminate; anything else is refused.
-    """
-    _validate_range(start, end)
-    _validate_choice(result, field="result", choices=("pass", "fail", "indeterminate"))
-    rows = store.query_all(
-        """
-        SELECT cert.number, cert.issued_on, cert.issued_by, cert.result,
-               j.code AS job_code, i.code AS instrument_code,
-               c.code AS customer_code, COALESCE(t.code, '') AS technician_code,
-               COALESCE(s.code, '') AS standard_code, cert.next_due_on
-        FROM certificates cert
-        JOIN calibration_jobs j ON j.id = cert.job_id
-        JOIN instruments i ON i.id = j.instrument_id
-        JOIN customers c ON c.id = i.customer_id
-        LEFT JOIN technicians t ON t.id = j.technician_id
-        LEFT JOIN reference_standards s ON s.id = j.standard_id
-        WHERE cert.issued_on >= ? AND cert.issued_on <= ?
-          AND (? IS NULL OR cert.result = ?)
-        ORDER BY cert.issued_on DESC, cert.number DESC
-        """,
-        (start.isoformat(), end.isoformat(), result, result),
-    )
-    return [
-        CertificateRegisterEntry(
-            number=_text(row, "number"),
-            issued_on=_day(row, "issued_on"),
-            issued_by=_text(row, "issued_by"),
-            result=_text(row, "result"),
-            job_code=_text(row, "job_code"),
-            instrument_code=_text(row, "instrument_code"),
-            customer_code=_text(row, "customer_code"),
-            technician_code=_text(row, "technician_code"),
-            standard_code=_text(row, "standard_code"),
-            next_due_on=_day(row, "next_due_on"),
-        )
-        for row in rows
-    ]
 
 
 class InvoiceRegisterEntry(NamedTuple):
