@@ -17,7 +17,7 @@ never down: understating uncertainty is the one rounding error a
 calibration laboratory must not make.
 """
 
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, Decimal, localcontext
 from enum import Enum
 from typing import NamedTuple
 
@@ -77,3 +77,81 @@ def round_up_two_significant(value: Decimal) -> Decimal:
     quantum = Decimal(1).scaleb(exponent)
     units = (value / quantum).to_integral_value(rounding=ROUND_CEILING)
     return units * quantum
+
+
+class BudgetResult(NamedTuple):
+    components: tuple[BudgetComponent, ...]
+    combined: Decimal
+    coverage_factor: Decimal
+    expanded: Decimal
+    expanded_reported: Decimal
+    effective_degrees_of_freedom: Decimal | None
+
+    def variance_share(self, component: BudgetComponent) -> Decimal:
+        """Fraction of the combined variance due to one component."""
+        if self.combined == 0:
+            return Decimal(0)
+        return (component.contribution**2) / (self.combined**2)
+
+
+def _validate_component(component: BudgetComponent) -> None:
+    if not component.name.strip():
+        raise ValidationError("uncertainty component name must not be blank")
+    if component.estimate < 0 or not component.estimate.is_finite():
+        raise ValidationError(f"component {component.name!r} estimate must be finite, >= 0")
+    if component.sensitivity == 0 or not component.sensitivity.is_finite():
+        raise ValidationError(f"component {component.name!r} sensitivity must be non-zero")
+    dof = component.degrees_of_freedom
+    if dof is not None and (isinstance(dof, bool) or dof < 1):
+        raise ValidationError(f"component {component.name!r} degrees_of_freedom must be >= 1")
+
+
+def compute_budget(
+    components: list[BudgetComponent] | tuple[BudgetComponent, ...],
+    *,
+    coverage_factor: Decimal = Decimal(2),
+) -> BudgetResult:
+    """Combine components into ``u_c`` and ``U``; empty budgets refuse."""
+    if not components:
+        raise ValidationError("an uncertainty budget needs at least one component")
+    if coverage_factor <= 0 or not coverage_factor.is_finite():
+        raise ValidationError(f"coverage factor must be positive, got {coverage_factor}")
+    names = [component.name for component in components]
+    if len(set(names)) != len(names):
+        raise ValidationError("uncertainty component names must be unique in a budget")
+    for component in components:
+        _validate_component(component)
+    with localcontext() as context:
+        context.prec = 40
+        variance = sum((c.contribution**2 for c in components), Decimal(0))
+        combined = variance.sqrt()
+        expanded = coverage_factor * combined
+        effective = _effective_degrees_of_freedom(components, combined)
+    return BudgetResult(
+        components=tuple(components),
+        combined=combined,
+        coverage_factor=coverage_factor,
+        expanded=expanded,
+        expanded_reported=round_up_two_significant(expanded),
+        effective_degrees_of_freedom=effective,
+    )
+
+
+def _effective_degrees_of_freedom(
+    components: list[BudgetComponent] | tuple[BudgetComponent, ...], combined: Decimal
+) -> Decimal | None:
+    """Welch-Satterthwaite effective degrees of freedom.
+
+    Only defined when every component states its degrees of freedom and
+    the combined uncertainty is non-zero; otherwise ``None`` rather than
+    an invented number.
+    """
+    if combined == 0 or any(c.degrees_of_freedom is None for c in components):
+        return None
+    denominator = sum(
+        (c.contribution**4 / Decimal(c.degrees_of_freedom or 1) for c in components),
+        Decimal(0),
+    )
+    if denominator == 0:
+        return None
+    return (combined**4) / denominator
