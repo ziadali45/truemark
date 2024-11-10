@@ -29,6 +29,7 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     with Store.open(old, create=True) as store:
         make_customer(store)
     conn = sqlite3.connect(str(old))
+    conn.execute("DROP TABLE uncertainty_components")
     conn.execute("DROP TABLE procedure_points")
     conn.execute("DROP TABLE procedures")
     conn.execute("ALTER TABLE instruments DROP COLUMN instrument_type")

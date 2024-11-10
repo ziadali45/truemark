@@ -234,6 +234,28 @@ CREATE TABLE calibration_jobs (
             REFERENCES procedures(id);
         """,
     ),
+    (
+        14,
+        "uncertainty budget components",
+        """
+        CREATE TABLE uncertainty_components (
+            id INTEGER PRIMARY KEY,
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('type_a', 'type_b')),
+            distribution TEXT NOT NULL CHECK (distribution IN
+                ('normal', 'rectangular', 'triangular', 'u_shaped')),
+            estimate TEXT NOT NULL,
+            sensitivity TEXT NOT NULL DEFAULT '1',
+            degrees_of_freedom INTEGER
+                CHECK (degrees_of_freedom IS NULL OR degrees_of_freedom >= 1),
+            source TEXT NOT NULL DEFAULT '',
+            UNIQUE (procedure_id, name)
+        );
+        CREATE INDEX uncertainty_components_procedure_idx
+            ON uncertainty_components (procedure_id);
+        """,
+    ),
 )
 
 
