@@ -251,6 +251,25 @@ def seed_lab_cli(db: Path) -> None:
     )
 
 
+def create_procedure_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
+    return run_cli(
+        db,
+        "procedure",
+        "create",
+        "--actor",
+        "alice",
+        "--code",
+        "PROC-CAL",
+        "--name",
+        "Caliper calibration",
+        "--type",
+        "caliper",
+        "--required-level",
+        "3",
+        *extra,
+    )
+
+
 def create_job_cli(
     db: Path, *, assigned: bool = True, code: str = "JOB-1", price: str | None = None
 ) -> int:

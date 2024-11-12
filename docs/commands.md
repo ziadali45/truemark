@@ -48,11 +48,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark nonconformance close`
 - `truemark nonconformance list`
 - `truemark nonconformance open`
+- `truemark procedure add-component`
 - `truemark procedure add-point`
+- `truemark procedure budget`
+- `truemark procedure components`
 - `truemark procedure create`
 - `truemark procedure deactivate`
 - `truemark procedure list`
 - `truemark procedure points`
+- `truemark procedure remove-component`
 - `truemark procedure show`
 - `truemark report certificates`
 - `truemark report customers`
