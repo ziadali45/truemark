@@ -10,6 +10,10 @@ from truemark.store import Store
 
 OPEN_STATUSES = ("received", "scheduled", "in_progress", "on_hold", "awaiting_review")
 
+# Bound-parameter placeholders for ``status IN (...)`` over open jobs;
+# the values themselves are always bound, never interpolated.
+_OPEN_PLACEHOLDERS = ", ".join("?" for _ in OPEN_STATUSES)
+
 
 class DueInstrument(NamedTuple):
     instrument_id: int
@@ -90,7 +94,6 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
     """
     _validate_within(within_days)
     horizon = (as_of + timedelta(days=within_days)).isoformat()
-    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
     rows = store.query_all(
         f"""
         SELECT j.id, j.code, j.status, j.promised_on,
@@ -101,7 +104,7 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
         JOIN instruments i ON i.id = j.instrument_id
         JOIN customers c ON c.id = i.customer_id
         LEFT JOIN technicians t ON t.id = j.technician_id
-        WHERE j.status IN ({placeholders})
+        WHERE j.status IN ({_OPEN_PLACEHOLDERS})
           AND j.promised_on IS NOT NULL AND j.promised_on <= ?
         ORDER BY j.promised_on, j.code
         """,
@@ -145,7 +148,6 @@ def technician_workload(
     idle technician is visible for assignment; ``active_only`` hides
     deactivated technicians. Busiest first, then by code.
     """
-    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
     rows = store.query_all(
         f"""
         SELECT t.id, t.code, t.name, t.active,
@@ -159,7 +161,7 @@ def technician_workload(
                MIN(j.promised_on) AS next_promised_on
         FROM technicians t
         LEFT JOIN calibration_jobs j
-               ON j.technician_id = t.id AND j.status IN ({placeholders})
+               ON j.technician_id = t.id AND j.status IN ({_OPEN_PLACEHOLDERS})
         WHERE (? = 0 OR t.active = 1)
         GROUP BY t.id, t.code, t.name, t.active
         ORDER BY open_jobs DESC, overdue_jobs DESC, t.code
@@ -202,7 +204,6 @@ def expiring_standard_impact(
     """
     _validate_within(within_days)
     horizon = (as_of + timedelta(days=within_days)).isoformat()
-    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
     rows = store.query_all(
         f"""
         SELECT s.id, s.code, s.expires_on,
@@ -211,7 +212,7 @@ def expiring_standard_impact(
                MIN(j.promised_on) AS earliest_promised_on
         FROM reference_standards s
         JOIN calibration_jobs j
-          ON j.standard_id = s.id AND j.status IN ({placeholders})
+          ON j.standard_id = s.id AND j.status IN ({_OPEN_PLACEHOLDERS})
         WHERE s.active = 1 AND s.expires_on <= ?
         GROUP BY s.id, s.code, s.expires_on
         ORDER BY s.expires_on, s.code
@@ -250,7 +251,6 @@ def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]
     ``critical`` beyond that. Unassigned overdue jobs are included with
     no technician code rather than hidden.
     """
-    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
     rows = store.query_all(
         f"""
         SELECT j.id, j.code, j.status, j.promised_on,
@@ -265,7 +265,7 @@ def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]
         JOIN instruments i ON i.id = j.instrument_id
         JOIN customers c ON c.id = i.customer_id
         LEFT JOIN technicians t ON t.id = j.technician_id
-        WHERE j.status IN ({placeholders})
+        WHERE j.status IN ({_OPEN_PLACEHOLDERS})
           AND j.promised_on IS NOT NULL AND j.promised_on < ?
         ORDER BY days_overdue DESC, j.code
         """,
