@@ -12,6 +12,8 @@ from truemark.budgets import (
     list_components,
     parse_distribution,
     parse_kind,
+    procedure_budget,
+    remove_component,
 )
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import create_procedure, set_procedure_active
@@ -100,3 +102,30 @@ def test_add_component_refusals(store: Store) -> None:
     set_procedure_active(store, actor=ACTOR, procedure_id=procedure.id, active=False)
     with pytest.raises(BlockedError, match="inactive"):
         add_resolution(store, procedure.id)
+
+
+def test_procedure_budget_combines_stored_components(store: Store) -> None:
+    procedure = make_procedure(store)
+    with pytest.raises(BlockedError, match="no uncertainty components"):
+        procedure_budget(store, procedure.id)
+    add_repeatability(store, procedure.id)
+    add_resolution(store, procedure.id, estimate="0.04")
+    budget = procedure_budget(store, procedure.id)
+    assert budget.procedure_code == "PROC-CAL"
+    assert budget.unit == ""
+    # repeatability 0.03 normal; resolution 0.04 rectangular -> 0.04/sqrt(3)
+    expected = (Decimal("0.0009") + Decimal("0.0016") / 3).sqrt()
+    assert abs(budget.result.combined - expected) < Decimal("1e-20")
+    assert budget.result.coverage_factor == 2
+
+
+def test_remove_component(store: Store) -> None:
+    procedure = make_procedure(store)
+    stored = add_repeatability(store, procedure.id)
+    removed = remove_component(store, actor=ACTOR, component_id=stored.id)
+    assert removed.component.name == "repeatability"
+    assert list_components(store, procedure.id) == []
+    with pytest.raises(BlockedError, match="no uncertainty"):
+        procedure_budget(store, procedure.id)
+    with pytest.raises(NotFoundError, match="component not found"):
+        remove_component(store, actor=ACTOR, component_id=stored.id)

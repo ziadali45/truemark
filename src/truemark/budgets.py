@@ -14,7 +14,13 @@ from truemark.errors import BlockedError, ConflictError, NotFoundError, Validati
 from truemark.procedures import get_procedure
 from truemark.records import row_int, row_optional_int, row_text
 from truemark.store import Store
-from truemark.uncertainty import BudgetComponent, ComponentKind, Distribution
+from truemark.uncertainty import (
+    BudgetComponent,
+    BudgetResult,
+    ComponentKind,
+    Distribution,
+    compute_budget,
+)
 from truemark.validation import (
     decimal_text,
     optional_text,
@@ -142,3 +148,62 @@ def add_component(
             detail=f"{procedure.code}:{name}",
         )
     return get_component(store, component_id)
+
+
+def remove_component(store: Store, *, actor: str, component_id: int) -> StoredComponent:
+    """Remove a component; issued certificate snapshots are unaffected."""
+    actor = require_actor(actor)
+    with store.transaction():
+        stored = get_component(store, component_id)
+        procedure = get_procedure(store, stored.procedure_id)
+        store.execute("DELETE FROM uncertainty_components WHERE id = ?", (component_id,))
+        store.audit(
+            actor=actor,
+            action="procedure.uncertainty_remove",
+            entity_type="procedure",
+            entity_id=stored.procedure_id,
+            detail=f"{procedure.code}:{stored.component.name}",
+        )
+    return stored
+
+
+class ProcedureBudget(NamedTuple):
+    procedure_id: int
+    procedure_code: str
+    unit: str
+    result: BudgetResult
+
+
+def procedure_budget(
+    store: Store, procedure_id: int, *, coverage_factor: Decimal = Decimal(2)
+) -> ProcedureBudget:
+    """Compute a procedure's budget from its stored components.
+
+    The unit is taken from the procedure's template points when they
+    agree on one; a budget over mixed-unit points is refused rather
+    than summed into a meaningless number. With no points the unit is
+    blank and the caller must state it.
+    """
+    procedure = get_procedure(store, procedure_id)
+    stored = list_components(store, procedure_id)
+    if not stored:
+        raise BlockedError(f"procedure {procedure.code} has no uncertainty components")
+    units = {
+        str(row["unit"])
+        for row in store.query_all(
+            "SELECT DISTINCT unit FROM procedure_points WHERE procedure_id = ?",
+            (procedure_id,),
+        )
+    }
+    if len(units) > 1:
+        raise BlockedError(
+            f"procedure {procedure.code} points use mixed units {sorted(units)}; "
+            "one budget cannot cover them"
+        )
+    result = compute_budget([item.component for item in stored], coverage_factor=coverage_factor)
+    return ProcedureBudget(
+        procedure_id=procedure_id,
+        procedure_code=procedure.code,
+        unit=units.pop() if units else "",
+        result=result,
+    )
