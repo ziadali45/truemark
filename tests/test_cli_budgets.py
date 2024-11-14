@@ -3,26 +3,13 @@
 from pathlib import Path
 
 import pytest
-from helpers import captured_json, run_cli
+
+from helpers import captured_json, create_procedure_cli, run_cli
 
 
 def seed_procedure(db: Path) -> None:
     run_cli(db, "init")
-    run_cli(
-        db,
-        "procedure",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "PROC-CAL",
-        "--name",
-        "Caliper calibration",
-        "--type",
-        "caliper",
-        "--required-level",
-        "3",
-    )
+    create_procedure_cli(db)
 
 
 def add_component_cli(db: Path, name: str, estimate: str, *extra: str) -> int:
