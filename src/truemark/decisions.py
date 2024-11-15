@@ -1,17 +1,37 @@
-"""Uncertainty-aware pass/fail decisions (guard-banded acceptance).
+"""Uncertainty-aware pass/fail decisions under a recorded decision rule.
 
-A reading passes only when the whole uncertainty interval lies inside the
-tolerance band, and fails only when the whole interval lies outside it.
-When the interval straddles a limit the honest answer is ``indeterminate``
-rather than a coin-flip pass — this mirrors guard-banding practice in
-calibration laboratories (acceptance limits tightened by uncertainty).
+Two rules are supported, and the rule a job was decided under is stored
+with the job and its certificate, because the same reading can pass
+under one and be indeterminate under the other:
+
+- ``guard_band`` (default): a reading passes only when the whole
+  uncertainty interval lies inside the tolerance band, and fails only
+  when the whole interval lies outside it. A straddling interval is
+  ``indeterminate`` rather than a coin-flip pass.
+- ``simple``: simple acceptance (shared risk) — the reading itself is
+  compared with the tolerance limits and uncertainty does not tighten
+  acceptance. There is no indeterminate outcome under this rule.
 """
 
 from decimal import Decimal
+from enum import Enum
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
 from truemark.specs import Decision, MeasurementPoint
+
+
+class DecisionRule(str, Enum):
+    GUARD_BAND = "guard_band"
+    SIMPLE = "simple"
+
+
+def parse_decision_rule(value: str) -> DecisionRule:
+    try:
+        return DecisionRule(value.strip().lower())
+    except ValueError:
+        names = ", ".join(rule.value for rule in DecisionRule)
+        raise ValidationError(f"decision rule must be one of: {names}; got {value!r}") from None
 
 
 class PointDecision(NamedTuple):
@@ -29,6 +49,7 @@ def decide(
     tolerance_minus: Decimal,
     uncertainty: Decimal,
     measured: Decimal,
+    rule: DecisionRule = DecisionRule.GUARD_BAND,
 ) -> PointDecision:
     if tolerance_plus <= 0:
         raise ValidationError("tolerance_plus must be positive")
@@ -38,6 +59,15 @@ def decide(
         raise ValidationError("uncertainty must not be negative")
     lower = nominal - tolerance_minus
     upper = nominal + tolerance_plus
+    if rule is DecisionRule.SIMPLE:
+        decision = Decision.PASS if lower <= measured <= upper else Decision.FAIL
+        return PointDecision(
+            decision=decision,
+            error=measured - nominal,
+            lower_limit=lower,
+            upper_limit=upper,
+            margin=min(measured - lower, upper - measured),
+        )
     interval_low = measured - uncertainty
     interval_high = measured + uncertainty
     if interval_low >= lower and interval_high <= upper:
@@ -58,7 +88,12 @@ def decide(
     )
 
 
-def decide_point(point: MeasurementPoint, *, phase: str) -> PointDecision | None:
+def decide_point(
+    point: MeasurementPoint,
+    *,
+    phase: str,
+    rule: DecisionRule = DecisionRule.GUARD_BAND,
+) -> PointDecision | None:
     """Decide the as-found or as-left reading; ``None`` when not recorded."""
     if phase == "as_found":
         measured = point.as_found
@@ -74,21 +109,28 @@ def decide_point(point: MeasurementPoint, *, phase: str) -> PointDecision | None
         tolerance_minus=point.tolerance_minus,
         uncertainty=point.uncertainty,
         measured=measured,
+        rule=rule,
     )
 
 
-def overall_decision(points: list[MeasurementPoint]) -> Decision:
+def overall_decision(
+    points: list[MeasurementPoint], *, rule: DecisionRule = DecisionRule.GUARD_BAND
+) -> Decision:
     """Combine as-left decisions (falling back to as-found when unadjusted).
 
     Any fail fails the job; otherwise any indeterminate or unmeasured point
     makes the outcome indeterminate; only all-pass points pass. An empty
-    point list is indeterminate, never a vacuous pass.
+    point list is indeterminate, never a vacuous pass. Under simple
+    acceptance an unmeasured point is still indeterminate: no rule can
+    decide a reading that was never taken.
     """
     if not points:
         return Decision.INDETERMINATE
     saw_indeterminate = False
     for point in points:
-        result = decide_point(point, phase="as_left") or decide_point(point, phase="as_found")
+        result = decide_point(point, phase="as_left", rule=rule) or decide_point(
+            point, phase="as_found", rule=rule
+        )
         if result is None or result.decision is Decision.INDETERMINATE:
             saw_indeterminate = True
         elif result.decision is Decision.FAIL:

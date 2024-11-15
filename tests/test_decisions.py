@@ -2,7 +2,13 @@ from decimal import Decimal
 
 import pytest
 
-from truemark.decisions import decide, decide_point, overall_decision
+from truemark.decisions import (
+    DecisionRule,
+    decide,
+    decide_point,
+    overall_decision,
+    parse_decision_rule,
+)
 from truemark.errors import ValidationError
 from truemark.specs import Decision, MeasurementPoint
 
@@ -94,3 +100,40 @@ def test_decide_point_phase_validation() -> None:
     assert decide_point(_point(None, None), phase="as_found") is None
     with pytest.raises(ValidationError):
         decide_point(_point("10", None), phase="during")
+
+
+def test_simple_acceptance_ignores_uncertainty_interval() -> None:
+    def simple(measured: str) -> Decision:
+        return decide(
+            nominal=Decimal("10"),
+            tolerance_plus=Decimal("0.5"),
+            tolerance_minus=Decimal("0.5"),
+            uncertainty=Decimal("0.4"),
+            measured=Decimal(measured),
+            rule=DecisionRule.SIMPLE,
+        ).decision
+
+    # Borderline readings that are indeterminate guard-banded decide
+    # plainly under simple acceptance, limits inclusive.
+    assert simple("10.5") is Decision.PASS
+    assert simple("9.5") is Decision.PASS
+    assert simple("10.51") is Decision.FAIL
+    assert simple("9.49") is Decision.FAIL
+    assert _decide("10.45", "0.4") is Decision.INDETERMINATE
+
+
+def test_overall_decision_under_simple_rule() -> None:
+    borderline = _point("10.45", None)
+    assert overall_decision([borderline]) is Decision.INDETERMINATE
+    assert overall_decision([borderline], rule=DecisionRule.SIMPLE) is Decision.PASS
+    assert overall_decision([_point(None, None)], rule=DecisionRule.SIMPLE) is (
+        Decision.INDETERMINATE
+    )
+    assert overall_decision([], rule=DecisionRule.SIMPLE) is Decision.INDETERMINATE
+
+
+def test_parse_decision_rule() -> None:
+    assert parse_decision_rule(" Guard_Band ") is DecisionRule.GUARD_BAND
+    assert parse_decision_rule("simple") is DecisionRule.SIMPLE
+    with pytest.raises(ValidationError, match="decision rule"):
+        parse_decision_rule("strict")
