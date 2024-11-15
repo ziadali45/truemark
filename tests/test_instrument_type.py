@@ -34,6 +34,7 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("DROP TABLE procedures")
     conn.execute("ALTER TABLE instruments DROP COLUMN instrument_type")
     conn.execute("ALTER TABLE calibration_jobs DROP COLUMN procedure_id")
+    conn.execute("ALTER TABLE calibration_jobs DROP COLUMN decision_rule")
     conn.execute("DELETE FROM schema_migrations WHERE version > 10")
     conn.commit()
     conn.close()

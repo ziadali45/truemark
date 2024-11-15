@@ -111,6 +111,7 @@ class CalibrationJob(NamedTuple):
     price_cents: int
     notes: str
     procedure_id: int | None = None
+    decision_rule: str = "guard_band"
 
 
 class MeasurementPoint(NamedTuple):

@@ -11,6 +11,7 @@ import sqlite3
 from datetime import date
 
 from truemark.dates import optional_date, parse_date
+from truemark.decisions import DecisionRule
 from truemark.errors import (
     BlockedError,
     CompetencyError,
@@ -39,7 +40,7 @@ from truemark.validation import optional_text, page_clause, require_actor, requi
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "
-    "promised_on, completed_on, price_cents, notes, procedure_id"
+    "promised_on, completed_on, price_cents, notes, procedure_id, decision_rule"
 )
 
 TRANSITIONS: dict[JobStatus, frozenset[JobStatus]] = {
@@ -73,6 +74,7 @@ def _from_row(row: sqlite3.Row) -> CalibrationJob:
         price_cents=row_int(row, "price_cents"),
         notes=row_text(row, "notes"),
         procedure_id=row_optional_int(row, "procedure_id"),
+        decision_rule=row_text(row, "decision_rule"),
     )
 
 
@@ -88,6 +90,7 @@ def create_job(
     promised_on: str | None = None,
     price_cents: int = 0,
     notes: str | None = None,
+    decision_rule: DecisionRule = DecisionRule.GUARD_BAND,
 ) -> CalibrationJob:
     actor = require_actor(actor)
     code = require_code("code", code)
@@ -110,7 +113,8 @@ def create_job(
         ensure_unique_code(store, "calibration_jobs", code, "job")
         job_id = store.insert(
             "INSERT INTO calibration_jobs (code, instrument_id, technician_id, standard_id,"
-            " received_on, promised_on, price_cents, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " received_on, promised_on, price_cents, notes, decision_rule)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 code,
                 instrument_id,
@@ -120,6 +124,7 @@ def create_job(
                 promised.isoformat() if promised else None,
                 price_cents,
                 notes,
+                decision_rule.value,
             ),
         )
         audit_created(store, actor=actor, entity_type="job", entity_id=job_id, code=code)
@@ -336,5 +341,37 @@ def transition_job(
             entity_type="job",
             entity_id=job_id,
             detail=f"{job.status.value} -> {target.value}",
+        )
+    return get_job(store, job_id)
+
+
+def set_decision_rule(
+    store: Store, *, actor: str, job_id: int, rule: DecisionRule
+) -> CalibrationJob:
+    """Record which decision rule a job will be certified under.
+
+    The rule may change while the job is open; once completed (or
+    cancelled) it is frozen, because changing it after the fact would
+    rewrite the basis of the result.
+    """
+    actor = require_actor(actor)
+    with store.transaction():
+        job = get_job(store, job_id)
+        if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
+            raise InvalidTransitionError(
+                f"job {job.code} is {job.status.value}; decision rule is frozen"
+            )
+        if job.decision_rule == rule.value:
+            raise ConflictError(f"job {job.code} already uses decision rule {rule.value}")
+        store.execute(
+            "UPDATE calibration_jobs SET decision_rule = ? WHERE id = ?",
+            (rule.value, job_id),
+        )
+        store.audit(
+            actor=actor,
+            action="job.decision_rule",
+            entity_type="job",
+            entity_id=job_id,
+            detail=f"{job.decision_rule} -> {rule.value}",
         )
     return get_job(store, job_id)

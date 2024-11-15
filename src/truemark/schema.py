@@ -256,6 +256,15 @@ CREATE TABLE calibration_jobs (
             ON uncertainty_components (procedure_id);
         """,
     ),
+    (
+        15,
+        "job decision rule",
+        """
+        ALTER TABLE calibration_jobs ADD COLUMN decision_rule TEXT NOT NULL
+            DEFAULT 'guard_band'
+            CHECK (decision_rule IN ('guard_band', 'simple'));
+        """,
+    ),
 )
 
 

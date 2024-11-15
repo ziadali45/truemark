@@ -4,14 +4,16 @@ import pytest
 
 from helpers import (
     ACTOR,
+    make_completed_job,
     make_customer,
     make_instrument,
     make_job,
     make_standard,
     make_technician,
 )
+from truemark.decisions import DecisionRule
 from truemark.errors import ConflictError, ExpiredStandardError, InvalidTransitionError
-from truemark.jobs import assign_job, create_job, list_jobs, transition_job
+from truemark.jobs import assign_job, create_job, list_jobs, set_decision_rule, transition_job
 from truemark.specs import JobStatus
 from truemark.store import Store
 
@@ -106,3 +108,21 @@ def test_duplicate_code_and_list_filter(store: Store) -> None:
         make_job(store)
     assert [j.code for j in list_jobs(store, status=JobStatus.RECEIVED)] == [job.code]
     assert list_jobs(store, status=JobStatus.COMPLETED) == []
+
+
+def test_decision_rule_defaults_and_changes_while_open(store: Store) -> None:
+    job = make_job(store)
+    assert job.decision_rule == "guard_band"
+    changed = set_decision_rule(store, actor=ACTOR, job_id=job.id, rule=DecisionRule.SIMPLE)
+    assert changed.decision_rule == "simple"
+    with pytest.raises(ConflictError, match="already uses"):
+        set_decision_rule(store, actor=ACTOR, job_id=job.id, rule=DecisionRule.SIMPLE)
+    audit = store.list_audit(entity_type="job", entity_id=job.id)
+    assert audit[0].action == "job.decision_rule"
+    assert audit[0].detail == "guard_band -> simple"
+
+
+def test_decision_rule_frozen_after_completion(store: Store) -> None:
+    job = make_completed_job(store)
+    with pytest.raises(InvalidTransitionError, match="frozen"):
+        set_decision_rule(store, actor=ACTOR, job_id=job.id, rule=DecisionRule.SIMPLE)
