@@ -265,6 +265,34 @@ CREATE TABLE calibration_jobs (
             CHECK (decision_rule IN ('guard_band', 'simple'));
         """,
     ),
+    (
+        16,
+        "certificate uncertainty snapshot",
+        """
+        ALTER TABLE certificates ADD COLUMN decision_rule TEXT NOT NULL
+            DEFAULT 'guard_band'
+            CHECK (decision_rule IN ('guard_band', 'simple'));
+        ALTER TABLE certificates ADD COLUMN combined_uncertainty TEXT;
+        ALTER TABLE certificates ADD COLUMN expanded_uncertainty TEXT;
+        ALTER TABLE certificates ADD COLUMN coverage_factor TEXT;
+        ALTER TABLE certificates ADD COLUMN uncertainty_unit TEXT NOT NULL DEFAULT '';
+        CREATE TABLE certificate_budget_components (
+            id INTEGER PRIMARY KEY,
+            certificate_id INTEGER NOT NULL REFERENCES certificates(id),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            distribution TEXT NOT NULL,
+            estimate TEXT NOT NULL,
+            sensitivity TEXT NOT NULL,
+            standard_uncertainty TEXT NOT NULL,
+            contribution TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
+            UNIQUE (certificate_id, name)
+        );
+        CREATE INDEX certificate_budget_certificate_idx
+            ON certificate_budget_components (certificate_id);
+        """,
+    ),
 )
 
 
