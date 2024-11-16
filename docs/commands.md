@@ -39,6 +39,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job apply-procedure`
 - `truemark job assign`
 - `truemark job create`
+- `truemark job decision-rule`
 - `truemark job list`
 - `truemark job show`
 - `truemark job transition`
