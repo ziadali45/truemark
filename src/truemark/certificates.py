@@ -9,9 +9,12 @@ outcome), but an unmeasured job is not.
 
 import sqlite3
 from datetime import date
+from decimal import Decimal
+from typing import NamedTuple
 
+from truemark.budgets import list_components, procedure_budget
 from truemark.dates import add_months, parse_date
-from truemark.decisions import overall_decision
+from truemark.decisions import DecisionRule, overall_decision
 from truemark.errors import BlockedError, ConflictError, NotFoundError, OpenNonconformanceError
 from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
@@ -20,9 +23,25 @@ from truemark.nonconformances import open_count_for_job
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
-from truemark.validation import page_clause, require_actor, require_code
+from truemark.validation import decimal_text, page_clause, require_actor, require_code
 
-_COLUMNS = "id, job_id, number, issued_on, issued_by, result, next_due_on"
+_COLUMNS = (
+    "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
+    "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit"
+)
+
+
+class SnapshotComponent(NamedTuple):
+    """One budget component as frozen on an issued certificate."""
+
+    name: str
+    kind: str
+    distribution: str
+    estimate: Decimal
+    sensitivity: Decimal
+    standard_uncertainty: Decimal
+    contribution: Decimal
+    source: str
 
 
 def check_issuable(store: Store, job_id: int, *, issued_on: date) -> Decision:
@@ -50,7 +69,11 @@ def _check_issuable_job(store: Store, job: CalibrationJob, *, issued_on: date) -
         raise BlockedError(f"job {job.code} has no measurement points")
     if all(point.as_found is None and point.as_left is None for point in points):
         raise BlockedError(f"job {job.code} has no recorded readings")
-    return overall_decision(points)
+    return overall_decision(points, rule=DecisionRule(job.decision_rule))
+
+
+def _optional_decimal(value: object) -> Decimal | None:
+    return Decimal(str(value)) if value is not None else None
 
 
 def _from_row(row: sqlite3.Row) -> Certificate:
@@ -62,13 +85,31 @@ def _from_row(row: sqlite3.Row) -> Certificate:
         issued_by=str(row["issued_by"]),
         result=Decision(str(row["result"])),
         next_due_on=date.fromisoformat(str(row["next_due_on"])),
+        decision_rule=str(row["decision_rule"]),
+        combined_uncertainty=_optional_decimal(row["combined_uncertainty"]),
+        expanded_uncertainty=_optional_decimal(row["expanded_uncertainty"]),
+        coverage_factor=_optional_decimal(row["coverage_factor"]),
+        uncertainty_unit=str(row["uncertainty_unit"]),
     )
 
 
 def issue_certificate(
-    store: Store, *, actor: str, job_id: int, number: str, issued_on: str
+    store: Store,
+    *,
+    actor: str,
+    job_id: int,
+    number: str,
+    issued_on: str,
+    coverage_factor: Decimal = Decimal(2),
 ) -> Certificate:
-    """Issue the certificate and advance the instrument's due date atomically."""
+    """Issue the certificate and advance the instrument's due date atomically.
+
+    The job's decision rule and, when its procedure has an uncertainty
+    budget, a frozen snapshot of that budget (components, combined and
+    expanded uncertainty) are recorded on the certificate. A job with
+    no budget snapshots honestly empty uncertainty fields rather than
+    invented numbers.
+    """
     actor = require_actor(actor)
     number = require_code("number", number)
     issued = parse_date("issued_on", issued_on)
@@ -84,11 +125,29 @@ def issue_certificate(
         instrument = get_instrument(store, job.instrument_id)
         calibration_day = job.completed_on or issued
         next_due = add_months(calibration_day, instrument.interval_months)
+        budget = None
+        if job.procedure_id is not None and list_components(store, job.procedure_id):
+            budget = procedure_budget(store, job.procedure_id, coverage_factor=coverage_factor)
         certificate_id = store.insert(
             "INSERT INTO certificates (job_id, number, issued_on, issued_by, result,"
-            " next_due_on) VALUES (?, ?, ?, ?, ?, ?)",
-            (job_id, number, issued.isoformat(), actor, result.value, next_due.isoformat()),
+            " next_due_on, decision_rule, combined_uncertainty, expanded_uncertainty,"
+            " coverage_factor, uncertainty_unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                job_id,
+                number,
+                issued.isoformat(),
+                actor,
+                result.value,
+                next_due.isoformat(),
+                job.decision_rule,
+                decimal_text(budget.result.combined) if budget else None,
+                decimal_text(budget.result.expanded_reported) if budget else None,
+                decimal_text(coverage_factor) if budget else None,
+                budget.unit if budget else "",
+            ),
         )
+        if budget is not None and job.procedure_id is not None:
+            _snapshot_components(store, certificate_id, job.procedure_id)
         record_calibration(
             store, actor=actor, instrument_id=instrument.id, calibrated_on=calibration_day
         )
@@ -118,3 +177,48 @@ def list_certificates(
         page_params,
     )
     return [_from_row(row) for row in rows]
+
+
+def _snapshot_components(store: Store, certificate_id: int, procedure_id: int) -> None:
+    for stored in list_components(store, procedure_id):
+        component = stored.component
+        store.insert(
+            "INSERT INTO certificate_budget_components (certificate_id, name, kind,"
+            " distribution, estimate, sensitivity, standard_uncertainty, contribution,"
+            " source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                certificate_id,
+                component.name,
+                component.kind.value,
+                component.distribution.value,
+                decimal_text(component.estimate),
+                decimal_text(component.sensitivity),
+                decimal_text(component.standard_uncertainty),
+                decimal_text(component.contribution),
+                stored.source,
+            ),
+        )
+
+
+def list_snapshot_components(store: Store, certificate_id: int) -> list[SnapshotComponent]:
+    """Budget components frozen on a certificate; empty when none recorded."""
+    get_certificate(store, certificate_id)
+    rows = store.query_all(
+        "SELECT name, kind, distribution, estimate, sensitivity, standard_uncertainty,"
+        " contribution, source FROM certificate_budget_components"
+        " WHERE certificate_id = ? ORDER BY name",
+        (certificate_id,),
+    )
+    return [
+        SnapshotComponent(
+            name=str(row["name"]),
+            kind=str(row["kind"]),
+            distribution=str(row["distribution"]),
+            estimate=Decimal(str(row["estimate"])),
+            sensitivity=Decimal(str(row["sensitivity"])),
+            standard_uncertainty=Decimal(str(row["standard_uncertainty"])),
+            contribution=Decimal(str(row["contribution"])),
+            source=str(row["source"]),
+        )
+        for row in rows
+    ]
