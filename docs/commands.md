@@ -14,6 +14,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate check`
 - `truemark certificate issue`
 - `truemark certificate list`
+- `truemark certificate show`
 - `truemark customer activate`
 - `truemark customer create`
 - `truemark customer deactivate`
