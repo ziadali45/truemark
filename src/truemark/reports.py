@@ -35,3 +35,7 @@ from truemark.reports_revenue import revenue_by_customer as revenue_by_customer
 from truemark.reports_revenue import revenue_by_period as revenue_by_period
 from truemark.reports_summary import LabSummary as LabSummary
 from truemark.reports_summary import lab_summary as lab_summary
+from truemark.reports_uncertainty import BudgetRegisterEntry as BudgetRegisterEntry
+from truemark.reports_uncertainty import UnderstatedPoint as UnderstatedPoint
+from truemark.reports_uncertainty import budget_register as budget_register
+from truemark.reports_uncertainty import understated_points as understated_points
