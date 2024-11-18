@@ -73,6 +73,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report revenue-period`
 - `truemark report standard-usage`
 - `truemark report technicians`
+- `truemark report uncertainty`
+- `truemark report understated-uncertainty`
 - `truemark restore`
 - `truemark schedule escalation`
 - `truemark schedule risk`
@@ -93,6 +95,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/import-export.md` — bulk import and export formats.
 - `docs/backup-restore.md` — verified backup and atomic restore.
 - `docs/procedures.md` — procedure templates and competency gates.
+- `docs/uncertainty.md` — uncertainty budgets and decision rules.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

@@ -96,6 +96,10 @@ truemark --db lab.db report invoices --as-of 2026-12-20
 - `invoices` is the invoice register with customer, line and job
   counts, totals and age; `--status` filters draft, issued, paid or
   void.
+- `report uncertainty` is the budget register: components, combined
+  and expanded uncertainty and the dominant component per procedure.
+- `report understated-uncertainty` flags open-job points whose stated
+  uncertainty is below their procedure budget's expanded uncertainty.
 
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids

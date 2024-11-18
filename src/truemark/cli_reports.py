@@ -267,3 +267,29 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = _add_as_of(add_leaf(report, "promised-forecast", "promised jobs by week", promised))
     parser.add_argument("--weeks", type=int, default=8, help="forecast horizon, 1-26")
+    budgets = table_handler(
+        lambda store, args: reports.budget_register(store),
+        [
+            "procedure_code",
+            "instrument_type",
+            "components",
+            "unit",
+            "combined_uncertainty",
+            "expanded_uncertainty",
+            "dominant_component",
+        ],
+    )
+    add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
+    understated = table_handler(
+        lambda store, args: reports.understated_points(store),
+        [
+            "job_code",
+            "job_status",
+            "label",
+            "unit",
+            "point_uncertainty",
+            "budget_expanded_uncertainty",
+            "procedure_code",
+        ],
+    )
+    add_leaf(report, "understated-uncertainty", "points below budget uncertainty", understated)
