@@ -14,6 +14,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate check`
 - `truemark certificate issue`
 - `truemark certificate list`
+- `truemark certificate show`
 - `truemark customer activate`
 - `truemark customer create`
 - `truemark customer deactivate`
@@ -39,6 +40,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job apply-procedure`
 - `truemark job assign`
 - `truemark job create`
+- `truemark job decision-rule`
 - `truemark job list`
 - `truemark job show`
 - `truemark job transition`
@@ -48,11 +50,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark nonconformance close`
 - `truemark nonconformance list`
 - `truemark nonconformance open`
+- `truemark procedure add-component`
 - `truemark procedure add-point`
+- `truemark procedure budget`
+- `truemark procedure components`
 - `truemark procedure create`
 - `truemark procedure deactivate`
 - `truemark procedure list`
 - `truemark procedure points`
+- `truemark procedure remove-component`
 - `truemark procedure show`
 - `truemark report certificates`
 - `truemark report customers`
@@ -67,6 +73,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report revenue-period`
 - `truemark report standard-usage`
 - `truemark report technicians`
+- `truemark report uncertainty`
+- `truemark report understated-uncertainty`
 - `truemark restore`
 - `truemark schedule escalation`
 - `truemark schedule risk`
@@ -87,6 +95,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/import-export.md` — bulk import and export formats.
 - `docs/backup-restore.md` — verified backup and atomic restore.
 - `docs/procedures.md` — procedure templates and competency gates.
+- `docs/uncertainty.md` — uncertainty budgets and decision rules.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

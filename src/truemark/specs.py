@@ -111,6 +111,7 @@ class CalibrationJob(NamedTuple):
     price_cents: int
     notes: str
     procedure_id: int | None = None
+    decision_rule: str = "guard_band"
 
 
 class MeasurementPoint(NamedTuple):
@@ -148,6 +149,11 @@ class Certificate(NamedTuple):
     issued_by: str
     result: Decision
     next_due_on: date
+    decision_rule: str = "guard_band"
+    combined_uncertainty: Decimal | None = None
+    expanded_uncertainty: Decimal | None = None
+    coverage_factor: Decimal | None = None
+    uncertainty_unit: str = ""
 
 
 class InvoiceLine(NamedTuple):

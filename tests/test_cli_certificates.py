@@ -32,6 +32,7 @@ def test_check_and_list_certificates(lab_db: Path, capsys: pytest.CaptureFixture
     capsys.readouterr()
     assert run(db, "certificate", "check", "--job", "1", "--issued-on", "2026-12-11", "--json") == 0
     assert captured_json(capsys) == {
+        "decision_rule": "guard_band",
         "issuable": True,
         "job_id": 1,
         "result": "pass",
@@ -40,3 +41,20 @@ def test_check_and_list_certificates(lab_db: Path, capsys: pytest.CaptureFixture
     capsys.readouterr()
     assert run(db, "certificate", "list") == 0
     assert "CERT-1" in capsys.readouterr().out
+
+
+def test_show_certificate_with_snapshot_fields(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = lab_db
+    complete_job(db)
+    capsys.readouterr()
+    assert issue_certificate_cli(db, extra=("--coverage-factor", "3")) == 0
+    capsys.readouterr()
+    assert run(db, "certificate", "show", "1", "--json") == 0
+    payload = captured_json(capsys)
+    assert payload["certificate"]["decision_rule"] == "guard_band"
+    assert payload["certificate"]["combined_uncertainty"] is None
+    assert payload["budget_components"] == []
+    assert run(db, "certificate", "show", "999") == 2
+    capsys.readouterr()

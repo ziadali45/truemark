@@ -68,3 +68,17 @@ def test_job_fractional_cents_and_bad_transition(
     capsys.readouterr()
     assert run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--json") == 1
     assert captured_json(capsys)["error"] == "invalid_transition"
+
+
+def test_job_decision_rule_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
+    create_job_cli(db)
+    capsys.readouterr()
+    assert run(db, "job", "show", "1", "--json") == 0
+    assert captured_json(capsys)["decision_rule"] == "guard_band"
+    assert (
+        run(db, "job", "decision-rule", "1", "--actor", "alice", "--rule", "simple", "--json") == 0
+    )
+    assert captured_json(capsys)["decision_rule"] == "simple"
+    assert run(db, "job", "decision-rule", "1", "--actor", "alice", "--rule", "strict") == 2
+    capsys.readouterr()

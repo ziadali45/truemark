@@ -29,10 +29,21 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     with Store.open(old, create=True) as store:
         make_customer(store)
     conn = sqlite3.connect(str(old))
+    conn.execute("DROP TABLE certificate_budget_components")
+    conn.execute("DROP TABLE uncertainty_components")
     conn.execute("DROP TABLE procedure_points")
     conn.execute("DROP TABLE procedures")
     conn.execute("ALTER TABLE instruments DROP COLUMN instrument_type")
     conn.execute("ALTER TABLE calibration_jobs DROP COLUMN procedure_id")
+    conn.execute("ALTER TABLE calibration_jobs DROP COLUMN decision_rule")
+    for column in (
+        "decision_rule",
+        "combined_uncertainty",
+        "expanded_uncertainty",
+        "coverage_factor",
+        "uncertainty_unit",
+    ):
+        conn.execute(f"ALTER TABLE certificates DROP COLUMN {column}")
     conn.execute("DELETE FROM schema_migrations WHERE version > 10")
     conn.commit()
     conn.close()

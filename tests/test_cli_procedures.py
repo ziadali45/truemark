@@ -2,29 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_job_cli, run_cli
+from helpers import captured_json, create_job_cli, create_procedure_cli, run_cli
 
 
 def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     assert create_job_cli(db) == 0
     capsys.readouterr()
-    created = run_cli(
-        db,
-        "procedure",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "PROC-CAL",
-        "--name",
-        "Caliper calibration",
-        "--type",
-        "caliper",
-        "--required-level",
-        "3",
-        "--json",
-    )
+    created = create_procedure_cli(db, extra=("--json",))
     assert created == 0
     assert captured_json(capsys)["required_competency"] == 3
     added = run_cli(

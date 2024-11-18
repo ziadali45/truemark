@@ -12,6 +12,7 @@ from truemark.cli_common import (
     table_outcome,
 )
 from truemark.dates import optional_date
+from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
 from truemark.jobs import (
     apply_procedure,
@@ -19,6 +20,7 @@ from truemark.jobs import (
     create_job,
     get_job,
     list_jobs,
+    set_decision_rule,
     transition_job,
 )
 from truemark.money import parse_cents
@@ -47,6 +49,7 @@ def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             promised_on=args.promised_on,
             price_cents=parse_cents("price", args.price) if args.price else 0,
             notes=args.notes,
+            decision_rule=parse_decision_rule(args.decision_rule),
         )
     )
 
@@ -91,6 +94,14 @@ def _transition(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     )
 
 
+def _decision_rule(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    return fields_outcome(
+        set_decision_rule(
+            store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
+        )
+    )
+
+
 def _apply_procedure(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return fields_outcome(
         apply_procedure(store, actor=args.actor, job_id=args.id, procedure_id=args.procedure)
@@ -108,6 +119,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--promised-on", help="YYYY-MM-DD")
     parser.add_argument("--price", help="USD amount, e.g. 150.00")
     parser.add_argument("--notes")
+    parser.add_argument(
+        "--decision-rule", default="guard_band", help="guard_band (default) or simple"
+    )
     parser = add_list_leaf(jobs, "list calibration jobs", _list)
     parser.add_argument("--status")
     parser.add_argument("--instrument", type=int)
@@ -126,3 +140,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         actor=True,
     )
     parser.add_argument("--procedure", type=int, required=True)
+    parser = add_id_leaf(
+        jobs, "decision-rule", "set the job decision rule", _decision_rule, actor=True
+    )
+    parser.add_argument("--rule", required=True, help="guard_band or simple")
