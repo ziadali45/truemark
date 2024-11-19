@@ -4,8 +4,12 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_standard
+from helpers import ACTOR, make_job, make_point, make_standard
+from truemark.certificates import check_issuable, issue_certificate
 from truemark.errors import BlockedError, ExpiredStandardError, NotFoundError
+from truemark.jobs import transition_job
+from truemark.measurements import record_reading
+from truemark.specs import JobStatus
 from truemark.standards import retire_standard, set_parent_standard
 from truemark.store import Store
 from truemark.traceability import chain, descendant_ids, validate_chain
@@ -66,3 +70,25 @@ def test_validate_chain_detects_cycle_written_around_domain(store: Store) -> Non
     )
     with pytest.raises(BlockedError, match="cycle"):
         validate_chain(store, leaf_id, on=date(2026, 12, 11))
+
+
+def test_broken_chain_blocks_certificate(store: Store) -> None:
+    root = make_standard(store, code="STD-ROOT", expires="2026-12-15")
+    child = make_standard(store, code="STD-CHILD", expires="2027-12-31")
+    set_parent_standard(store, actor=ACTOR, standard_id=child.id, parent_id=root.id)
+    job = make_job(store, standard=child)
+    point = make_point(store, job.id)
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value="10.1")
+    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
+        transition_job(store, actor=ACTOR, job_id=job.id, target=target)
+    transition_job(
+        store, actor=ACTOR, job_id=job.id, target=JobStatus.COMPLETED, on=date(2026, 12, 10)
+    )
+    # Issuable while the root was still in calibration...
+    assert check_issuable(store, job.id, issued_on=date(2026, 12, 11)).value == "pass"
+    # ...but not after the root expired, even though the child is valid.
+    with pytest.raises(ExpiredStandardError, match="STD-ROOT expired"):
+        issue_certificate(
+            store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-20"
+        )
