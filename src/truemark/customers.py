@@ -2,14 +2,7 @@
 
 import sqlite3
 
-from truemark.records import (
-    audit_created,
-    ensure_unique_code,
-    flip_active,
-    require_row,
-    row_int,
-    row_text,
-)
+from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
 from truemark.specs import Customer
 from truemark.store import Store
 from truemark.validation import (
@@ -24,13 +17,7 @@ _COLUMNS = "id, code, name, email, active"
 
 
 def _from_row(row: sqlite3.Row) -> Customer:
-    return Customer(
-        id=row_int(row, "id"),
-        code=row_text(row, "code"),
-        name=row_text(row, "name"),
-        email=row_text(row, "email"),
-        active=bool(row["active"]),
-    )
+    return from_row(Customer, row)
 
 
 def create_customer(
