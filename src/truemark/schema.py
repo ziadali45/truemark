@@ -293,6 +293,16 @@ CREATE TABLE calibration_jobs (
             ON certificate_budget_components (certificate_id);
         """,
     ),
+    (
+        17,
+        "standard traceability parent",
+        """
+        ALTER TABLE reference_standards ADD COLUMN parent_standard_id INTEGER
+            REFERENCES reference_standards(id);
+        CREATE INDEX standards_parent_idx
+            ON reference_standards (parent_standard_id);
+        """,
+    ),
 )
 
 

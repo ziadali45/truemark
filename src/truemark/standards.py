@@ -10,7 +10,7 @@ from datetime import date
 from decimal import Decimal
 
 from truemark.dates import parse_date
-from truemark.errors import ExpiredStandardError, ValidationError
+from truemark.errors import BlockedError, ExpiredStandardError, ValidationError
 from truemark.records import (
     audit_created,
     ensure_unique_code,
@@ -18,6 +18,7 @@ from truemark.records import (
     require_row,
     row_day,
     row_int,
+    row_optional_int,
     row_text,
 )
 from truemark.specs import ReferenceStandard
@@ -32,7 +33,8 @@ from truemark.validation import (
 )
 
 _COLUMNS = (
-    "id, code, name, serial, traceability_ref, calibrated_on, expires_on, uncertainty, unit, active"
+    "id, code, name, serial, traceability_ref, calibrated_on, expires_on, uncertainty, unit, "
+    "active, parent_standard_id"
 )
 
 
@@ -48,6 +50,7 @@ def _from_row(row: sqlite3.Row) -> ReferenceStandard:
         uncertainty=Decimal(row_text(row, "uncertainty")),
         unit=row_text(row, "unit"),
         active=bool(row["active"]),
+        parent_standard_id=row_optional_int(row, "parent_standard_id"),
     )
 
 
@@ -172,5 +175,61 @@ def retire_standard(store: Store, *, actor: str, standard_id: int) -> ReferenceS
             action="standard.retire",
             inactive_word="retired",
             label="reference standard",
+        )
+    return get_standard(store, standard_id)
+
+
+def set_parent_standard(
+    store: Store, *, actor: str, standard_id: int, parent_id: int | None
+) -> ReferenceStandard:
+    """Link a standard to the standard it was calibrated against.
+
+    A standard with no parent is a chain root: its traceability rests
+    on the external reference recorded at creation. Linking refuses
+    self-reference, cycles, unit mismatches, and a parent that was not
+    in calibration on the day this standard was calibrated — a chain
+    is only as honest as its weakest link.
+    """
+    actor = require_actor(actor)
+    with store.transaction():
+        standard = get_standard(store, standard_id)
+        if parent_id is not None:
+            if parent_id == standard_id:
+                raise ValidationError(f"standard {standard.code} cannot be its own parent")
+            parent = get_standard(store, parent_id)
+            if parent.unit != standard.unit:
+                raise BlockedError(
+                    f"parent {parent.code} unit {parent.unit!r} does not match "
+                    f"{standard.code} unit {standard.unit!r}"
+                )
+            if not parent.calibrated_on <= standard.calibrated_on <= parent.expires_on:
+                raise BlockedError(
+                    f"parent {parent.code} was not in calibration on "
+                    f"{standard.calibrated_on} when {standard.code} was calibrated "
+                    f"(parent interval {parent.calibrated_on} to {parent.expires_on})"
+                )
+            ancestor: ReferenceStandard | None = parent
+            seen: set[int] = set()
+            while ancestor is not None:
+                if ancestor.id == standard_id or ancestor.id in seen:
+                    raise BlockedError(
+                        f"linking {standard.code} under {parent.code} would create a cycle"
+                    )
+                seen.add(ancestor.id)
+                ancestor = (
+                    get_standard(store, ancestor.parent_standard_id)
+                    if ancestor.parent_standard_id is not None
+                    else None
+                )
+        store.execute(
+            "UPDATE reference_standards SET parent_standard_id = ? WHERE id = ?",
+            (parent_id, standard_id),
+        )
+        store.audit(
+            actor=actor,
+            action="standard.parent",
+            entity_type="standard",
+            entity_id=standard_id,
+            detail=f"{standard.code} parent={parent_id}",
         )
     return get_standard(store, standard_id)

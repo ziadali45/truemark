@@ -44,6 +44,8 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         "uncertainty_unit",
     ):
         conn.execute(f"ALTER TABLE certificates DROP COLUMN {column}")
+    conn.execute("DROP INDEX standards_parent_idx")
+    conn.execute("ALTER TABLE reference_standards DROP COLUMN parent_standard_id")
     conn.execute("DELETE FROM schema_migrations WHERE version > 10")
     conn.commit()
     conn.close()
