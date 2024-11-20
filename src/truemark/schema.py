@@ -303,6 +303,27 @@ CREATE TABLE calibration_jobs (
             ON reference_standards (parent_standard_id);
         """,
     ),
+    (
+        18,
+        "standard out-of-tolerance findings",
+        """
+        CREATE TABLE standard_findings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            standard_id INTEGER NOT NULL REFERENCES reference_standards(id),
+            found_on TEXT NOT NULL,
+            deviation TEXT NOT NULL,
+            description TEXT NOT NULL,
+            reported_by TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX standard_findings_standard_idx
+            ON standard_findings (standard_id, status);
+        """,
+    ),
 )
 
 
