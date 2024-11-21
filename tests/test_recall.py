@@ -1,0 +1,79 @@
+"""Out-of-tolerance findings and recall impact analysis."""
+
+from decimal import Decimal
+
+import pytest
+
+from helpers import ACTOR, make_completed_job, make_standard
+from truemark.certificates import issue_certificate
+from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.recall import get_finding, list_findings, record_finding
+from truemark.recall_impact import impact
+from truemark.store import Store
+
+
+def test_record_and_list_finding(store: Store) -> None:
+    standard = make_standard(store)
+    finding = record_finding(
+        store,
+        actor=ACTOR,
+        code="FIND-1",
+        standard_id=standard.id,
+        found_on="2026-12-20",
+        deviation="0.021",
+        description="Gauge block stack reads 0.021 mm high at 25 mm",
+    )
+    assert finding.deviation == Decimal("0.021")
+    assert finding.status == "open"
+    assert get_finding(store, finding.id).code == "FIND-1"
+    assert [item.code for item in list_findings(store, open_only=True)] == ["FIND-1"]
+    assert list_findings(store, standard_id=999) == []
+    audit = store.list_audit(entity_type="standard", entity_id=standard.id)
+    assert audit[0].action == "standard.finding"
+
+
+def test_record_finding_refusals(store: Store) -> None:
+    standard = make_standard(store)
+
+    def record(code: str = "FIND-1", **overrides: str) -> object:
+        values = {"found_on": "2026-12-20", "deviation": "0.021"}
+        values.update(overrides)
+        return record_finding(
+            store,
+            actor=ACTOR,
+            code=code,
+            standard_id=standard.id,
+            found_on=values["found_on"],
+            deviation=values["deviation"],
+            description="Out of tolerance",
+        )
+
+    record()
+    with pytest.raises(ConflictError, match="already exists"):
+        record()
+    with pytest.raises(ValidationError, match="non-zero"):
+        record("FIND-2", deviation="0")
+    with pytest.raises(ValidationError, match="before standard"):
+        record("FIND-3", found_on="2026-01-01")
+    with pytest.raises(NotFoundError, match="finding not found"):
+        get_finding(store, 999)
+
+
+def test_impact_includes_certificates_since_calibration(store: Store) -> None:
+    job = make_completed_job(store)
+    certificate = issue_certificate(
+        store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11"
+    )
+    finding = record_finding(
+        store,
+        actor=ACTOR,
+        code="FIND-1",
+        standard_id=int(job.standard_id or 0),
+        found_on="2026-12-20",
+        deviation="-0.015",
+        description="Found reading low",
+    )
+    report = impact(store, finding.id)
+    assert [item.number for item in report.certificates] == [certificate.number]
+    assert [item.job_code for item in report.jobs] == [job.code]
+    assert report.customers == (f"CUST-{job.code}",)
