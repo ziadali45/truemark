@@ -2,6 +2,7 @@
 
 import argparse
 
+from truemark import cli_traceability
 from truemark.cli_common import (
     add_group,
     add_id_leaf,
@@ -11,7 +12,6 @@ from truemark.cli_common import (
     page_kwargs,
     table_handler,
 )
-from truemark import cli_traceability
 from truemark.dates import optional_date
 from truemark.standards import (
     create_standard,
