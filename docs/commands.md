@@ -80,9 +80,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark standard chain`
+- `truemark standard close-finding`
 - `truemark standard create`
+- `truemark standard finding`
+- `truemark standard findings`
+- `truemark standard impact`
 - `truemark standard list`
+- `truemark standard raise-recall`
 - `truemark standard retire`
+- `truemark standard set-parent`
 - `truemark standard show`
 - `truemark summary`
 - `truemark technician create`

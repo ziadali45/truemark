@@ -11,13 +11,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import (
-    audit_created,
-    require_row,
-    row_int,
-    row_optional_day,
-    row_text,
-)
+from truemark.records import audit_created, from_row, require_row
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -36,20 +30,7 @@ _COLUMNS = (
 
 
 def _from_row(row: sqlite3.Row) -> Instrument:
-    return Instrument(
-        id=row_int(row, "id"),
-        customer_id=row_int(row, "customer_id"),
-        code=row_text(row, "code"),
-        instrument_type=row_text(row, "instrument_type"),
-        description=row_text(row, "description"),
-        manufacturer=row_text(row, "manufacturer"),
-        model=row_text(row, "model"),
-        serial=row_text(row, "serial"),
-        interval_months=row_int(row, "interval_months"),
-        last_calibrated_on=row_optional_day(row, "last_calibrated_on"),
-        next_due_on=row_optional_day(row, "next_due_on"),
-        status=InstrumentStatus(row_text(row, "status")),
-    )
+    return from_row(Instrument, row)
 
 
 def compute_next_due(last_calibrated_on: date | None, interval_months: int) -> date | None:

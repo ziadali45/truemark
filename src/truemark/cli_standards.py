@@ -11,6 +11,7 @@ from truemark.cli_common import (
     page_kwargs,
     table_handler,
 )
+from truemark import cli_traceability
 from truemark.dates import optional_date
 from truemark.standards import (
     create_standard,
@@ -65,3 +66,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_standard(store, actor=args.actor, standard_id=args.id)
     )
     add_id_leaf(standards, "retire", "retire a reference standard", retire, actor=True)
+    cli_traceability.register(standards)

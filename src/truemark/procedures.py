@@ -8,15 +8,9 @@ links the job to the procedure so competency can be gated.
 """
 
 import sqlite3
-from decimal import Decimal
 
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.records import (
-    audit_created,
-    ensure_unique_code,
-    flip_active,
-    require_row,
-)
+from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
@@ -36,14 +30,7 @@ _POINT_COLUMNS = (
 
 
 def _from_row(row: sqlite3.Row) -> Procedure:
-    return Procedure(
-        id=int(row["id"]),
-        code=str(row["code"]),
-        name=str(row["name"]),
-        instrument_type=str(row["instrument_type"]),
-        required_competency=int(row["required_competency"]),
-        active=bool(row["active"]),
-    )
+    return from_row(Procedure, row)
 
 
 def create_procedure(
@@ -123,17 +110,7 @@ def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active:
 
 
 def _point_from_row(row: sqlite3.Row) -> ProcedurePoint:
-    return ProcedurePoint(
-        id=int(row["id"]),
-        procedure_id=int(row["procedure_id"]),
-        label=str(row["label"]),
-        nominal=Decimal(str(row["nominal"])),
-        unit=str(row["unit"]),
-        tolerance_plus=Decimal(str(row["tolerance_plus"])),
-        tolerance_minus=Decimal(str(row["tolerance_minus"])),
-        uncertainty=Decimal(str(row["uncertainty"])),
-        sort_order=int(row["sort_order"]),
-    )
+    return from_row(ProcedurePoint, row)
 
 
 def add_procedure_point(
