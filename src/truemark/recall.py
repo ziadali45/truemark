@@ -120,3 +120,31 @@ def list_findings(
         (standard_id, standard_id, 1 if open_only else 0),
     )
     return [_from_row(row) for row in rows]
+
+
+def close_finding(
+    store: Store, *, actor: str, finding_id: int, resolution: str, closed_on: str
+) -> StandardFinding:
+    """Close a finding once affected work has been dispositioned."""
+    actor = require_actor(actor)
+    resolution = require_text("resolution", resolution, max_length=1000)
+    closed = parse_date("closed_on", closed_on)
+    with store.transaction():
+        finding = get_finding(store, finding_id)
+        if finding.status == "closed":
+            raise ConflictError(f"finding {finding.code} is already closed")
+        if closed < finding.found_on:
+            raise ValidationError(f"closed_on {closed} is before found_on {finding.found_on}")
+        store.execute(
+            "UPDATE standard_findings SET status = 'closed', closed_by = ?,"
+            " closed_on = ?, resolution = ? WHERE id = ?",
+            (actor, closed.isoformat(), resolution, finding_id),
+        )
+        store.audit(
+            actor=actor,
+            action="standard.finding_close",
+            entity_type="standard",
+            entity_id=finding.standard_id,
+            detail=finding.code,
+        )
+    return get_finding(store, finding_id)

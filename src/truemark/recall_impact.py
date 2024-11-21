@@ -3,11 +3,14 @@
 from datetime import date
 from typing import NamedTuple
 
+from truemark.nonconformances import open_nonconformance
 from truemark.recall import StandardFinding, get_finding
 from truemark.records import from_row
+from truemark.specs import Severity
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.traceability import descendant_ids
+from truemark.validation import require_actor
 
 
 class AffectedCertificate(NamedTuple):
@@ -104,4 +107,61 @@ def impact(store: Store, finding_id: int) -> ImpactReport:
         certificates=certificates,
         jobs=jobs,
         customers=customers,
+    )
+
+
+class RaiseResult(NamedTuple):
+    finding_id: int
+    created: tuple[str, ...]
+    skipped_existing: tuple[str, ...]
+
+
+def raise_nonconformances(
+    store: Store, *, actor: str, finding_id: int, severity: Severity = Severity.MAJOR
+) -> RaiseResult:
+    """Raise one nonconformance per affected completed job.
+
+    Idempotent: a job that already has the recall nonconformance for
+    this finding is skipped and reported, so re-running after new
+    certificates surface only raises the new ones. Open jobs are not
+    raised against — they can still switch standards — but they stay
+    visible in the impact report.
+    """
+    actor = require_actor(actor)
+    report = impact(store, finding_id)
+    created: list[str] = []
+    skipped: list[str] = []
+    with store.transaction():
+        for job in report.jobs:
+            if job.status != "completed":
+                continue
+            code = f"RECALL-{report.finding.code}-{job.job_code}"
+            existing = store.query_one("SELECT id FROM nonconformances WHERE code = ?", (code,))
+            if existing is not None:
+                skipped.append(code)
+                continue
+            open_nonconformance(
+                store,
+                actor=actor,
+                job_id=job.job_id,
+                code=code,
+                severity=severity,
+                description=(
+                    f"Standard {report.standard_code} found out of tolerance "
+                    f"(finding {report.finding.code}, deviation "
+                    f"{report.finding.deviation}); certificate "
+                    f"{job.certificate_number or 'not issued'} is suspect"
+                ),
+                opened_on=report.finding.found_on.isoformat(),
+            )
+            created.append(code)
+        store.audit(
+            actor=actor,
+            action="standard.finding_raise",
+            entity_type="standard",
+            entity_id=report.finding.standard_id,
+            detail=f"{report.finding.code}:created={len(created)}:skipped={len(skipped)}",
+        )
+    return RaiseResult(
+        finding_id=finding_id, created=tuple(created), skipped_existing=tuple(skipped)
     )
