@@ -78,6 +78,7 @@ class ReferenceStandard(NamedTuple):
     uncertainty: Decimal
     unit: str
     active: bool
+    parent_standard_id: int | None = None
 
     def is_expired_on(self, day: date) -> bool:
         return day > self.expires_on

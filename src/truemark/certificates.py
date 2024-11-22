@@ -21,8 +21,8 @@ from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
-from truemark.standards import require_usable_standard
 from truemark.store import Store
+from truemark.traceability import validate_chain
 from truemark.validation import decimal_text, page_clause, require_actor, require_code
 
 _COLUMNS = (
@@ -57,7 +57,9 @@ def _check_issuable_job(store: Store, job: CalibrationJob, *, issued_on: date) -
         )
     if job.standard_id is None:
         raise BlockedError(f"job {job.code} has no reference standard")
-    require_usable_standard(store, job.standard_id, on=issued_on)
+    # The whole traceability chain must be intact on the issue date,
+    # not just the working standard itself.
+    validate_chain(store, job.standard_id, on=issued_on)
     open_count = open_count_for_job(store, job_id)
     if open_count:
         raise OpenNonconformanceError(

@@ -29,3 +29,38 @@ def test_row_helpers_preserve_zero_and_empty_text(store: Store) -> None:
     assert row_optional_day(row, "epochish") == date(2026, 1, 1)
     assert row_day(row, "epochish").month == 1
     assert row_day(row, "epochish").day == 1
+
+
+def test_from_row_converts_each_field_type(store: Store) -> None:
+    from decimal import Decimal
+    from typing import NamedTuple
+
+    from truemark.records import from_row
+    from truemark.specs import Decision
+
+    class Sample(NamedTuple):
+        ident: int
+        label: str
+        active: bool
+        due_on: date
+        amount: Decimal
+        result: Decision
+        note: str | None
+        ratio: float = 1.5
+
+    row = store.query_one(
+        "SELECT 3 AS ident, 'x' AS label, 1 AS active, '2027-01-02' AS due_on,"
+        " '12.30' AS amount, 'pass' AS result, NULL AS note"
+    )
+    assert row is not None
+    sample = from_row(Sample, row)
+    assert sample == Sample(
+        ident=3,
+        label="x",
+        active=True,
+        due_on=date(2027, 1, 2),
+        amount=Decimal("12.30"),
+        result=Decision.PASS,
+        note=None,
+    )
+    assert sample.ratio == 1.5  # absent column falls back to the default

@@ -80,9 +80,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark standard chain`
+- `truemark standard close-finding`
 - `truemark standard create`
+- `truemark standard finding`
+- `truemark standard findings`
+- `truemark standard impact`
 - `truemark standard list`
+- `truemark standard raise-recall`
 - `truemark standard retire`
+- `truemark standard set-parent`
 - `truemark standard show`
 - `truemark summary`
 - `truemark technician create`
@@ -96,6 +103,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/backup-restore.md` — verified backup and atomic restore.
 - `docs/procedures.md` — procedure templates and competency gates.
 - `docs/uncertainty.md` — uncertainty budgets and decision rules.
+- `docs/traceability.md` — traceability chains and recall impact.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

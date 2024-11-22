@@ -2,6 +2,7 @@
 
 import argparse
 
+from truemark import cli_traceability
 from truemark.cli_common import (
     add_group,
     add_id_leaf,
@@ -65,3 +66,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_standard(store, actor=args.actor, standard_id=args.id)
     )
     add_id_leaf(standards, "retire", "retire a reference standard", retire, actor=True)
+    cli_traceability.register(standards)

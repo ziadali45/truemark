@@ -6,12 +6,17 @@ a closed allowlist (never caller input), values are always bound.
 """
 
 import sqlite3
+import types
 from collections.abc import Sequence
 from datetime import date
-from typing import Any
+from decimal import Decimal
+from enum import Enum
+from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
+
+RecordT = TypeVar("RecordT", bound=NamedTuple)
 
 _TABLES = frozenset(
     {
@@ -101,3 +106,50 @@ def flip_active(
     store.audit(
         actor=actor, action=action, entity_type=entity_type, entity_id=entity_id, detail=code
     )
+
+
+def _convert(annotation: Any, value: Any) -> Any:
+    """Convert one SQLite value to the annotated Python type."""
+    if value is None:
+        return None
+    origin = get_origin(annotation)
+    if origin is Union or origin is types.UnionType:
+        options = [arg for arg in get_args(annotation) if arg is not type(None)]
+        if len(options) != 1:
+            raise ValidationError(f"unsupported record field type: {annotation}")
+        return _convert(options[0], value)
+    if annotation is bool:
+        return bool(value)
+    if annotation is int:
+        return int(value)
+    if annotation is str:
+        return str(value)
+    if annotation is float:
+        return float(value)
+    if annotation is date:
+        return date.fromisoformat(str(value))
+    if annotation is Decimal:
+        return Decimal(str(value))
+    if isinstance(annotation, type) and issubclass(annotation, Enum):
+        return annotation(str(value))
+    raise ValidationError(f"unsupported record field type: {annotation}")
+
+
+def from_row(record_type: type[RecordT], row: sqlite3.Row) -> RecordT:
+    """Build a NamedTuple record from a row, field by field.
+
+    Column names must match field names; fields absent from the row
+    fall back to their NamedTuple defaults. This replaces the
+    hand-written row mappers that every entity module used to carry,
+    with the conversion rules stated once: SQLite integers become
+    bool/int, ISO text becomes date, numeric text becomes Decimal,
+    and enum fields are constructed from their stored value.
+    """
+    hints = get_type_hints(record_type)
+    columns = set(row.keys())
+    values = {
+        field: _convert(hints[field], row[field])
+        for field in record_type._fields
+        if field in columns
+    }
+    return cast(RecordT, record_type(**values))  # type: ignore[call-overload]
