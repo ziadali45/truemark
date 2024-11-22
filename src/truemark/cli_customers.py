@@ -38,13 +38,19 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     customers = add_group(subparsers, "customer", "customer accounts")
     create = fields_handler(
         lambda store, args: create_customer(
-            store, actor=args.actor, code=args.code, name=args.name, email=args.email
+            store,
+            actor=args.actor,
+            code=args.code,
+            name=args.name,
+            email=args.email,
+            address=args.address or "",
         )
     )
     parser = add_leaf(customers, "create", "create a customer", create, actor=True)
     parser.add_argument("--code", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--email")
+    parser.add_argument("--address", help="postal address for shipping labels")
     listing = table_handler(
         lambda store, args: list_customers(
             store, active_only=args.active_only, **page_kwargs(args)

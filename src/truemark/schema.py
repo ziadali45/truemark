@@ -324,6 +324,29 @@ CREATE TABLE calibration_jobs (
             ON standard_findings (standard_id, status);
         """,
     ),
+    (
+        19,
+        "instrument custody events and customer address",
+        """
+        ALTER TABLE customers ADD COLUMN address TEXT NOT NULL DEFAULT '';
+        CREATE TABLE custody_events (
+            id INTEGER PRIMARY KEY,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            event_type TEXT NOT NULL
+                CHECK (event_type IN ('check_in', 'check_out', 'transfer')),
+            condition TEXT NOT NULL DEFAULT ''
+                CHECK (condition IN ('', 'good', 'worn', 'damaged')),
+            location TEXT NOT NULL,
+            handled_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            expected_return_on TEXT,
+            occurred_on TEXT NOT NULL
+        );
+        CREATE INDEX custody_events_instrument_idx
+            ON custody_events (instrument_id, occurred_on, id);
+        """,
+    ),
 )
 
 

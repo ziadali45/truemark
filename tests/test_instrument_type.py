@@ -30,6 +30,8 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         make_customer(store)
     conn = sqlite3.connect(str(old))
     conn.execute("DROP TABLE standard_findings")
+    conn.execute("DROP TABLE custody_events")
+    conn.execute("ALTER TABLE customers DROP COLUMN address")
     conn.execute("DROP TABLE certificate_budget_components")
     conn.execute("DROP TABLE uncertainty_components")
     conn.execute("DROP TABLE procedure_points")

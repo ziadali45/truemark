@@ -14,6 +14,7 @@ def test_to_jsonable_converts_domain_types() -> None:
         "name": "Acme",
         "email": "",
         "active": True,
+        "address": "",
     }
     assert to_jsonable(Decimal("10.500")) == "10.5"
     assert to_jsonable(Decimal("0.00")) == "0"
