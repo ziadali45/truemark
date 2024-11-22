@@ -12,10 +12,13 @@ from datetime import date
 from enum import Enum
 from typing import NamedTuple
 
-from truemark.errors import ValidationError
+from truemark.dates import optional_date, parse_date
+from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
+from truemark.jobs import get_job
 from truemark.records import from_row
 from truemark.store import Store
+from truemark.validation import require_text
 
 
 class CustodyEventType(str, Enum):
@@ -126,3 +129,48 @@ def record_event(
     if row is None:  # pragma: no cover - insert just succeeded
         raise ValidationError("custody event vanished after insert")
     return from_row(CustodyEvent, row)
+
+
+def check_in(
+    store: Store,
+    *,
+    actor: str,
+    instrument_id: int,
+    occurred_on: str,
+    condition: str = "good",
+    location: str = "lab",
+    job_id: int | None = None,
+    expected_return_on: str | None = None,
+    notes: str = "",
+) -> CustodyEvent:
+    """Receive an instrument into the lab (or a named location)."""
+    occurred = parse_date("occurred_on", occurred_on)
+    expected = optional_date("expected_return_on", expected_return_on)
+    if expected is not None and expected < occurred:
+        raise ValidationError("expected_return_on is before the check-in date")
+    parsed_condition = parse_condition(condition)
+    location = require_text("location", location, max_length=100)
+    with store.mutation(actor) as actor:
+        get_instrument(store, instrument_id)
+        if job_id is not None:
+            job = get_job(store, job_id)
+            if job.instrument_id != instrument_id:
+                raise ValidationError(f"job {job.code} is for a different instrument")
+        latest = latest_event(store, instrument_id)
+        if latest is not None and latest.event_type is not CustodyEventType.CHECK_OUT:
+            raise ConflictError(
+                f"instrument already in custody at {latest.location}"
+                f" since {latest.occurred_on}; check it out or transfer it"
+            )
+        return record_event(
+            store,
+            actor=actor,
+            instrument_id=instrument_id,
+            job_id=job_id,
+            event_type=CustodyEventType.CHECK_IN,
+            condition=parsed_condition,
+            location=location,
+            notes=notes.strip(),
+            expected_return_on=expected,
+            occurred_on=occurred,
+        )
