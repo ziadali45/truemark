@@ -6,7 +6,6 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
-import sqlite3
 from datetime import date
 
 from truemark.customers import get_customer
@@ -19,20 +18,10 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_created, require_row
+from truemark.records import audit_created, from_row, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import page_clause, require_actor, require_code
-
-
-def _line_from_row(row: sqlite3.Row) -> InvoiceLine:
-    return InvoiceLine(
-        id=int(row["id"]),
-        invoice_id=int(row["invoice_id"]),
-        job_id=int(row["job_id"]),
-        description=str(row["description"]),
-        amount_cents=int(row["amount_cents"]),
-    )
+from truemark.validation import page_clause, require_code
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -41,7 +30,7 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
         " WHERE invoice_id = ? ORDER BY id",
         (invoice_id,),
     )
-    return tuple(_line_from_row(row) for row in rows)
+    return tuple(from_row(InvoiceLine, row) for row in rows)
 
 
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
@@ -66,13 +55,12 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
 def create_invoice(
     store: Store, *, actor: str, customer_id: int, number: str, job_ids: list[int]
 ) -> Invoice:
-    actor = require_actor(actor)
     number = require_code("number", number)
     if not job_ids:
         raise ValidationError("invoice requires at least one job")
     if len(set(job_ids)) != len(job_ids):
         raise ValidationError("invoice job list contains duplicates")
-    with store.transaction():
+    with store.mutation(actor) as actor:
         customer = get_customer(store, customer_id)
         if store.query_one("SELECT id FROM invoices WHERE number = ?", (number,)):
             raise ConflictError(f"invoice number already exists: {number}")
@@ -120,8 +108,7 @@ INVOICE_TRANSITIONS: dict[InvoiceStatus, frozenset[InvoiceStatus]] = {
 def transition_invoice(
     store: Store, *, actor: str, invoice_id: int, target: InvoiceStatus, on: str | None = None
 ) -> Invoice:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         invoice = get_invoice(store, invoice_id)
         if target not in INVOICE_TRANSITIONS[invoice.status]:
             raise InvalidTransitionError(
@@ -187,7 +174,7 @@ def list_invoices(
     )
     lines_by_invoice: dict[int, list[InvoiceLine]] = {}
     for row in line_rows:
-        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(_line_from_row(row))
+        lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(from_row(InvoiceLine, row))
     return [
         Invoice(
             id=int(row["id"]),

@@ -117,6 +117,8 @@ def _convert(annotation: Any, value: Any) -> Any:
         options = [arg for arg in get_args(annotation) if arg is not type(None)]
         if len(options) != 1:
             raise ValidationError(f"unsupported record field type: {annotation}")
+        if value == "" and options[0] is not str:
+            return None
         return _convert(options[0], value)
     if annotation is bool:
         return bool(value)

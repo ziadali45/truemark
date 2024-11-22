@@ -4,12 +4,9 @@ Quantities are stored as canonical Decimal text so tolerance arithmetic is
 exact; floats never touch a measurement.
 """
 
-import sqlite3
-from decimal import Decimal
-
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import require_row, row_int, row_text
+from truemark.records import from_row, require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
 from truemark.validation import decimal_text, parse_decimal, parse_point_spec, require_actor
@@ -18,21 +15,6 @@ _COLUMNS = (
     "id, job_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
     "uncertainty, as_found, as_left"
 )
-
-
-def _from_row(row: sqlite3.Row) -> MeasurementPoint:
-    return MeasurementPoint(
-        id=row_int(row, "id"),
-        job_id=row_int(row, "job_id"),
-        label=row_text(row, "label"),
-        nominal=Decimal(row_text(row, "nominal")),
-        unit=row_text(row, "unit"),
-        tolerance_plus=Decimal(row_text(row, "tolerance_plus")),
-        tolerance_minus=Decimal(row_text(row, "tolerance_minus")),
-        uncertainty=Decimal(row_text(row, "uncertainty")),
-        as_found=Decimal(row_text(row, "as_found")) if row["as_found"] else None,
-        as_left=Decimal(row_text(row, "as_left")) if row["as_left"] else None,
-    )
 
 
 def add_point(
@@ -90,7 +72,7 @@ def get_point(store: Store, point_id: int) -> MeasurementPoint:
         (point_id,),
         f"measurement point not found: {point_id}",
     )
-    return _from_row(row)
+    return from_row(MeasurementPoint, row)
 
 
 def record_reading(
@@ -144,4 +126,4 @@ def list_points(store: Store, job_id: int) -> list[MeasurementPoint]:
         f"SELECT {_COLUMNS} FROM measurement_points WHERE job_id = ? ORDER BY label",
         (job_id,),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(MeasurementPoint, row) for row in rows]

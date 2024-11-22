@@ -5,7 +5,6 @@ instrument's interval in calendar months; it is stored for set-based due
 queries but only ever written through that derivation.
 """
 
-import sqlite3
 from datetime import date
 
 from truemark.customers import get_customer
@@ -27,10 +26,6 @@ _COLUMNS = (
     "id, customer_id, code, instrument_type, description, manufacturer, model, serial, "
     "interval_months, last_calibrated_on, next_due_on, status"
 )
-
-
-def _from_row(row: sqlite3.Row) -> Instrument:
-    return from_row(Instrument, row)
 
 
 def compute_next_due(last_calibrated_on: date | None, interval_months: int) -> date | None:
@@ -105,7 +100,7 @@ def get_instrument(store: Store, instrument_id: int) -> Instrument:
         (instrument_id,),
         f"instrument not found: {instrument_id}",
     )
-    return _from_row(row)
+    return from_row(Instrument, row)
 
 
 def list_instruments(
@@ -126,7 +121,7 @@ def list_instruments(
         """,
         (customer_id, customer_id, 1 if include_retired else 0, *page_params),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(Instrument, row) for row in rows]
 
 
 def record_calibration(

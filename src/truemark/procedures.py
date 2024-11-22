@@ -7,8 +7,6 @@ points are then frozen history, unaffected by later template edits) and
 links the job to the procedure so competency can be gated.
 """
 
-import sqlite3
-
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
 from truemark.specs import Procedure, ProcedurePoint
@@ -27,10 +25,6 @@ _POINT_COLUMNS = (
     "id, procedure_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
     "uncertainty, sort_order"
 )
-
-
-def _from_row(row: sqlite3.Row) -> Procedure:
-    return from_row(Procedure, row)
 
 
 def create_procedure(
@@ -67,7 +61,7 @@ def get_procedure(store: Store, procedure_id: int) -> Procedure:
         (procedure_id,),
         f"procedure not found: {procedure_id}",
     )
-    return _from_row(row)
+    return from_row(Procedure, row)
 
 
 def list_procedures(
@@ -88,7 +82,7 @@ def list_procedures(
         """,
         (instrument_type, instrument_type, 1 if active_only else 0, *page_params),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(Procedure, row) for row in rows]
 
 
 def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active: bool) -> Procedure:
@@ -107,10 +101,6 @@ def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active:
             action="procedure.activate" if active else "procedure.deactivate",
         )
     return get_procedure(store, procedure_id)
-
-
-def _point_from_row(row: sqlite3.Row) -> ProcedurePoint:
-    return from_row(ProcedurePoint, row)
 
 
 def add_procedure_point(
@@ -172,7 +162,7 @@ def get_procedure_point(store: Store, point_id: int) -> ProcedurePoint:
         (point_id,),
         f"procedure point not found: {point_id}",
     )
-    return _point_from_row(row)
+    return from_row(ProcedurePoint, row)
 
 
 def list_procedure_points(store: Store, procedure_id: int) -> list[ProcedurePoint]:
@@ -182,4 +172,4 @@ def list_procedure_points(store: Store, procedure_id: int) -> list[ProcedurePoin
         " WHERE procedure_id = ? ORDER BY sort_order, label",
         (procedure_id,),
     )
-    return [_point_from_row(row) for row in rows]
+    return [from_row(ProcedurePoint, row) for row in rows]

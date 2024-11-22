@@ -5,7 +5,6 @@ its calibration interval; expiry checks live here so jobs and certificates
 share one definition.
 """
 
-import sqlite3
 from datetime import date
 
 from truemark.dates import parse_date
@@ -26,10 +25,6 @@ _COLUMNS = (
     "id, code, name, serial, traceability_ref, calibrated_on, expires_on, uncertainty, unit, "
     "active, parent_standard_id"
 )
-
-
-def _from_row(row: sqlite3.Row) -> ReferenceStandard:
-    return from_row(ReferenceStandard, row)
 
 
 def create_standard(
@@ -83,7 +78,7 @@ def get_standard(store: Store, standard_id: int) -> ReferenceStandard:
         (standard_id,),
         f"reference standard not found: {standard_id}",
     )
-    return _from_row(row)
+    return from_row(ReferenceStandard, row)
 
 
 def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
@@ -93,7 +88,7 @@ def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
         (code.strip(),),
         f"reference standard not found: {code}",
     )
-    return _from_row(row)
+    return from_row(ReferenceStandard, row)
 
 
 def list_standards(
@@ -116,7 +111,7 @@ def list_standards(
             *page_params,
         ),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(ReferenceStandard, row) for row in rows]
 
 
 def require_usable_standard(store: Store, standard_id: int, *, on: date) -> ReferenceStandard:

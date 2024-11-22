@@ -6,13 +6,12 @@ budget at issue time, so later edits to a procedure's components never
 rewrite issued history.
 """
 
-import sqlite3
 from decimal import Decimal
 from typing import NamedTuple
 
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import get_procedure
-from truemark.records import row_int, row_optional_int, row_text
+from truemark.records import from_row
 from truemark.store import Store
 from truemark.uncertainty import (
     BudgetComponent,
@@ -25,7 +24,6 @@ from truemark.validation import (
     decimal_text,
     optional_text,
     parse_non_negative_decimal,
-    require_actor,
     require_text,
 )
 
@@ -37,8 +35,24 @@ _COLUMNS = (
 class StoredComponent(NamedTuple):
     id: int
     procedure_id: int
-    component: BudgetComponent
+    name: str
+    kind: ComponentKind
+    distribution: Distribution
+    estimate: Decimal
+    sensitivity: Decimal
+    degrees_of_freedom: int | None
     source: str
+
+    @property
+    def component(self) -> BudgetComponent:
+        return BudgetComponent(
+            name=self.name,
+            kind=self.kind,
+            distribution=self.distribution,
+            estimate=self.estimate,
+            sensitivity=self.sensitivity,
+            degrees_of_freedom=self.degrees_of_freedom,
+        )
 
 
 def parse_kind(value: str) -> ComponentKind:
@@ -57,29 +71,13 @@ def parse_distribution(value: str) -> Distribution:
         raise ValidationError(f"distribution must be one of: {names}; got {value!r}") from None
 
 
-def _from_row(row: sqlite3.Row) -> StoredComponent:
-    return StoredComponent(
-        id=row_int(row, "id"),
-        procedure_id=row_int(row, "procedure_id"),
-        component=BudgetComponent(
-            name=row_text(row, "name"),
-            kind=ComponentKind(row_text(row, "kind")),
-            distribution=Distribution(row_text(row, "distribution")),
-            estimate=Decimal(row_text(row, "estimate")),
-            sensitivity=Decimal(row_text(row, "sensitivity")),
-            degrees_of_freedom=row_optional_int(row, "degrees_of_freedom"),
-        ),
-        source=row_text(row, "source"),
-    )
-
-
 def get_component(store: Store, component_id: int) -> StoredComponent:
     row = store.query_one(
         f"SELECT {_COLUMNS} FROM uncertainty_components WHERE id = ?", (component_id,)
     )
     if row is None:
         raise NotFoundError(f"uncertainty component not found: {component_id}")
-    return _from_row(row)
+    return from_row(StoredComponent, row)
 
 
 def list_components(store: Store, procedure_id: int) -> list[StoredComponent]:
@@ -88,7 +86,7 @@ def list_components(store: Store, procedure_id: int) -> list[StoredComponent]:
         f"SELECT {_COLUMNS} FROM uncertainty_components WHERE procedure_id = ? ORDER BY name",
         (procedure_id,),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(StoredComponent, row) for row in rows]
 
 
 def add_component(
@@ -104,7 +102,6 @@ def add_component(
     degrees_of_freedom: int | None = None,
     source: str | None = None,
 ) -> StoredComponent:
-    actor = require_actor(actor)
     name = require_text("name", name, max_length=100)
     estimate_value = parse_non_negative_decimal("estimate", estimate)
     sensitivity_value = parse_non_negative_decimal("sensitivity", sensitivity)
@@ -115,7 +112,7 @@ def add_component(
     ):
         raise ValidationError(f"degrees_of_freedom must be >= 1, got {degrees_of_freedom}")
     source_text = optional_text("source", source, max_length=500)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         procedure = get_procedure(store, procedure_id)
         if not procedure.active:
             raise BlockedError(f"procedure {procedure.code} is inactive")
@@ -152,8 +149,7 @@ def add_component(
 
 def remove_component(store: Store, *, actor: str, component_id: int) -> StoredComponent:
     """Remove a component; issued certificate snapshots are unaffected."""
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         stored = get_component(store, component_id)
         procedure = get_procedure(store, stored.procedure_id)
         store.execute("DELETE FROM uncertainty_components WHERE id = ?", (component_id,))
