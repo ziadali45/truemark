@@ -16,7 +16,6 @@ from truemark.store import Store
 from truemark.validation import (
     optional_text,
     page_clause,
-    require_actor,
     require_code,
     require_positive_int,
     require_text,
@@ -48,7 +47,6 @@ def create_instrument(
     model: str | None = None,
     last_calibrated_on: str | None = None,
 ) -> Instrument:
-    actor = require_actor(actor)
     code = require_code("code", code)
     description = require_text("description", description)
     serial = require_text("serial", serial)
@@ -58,7 +56,7 @@ def create_instrument(
     model = optional_text("model", model, max_length=100)
     last = optional_date("last_calibrated_on", last_calibrated_on)
     next_due = compute_next_due(last, interval)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         customer = get_customer(store, customer_id)
         if not customer.active:
             raise ConflictError(f"customer {customer.code} is inactive")
@@ -128,8 +126,7 @@ def record_calibration(
     store: Store, *, actor: str, instrument_id: int, calibrated_on: date
 ) -> Instrument:
     """Advance last/next-due after a completed calibration; never backwards."""
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         instrument = get_instrument(store, instrument_id)
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is retired")
@@ -154,8 +151,7 @@ def record_calibration(
 
 
 def retire_instrument(store: Store, *, actor: str, instrument_id: int) -> Instrument:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         instrument = get_instrument(store, instrument_id)
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is already retired")

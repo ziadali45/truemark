@@ -16,7 +16,6 @@ from truemark.validation import (
     decimal_text,
     page_clause,
     parse_non_negative_decimal,
-    require_actor,
     require_code,
     require_text,
 )
@@ -40,7 +39,6 @@ def create_standard(
     uncertainty: str,
     unit: str,
 ) -> ReferenceStandard:
-    actor = require_actor(actor)
     code = require_code("code", code)
     name = require_text("name", name)
     serial = require_text("serial", serial)
@@ -51,7 +49,7 @@ def create_standard(
         raise ValidationError(f"expires_on ({expires}) must be after calibrated_on ({calibrated})")
     uncertainty_value = parse_non_negative_decimal("uncertainty", uncertainty)
     unit = require_text("unit", unit, max_length=32)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         ensure_unique_code(store, "reference_standards", code, "reference standard")
         standard_id = store.insert(
             "INSERT INTO reference_standards (code, name, serial, traceability_ref,"
@@ -133,8 +131,7 @@ def require_usable_standard(store: Store, standard_id: int, *, on: date) -> Refe
 
 
 def retire_standard(store: Store, *, actor: str, standard_id: int) -> ReferenceStandard:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         flip_active(
             store,
@@ -163,8 +160,7 @@ def set_parent_standard(
     in calibration on the day this standard was calibrated — a chain
     is only as honest as its weakest link.
     """
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         if parent_id is not None:
             if parent_id == standard_id:

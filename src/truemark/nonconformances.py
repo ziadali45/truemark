@@ -10,7 +10,7 @@ from truemark.jobs import get_job
 from truemark.records import from_row
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
-from truemark.validation import page_clause, require_actor, require_code, require_text
+from truemark.validation import page_clause, require_code, require_text
 
 _COLUMNS = (
     "id, job_id, code, severity, description, status, opened_by, opened_on, "
@@ -36,11 +36,10 @@ def open_nonconformance(
     description: str,
     opened_on: str,
 ) -> Nonconformance:
-    actor = require_actor(actor)
     code = require_code("code", code)
     description = require_text("description", description, max_length=1000)
     opened = parse_date("opened_on", opened_on)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if opened < job.received_on:
             raise ValidationError(f"opened_on {opened} is before job received_on {job.received_on}")
@@ -92,10 +91,9 @@ def list_nonconformances(
 def close_nonconformance(
     store: Store, *, actor: str, nc_id: int, resolution: str, closed_on: str
 ) -> Nonconformance:
-    actor = require_actor(actor)
     resolution = require_text("resolution", resolution, max_length=1000)
     closed = parse_date("closed_on", closed_on)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         nc = get_nonconformance(store, nc_id)
         if nc.status is NonconformanceStatus.CLOSED:
             raise ConflictError(f"nonconformance {nc.code} is already closed")
