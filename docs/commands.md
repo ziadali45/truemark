@@ -112,6 +112,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/procedures.md` — procedure templates and competency gates.
 - `docs/uncertainty.md` — uncertainty budgets and decision rules.
 - `docs/traceability.md` — traceability chains and recall impact.
+- `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.
