@@ -5,7 +5,6 @@ its calibration interval; expiry checks live here so jobs and certificates
 share one definition.
 """
 
-import sqlite3
 from datetime import date
 
 from truemark.dates import parse_date
@@ -17,7 +16,6 @@ from truemark.validation import (
     decimal_text,
     page_clause,
     parse_non_negative_decimal,
-    require_actor,
     require_code,
     require_text,
 )
@@ -26,10 +24,6 @@ _COLUMNS = (
     "id, code, name, serial, traceability_ref, calibrated_on, expires_on, uncertainty, unit, "
     "active, parent_standard_id"
 )
-
-
-def _from_row(row: sqlite3.Row) -> ReferenceStandard:
-    return from_row(ReferenceStandard, row)
 
 
 def create_standard(
@@ -45,7 +39,6 @@ def create_standard(
     uncertainty: str,
     unit: str,
 ) -> ReferenceStandard:
-    actor = require_actor(actor)
     code = require_code("code", code)
     name = require_text("name", name)
     serial = require_text("serial", serial)
@@ -56,7 +49,7 @@ def create_standard(
         raise ValidationError(f"expires_on ({expires}) must be after calibrated_on ({calibrated})")
     uncertainty_value = parse_non_negative_decimal("uncertainty", uncertainty)
     unit = require_text("unit", unit, max_length=32)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         ensure_unique_code(store, "reference_standards", code, "reference standard")
         standard_id = store.insert(
             "INSERT INTO reference_standards (code, name, serial, traceability_ref,"
@@ -83,7 +76,7 @@ def get_standard(store: Store, standard_id: int) -> ReferenceStandard:
         (standard_id,),
         f"reference standard not found: {standard_id}",
     )
-    return _from_row(row)
+    return from_row(ReferenceStandard, row)
 
 
 def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
@@ -93,7 +86,7 @@ def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
         (code.strip(),),
         f"reference standard not found: {code}",
     )
-    return _from_row(row)
+    return from_row(ReferenceStandard, row)
 
 
 def list_standards(
@@ -116,7 +109,7 @@ def list_standards(
             *page_params,
         ),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(ReferenceStandard, row) for row in rows]
 
 
 def require_usable_standard(store: Store, standard_id: int, *, on: date) -> ReferenceStandard:
@@ -138,8 +131,7 @@ def require_usable_standard(store: Store, standard_id: int, *, on: date) -> Refe
 
 
 def retire_standard(store: Store, *, actor: str, standard_id: int) -> ReferenceStandard:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         flip_active(
             store,
@@ -168,8 +160,7 @@ def set_parent_standard(
     in calibration on the day this standard was calibrated — a chain
     is only as honest as its weakest link.
     """
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         if parent_id is not None:
             if parent_id == standard_id:

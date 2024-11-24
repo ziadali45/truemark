@@ -4,35 +4,17 @@ Quantities are stored as canonical Decimal text so tolerance arithmetic is
 exact; floats never touch a measurement.
 """
 
-import sqlite3
-from decimal import Decimal
-
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import require_row, row_int, row_text
+from truemark.records import from_row, require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
-from truemark.validation import decimal_text, parse_decimal, parse_point_spec, require_actor
+from truemark.validation import decimal_text, parse_decimal, parse_point_spec
 
 _COLUMNS = (
     "id, job_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
     "uncertainty, as_found, as_left"
 )
-
-
-def _from_row(row: sqlite3.Row) -> MeasurementPoint:
-    return MeasurementPoint(
-        id=row_int(row, "id"),
-        job_id=row_int(row, "job_id"),
-        label=row_text(row, "label"),
-        nominal=Decimal(row_text(row, "nominal")),
-        unit=row_text(row, "unit"),
-        tolerance_plus=Decimal(row_text(row, "tolerance_plus")),
-        tolerance_minus=Decimal(row_text(row, "tolerance_minus")),
-        uncertainty=Decimal(row_text(row, "uncertainty")),
-        as_found=Decimal(row_text(row, "as_found")) if row["as_found"] else None,
-        as_left=Decimal(row_text(row, "as_left")) if row["as_left"] else None,
-    )
 
 
 def add_point(
@@ -47,7 +29,6 @@ def add_point(
     tolerance_minus: str,
     uncertainty: str,
 ) -> MeasurementPoint:
-    actor = require_actor(actor)
     spec = parse_point_spec(
         label=label,
         nominal=nominal,
@@ -56,7 +37,7 @@ def add_point(
         tolerance_minus=tolerance_minus,
         uncertainty=uncertainty,
     )
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
             raise InvalidTransitionError(
@@ -90,7 +71,7 @@ def get_point(store: Store, point_id: int) -> MeasurementPoint:
         (point_id,),
         f"measurement point not found: {point_id}",
     )
-    return _from_row(row)
+    return from_row(MeasurementPoint, row)
 
 
 def record_reading(
@@ -102,11 +83,10 @@ def record_reading(
     keeps every value that was entered, and a completed or cancelled job's
     readings are frozen.
     """
-    actor = require_actor(actor)
     if phase not in ("as_found", "as_left"):
         raise ValidationError(f"phase must be 'as_found' or 'as_left', got {phase!r}")
     measured = parse_decimal(phase, value)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         point = get_point(store, point_id)
         job = get_job(store, point.job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
@@ -144,4 +124,4 @@ def list_points(store: Store, job_id: int) -> list[MeasurementPoint]:
         f"SELECT {_COLUMNS} FROM measurement_points WHERE job_id = ? ORDER BY label",
         (job_id,),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(MeasurementPoint, row) for row in rows]

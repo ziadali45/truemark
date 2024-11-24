@@ -7,7 +7,6 @@ a fail or indeterminate result is still certifiable (it is the honest
 outcome), but an unmeasured job is not.
 """
 
-import sqlite3
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
@@ -20,6 +19,7 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
+from truemark.records import from_row
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
 from truemark.traceability import validate_chain
@@ -72,27 +72,6 @@ def _check_issuable_job(store: Store, job: CalibrationJob, *, issued_on: date) -
     if all(point.as_found is None and point.as_left is None for point in points):
         raise BlockedError(f"job {job.code} has no recorded readings")
     return overall_decision(points, rule=DecisionRule(job.decision_rule))
-
-
-def _optional_decimal(value: object) -> Decimal | None:
-    return Decimal(str(value)) if value is not None else None
-
-
-def _from_row(row: sqlite3.Row) -> Certificate:
-    return Certificate(
-        id=int(row["id"]),
-        job_id=int(row["job_id"]),
-        number=str(row["number"]),
-        issued_on=date.fromisoformat(str(row["issued_on"])),
-        issued_by=str(row["issued_by"]),
-        result=Decision(str(row["result"])),
-        next_due_on=date.fromisoformat(str(row["next_due_on"])),
-        decision_rule=str(row["decision_rule"]),
-        combined_uncertainty=_optional_decimal(row["combined_uncertainty"]),
-        expanded_uncertainty=_optional_decimal(row["expanded_uncertainty"]),
-        coverage_factor=_optional_decimal(row["coverage_factor"]),
-        uncertainty_unit=str(row["uncertainty_unit"]),
-    )
 
 
 def issue_certificate(
@@ -167,7 +146,7 @@ def get_certificate(store: Store, certificate_id: int) -> Certificate:
     row = store.query_one(f"SELECT {_COLUMNS} FROM certificates WHERE id = ?", (certificate_id,))
     if row is None:
         raise NotFoundError(f"certificate not found: {certificate_id}")
-    return _from_row(row)
+    return from_row(Certificate, row)
 
 
 def list_certificates(
@@ -178,7 +157,7 @@ def list_certificates(
         f"SELECT {_COLUMNS} FROM certificates ORDER BY issued_on, number{clause}",
         page_params,
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(Certificate, row) for row in rows]
 
 
 def _snapshot_components(store: Store, certificate_id: int, procedure_id: int) -> None:

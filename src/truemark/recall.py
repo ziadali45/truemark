@@ -8,7 +8,6 @@ of relying on memory, and can raise a nonconformance per affected job
 so the quality system tracks the follow-up.
 """
 
-import sqlite3
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
@@ -44,10 +43,6 @@ class StandardFinding(NamedTuple):
     closed_by: str
     closed_on: date | None
     resolution: str
-
-
-def _from_row(row: sqlite3.Row) -> StandardFinding:
-    return from_row(StandardFinding, row)
 
 
 def record_finding(
@@ -104,7 +99,7 @@ def get_finding(store: Store, finding_id: int) -> StandardFinding:
     row = store.query_one(f"SELECT {_COLUMNS} FROM standard_findings WHERE id = ?", (finding_id,))
     if row is None:
         raise NotFoundError(f"standard finding not found: {finding_id}")
-    return _from_row(row)
+    return from_row(StandardFinding, row)
 
 
 def list_findings(
@@ -119,7 +114,7 @@ def list_findings(
         """,
         (standard_id, standard_id, 1 if open_only else 0),
     )
-    return [_from_row(row) for row in rows]
+    return [from_row(StandardFinding, row) for row in rows]
 
 
 def close_finding(

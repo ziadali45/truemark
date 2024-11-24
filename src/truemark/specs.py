@@ -56,6 +56,7 @@ class Customer(NamedTuple):
     name: str
     email: str
     active: bool
+    address: str = ""
 
 
 class Technician(NamedTuple):

@@ -147,6 +147,18 @@ class Store:
             self._depth = 0
 
     @contextmanager
+    def mutation(self, actor: str) -> Iterator[str]:
+        """A write transaction by a named actor.
+
+        Validates the actor before opening the transaction and yields
+        the cleaned name, so mutating operations state their actor and
+        atomicity in one line instead of repeating both everywhere.
+        """
+        cleaned = require_actor(actor)
+        with self.transaction():
+            yield cleaned
+
+    @contextmanager
     def savepoint(self) -> Iterator[None]:
         """Roll back only this unit of work, keeping the outer transaction.
 
