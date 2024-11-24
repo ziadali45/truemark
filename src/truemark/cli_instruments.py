@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
+from truemark import cli_custody
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -60,3 +61,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id)
     )
     cc.add_id_leaf(instruments, "retire", "retire an instrument", retire, actor=True)
+    cli_custody.register(instruments)

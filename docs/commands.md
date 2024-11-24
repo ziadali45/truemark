@@ -29,10 +29,18 @@ adding or removing a command without updating this page fails the suite.
 - `truemark import instruments`
 - `truemark import standards`
 - `truemark init`
+- `truemark instrument check-in`
+- `truemark instrument check-out`
 - `truemark instrument create`
+- `truemark instrument custody`
+- `truemark instrument history`
+- `truemark instrument label`
+- `truemark instrument labels`
 - `truemark instrument list`
+- `truemark instrument overdue`
 - `truemark instrument retire`
 - `truemark instrument show`
+- `truemark instrument transfer`
 - `truemark invoice create`
 - `truemark invoice list`
 - `truemark invoice show`
