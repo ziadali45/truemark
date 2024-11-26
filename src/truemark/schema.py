@@ -347,6 +347,33 @@ CREATE TABLE calibration_jobs (
             ON custody_events (instrument_id, occurred_on, id);
         """,
     ),
+    (
+        20,
+        "quotations with priced lines and procedure list price",
+        """
+        ALTER TABLE procedures ADD COLUMN price_cents INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE quotations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'sent', 'accepted', 'declined', 'expired')),
+            issued_on TEXT NOT NULL,
+            valid_until TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE quote_lines (
+            id INTEGER PRIMARY KEY,
+            quotation_id INTEGER NOT NULL REFERENCES quotations(id),
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            procedure_id INTEGER REFERENCES procedures(id),
+            description TEXT NOT NULL,
+            unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+            job_id INTEGER REFERENCES calibration_jobs(id)
+        );
+        CREATE INDEX quote_lines_quotation_idx ON quote_lines (quotation_id, id);
+        """,
+    ),
 )
 
 
