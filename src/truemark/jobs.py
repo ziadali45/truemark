@@ -26,7 +26,7 @@ from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
 from truemark.technicians import get_technician
-from truemark.validation import optional_text, page_clause, require_actor, require_code
+from truemark.validation import optional_text, page_clause, require_code
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "
@@ -64,7 +64,6 @@ def create_job(
     notes: str | None = None,
     decision_rule: DecisionRule = DecisionRule.GUARD_BAND,
 ) -> CalibrationJob:
-    actor = require_actor(actor)
     code = require_code("code", code)
     received = parse_date("received_on", received_on)
     promised = optional_date("promised_on", promised_on)
@@ -72,7 +71,7 @@ def create_job(
         raise ValidationError(f"promised_on {promised} is before received_on {received}")
     price_cents = require_cents("price", price_cents)
     notes = optional_text("notes", notes)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         instrument = get_instrument(store, instrument_id)
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is retired")
@@ -166,8 +165,7 @@ def require_competency(store: Store, job: CalibrationJob, technician_id: int) ->
 
 def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int) -> CalibrationJob:
     """Copy a procedure template's points onto a job and link the procedure."""
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
             raise InvalidTransitionError(
@@ -234,10 +232,9 @@ def assign_job(
     technician_id: int | None = None,
     standard_id: int | None = None,
 ) -> CalibrationJob:
-    actor = require_actor(actor)
     if technician_id is None and standard_id is None:
         raise ValidationError("assign requires a technician and/or a reference standard")
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
             raise InvalidTransitionError(f"job {job.code} is {job.status.value}; cannot assign")
@@ -274,8 +271,7 @@ def transition_job(
     target: JobStatus,
     on: date | None = None,
 ) -> CalibrationJob:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         allowed = TRANSITIONS[job.status]
         if target not in allowed:
@@ -326,8 +322,7 @@ def set_decision_rule(
     cancelled) it is frozen, because changing it after the fact would
     rewrite the basis of the result.
     """
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
             raise InvalidTransitionError(
