@@ -23,7 +23,7 @@ from truemark.records import from_row
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
 from truemark.traceability import validate_chain
-from truemark.validation import decimal_text, page_clause, require_actor, require_code
+from truemark.validation import decimal_text, page_clause, require_code
 
 _COLUMNS = (
     "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
@@ -91,10 +91,9 @@ def issue_certificate(
     no budget snapshots honestly empty uncertainty fields rather than
     invented numbers.
     """
-    actor = require_actor(actor)
     number = require_code("number", number)
     issued = parse_date("issued_on", issued_on)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         result = _check_issuable_job(store, job, issued_on=issued)
         if job.completed_on is not None and issued < job.completed_on:

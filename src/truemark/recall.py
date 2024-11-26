@@ -17,13 +17,7 @@ from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.records import from_row
 from truemark.standards import get_standard
 from truemark.store import Store
-from truemark.validation import (
-    decimal_text,
-    parse_decimal,
-    require_actor,
-    require_code,
-    require_text,
-)
+from truemark.validation import decimal_text, parse_decimal, require_code, require_text
 
 _COLUMNS = (
     "id, code, standard_id, found_on, deviation, description, reported_by, "
@@ -55,7 +49,6 @@ def record_finding(
     deviation: str,
     description: str,
 ) -> StandardFinding:
-    actor = require_actor(actor)
     code = require_code("code", code)
     if len(code) > 32:
         raise ValidationError("finding code must be at most 32 characters")
@@ -64,7 +57,7 @@ def record_finding(
     if deviation_value == 0:
         raise ValidationError("deviation must be non-zero for an out-of-tolerance finding")
     description = require_text("description", description, max_length=1000)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         if found < standard.calibrated_on:
             raise ValidationError(
@@ -121,10 +114,9 @@ def close_finding(
     store: Store, *, actor: str, finding_id: int, resolution: str, closed_on: str
 ) -> StandardFinding:
     """Close a finding once affected work has been dispositioned."""
-    actor = require_actor(actor)
     resolution = require_text("resolution", resolution, max_length=1000)
     closed = parse_date("closed_on", closed_on)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         finding = get_finding(store, finding_id)
         if finding.status == "closed":
             raise ConflictError(f"finding {finding.code} is already closed")

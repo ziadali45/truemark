@@ -10,7 +10,6 @@ from truemark.specs import Severity
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.traceability import descendant_ids
-from truemark.validation import require_actor
 
 
 class AffectedCertificate(NamedTuple):
@@ -127,11 +126,10 @@ def raise_nonconformances(
     raised against — they can still switch standards — but they stay
     visible in the impact report.
     """
-    actor = require_actor(actor)
     report = impact(store, finding_id)
     created: list[str] = []
     skipped: list[str] = []
-    with store.transaction():
+    with store.mutation(actor) as actor:
         for job in report.jobs:
             if job.status != "completed":
                 continue
