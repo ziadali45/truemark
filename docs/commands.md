@@ -66,6 +66,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure deactivate`
 - `truemark procedure list`
 - `truemark procedure points`
+- `truemark procedure price`
 - `truemark procedure remove-component`
 - `truemark procedure show`
 - `truemark report certificates`

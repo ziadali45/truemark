@@ -4,17 +4,8 @@ import argparse
 from decimal import Decimal
 
 from truemark import budgets
-from truemark.cli_common import (
-    add_group,
-    add_id_leaf,
-    add_leaf,
-    add_list_leaf,
-    add_point_arguments,
-    fields_outcome,
-    page_kwargs,
-    point_kwargs,
-    table_outcome,
-)
+from truemark import cli_common as cc
+from truemark.money import parse_cents
 from truemark.procedures import (
     add_procedure_point,
     create_procedure,
@@ -22,65 +13,28 @@ from truemark.procedures import (
     list_procedure_points,
     list_procedures,
     set_procedure_active,
+    set_procedure_price,
 )
 from truemark.store import Store
 from truemark.validation import parse_decimal
 
 
-def _create(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(
-        create_procedure(
-            store,
-            actor=args.actor,
-            code=args.code,
-            name=args.name,
-            instrument_type=args.type,
-            required_competency=args.required_level,
-        )
-    )
-
-
-def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return table_outcome(
-        list_procedures(
-            store, instrument_type=args.type, active_only=args.active_only, **page_kwargs(args)
-        ),
-        ["id", "code", "name", "instrument_type", "required_competency", "active"],
+def _create(store: Store, args: argparse.Namespace) -> object:
+    return create_procedure(
+        store,
+        actor=args.actor,
+        code=args.code,
+        name=args.name,
+        instrument_type=args.type,
+        required_competency=args.required_level,
+        price_cents=parse_cents("price", args.price) if args.price else 0,
     )
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     procedure = get_procedure(store, args.id)
-    payload = {
-        "procedure": procedure,
-        "points": list_procedure_points(store, args.id),
-    }
-    return payload, fields_outcome(procedure)[1]
-
-
-def _deactivate(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(
-        set_procedure_active(store, actor=args.actor, procedure_id=args.id, active=False)
-    )
-
-
-def _add_point(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(
-        add_procedure_point(
-            store,
-            actor=args.actor,
-            procedure_id=args.procedure,
-            sort_order=args.sort_order,
-            **point_kwargs(args),
-        )
-    )
-
-
-def _points(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return table_outcome(
-        list_procedure_points(store, args.procedure),
-        ["id", "label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty"],
-    )
+    payload = {"procedure": procedure, "points": list_procedure_points(store, args.id)}
+    return payload, cc.fields_outcome(procedure)[1]
 
 
 def _component_payload(stored: budgets.StoredComponent) -> dict[str, object]:
@@ -100,7 +54,7 @@ def _component_payload(stored: budgets.StoredComponent) -> dict[str, object]:
     }
 
 
-def _add_component(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+def _add_component(store: Store, args: argparse.Namespace) -> dict[str, object]:
     stored = budgets.add_component(
         store,
         actor=args.actor,
@@ -113,22 +67,7 @@ def _add_component(store: Store, args: argparse.Namespace) -> tuple[object, str]
         degrees_of_freedom=args.degrees_of_freedom,
         source=args.source,
     )
-    return fields_outcome(_component_payload(stored))
-
-
-def _components(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    items = budgets.list_components(store, args.procedure)
-    payload = [_component_payload(item) for item in items]
-    return table_outcome(
-        payload,
-        ["id", "name", "kind", "distribution", "estimate", "standard_uncertainty", "contribution"],
-    )
-
-
-def _remove_component(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(
-        _component_payload(budgets.remove_component(store, actor=args.actor, component_id=args.id))
-    )
+    return _component_payload(stored)
 
 
 def _budget(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -161,25 +100,66 @@ def _budget(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    group = add_group(subparsers, "procedure", "calibration procedure templates")
-    parser = add_leaf(group, "create", "create a procedure template", _create, actor=True)
+    group = cc.add_group(subparsers, "procedure", "calibration procedure templates")
+    parser = cc.add_leaf(
+        group, "create", "create a procedure template", cc.fields_handler(_create), actor=True
+    )
     parser.add_argument("--code", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--type", required=True, help="instrument type, e.g. caliper")
     parser.add_argument("--required-level", type=int, required=True, help="competency 1-5")
-    parser = add_list_leaf(group, "list procedure templates", _list)
+    parser.add_argument("--price", help="list price USD amount, e.g. 125.00")
+    listing = cc.table_handler(
+        lambda store, args: list_procedures(
+            store, instrument_type=args.type, active_only=args.active_only, **cc.page_kwargs(args)
+        ),
+        ["id", "code", "name", "instrument_type", "required_competency", "price_cents", "active"],
+    )
+    parser = cc.add_list_leaf(group, "list procedure templates", listing)
     parser.add_argument("--type", help="only this instrument type")
     parser.add_argument("--active-only", action="store_true")
-    add_id_leaf(group, "show", "show a procedure and its points", _show)
-    add_id_leaf(group, "deactivate", "deactivate a procedure", _deactivate, actor=True)
-    parser = add_leaf(group, "add-point", "add a template point", _add_point, actor=True)
+    cc.add_id_leaf(group, "show", "show a procedure and its points", _show)
+    deactivate = cc.fields_handler(
+        lambda store, args: set_procedure_active(
+            store, actor=args.actor, procedure_id=args.id, active=False
+        )
+    )
+    cc.add_id_leaf(group, "deactivate", "deactivate a procedure", deactivate, actor=True)
+    price = cc.fields_handler(
+        lambda store, args: set_procedure_price(
+            store,
+            actor=args.actor,
+            procedure_id=args.id,
+            price_cents=parse_cents("price", args.price),
+        )
+    )
+    parser = cc.add_id_leaf(group, "price", "set the procedure list price", price, actor=True)
+    parser.add_argument("--price", required=True, help="USD amount, e.g. 125.00")
+    add_point = cc.fields_handler(
+        lambda store, args: add_procedure_point(
+            store,
+            actor=args.actor,
+            procedure_id=args.procedure,
+            sort_order=args.sort_order,
+            **cc.point_kwargs(args),
+        )
+    )
+    parser = cc.add_leaf(group, "add-point", "add a template point", add_point, actor=True)
     parser.add_argument("--procedure", type=int, required=True)
-    add_point_arguments(parser)
+    cc.add_point_arguments(parser)
     parser.add_argument("--sort-order", type=int, default=0)
-    parser = add_leaf(group, "points", "list template points", _points)
+    points = cc.table_handler(
+        lambda store, args: list_procedure_points(store, args.procedure),
+        ["id", "label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty"],
+    )
+    parser = cc.add_leaf(group, "points", "list template points", points)
     parser.add_argument("--procedure", type=int, required=True)
-    parser = add_leaf(
-        group, "add-component", "add an uncertainty budget component", _add_component, actor=True
+    parser = cc.add_leaf(
+        group,
+        "add-component",
+        "add an uncertainty budget component",
+        cc.fields_handler(_add_component),
+        actor=True,
     )
     parser.add_argument("--procedure", type=int, required=True)
     parser.add_argument("--name", required=True)
@@ -191,11 +171,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--sensitivity", default="1")
     parser.add_argument("--degrees-of-freedom", type=int)
     parser.add_argument("--source", help="where the estimate came from")
-    parser = add_leaf(group, "components", "list uncertainty budget components", _components)
-    parser.add_argument("--procedure", type=int, required=True)
-    add_id_leaf(
-        group, "remove-component", "remove an uncertainty component", _remove_component, actor=True
+    components = cc.table_handler(
+        lambda store, args: [
+            _component_payload(item) for item in budgets.list_components(store, args.procedure)
+        ],
+        ["id", "name", "kind", "distribution", "estimate", "standard_uncertainty", "contribution"],
     )
-    parser = add_leaf(group, "budget", "compute the uncertainty budget", _budget)
+    parser = cc.add_leaf(group, "components", "list uncertainty budget components", components)
+    parser.add_argument("--procedure", type=int, required=True)
+    remove = cc.fields_handler(
+        lambda store, args: _component_payload(
+            budgets.remove_component(store, actor=args.actor, component_id=args.id)
+        )
+    )
+    cc.add_id_leaf(group, "remove-component", "remove an uncertainty component", remove, actor=True)
+    parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget)
     parser.add_argument("--procedure", type=int, required=True)
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
