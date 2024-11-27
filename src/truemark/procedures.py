@@ -8,19 +8,19 @@ links the job to the procedure so competency can be gated.
 """
 
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.money import require_cents
 from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
     page_clause,
     parse_point_spec,
-    require_actor,
     require_code,
     require_positive_int,
     require_text,
 )
 
-_COLUMNS = "id, code, name, instrument_type, required_competency, active"
+_COLUMNS = "id, code, name, instrument_type, required_competency, active, price_cents"
 _POINT_COLUMNS = (
     "id, procedure_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
     "uncertainty, sort_order"
@@ -35,18 +35,19 @@ def create_procedure(
     name: str,
     instrument_type: str,
     required_competency: int,
+    price_cents: int = 0,
 ) -> Procedure:
-    actor = require_actor(actor)
     code = require_code("code", code)
     name = require_text("name", name)
     instrument_type = require_text("instrument_type", instrument_type, max_length=64)
     level = require_positive_int("required_competency", required_competency, maximum=5)
-    with store.transaction():
+    price_cents = require_cents("price", price_cents)
+    with store.mutation(actor) as actor:
         ensure_unique_code(store, "procedures", code, "procedure")
         procedure_id = store.insert(
-            "INSERT INTO procedures (code, name, instrument_type, required_competency)"
-            " VALUES (?, ?, ?, ?)",
-            (code, name, instrument_type, level),
+            "INSERT INTO procedures (code, name, instrument_type, required_competency, price_cents)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (code, name, instrument_type, level, price_cents),
         )
         audit_created(
             store, actor=actor, entity_type="procedure", entity_id=procedure_id, code=code
@@ -86,8 +87,7 @@ def list_procedures(
 
 
 def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active: bool) -> Procedure:
-    actor = require_actor(actor)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         procedure = get_procedure(store, procedure_id)
         flip_active(
             store,
@@ -116,7 +116,6 @@ def add_procedure_point(
     uncertainty: str,
     sort_order: int = 0,
 ) -> ProcedurePoint:
-    actor = require_actor(actor)
     spec = parse_point_spec(
         label=label,
         nominal=nominal,
@@ -127,7 +126,7 @@ def add_procedure_point(
     )
     if isinstance(sort_order, bool) or not isinstance(sort_order, int) or sort_order < 0:
         raise ValidationError(f"sort_order must be a non-negative integer, got {sort_order!r}")
-    with store.transaction():
+    with store.mutation(actor) as actor:
         procedure = get_procedure(store, procedure_id)
         if not procedure.active:
             raise BlockedError(f"procedure {procedure.code} is inactive")
@@ -173,3 +172,29 @@ def list_procedure_points(store: Store, procedure_id: int) -> list[ProcedurePoin
         (procedure_id,),
     )
     return [from_row(ProcedurePoint, row) for row in rows]
+
+
+def set_procedure_price(
+    store: Store, *, actor: str, procedure_id: int, price_cents: int
+) -> Procedure:
+    """Set the list price quoted for work under this procedure.
+
+    Existing quotations keep their snapshotted line prices; only new
+    quote lines see the new list price.
+    """
+    price_cents = require_cents("price", price_cents)
+    with store.mutation(actor) as actor:
+        procedure = get_procedure(store, procedure_id)
+        if procedure.price_cents == price_cents:
+            raise ConflictError(f"procedure {procedure.code} already priced at {price_cents}")
+        store.execute(
+            "UPDATE procedures SET price_cents = ? WHERE id = ?", (price_cents, procedure_id)
+        )
+        store.audit(
+            actor=actor,
+            action="procedure.price",
+            entity_type="procedure",
+            entity_id=procedure_id,
+            detail=f"{procedure.code}:{procedure.price_cents}->{price_cents}",
+        )
+    return get_procedure(store, procedure_id)
