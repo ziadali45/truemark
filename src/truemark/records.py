@@ -26,6 +26,7 @@ _TABLES = frozenset(
         "instruments",
         "calibration_jobs",
         "procedures",
+        "quotations",
     }
 )
 
