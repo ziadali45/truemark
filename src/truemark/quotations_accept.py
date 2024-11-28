@@ -6,6 +6,7 @@ from truemark.dates import parse_date
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import apply_procedure, create_job
 from truemark.quotations import Quotation, QuotationStatus, get_quotation
+from truemark.records import audit_change
 from truemark.store import Store
 from truemark.validation import page_clause
 
@@ -36,12 +37,8 @@ def transition_quotation(
         if target is QuotationStatus.ACCEPTED:
             raise ValidationError("accept via accept_quotation so jobs are created")
         store.execute("UPDATE quotations SET status = ? WHERE id = ?", (target.value, quotation_id))
-        store.audit(
-            actor=actor,
-            action=f"quotation.{target.value}",
-            entity_type="quotation",
-            entity_id=quotation_id,
-            detail=quote.code,
+        audit_change(
+            store, actor, f"quotation.{target.value}", "quotation", quotation_id, quote.code
         )
     return get_quotation(store, quotation_id)
 
@@ -60,12 +57,8 @@ def expire_quotations(store: Store, *, actor: str, as_of: str) -> list[str]:
             store.execute(
                 "UPDATE quotations SET status = 'expired' WHERE id = ?", (int(row["id"]),)
             )
-            store.audit(
-                actor=actor,
-                action="quotation.expired",
-                entity_type="quotation",
-                entity_id=int(row["id"]),
-                detail=str(row["code"]),
+            audit_change(
+                store, actor, "quotation.expired", "quotation", int(row["id"]), str(row["code"])
             )
             expired.append(str(row["code"]))
     return expired
@@ -114,12 +107,13 @@ def accept_quotation(
             store.execute("UPDATE quote_lines SET job_id = ? WHERE id = ?", (job.id, line.id))
             job_codes.append(job.code)
         store.execute("UPDATE quotations SET status = 'accepted' WHERE id = ?", (quotation_id,))
-        store.audit(
-            actor=actor,
-            action="quotation.accepted",
-            entity_type="quotation",
-            entity_id=quotation_id,
-            detail=f"{quote.code}:jobs={','.join(job_codes)}",
+        audit_change(
+            store,
+            actor,
+            "quotation.accepted",
+            "quotation",
+            quotation_id,
+            f"{quote.code}:jobs={','.join(job_codes)}",
         )
     return AcceptResult(quotation=get_quotation(store, quotation_id), job_codes=tuple(job_codes))
 

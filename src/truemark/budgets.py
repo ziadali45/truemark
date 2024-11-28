@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import get_procedure
-from truemark.records import from_row
+from truemark.records import audit_change, from_row
 from truemark.store import Store
 from truemark.uncertainty import (
     BudgetComponent,
@@ -137,12 +137,13 @@ def add_component(
                 source_text,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="procedure.uncertainty_add",
-            entity_type="procedure",
-            entity_id=procedure_id,
-            detail=f"{procedure.code}:{name}",
+        audit_change(
+            store,
+            actor,
+            "procedure.uncertainty_add",
+            "procedure",
+            procedure_id,
+            f"{procedure.code}:{name}",
         )
     return get_component(store, component_id)
 
@@ -153,12 +154,13 @@ def remove_component(store: Store, *, actor: str, component_id: int) -> StoredCo
         stored = get_component(store, component_id)
         procedure = get_procedure(store, stored.procedure_id)
         store.execute("DELETE FROM uncertainty_components WHERE id = ?", (component_id,))
-        store.audit(
-            actor=actor,
-            action="procedure.uncertainty_remove",
-            entity_type="procedure",
-            entity_id=stored.procedure_id,
-            detail=f"{procedure.code}:{stored.component.name}",
+        audit_change(
+            store,
+            actor,
+            "procedure.uncertainty_remove",
+            "procedure",
+            stored.procedure_id,
+            f"{procedure.code}:{stored.component.name}",
         )
     return stored
 

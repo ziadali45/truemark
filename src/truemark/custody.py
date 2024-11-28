@@ -16,7 +16,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import from_row
+from truemark.records import audit_change, from_row
 from truemark.store import Store
 from truemark.validation import require_text
 
@@ -118,13 +118,7 @@ def record_event(
             occurred_on.isoformat(),
         ),
     )
-    store.audit(
-        actor=actor,
-        action=f"custody.{event_type.value}",
-        entity_type="instrument",
-        entity_id=instrument_id,
-        detail=location,
-    )
+    audit_change(store, actor, f"custody.{event_type.value}", "instrument", instrument_id, location)
     row = store.query_one(f"SELECT {_COLUMNS} FROM custody_events WHERE id = ?", (event_id,))
     if row is None:  # pragma: no cover - insert just succeeded
         raise ValidationError("custody event vanished after insert")

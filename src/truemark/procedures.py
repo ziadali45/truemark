@@ -9,7 +9,14 @@ links the job to the procedure so competency can be gated.
 
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.money import require_cents
-from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
+from truemark.records import (
+    audit_change,
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    from_row,
+    require_row,
+)
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
@@ -144,12 +151,13 @@ def add_procedure_point(
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (procedure_id, *spec.storage_values(), sort_order),
         )
-        store.audit(
-            actor=actor,
-            action="procedure.point_add",
-            entity_type="procedure",
-            entity_id=procedure_id,
-            detail=f"{procedure.code}:{spec.label}",
+        audit_change(
+            store,
+            actor,
+            "procedure.point_add",
+            "procedure",
+            procedure_id,
+            f"{procedure.code}:{spec.label}",
         )
     return get_procedure_point(store, point_id)
 
@@ -190,11 +198,12 @@ def set_procedure_price(
         store.execute(
             "UPDATE procedures SET price_cents = ? WHERE id = ?", (price_cents, procedure_id)
         )
-        store.audit(
-            actor=actor,
-            action="procedure.price",
-            entity_type="procedure",
-            entity_id=procedure_id,
-            detail=f"{procedure.code}:{procedure.price_cents}->{price_cents}",
+        audit_change(
+            store,
+            actor,
+            "procedure.price",
+            "procedure",
+            procedure_id,
+            f"{procedure.code}:{procedure.price_cents}->{price_cents}",
         )
     return get_procedure(store, procedure_id)

@@ -5,7 +5,7 @@ from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure
 from truemark.quotations import LINE_COLUMNS, QuotationStatus, QuoteLine, get_quotation
-from truemark.records import from_row, require_row
+from truemark.records import audit_change, from_row, require_row
 from truemark.store import Store
 from truemark.validation import optional_text
 
@@ -56,12 +56,13 @@ def add_quote_line(
             " description, unit_price_cents) VALUES (?, ?, ?, ?, ?)",
             (quotation_id, instrument_id, procedure_id, description_text, price),
         )
-        store.audit(
-            actor=actor,
-            action="quotation.line_add",
-            entity_type="quotation",
-            entity_id=quotation_id,
-            detail=f"{quote.code}:{instrument.code}:{price}",
+        audit_change(
+            store,
+            actor,
+            "quotation.line_add",
+            "quotation",
+            quotation_id,
+            f"{quote.code}:{instrument.code}:{price}",
         )
     row = require_row(
         store,
