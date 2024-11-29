@@ -21,7 +21,7 @@ from truemark.errors import (
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
-from truemark.records import audit_created, ensure_unique_code, from_row, require_row
+from truemark.records import audit_change, audit_created, ensure_unique_code, from_row, require_row
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -214,12 +214,8 @@ def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int)
         store.execute(
             "UPDATE calibration_jobs SET procedure_id = ? WHERE id = ?", (procedure_id, job_id)
         )
-        store.audit(
-            actor=actor,
-            action="job.procedure",
-            entity_type="job",
-            entity_id=job_id,
-            detail=f"{procedure.code}:{len(points)} points",
+        audit_change(
+            store, actor, "job.procedure", "job", job_id, f"{procedure.code}:{len(points)} points"
         )
     return get_job(store, job_id)
 
@@ -253,12 +249,13 @@ def assign_job(
                 "UPDATE calibration_jobs SET standard_id = ? WHERE id = ?",
                 (standard_id, job_id),
             )
-        store.audit(
-            actor=actor,
-            action="job.assign",
-            entity_type="job",
-            entity_id=job_id,
-            detail=f"technician={technician_id} standard={standard_id}",
+        audit_change(
+            store,
+            actor,
+            "job.assign",
+            "job",
+            job_id,
+            f"technician={technician_id} standard={standard_id}",
         )
     return get_job(store, job_id)
 
@@ -303,12 +300,13 @@ def transition_job(
             " completed_on = COALESCE(?, completed_on) WHERE id = ?",
             (target.value, completed_on, job_id),
         )
-        store.audit(
-            actor=actor,
-            action=f"job.{target.value}",
-            entity_type="job",
-            entity_id=job_id,
-            detail=f"{job.status.value} -> {target.value}",
+        audit_change(
+            store,
+            actor,
+            f"job.{target.value}",
+            "job",
+            job_id,
+            f"{job.status.value} -> {target.value}",
         )
     return get_job(store, job_id)
 
@@ -334,11 +332,12 @@ def set_decision_rule(
             "UPDATE calibration_jobs SET decision_rule = ? WHERE id = ?",
             (rule.value, job_id),
         )
-        store.audit(
-            actor=actor,
-            action="job.decision_rule",
-            entity_type="job",
-            entity_id=job_id,
-            detail=f"{job.decision_rule} -> {rule.value}",
+        audit_change(
+            store,
+            actor,
+            "job.decision_rule",
+            "job",
+            job_id,
+            f"{job.decision_rule} -> {rule.value}",
         )
     return get_job(store, job_id)
