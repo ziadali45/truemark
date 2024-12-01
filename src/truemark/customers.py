@@ -1,7 +1,14 @@
 """Customer accounts that own instruments and receive invoices."""
 
 from truemark.errors import ValidationError
-from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    get_by_code,
+    get_record,
+    list_records,
+)
 from truemark.specs import Customer
 from truemark.store import Store
 from truemark.validation import optional_email, page_clause, require_code, require_text
@@ -35,34 +42,23 @@ def create_customer(
 
 
 def get_customer(store: Store, customer_id: int) -> Customer:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM customers WHERE id = ?",
-        (customer_id,),
-        f"customer not found: {customer_id}",
-    )
-    return from_row(Customer, row)
+    return get_record(store, Customer, "customers", _COLUMNS, customer_id, "customer")
 
 
 def get_customer_by_code(store: Store, code: str) -> Customer:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM customers WHERE code = ?",
-        (code.strip(),),
-        f"customer not found: {code}",
-    )
-    return from_row(Customer, row)
+    return get_by_code(store, Customer, "customers", _COLUMNS, code, "customer")
 
 
 def list_customers(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Customer]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Customer,
         f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
         (1 if active_only else 0, *page_params),
     )
-    return [from_row(Customer, row) for row in rows]
 
 
 def set_customer_active(store: Store, *, actor: str, customer_id: int, active: bool) -> Customer:
