@@ -21,7 +21,14 @@ from truemark.errors import (
 from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
-from truemark.records import audit_change, audit_created, ensure_unique_code, from_row, require_row
+from truemark.records import (
+    audit_change,
+    audit_created,
+    ensure_unique_code,
+    get_by_code,
+    get_record,
+    list_records,
+)
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
@@ -103,23 +110,11 @@ def create_job(
 
 
 def get_job(store: Store, job_id: int) -> CalibrationJob:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE id = ?",
-        (job_id,),
-        f"job not found: {job_id}",
-    )
-    return from_row(CalibrationJob, row)
+    return get_record(store, CalibrationJob, "calibration_jobs", _COLUMNS, job_id, "job")
 
 
 def get_job_by_code(store: Store, code: str) -> CalibrationJob:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM calibration_jobs WHERE code = ?",
-        (code.strip(),),
-        f"job not found: {code}",
-    )
-    return from_row(CalibrationJob, row)
+    return get_by_code(store, CalibrationJob, "calibration_jobs", _COLUMNS, code, "job")
 
 
 def list_jobs(
@@ -131,7 +126,9 @@ def list_jobs(
     offset: int = 0,
 ) -> list[CalibrationJob]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        CalibrationJob,
         f"""
         SELECT {_COLUMNS} FROM calibration_jobs
         WHERE (? IS NULL OR status = ?)
@@ -146,7 +143,6 @@ def list_jobs(
             *page_params,
         ),
     )
-    return [from_row(CalibrationJob, row) for row in rows]
 
 
 def require_competency(store: Store, job: CalibrationJob, technician_id: int) -> None:

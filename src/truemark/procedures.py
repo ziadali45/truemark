@@ -14,8 +14,8 @@ from truemark.records import (
     audit_created,
     ensure_unique_code,
     flip_active,
-    from_row,
-    require_row,
+    get_record,
+    list_records,
 )
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
@@ -63,13 +63,7 @@ def create_procedure(
 
 
 def get_procedure(store: Store, procedure_id: int) -> Procedure:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM procedures WHERE id = ?",
-        (procedure_id,),
-        f"procedure not found: {procedure_id}",
-    )
-    return from_row(Procedure, row)
+    return get_record(store, Procedure, "procedures", _COLUMNS, procedure_id, "procedure")
 
 
 def list_procedures(
@@ -81,7 +75,9 @@ def list_procedures(
     offset: int = 0,
 ) -> list[Procedure]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Procedure,
         f"""
         SELECT {_COLUMNS} FROM procedures
         WHERE (? IS NULL OR instrument_type = ?)
@@ -90,7 +86,6 @@ def list_procedures(
         """,
         (instrument_type, instrument_type, 1 if active_only else 0, *page_params),
     )
-    return [from_row(Procedure, row) for row in rows]
 
 
 def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active: bool) -> Procedure:
@@ -163,23 +158,20 @@ def add_procedure_point(
 
 
 def get_procedure_point(store: Store, point_id: int) -> ProcedurePoint:
-    row = require_row(
-        store,
-        f"SELECT {_POINT_COLUMNS} FROM procedure_points WHERE id = ?",
-        (point_id,),
-        f"procedure point not found: {point_id}",
+    return get_record(
+        store, ProcedurePoint, "procedure_points", _POINT_COLUMNS, point_id, "procedure point"
     )
-    return from_row(ProcedurePoint, row)
 
 
 def list_procedure_points(store: Store, procedure_id: int) -> list[ProcedurePoint]:
     get_procedure(store, procedure_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        ProcedurePoint,
         f"SELECT {_POINT_COLUMNS} FROM procedure_points"
         " WHERE procedure_id = ? ORDER BY sort_order, label",
         (procedure_id,),
     )
-    return [from_row(ProcedurePoint, row) for row in rows]
 
 
 def set_procedure_price(
