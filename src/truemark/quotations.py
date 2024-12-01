@@ -15,7 +15,7 @@ from typing import NamedTuple
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, ensure_unique_code, from_row, require_row
+from truemark.records import audit_created, ensure_unique_code, from_row, list_records, require_row
 from truemark.store import Store
 from truemark.validation import optional_text, require_code
 
@@ -57,11 +57,14 @@ LINE_COLUMNS = (
 
 
 def _lines_for(store: Store, quotation_id: int) -> tuple[QuoteLine, ...]:
-    rows = store.query_all(
-        f"SELECT {LINE_COLUMNS} FROM quote_lines WHERE quotation_id = ? ORDER BY id",
-        (quotation_id,),
+    return tuple(
+        list_records(
+            store,
+            QuoteLine,
+            f"SELECT {LINE_COLUMNS} FROM quote_lines WHERE quotation_id = ? ORDER BY id",
+            (quotation_id,),
+        )
     )
-    return tuple(from_row(QuoteLine, row) for row in rows)
 
 
 def get_quotation(store: Store, quotation_id: int) -> Quotation:
