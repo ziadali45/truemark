@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
-from truemark.records import row_day, row_int, row_optional_day, row_text
+from truemark.records import list_records, row_int
 from truemark.specs import JobStatus
 from truemark.store import Store
 
@@ -34,30 +34,20 @@ def due_instruments(store: Store, *, as_of: date, within_days: int = 30) -> list
     """
     _validate_within(within_days)
     horizon = as_of + timedelta(days=within_days)
-    rows = store.query_all(
+    return list_records(
+        store,
+        DueInstrument,
         """
-        SELECT id, customer_id, code, description, next_due_on
+        SELECT id AS instrument_id, customer_id, code, description, next_due_on,
+               CAST(julianday(next_due_on) - julianday(?) AS INTEGER)
+                   AS days_until_due,
+               next_due_on < ? AS overdue
         FROM instruments
         WHERE status = 'active' AND next_due_on IS NOT NULL AND next_due_on <= ?
         ORDER BY next_due_on, code
         """,
-        (horizon.isoformat(),),
+        (as_of.isoformat(), as_of.isoformat(), horizon.isoformat()),
     )
-    result: list[DueInstrument] = []
-    for row in rows:
-        due = row_day(row, "next_due_on")
-        result.append(
-            DueInstrument(
-                instrument_id=row_int(row, "id"),
-                customer_id=row_int(row, "customer_id"),
-                code=row_text(row, "code"),
-                description=row_text(row, "description"),
-                next_due_on=due,
-                days_until_due=(due - as_of).days,
-                overdue=due < as_of,
-            )
-        )
-    return result
 
 
 def never_calibrated(store: Store) -> list[int]:
@@ -94,12 +84,16 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
     """
     _validate_within(within_days)
     horizon = (as_of + timedelta(days=within_days)).isoformat()
-    rows = store.query_all(
+    return list_records(
+        store,
+        PromisedRisk,
         f"""
-        SELECT j.id, j.code, j.status, j.promised_on,
+        SELECT j.id AS job_id, j.code, j.status,
                c.code AS customer_code, i.code AS instrument_code,
-               t.code AS technician_code,
-               CAST(julianday(j.promised_on) - julianday(?) AS INTEGER) AS days_left
+               t.code AS technician_code, j.promised_on,
+               CAST(julianday(j.promised_on) - julianday(?) AS INTEGER)
+                   AS days_until_promised,
+               j.promised_on < ? AS overdue
         FROM calibration_jobs j
         JOIN instruments i ON i.id = j.instrument_id
         JOIN customers c ON c.id = i.customer_id
@@ -108,24 +102,8 @@ def promised_risk(store: Store, *, as_of: date, within_days: int = 7) -> list[Pr
           AND j.promised_on IS NOT NULL AND j.promised_on <= ?
         ORDER BY j.promised_on, j.code
         """,
-        (as_of.isoformat(), *OPEN_STATUSES, horizon),
+        (as_of.isoformat(), as_of.isoformat(), *OPEN_STATUSES, horizon),
     )
-    return [
-        PromisedRisk(
-            job_id=row_int(row, "id"),
-            code=row_text(row, "code"),
-            status=JobStatus(row_text(row, "status")),
-            customer_code=row_text(row, "customer_code"),
-            instrument_code=row_text(row, "instrument_code"),
-            technician_code=(
-                row_text(row, "technician_code") if row["technician_code"] is not None else None
-            ),
-            promised_on=row_day(row, "promised_on"),
-            days_until_promised=row_int(row, "days_left"),
-            overdue=row_int(row, "days_left") < 0,
-        )
-        for row in rows
-    ]
 
 
 class TechnicianWorkload(NamedTuple):
@@ -148,9 +126,11 @@ def technician_workload(
     idle technician is visible for assignment; ``active_only`` hides
     deactivated technicians. Busiest first, then by code.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        TechnicianWorkload,
         f"""
-        SELECT t.id, t.code, t.name, t.active,
+        SELECT t.id AS technician_id, t.code, t.name, t.active,
                COUNT(j.id) AS open_jobs,
                COALESCE(SUM(CASE WHEN j.promised_on IS NOT NULL
                                   AND j.promised_on < ? THEN 1 ELSE 0 END), 0)
@@ -168,19 +148,6 @@ def technician_workload(
         """,
         (as_of.isoformat(), *OPEN_STATUSES, 1 if active_only else 0),
     )
-    return [
-        TechnicianWorkload(
-            technician_id=row_int(row, "id"),
-            code=row_text(row, "code"),
-            name=row_text(row, "name"),
-            active=bool(row["active"]),
-            open_jobs=row_int(row, "open_jobs"),
-            overdue_jobs=row_int(row, "overdue_jobs"),
-            unpromised_jobs=row_int(row, "unpromised_jobs"),
-            next_promised_on=row_optional_day(row, "next_promised_on"),
-        )
-        for row in rows
-    ]
 
 
 class StandardImpact(NamedTuple):
@@ -204,10 +171,14 @@ def expiring_standard_impact(
     """
     _validate_within(within_days)
     horizon = (as_of + timedelta(days=within_days)).isoformat()
-    rows = store.query_all(
+    return list_records(
+        store,
+        StandardImpact,
         f"""
-        SELECT s.id, s.code, s.expires_on,
-               CAST(julianday(s.expires_on) - julianday(?) AS INTEGER) AS days_left,
+        SELECT s.id AS standard_id, s.code, s.expires_on,
+               CAST(julianday(s.expires_on) - julianday(?) AS INTEGER)
+                   AS days_until_expiry,
+               s.expires_on < ? AS expired,
                COUNT(j.id) AS open_jobs,
                MIN(j.promised_on) AS earliest_promised_on
         FROM reference_standards s
@@ -217,20 +188,8 @@ def expiring_standard_impact(
         GROUP BY s.id, s.code, s.expires_on
         ORDER BY s.expires_on, s.code
         """,
-        (as_of.isoformat(), *OPEN_STATUSES, horizon),
+        (as_of.isoformat(), as_of.isoformat(), *OPEN_STATUSES, horizon),
     )
-    return [
-        StandardImpact(
-            standard_id=row_int(row, "id"),
-            code=row_text(row, "code"),
-            expires_on=row_day(row, "expires_on"),
-            days_until_expiry=row_int(row, "days_left"),
-            expired=row_int(row, "days_left") < 0,
-            open_jobs=row_int(row, "open_jobs"),
-            earliest_promised_on=row_optional_day(row, "earliest_promised_on"),
-        )
-        for row in rows
-    ]
 
 
 class OverdueEscalation(NamedTuple):
@@ -251,10 +210,12 @@ def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]
     ``critical`` beyond that. Unassigned overdue jobs are included with
     no technician code rather than hidden.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        OverdueEscalation,
         f"""
-        SELECT j.id, j.code, j.status, j.promised_on,
-               c.code AS customer_code, t.code AS technician_code,
+        SELECT j.id AS job_id, j.code, j.status,
+               c.code AS customer_code, t.code AS technician_code, j.promised_on,
                CAST(julianday(?) - julianday(j.promised_on) AS INTEGER) AS days_overdue,
                CASE
                    WHEN julianday(?) - julianday(j.promised_on) > 30 THEN 'critical'
@@ -277,18 +238,3 @@ def overdue_escalations(store: Store, *, as_of: date) -> list[OverdueEscalation]
             as_of.isoformat(),
         ),
     )
-    return [
-        OverdueEscalation(
-            job_id=row_int(row, "id"),
-            code=row_text(row, "code"),
-            status=JobStatus(row_text(row, "status")),
-            customer_code=row_text(row, "customer_code"),
-            technician_code=(
-                row_text(row, "technician_code") if row["technician_code"] is not None else None
-            ),
-            promised_on=row_day(row, "promised_on"),
-            days_overdue=row_int(row, "days_overdue"),
-            level=row_text(row, "level"),
-        )
-        for row in rows
-    ]
