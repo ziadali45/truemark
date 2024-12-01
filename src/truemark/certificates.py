@@ -19,7 +19,7 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
-from truemark.records import from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
 from truemark.traceability import validate_chain
@@ -131,12 +131,13 @@ def issue_certificate(
         record_calibration(
             store, actor=actor, instrument_id=instrument.id, calibrated_on=calibration_day
         )
-        store.audit(
-            actor=actor,
-            action="certificate.issue",
-            entity_type="certificate",
-            entity_id=certificate_id,
-            detail=f"{number}:{job.code}:{result.value}",
+        audit_change(
+            store,
+            actor,
+            "certificate.issue",
+            "certificate",
+            certificate_id,
+            f"{number}:{job.code}:{result.value}",
         )
     return get_certificate(store, certificate_id)
 
@@ -152,11 +153,12 @@ def list_certificates(
     store: Store, *, limit: int | None = None, offset: int = 0
 ) -> list[Certificate]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Certificate,
         f"SELECT {_COLUMNS} FROM certificates ORDER BY issued_on, number{clause}",
         page_params,
     )
-    return [from_row(Certificate, row) for row in rows]
 
 
 def _snapshot_components(store: Store, certificate_id: int, procedure_id: int) -> None:
@@ -183,22 +185,11 @@ def _snapshot_components(store: Store, certificate_id: int, procedure_id: int) -
 def list_snapshot_components(store: Store, certificate_id: int) -> list[SnapshotComponent]:
     """Budget components frozen on a certificate; empty when none recorded."""
     get_certificate(store, certificate_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        SnapshotComponent,
         "SELECT name, kind, distribution, estimate, sensitivity, standard_uncertainty,"
         " contribution, source FROM certificate_budget_components"
         " WHERE certificate_id = ? ORDER BY name",
         (certificate_id,),
     )
-    return [
-        SnapshotComponent(
-            name=str(row["name"]),
-            kind=str(row["kind"]),
-            distribution=str(row["distribution"]),
-            estimate=Decimal(str(row["estimate"])),
-            sensitivity=Decimal(str(row["sensitivity"])),
-            standard_uncertainty=Decimal(str(row["standard_uncertainty"])),
-            contribution=Decimal(str(row["contribution"])),
-            source=str(row["source"]),
-        )
-        for row in rows
-    ]

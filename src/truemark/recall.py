@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
-from truemark.records import from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.validation import decimal_text, parse_decimal, require_code, require_text
@@ -78,12 +78,13 @@ def record_finding(
                 actor,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="standard.finding",
-            entity_type="standard",
-            entity_id=standard_id,
-            detail=f"{code}:{standard.code}:{deviation_value}",
+        audit_change(
+            store,
+            actor,
+            "standard.finding",
+            "standard",
+            standard_id,
+            f"{code}:{standard.code}:{deviation_value}",
         )
     return get_finding(store, finding_id)
 
@@ -98,7 +99,9 @@ def get_finding(store: Store, finding_id: int) -> StandardFinding:
 def list_findings(
     store: Store, *, standard_id: int | None = None, open_only: bool = False
 ) -> list[StandardFinding]:
-    rows = store.query_all(
+    return list_records(
+        store,
+        StandardFinding,
         f"""
         SELECT {_COLUMNS} FROM standard_findings
         WHERE (? IS NULL OR standard_id = ?)
@@ -107,7 +110,6 @@ def list_findings(
         """,
         (standard_id, standard_id, 1 if open_only else 0),
     )
-    return [from_row(StandardFinding, row) for row in rows]
 
 
 def close_finding(
@@ -127,11 +129,7 @@ def close_finding(
             " closed_on = ?, resolution = ? WHERE id = ?",
             (actor, closed.isoformat(), resolution, finding_id),
         )
-        store.audit(
-            actor=actor,
-            action="standard.finding_close",
-            entity_type="standard",
-            entity_id=finding.standard_id,
-            detail=finding.code,
+        audit_change(
+            store, actor, "standard.finding_close", "standard", finding.standard_id, finding.code
         )
     return get_finding(store, finding_id)

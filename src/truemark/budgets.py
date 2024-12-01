@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import get_procedure
-from truemark.records import audit_change, from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.store import Store
 from truemark.uncertainty import (
     BudgetComponent,
@@ -82,11 +82,12 @@ def get_component(store: Store, component_id: int) -> StoredComponent:
 
 def list_components(store: Store, procedure_id: int) -> list[StoredComponent]:
     get_procedure(store, procedure_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        StoredComponent,
         f"SELECT {_COLUMNS} FROM uncertainty_components WHERE procedure_id = ? ORDER BY name",
         (procedure_id,),
     )
-    return [from_row(StoredComponent, row) for row in rows]
 
 
 def add_component(

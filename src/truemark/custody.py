@@ -16,7 +16,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.store import Store
 from truemark.validation import require_text
 
@@ -79,12 +79,13 @@ def custody_history(store: Store, instrument_id: int, *, limit: int = 100) -> li
     get_instrument(store, instrument_id)
     if limit < 1:
         raise ValidationError("limit must be at least 1")
-    rows = store.query_all(
+    return list_records(
+        store,
+        CustodyEvent,
         f"SELECT {_COLUMNS} FROM custody_events WHERE instrument_id = ?"
         " ORDER BY occurred_on, id LIMIT ?",
         (instrument_id, limit),
     )
-    return [from_row(CustodyEvent, row) for row in rows]
 
 
 def record_event(
