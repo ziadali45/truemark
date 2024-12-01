@@ -69,6 +69,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure price`
 - `truemark procedure remove-component`
 - `truemark procedure show`
+- `truemark quotation accept`
+- `truemark quotation add-line`
+- `truemark quotation create`
+- `truemark quotation decline`
+- `truemark quotation expire`
+- `truemark quotation list`
+- `truemark quotation send`
+- `truemark quotation show`
 - `truemark report certificates`
 - `truemark report customers`
 - `truemark report due-forecast`
