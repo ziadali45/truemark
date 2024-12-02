@@ -374,6 +374,32 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX quote_lines_quotation_idx ON quote_lines (quotation_id, id);
         """,
     ),
+    (
+        21,
+        "invoice payments and credit notes",
+        """
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL,
+            reference TEXT NOT NULL DEFAULT '',
+            received_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL
+        );
+        CREATE INDEX payments_invoice_idx ON payments (invoice_id, received_on, id);
+        CREATE TABLE credit_notes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            reason TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            issued_by TEXT NOT NULL
+        );
+        CREATE INDEX credit_notes_invoice_idx ON credit_notes (invoice_id, issued_on, id);
+        """,
+    ),
 )
 
 
