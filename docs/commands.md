@@ -41,8 +41,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument retire`
 - `truemark instrument show`
 - `truemark instrument transfer`
+- `truemark invoice balance`
 - `truemark invoice create`
+- `truemark invoice credit-note`
+- `truemark invoice credit-notes`
 - `truemark invoice list`
+- `truemark invoice pay`
+- `truemark invoice payments`
 - `truemark invoice show`
 - `truemark invoice transition`
 - `truemark job apply-procedure`
