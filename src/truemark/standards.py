@@ -9,7 +9,15 @@ from datetime import date
 
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ExpiredStandardError, ValidationError
-from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
+from truemark.records import (
+    audit_change,
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    get_by_code,
+    get_record,
+    list_records,
+)
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
@@ -70,23 +78,20 @@ def create_standard(
 
 
 def get_standard(store: Store, standard_id: int) -> ReferenceStandard:
-    row = require_row(
+    return get_record(
         store,
-        f"SELECT {_COLUMNS} FROM reference_standards WHERE id = ?",
-        (standard_id,),
-        f"reference standard not found: {standard_id}",
+        ReferenceStandard,
+        "reference_standards",
+        _COLUMNS,
+        standard_id,
+        "reference standard",
     )
-    return from_row(ReferenceStandard, row)
 
 
 def get_standard_by_code(store: Store, code: str) -> ReferenceStandard:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM reference_standards WHERE code = ?",
-        (code.strip(),),
-        f"reference standard not found: {code}",
+    return get_by_code(
+        store, ReferenceStandard, "reference_standards", _COLUMNS, code, "reference standard"
     )
-    return from_row(ReferenceStandard, row)
 
 
 def list_standards(
@@ -97,7 +102,9 @@ def list_standards(
     offset: int = 0,
 ) -> list[ReferenceStandard]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        ReferenceStandard,
         f"""
         SELECT {_COLUMNS} FROM reference_standards
         WHERE (? IS NULL OR expires_on <= ?)
@@ -109,7 +116,6 @@ def list_standards(
             *page_params,
         ),
     )
-    return [from_row(ReferenceStandard, row) for row in rows]
 
 
 def require_usable_standard(store: Store, standard_id: int, *, on: date) -> ReferenceStandard:
@@ -194,11 +200,12 @@ def set_parent_standard(
             "UPDATE reference_standards SET parent_standard_id = ? WHERE id = ?",
             (parent_id, standard_id),
         )
-        store.audit(
-            actor=actor,
-            action="standard.parent",
-            entity_type="standard",
-            entity_id=standard_id,
-            detail=f"{standard.code} parent={parent_id}",
+        audit_change(
+            store,
+            actor,
+            "standard.parent",
+            "standard",
+            standard_id,
+            f"{standard.code} parent={parent_id}",
         )
     return get_standard(store, standard_id)

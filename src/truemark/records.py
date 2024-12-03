@@ -26,6 +26,13 @@ _TABLES = frozenset(
         "instruments",
         "calibration_jobs",
         "procedures",
+        "quotations",
+        "measurement_points",
+        "nonconformances",
+        "certificates",
+        "uncertainty_components",
+        "standard_findings",
+        "procedure_points",
     }
 )
 
@@ -65,14 +72,50 @@ def require_row(store: Store, sql: str, params: Sequence[Any], message: str) -> 
     return row
 
 
-def audit_created(store: Store, *, actor: str, entity_type: str, entity_id: int, code: str) -> None:
-    store.audit(
-        actor=actor,
-        action=f"{entity_type}.create",
-        entity_type=entity_type,
-        entity_id=entity_id,
-        detail=code,
+def get_record(
+    store: Store, record_type: type[RecordT], table: str, columns: str, record_id: int, label: str
+) -> RecordT:
+    """Fetch one record by id or raise NotFoundError naming the label."""
+    row = require_row(
+        store,
+        f"SELECT {columns} FROM {_table(table)} WHERE id = ?",
+        (record_id,),
+        f"{label} not found: {record_id}",
     )
+    return from_row(record_type, row)
+
+
+def get_by_code(
+    store: Store, record_type: type[RecordT], table: str, columns: str, code: str, label: str
+) -> RecordT:
+    """Fetch one record by its unique code or raise NotFoundError."""
+    row = require_row(
+        store,
+        f"SELECT {columns} FROM {_table(table)} WHERE code = ?",
+        (code.strip(),),
+        f"{label} not found: {code}",
+    )
+    return from_row(record_type, row)
+
+
+def list_records(
+    store: Store, record_type: type[RecordT], sql: str, params: Sequence[Any] = ()
+) -> list[RecordT]:
+    """Run a bound SELECT and map every row to the record type."""
+    return [from_row(record_type, row) for row in store.query_all(sql, params)]
+
+
+def audit_change(
+    store: Store, actor: str, action: str, entity_type: str, entity_id: int, detail: str = ""
+) -> None:
+    """One-line audit entry for a mutation inside the caller's transaction."""
+    store.audit(
+        actor=actor, action=action, entity_type=entity_type, entity_id=entity_id, detail=detail
+    )
+
+
+def audit_created(store: Store, *, actor: str, entity_type: str, entity_id: int, code: str) -> None:
+    audit_change(store, actor, f"{entity_type}.create", entity_type, entity_id, code)
 
 
 def ensure_unique_code(store: Store, table: str, code: str, label: str) -> None:

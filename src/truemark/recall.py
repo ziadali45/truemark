@@ -14,16 +14,10 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
-from truemark.records import from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.standards import get_standard
 from truemark.store import Store
-from truemark.validation import (
-    decimal_text,
-    parse_decimal,
-    require_actor,
-    require_code,
-    require_text,
-)
+from truemark.validation import decimal_text, parse_decimal, require_code, require_text
 
 _COLUMNS = (
     "id, code, standard_id, found_on, deviation, description, reported_by, "
@@ -55,7 +49,6 @@ def record_finding(
     deviation: str,
     description: str,
 ) -> StandardFinding:
-    actor = require_actor(actor)
     code = require_code("code", code)
     if len(code) > 32:
         raise ValidationError("finding code must be at most 32 characters")
@@ -64,7 +57,7 @@ def record_finding(
     if deviation_value == 0:
         raise ValidationError("deviation must be non-zero for an out-of-tolerance finding")
     description = require_text("description", description, max_length=1000)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         standard = get_standard(store, standard_id)
         if found < standard.calibrated_on:
             raise ValidationError(
@@ -85,12 +78,13 @@ def record_finding(
                 actor,
             ),
         )
-        store.audit(
-            actor=actor,
-            action="standard.finding",
-            entity_type="standard",
-            entity_id=standard_id,
-            detail=f"{code}:{standard.code}:{deviation_value}",
+        audit_change(
+            store,
+            actor,
+            "standard.finding",
+            "standard",
+            standard_id,
+            f"{code}:{standard.code}:{deviation_value}",
         )
     return get_finding(store, finding_id)
 
@@ -105,7 +99,9 @@ def get_finding(store: Store, finding_id: int) -> StandardFinding:
 def list_findings(
     store: Store, *, standard_id: int | None = None, open_only: bool = False
 ) -> list[StandardFinding]:
-    rows = store.query_all(
+    return list_records(
+        store,
+        StandardFinding,
         f"""
         SELECT {_COLUMNS} FROM standard_findings
         WHERE (? IS NULL OR standard_id = ?)
@@ -114,17 +110,15 @@ def list_findings(
         """,
         (standard_id, standard_id, 1 if open_only else 0),
     )
-    return [from_row(StandardFinding, row) for row in rows]
 
 
 def close_finding(
     store: Store, *, actor: str, finding_id: int, resolution: str, closed_on: str
 ) -> StandardFinding:
     """Close a finding once affected work has been dispositioned."""
-    actor = require_actor(actor)
     resolution = require_text("resolution", resolution, max_length=1000)
     closed = parse_date("closed_on", closed_on)
-    with store.transaction():
+    with store.mutation(actor) as actor:
         finding = get_finding(store, finding_id)
         if finding.status == "closed":
             raise ConflictError(f"finding {finding.code} is already closed")
@@ -135,11 +129,7 @@ def close_finding(
             " closed_on = ?, resolution = ? WHERE id = ?",
             (actor, closed.isoformat(), resolution, finding_id),
         )
-        store.audit(
-            actor=actor,
-            action="standard.finding_close",
-            entity_type="standard",
-            entity_id=finding.standard_id,
-            detail=finding.code,
+        audit_change(
+            store, actor, "standard.finding_close", "standard", finding.standard_id, finding.code
         )
     return get_finding(store, finding_id)

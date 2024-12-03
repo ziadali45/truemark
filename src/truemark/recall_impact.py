@@ -5,12 +5,11 @@ from typing import NamedTuple
 
 from truemark.nonconformances import open_nonconformance
 from truemark.recall import StandardFinding, get_finding
-from truemark.records import from_row
+from truemark.records import audit_change, from_row
 from truemark.specs import Severity
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.traceability import descendant_ids
-from truemark.validation import require_actor
 
 
 class AffectedCertificate(NamedTuple):
@@ -127,11 +126,10 @@ def raise_nonconformances(
     raised against — they can still switch standards — but they stay
     visible in the impact report.
     """
-    actor = require_actor(actor)
     report = impact(store, finding_id)
     created: list[str] = []
     skipped: list[str] = []
-    with store.transaction():
+    with store.mutation(actor) as actor:
         for job in report.jobs:
             if job.status != "completed":
                 continue
@@ -155,12 +153,13 @@ def raise_nonconformances(
                 opened_on=report.finding.found_on.isoformat(),
             )
             created.append(code)
-        store.audit(
-            actor=actor,
-            action="standard.finding_raise",
-            entity_type="standard",
-            entity_id=report.finding.standard_id,
-            detail=f"{report.finding.code}:created={len(created)}:skipped={len(skipped)}",
+        audit_change(
+            store,
+            actor,
+            "standard.finding_raise",
+            "standard",
+            report.finding.standard_id,
+            f"{report.finding.code}:created={len(created)}:skipped={len(skipped)}",
         )
     return RaiseResult(
         finding_id=finding_id, created=tuple(created), skipped_existing=tuple(skipped)

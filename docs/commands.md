@@ -41,8 +41,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument retire`
 - `truemark instrument show`
 - `truemark instrument transfer`
+- `truemark invoice balance`
 - `truemark invoice create`
+- `truemark invoice credit-note`
+- `truemark invoice credit-notes`
 - `truemark invoice list`
+- `truemark invoice pay`
+- `truemark invoice payments`
 - `truemark invoice show`
 - `truemark invoice transition`
 - `truemark job apply-procedure`
@@ -66,8 +71,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure deactivate`
 - `truemark procedure list`
 - `truemark procedure points`
+- `truemark procedure price`
 - `truemark procedure remove-component`
 - `truemark procedure show`
+- `truemark quotation accept`
+- `truemark quotation add-line`
+- `truemark quotation create`
+- `truemark quotation decline`
+- `truemark quotation expire`
+- `truemark quotation list`
+- `truemark quotation send`
+- `truemark quotation show`
 - `truemark report certificates`
 - `truemark report customers`
 - `truemark report due-forecast`
@@ -113,6 +127,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/uncertainty.md` — uncertainty budgets and decision rules.
 - `docs/traceability.md` — traceability chains and recall impact.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
+- `docs/quotations.md` — quotations, payments and credit notes.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

@@ -10,7 +10,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, from_row, require_row
+from truemark.records import audit_change, audit_created, get_record, list_records
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -92,13 +92,7 @@ def create_instrument(
 
 
 def get_instrument(store: Store, instrument_id: int) -> Instrument:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM instruments WHERE id = ?",
-        (instrument_id,),
-        f"instrument not found: {instrument_id}",
-    )
-    return from_row(Instrument, row)
+    return get_record(store, Instrument, "instruments", _COLUMNS, instrument_id, "instrument")
 
 
 def list_instruments(
@@ -110,7 +104,9 @@ def list_instruments(
     offset: int = 0,
 ) -> list[Instrument]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Instrument,
         f"""
         SELECT {_COLUMNS} FROM instruments
         WHERE (? IS NULL OR customer_id = ?)
@@ -119,7 +115,6 @@ def list_instruments(
         """,
         (customer_id, customer_id, 1 if include_retired else 0, *page_params),
     )
-    return [from_row(Instrument, row) for row in rows]
 
 
 def record_calibration(
@@ -140,12 +135,13 @@ def record_calibration(
             "UPDATE instruments SET last_calibrated_on = ?, next_due_on = ? WHERE id = ?",
             (calibrated_on.isoformat(), next_due.isoformat(), instrument_id),
         )
-        store.audit(
-            actor=actor,
-            action="instrument.calibrated",
-            entity_type="instrument",
-            entity_id=instrument_id,
-            detail=f"next due {next_due.isoformat()}",
+        audit_change(
+            store,
+            actor,
+            "instrument.calibrated",
+            "instrument",
+            instrument_id,
+            f"next due {next_due.isoformat()}",
         )
     return get_instrument(store, instrument_id)
 
@@ -156,11 +152,7 @@ def retire_instrument(store: Store, *, actor: str, instrument_id: int) -> Instru
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is already retired")
         store.execute("UPDATE instruments SET status = 'retired' WHERE id = ?", (instrument_id,))
-        store.audit(
-            actor=actor,
-            action="instrument.retire",
-            entity_type="instrument",
-            entity_id=instrument_id,
-            detail=instrument.code,
+        audit_change(
+            store, actor, "instrument.retire", "instrument", instrument_id, instrument.code
         )
     return get_instrument(store, instrument_id)

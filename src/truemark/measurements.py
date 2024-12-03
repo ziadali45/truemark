@@ -6,7 +6,7 @@ exact; floats never touch a measurement.
 
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import from_row, require_row
+from truemark.records import audit_change, from_row, list_records, require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
 from truemark.validation import decimal_text, parse_decimal, parse_point_spec
@@ -54,12 +54,8 @@ def add_point(
             " tolerance_minus, uncertainty) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (job_id, *spec.storage_values()),
         )
-        store.audit(
-            actor=actor,
-            action="measurement.add",
-            entity_type="measurement",
-            entity_id=point_id,
-            detail=f"{job.code}:{spec.label}",
+        audit_change(
+            store, actor, "measurement.add", "measurement", point_id, f"{job.code}:{spec.label}"
         )
     return get_point(store, point_id)
 
@@ -108,20 +104,22 @@ def record_reading(
                 "UPDATE measurement_points SET as_left = ? WHERE id = ?",
                 (decimal_text(measured), point_id),
             )
-        store.audit(
-            actor=actor,
-            action=f"measurement.{phase}",
-            entity_type="measurement",
-            entity_id=point_id,
-            detail=f"{job.code}:{point.label}={decimal_text(measured)} {point.unit}",
+        audit_change(
+            store,
+            actor,
+            f"measurement.{phase}",
+            "measurement",
+            point_id,
+            f"{job.code}:{point.label}={decimal_text(measured)} {point.unit}",
         )
     return get_point(store, point_id)
 
 
 def list_points(store: Store, job_id: int) -> list[MeasurementPoint]:
     get_job(store, job_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        MeasurementPoint,
         f"SELECT {_COLUMNS} FROM measurement_points WHERE job_id = ? ORDER BY label",
         (job_id,),
     )
-    return [from_row(MeasurementPoint, row) for row in rows]

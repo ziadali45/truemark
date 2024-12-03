@@ -185,6 +185,7 @@ class Procedure(NamedTuple):
     instrument_type: str
     required_competency: int
     active: bool
+    price_cents: int = 0
 
 
 class ProcedurePoint(NamedTuple):

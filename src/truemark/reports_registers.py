@@ -10,11 +10,8 @@ from typing import NamedTuple
 
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import row_day as _day
-from truemark.records import row_int as _count
-from truemark.records import row_optional_day
-from truemark.records import row_text as _text
-from truemark.reports_common import optional_int, validate_choice, validate_range
+from truemark.records import list_records
+from truemark.reports_common import validate_choice, validate_range
 from truemark.store import Store
 
 
@@ -36,9 +33,11 @@ def standard_usage(store: Store) -> list[StandardUsage]:
     Standards never used appear with zero counts, which is how an
     unused or newly registered standard is spotted. Most used first.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        StandardUsage,
         """
-        SELECT s.id, s.code, s.active, s.expires_on,
+        SELECT s.id AS standard_id, s.code, s.active, s.expires_on,
                COUNT(DISTINCT j.id) AS jobs,
                COUNT(DISTINCT CASE WHEN j.status NOT IN ('completed', 'cancelled')
                                    THEN j.id END) AS open_jobs,
@@ -51,22 +50,8 @@ def standard_usage(store: Store) -> list[StandardUsage]:
         LEFT JOIN certificates cert ON cert.job_id = j.id
         GROUP BY s.id, s.code, s.active, s.expires_on
         ORDER BY jobs DESC, s.code
-        """
+        """,
     )
-    return [
-        StandardUsage(
-            standard_id=_count(row, "id"),
-            code=_text(row, "code"),
-            active=bool(row["active"]),
-            expires_on=_day(row, "expires_on"),
-            jobs=_count(row, "jobs"),
-            open_jobs=_count(row, "open_jobs"),
-            completed_jobs=_count(row, "completed_jobs"),
-            certificates=_count(row, "certificates"),
-            last_used_on=row_optional_day(row, "last_used_on"),
-        )
-        for row in rows
-    ]
 
 
 class InstrumentHistoryEntry(NamedTuple):
@@ -90,7 +75,9 @@ def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHi
     than dropping unfinished work. Unknown instruments are refused.
     """
     get_instrument(store, instrument_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        InstrumentHistoryEntry,
         """
         SELECT j.code AS job_code, j.status, j.received_on, j.promised_on,
                j.completed_on, COALESCE(t.code, '') AS technician_code,
@@ -107,21 +94,6 @@ def instrument_history(store: Store, *, instrument_id: int) -> list[InstrumentHi
         """,
         (instrument_id,),
     )
-    return [
-        InstrumentHistoryEntry(
-            job_code=_text(row, "job_code"),
-            status=_text(row, "status"),
-            received_on=_day(row, "received_on"),
-            promised_on=row_optional_day(row, "promised_on"),
-            completed_on=row_optional_day(row, "completed_on"),
-            technician_code=_text(row, "technician_code"),
-            standard_code=_text(row, "standard_code"),
-            certificate_number=_text(row, "certificate_number"),
-            certificate_result=_text(row, "certificate_result"),
-            price_cents=_count(row, "price_cents"),
-        )
-        for row in rows
-    ]
 
 
 class JobTimelineEntry(NamedTuple):
@@ -141,7 +113,9 @@ def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
     jobs are refused.
     """
     get_job(store, job_id)
-    rows = store.query_all(
+    return list_records(
+        store,
+        JobTimelineEntry,
         """
         SELECT created_at, actor, action, entity_type, detail
         FROM audit_entries
@@ -156,16 +130,6 @@ def job_timeline(store: Store, *, job_id: int) -> list[JobTimelineEntry]:
         """,
         (job_id, job_id, job_id, job_id),
     )
-    return [
-        JobTimelineEntry(
-            created_at=_text(row, "created_at"),
-            actor=_text(row, "actor"),
-            action=_text(row, "action"),
-            entity_type=_text(row, "entity_type"),
-            detail=_text(row, "detail"),
-        )
-        for row in rows
-    ]
 
 
 class CertificateRegisterEntry(NamedTuple):
@@ -193,7 +157,9 @@ def certificate_register(
     """
     validate_range(start, end)
     validate_choice(result, field="result", choices=("pass", "fail", "indeterminate"))
-    rows = store.query_all(
+    return list_records(
+        store,
+        CertificateRegisterEntry,
         """
         SELECT cert.number, cert.issued_on, cert.issued_by, cert.result,
                j.code AS job_code, i.code AS instrument_code,
@@ -211,21 +177,6 @@ def certificate_register(
         """,
         (start.isoformat(), end.isoformat(), result, result),
     )
-    return [
-        CertificateRegisterEntry(
-            number=_text(row, "number"),
-            issued_on=_day(row, "issued_on"),
-            issued_by=_text(row, "issued_by"),
-            result=_text(row, "result"),
-            job_code=_text(row, "job_code"),
-            instrument_code=_text(row, "instrument_code"),
-            customer_code=_text(row, "customer_code"),
-            technician_code=_text(row, "technician_code"),
-            standard_code=_text(row, "standard_code"),
-            next_due_on=_day(row, "next_due_on"),
-        )
-        for row in rows
-    ]
 
 
 class InvoiceRegisterEntry(NamedTuple):
@@ -249,7 +200,9 @@ def invoice_register(
     optionally filters to draft, issued, paid or void.
     """
     validate_choice(status, field="status", choices=("draft", "issued", "paid", "void"))
-    rows = store.query_all(
+    return list_records(
+        store,
+        InvoiceRegisterEntry,
         """
         SELECT i.number, i.status, i.issued_on, c.code AS customer_code,
                COUNT(l.id) AS lines,
@@ -268,16 +221,3 @@ def invoice_register(
         """,
         (as_of.isoformat(), status, status),
     )
-    return [
-        InvoiceRegisterEntry(
-            number=_text(row, "number"),
-            status=_text(row, "status"),
-            issued_on=row_optional_day(row, "issued_on"),
-            customer_code=_text(row, "customer_code"),
-            lines=_count(row, "lines"),
-            jobs=_count(row, "jobs"),
-            total_cents=_count(row, "total_cents"),
-            age_days=optional_int(row["age_days"]),
-        )
-        for row in rows
-    ]

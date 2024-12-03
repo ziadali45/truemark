@@ -1,6 +1,13 @@
 """Laboratory technicians and their competency levels (1 junior - 5 lead)."""
 
-from truemark.records import audit_created, ensure_unique_code, flip_active, from_row, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    flip_active,
+    get_by_code,
+    get_record,
+    list_records,
+)
 from truemark.specs import Technician
 from truemark.store import Store
 from truemark.validation import (
@@ -40,34 +47,23 @@ def create_technician(
 
 
 def get_technician(store: Store, technician_id: int) -> Technician:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM technicians WHERE id = ?",
-        (technician_id,),
-        f"technician not found: {technician_id}",
-    )
-    return from_row(Technician, row)
+    return get_record(store, Technician, "technicians", _COLUMNS, technician_id, "technician")
 
 
 def get_technician_by_code(store: Store, code: str) -> Technician:
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM technicians WHERE code = ?",
-        (code.strip(),),
-        f"technician not found: {code}",
-    )
-    return from_row(Technician, row)
+    return get_by_code(store, Technician, "technicians", _COLUMNS, code, "technician")
 
 
 def list_technicians(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Technician]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Technician,
         f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
         (1 if active_only else 0, *page_params),
     )
-    return [from_row(Technician, row) for row in rows]
 
 
 def set_technician_active(

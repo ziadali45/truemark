@@ -60,12 +60,15 @@ def make_standard(
     )
 
 
-def make_instrument(store: Store, customer_id: int, code: str = "CAL-1") -> Instrument:
+def make_instrument(
+    store: Store, customer_id: int, code: str = "CAL-1", instrument_type: str = "caliper"
+) -> Instrument:
     return create_instrument(
         store,
         actor=ACTOR,
         customer_id=customer_id,
         code=code,
+        instrument_type=instrument_type,
         description="Digital caliper",
         serial=f"SN-{code}",
         interval_months=12,

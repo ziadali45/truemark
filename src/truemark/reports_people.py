@@ -3,9 +3,7 @@
 from datetime import date
 from typing import NamedTuple
 
-from truemark.records import row_int as _count
-from truemark.records import row_text as _text
-from truemark.reports_common import optional_float, pass_rate
+from truemark.records import list_records
 from truemark.store import Store
 
 
@@ -27,9 +25,11 @@ def technician_performance(store: Store) -> list[TechnicianPerformance]:
     no rates, so a new technician is visible rather than missing.
     Most completed first, then by code. One aggregate query.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        TechnicianPerformance,
         """
-        SELECT t.id, t.code,
+        SELECT t.id AS technician_id, t.code,
                COUNT(DISTINCT CASE WHEN j.status = 'completed' THEN j.id END)
                    AS completed_jobs,
                AVG(CASE WHEN j.status = 'completed' AND j.completed_on IS NOT NULL
@@ -40,33 +40,20 @@ def technician_performance(store: Store) -> list[TechnicianPerformance]:
                COUNT(DISTINCT CASE WHEN cert.result = 'fail' THEN cert.id END)
                    AS certificates_fail,
                COUNT(DISTINCT CASE WHEN cert.result = 'indeterminate' THEN cert.id END)
-                   AS certificates_indeterminate
+                   AS certificates_indeterminate,
+               CASE WHEN COUNT(DISTINCT cert.id) = 0 THEN NULL
+                    ELSE 100.0
+                         * COUNT(DISTINCT CASE WHEN cert.result = 'pass'
+                                               THEN cert.id END)
+                         / COUNT(DISTINCT cert.id)
+               END AS pass_rate_percent
         FROM technicians t
         LEFT JOIN calibration_jobs j ON j.technician_id = t.id
         LEFT JOIN certificates cert ON cert.job_id = j.id
         GROUP BY t.id, t.code
         ORDER BY completed_jobs DESC, t.code
-        """
+        """,
     )
-    result: list[TechnicianPerformance] = []
-    for row in rows:
-        passed = _count(row, "certificates_pass")
-        total = (
-            passed + _count(row, "certificates_fail") + _count(row, "certificates_indeterminate")
-        )
-        result.append(
-            TechnicianPerformance(
-                technician_id=_count(row, "id"),
-                code=_text(row, "code"),
-                completed_jobs=_count(row, "completed_jobs"),
-                average_turnaround_days=optional_float(row["average_turnaround_days"]),
-                certificates_pass=passed,
-                certificates_fail=_count(row, "certificates_fail"),
-                certificates_indeterminate=_count(row, "certificates_indeterminate"),
-                pass_rate_percent=pass_rate(passed, total),
-            )
-        )
-    return result
 
 
 class CustomerActivity(NamedTuple):
@@ -88,9 +75,11 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
     Ordered by open jobs, then overdue instruments, then code, so the
     customers needing attention surface first.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        CustomerActivity,
         """
-        SELECT c.id, c.code, c.active,
+        SELECT c.id AS customer_id, c.code, c.active,
                COUNT(DISTINCT CASE WHEN i.status = 'active' THEN i.id END)
                    AS instruments,
                COUNT(DISTINCT CASE WHEN i.status = 'active'
@@ -115,17 +104,3 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
         """,
         (as_of.isoformat(),),
     )
-    return [
-        CustomerActivity(
-            customer_id=_count(row, "id"),
-            code=_text(row, "code"),
-            active=bool(row["active"]),
-            instruments=_count(row, "instruments"),
-            overdue_instruments=_count(row, "overdue_instruments"),
-            open_jobs=_count(row, "open_jobs"),
-            completed_jobs=_count(row, "completed_jobs"),
-            certificates=_count(row, "certificates"),
-            outstanding_cents=_count(row, "outstanding_cents"),
-        )
-        for row in rows
-    ]

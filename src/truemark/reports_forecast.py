@@ -3,8 +3,7 @@
 from datetime import date
 from typing import NamedTuple
 
-from truemark.records import row_int as _count
-from truemark.records import row_text as _text
+from truemark.records import list_records
 from truemark.reports_common import validate_horizon
 from truemark.store import Store
 
@@ -26,7 +25,9 @@ def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueFore
     be forecast. ``months`` must be between 1 and 36.
     """
     validate_horizon(months, unit="months", maximum=36)
-    rows = store.query_all(
+    return list_records(
+        store,
+        DueForecast,
         """
         SELECT CASE WHEN i.next_due_on < ? THEN 'overdue'
                     ELSE substr(i.next_due_on, 1, 7) END AS period,
@@ -46,15 +47,6 @@ def due_forecast(store: Store, *, as_of: date, months: int = 12) -> list[DueFore
             f"+{months} months",
         ),
     )
-    return [
-        DueForecast(
-            period=_text(row, "period"),
-            instruments=_count(row, "instruments"),
-            customers=_count(row, "customers"),
-            overdue=_count(row, "overdue"),
-        )
-        for row in rows
-    ]
 
 
 class PromisedForecast(NamedTuple):
@@ -75,7 +67,9 @@ def promised_forecast(store: Store, *, as_of: date, weeks: int = 8) -> list[Prom
     must be between 1 and 26.
     """
     validate_horizon(weeks, unit="weeks", maximum=26)
-    rows = store.query_all(
+    return list_records(
+        store,
+        PromisedForecast,
         """
         SELECT CASE WHEN j.promised_on < ? THEN 'overdue'
                     ELSE strftime('%Y-W%W', j.promised_on) END AS period,
@@ -93,13 +87,3 @@ def promised_forecast(store: Store, *, as_of: date, weeks: int = 8) -> list[Prom
         """,
         (as_of.isoformat(), as_of.isoformat(), f"+{weeks * 7} days"),
     )
-    return [
-        PromisedForecast(
-            period=_text(row, "period"),
-            jobs=_count(row, "jobs"),
-            customers=_count(row, "customers"),
-            technicians=_count(row, "technicians"),
-            value_cents=_count(row, "value_cents"),
-        )
-        for row in rows
-    ]

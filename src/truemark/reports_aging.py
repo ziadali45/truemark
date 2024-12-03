@@ -3,9 +3,7 @@
 from datetime import date
 from typing import NamedTuple
 
-from truemark.records import row_day as _day
-from truemark.records import row_int as _count
-from truemark.records import row_text as _text
+from truemark.records import list_records
 from truemark.store import Store
 
 
@@ -23,7 +21,9 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
     31-60, 61-90 and over 90 days. Paid, draft and void invoices are
     excluded.
     """
-    rows = store.query_all(
+    found = list_records(
+        store,
+        InvoiceAging,
         """
         SELECT CASE
                    WHEN julianday(?) - julianday(i.issued_on) > 90 THEN 'over_90'
@@ -40,14 +40,7 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
         """,
         (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
     )
-    by_bucket = {
-        _text(row, "bucket"): InvoiceAging(
-            bucket=_text(row, "bucket"),
-            invoices=_count(row, "invoices"),
-            outstanding_cents=_count(row, "outstanding_cents"),
-        )
-        for row in rows
-    }
+    by_bucket = {entry.bucket: entry for entry in found}
     return [
         by_bucket.get(bucket, InvoiceAging(bucket=bucket, invoices=0, outstanding_cents=0))
         for bucket in ("current", "31_60", "61_90", "over_90")
@@ -69,7 +62,9 @@ def nonconformance_aging(store: Store, *, as_of: date) -> list[NonconformanceAgi
     Levels: ``watch`` up to a week, ``stale`` up to a month, ``overdue``
     beyond that. Closed nonconformances never appear.
     """
-    rows = store.query_all(
+    return list_records(
+        store,
+        NonconformanceAging,
         """
         SELECT nc.code, j.code AS job_code, nc.severity, nc.opened_on,
                CAST(julianday(?) - julianday(nc.opened_on) AS INTEGER) AS age_days,
@@ -85,14 +80,3 @@ def nonconformance_aging(store: Store, *, as_of: date) -> list[NonconformanceAgi
         """,
         (as_of.isoformat(), as_of.isoformat(), as_of.isoformat()),
     )
-    return [
-        NonconformanceAging(
-            code=_text(row, "code"),
-            job_code=_text(row, "job_code"),
-            severity=_text(row, "severity"),
-            opened_on=_day(row, "opened_on"),
-            age_days=_count(row, "age_days"),
-            level=_text(row, "level"),
-        )
-        for row in rows
-    ]

@@ -7,7 +7,7 @@ recorded resolution so the quality record explains itself.
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import from_row
+from truemark.records import audit_change, from_row, list_records
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
 from truemark.validation import page_clause, require_code, require_text
@@ -50,12 +50,13 @@ def open_nonconformance(
             " opened_by, opened_on) VALUES (?, ?, ?, ?, ?, ?)",
             (job_id, code, severity.value, description, actor, opened.isoformat()),
         )
-        store.audit(
-            actor=actor,
-            action="nonconformance.open",
-            entity_type="nonconformance",
-            entity_id=nc_id,
-            detail=f"{job.code}:{code}:{severity.value}",
+        audit_change(
+            store,
+            actor,
+            "nonconformance.open",
+            "nonconformance",
+            nc_id,
+            f"{job.code}:{code}:{severity.value}",
         )
     return get_nonconformance(store, nc_id)
 
@@ -76,7 +77,9 @@ def list_nonconformances(
     offset: int = 0,
 ) -> list[Nonconformance]:
     clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
+    return list_records(
+        store,
+        Nonconformance,
         f"""
         SELECT {_COLUMNS} FROM nonconformances
         WHERE (? IS NULL OR job_id = ?)
@@ -85,7 +88,6 @@ def list_nonconformances(
         """,
         (job_id, job_id, 1 if open_only else 0, *page_params),
     )
-    return [from_row(Nonconformance, row) for row in rows]
 
 
 def close_nonconformance(
@@ -104,13 +106,7 @@ def close_nonconformance(
             " closed_on = ?, resolution = ? WHERE id = ?",
             (actor, closed.isoformat(), resolution, nc_id),
         )
-        store.audit(
-            actor=actor,
-            action="nonconformance.close",
-            entity_type="nonconformance",
-            entity_id=nc_id,
-            detail=nc.code,
-        )
+        audit_change(store, actor, "nonconformance.close", "nonconformance", nc_id, nc.code)
     return get_nonconformance(store, nc_id)
 
 

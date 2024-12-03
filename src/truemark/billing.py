@@ -18,19 +18,22 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_created, from_row, require_row
+from truemark.records import audit_change, audit_created, from_row, list_records, require_row
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
 from truemark.validation import page_clause, require_code
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
-    rows = store.query_all(
-        "SELECT id, invoice_id, job_id, description, amount_cents FROM invoice_lines"
-        " WHERE invoice_id = ? ORDER BY id",
-        (invoice_id,),
+    return tuple(
+        list_records(
+            store,
+            InvoiceLine,
+            "SELECT id, invoice_id, job_id, description, amount_cents FROM invoice_lines"
+            " WHERE invoice_id = ? ORDER BY id",
+            (invoice_id,),
+        )
     )
-    return tuple(from_row(InvoiceLine, row) for row in rows)
 
 
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
@@ -128,13 +131,7 @@ def transition_invoice(
                 invoice_id,
             ),
         )
-        store.audit(
-            actor=actor,
-            action=f"invoice.{target.value}",
-            entity_type="invoice",
-            entity_id=invoice_id,
-            detail=invoice.number,
-        )
+        audit_change(store, actor, f"invoice.{target.value}", "invoice", invoice_id, invoice.number)
     return get_invoice(store, invoice_id)
 
 

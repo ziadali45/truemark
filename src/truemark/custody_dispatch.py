@@ -13,7 +13,7 @@ from truemark.custody import (
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
-from truemark.records import from_row
+from truemark.records import list_records
 from truemark.store import Store
 from truemark.validation import require_text
 
@@ -101,7 +101,9 @@ class OverdueReturn(NamedTuple):
 def overdue_returns(store: Store, *, as_of: str) -> list[OverdueReturn]:
     """Instruments in custody past their promised return date."""
     day = parse_date("as_of", as_of)
-    rows = store.query_all(
+    return list_records(
+        store,
+        OverdueReturn,
         """
         SELECT latest.instrument_id, i.code AS instrument_code,
                c.code AS customer_code, latest.location,
@@ -124,4 +126,3 @@ def overdue_returns(store: Store, *, as_of: str) -> list[OverdueReturn]:
         """,
         (day.isoformat(), day.isoformat()),
     )
-    return [from_row(OverdueReturn, row) for row in rows]

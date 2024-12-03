@@ -3,23 +3,15 @@
 import argparse
 
 from truemark import certificates
-from truemark.cli_common import (
-    add_group,
-    add_id_leaf,
-    add_leaf,
-    add_list_leaf,
-    fields_outcome,
-    page_kwargs,
-    table_outcome,
-)
+from truemark import cli_common as cc
 from truemark.dates import parse_date
 from truemark.jobs import get_job
 from truemark.store import Store
 from truemark.validation import parse_decimal
 
 
-def _issue(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    certificate = certificates.issue_certificate(
+def _issue(store: Store, args: argparse.Namespace) -> object:
+    return certificates.issue_certificate(
         store,
         actor=args.actor,
         job_id=args.job,
@@ -27,7 +19,6 @@ def _issue(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         issued_on=args.issued_on,
         coverage_factor=parse_decimal("coverage_factor", args.coverage_factor),
     )
-    return fields_outcome(certificate)
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -36,14 +27,7 @@ def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         "certificate": certificate,
         "budget_components": certificates.list_snapshot_components(store, args.id),
     }
-    return payload, fields_outcome(certificate)[1]
-
-
-def _list(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return table_outcome(
-        certificates.list_certificates(store, **page_kwargs(args)),
-        ["id", "job_id", "number", "issued_on", "result", "next_due_on"],
-    )
+    return payload, cc.fields_outcome(certificate)[1]
 
 
 def _check(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -61,14 +45,20 @@ def _check(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    group = add_group(subparsers, "certificate", "calibration certificates")
-    parser = add_leaf(group, "issue", "issue a certificate", _issue, actor=True)
+    group = cc.add_group(subparsers, "certificate", "calibration certificates")
+    parser = cc.add_leaf(
+        group, "issue", "issue a certificate", cc.fields_handler(_issue), actor=True
+    )
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--number", required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
     parser.add_argument("--coverage-factor", default="2", help="k for expanded uncertainty")
-    add_list_leaf(group, "list certificates", _list)
-    add_id_leaf(group, "show", "show a certificate and its budget snapshot", _show)
-    parser = add_leaf(group, "check", "check whether a job can be certified", _check)
+    listing = cc.table_handler(
+        lambda store, args: certificates.list_certificates(store, **cc.page_kwargs(args)),
+        ["id", "job_id", "number", "issued_on", "result", "next_due_on"],
+    )
+    cc.add_list_leaf(group, "list certificates", listing)
+    cc.add_id_leaf(group, "show", "show a certificate and its budget snapshot", _show)
+    parser = cc.add_leaf(group, "check", "check whether a job can be certified", _check)
     parser.add_argument("--job", type=int, required=True)
     parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
