@@ -21,6 +21,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer list`
 - `truemark customer show`
 - `truemark due`
+- `truemark environment check`
+- `truemark environment latest`
+- `truemark environment list`
+- `truemark environment record`
 - `truemark export certificates`
 - `truemark export due`
 - `truemark export invoices`
@@ -69,6 +73,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure components`
 - `truemark procedure create`
 - `truemark procedure deactivate`
+- `truemark procedure env-limits`
 - `truemark procedure list`
 - `truemark procedure points`
 - `truemark procedure price`

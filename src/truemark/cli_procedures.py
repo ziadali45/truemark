@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from truemark import budgets
 from truemark import cli_common as cc
+from truemark.environment_limits import set_limits
 from truemark.money import parse_cents
 from truemark.procedures import (
     add_procedure_point,
@@ -188,3 +189,23 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget)
     parser.add_argument("--procedure", type=int, required=True)
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
+    env_limits = cc.fields_handler(
+        lambda store, args: set_limits(
+            store,
+            actor=args.actor,
+            procedure_id=args.id,
+            temp_min_c=args.temp_min,
+            temp_max_c=args.temp_max,
+            humidity_min_pct=args.humidity_min,
+            humidity_max_pct=args.humidity_max,
+            policy=args.policy,
+        )
+    )
+    parser = cc.add_id_leaf(
+        group, "env-limits", "set environmental limits and policy", env_limits, actor=True
+    )
+    parser.add_argument("--temp-min", help="minimum temperature Celsius")
+    parser.add_argument("--temp-max", help="maximum temperature Celsius")
+    parser.add_argument("--humidity-min", help="minimum humidity percent")
+    parser.add_argument("--humidity-max", help="maximum humidity percent")
+    parser.add_argument("--policy", default="warn", help="off, warn or block")
