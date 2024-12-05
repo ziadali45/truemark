@@ -11,6 +11,7 @@ from datetime import date
 
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
+from truemark.environment_limits import assess
 from truemark.errors import (
     BlockedError,
     CompetencyError,
@@ -274,6 +275,7 @@ def transition_job(
                 f"allowed: {names}"
             )
         completed_on: str | None = None
+        env_note = ""
         if target is JobStatus.COMPLETED:
             if job.technician_id is None:
                 raise InvalidTransitionError(
@@ -290,6 +292,7 @@ def transition_job(
                 )
             require_competency(store, job, job.technician_id)
             require_usable_standard(store, job.standard_id, on=completion_day)
+            env_note = _environment_gate(store, job, completion_day)
             completed_on = completion_day.isoformat()
         store.execute(
             "UPDATE calibration_jobs SET status = ?,"
@@ -302,9 +305,33 @@ def transition_job(
             f"job.{target.value}",
             "job",
             job_id,
-            f"{job.status.value} -> {target.value}",
+            f"{job.status.value} -> {target.value}{env_note}",
         )
     return get_job(store, job_id)
+
+
+def _environment_gate(store: Store, job: CalibrationJob, completion_day: date) -> str:
+    """Apply the job procedure's environmental policy at completion.
+
+    ``block`` refuses completion without an in-limits reading;
+    ``warn`` allows it and returns the violations for the audit
+    detail; ``off`` and procedure-less jobs are unchecked.
+    """
+    if job.procedure_id is None:
+        return ""
+    procedure = get_procedure(store, job.procedure_id)
+    if procedure.env_policy == "off":
+        return ""
+    assessment = assess(store, procedure, on=completion_day)
+    if assessment.ok:
+        return ""
+    detail = "; ".join(assessment.violations)
+    if procedure.env_policy == "block":
+        raise BlockedError(
+            f"job {job.code} cannot complete: environmental conditions "
+            f"for procedure {procedure.code}: {detail}"
+        )
+    return f" (environment warning: {detail})"
 
 
 def set_decision_rule(

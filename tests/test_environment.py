@@ -6,9 +6,13 @@ from decimal import Decimal
 import pytest
 
 from helpers import ACTOR
+from test_apply_procedure import make_typed_job
+from test_procedure_points import add_point
 from test_procedures import make_procedure
 from truemark import environment, environment_limits
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ValidationError
+from truemark.jobs import apply_procedure, transition_job
+from truemark.specs import JobStatus
 from truemark.store import Store
 
 
@@ -76,3 +80,29 @@ def test_limits_validation(store: Store) -> None:
         )
     with pytest.raises(ValidationError):
         environment_limits.set_limits(store, actor=ACTOR, procedure_id=procedure.id, policy="shout")
+
+
+def test_completion_blocked_outside_limits(store: Store) -> None:
+    job = make_typed_job(store)
+    procedure = make_procedure(store)
+    add_point(store, procedure.id, "P1")
+    apply_procedure(store, actor=ACTOR, job_id=job.id, procedure_id=procedure.id)
+    environment_limits.set_limits(
+        store, actor=ACTOR, procedure_id=procedure.id, temp_max_c="24", policy="block"
+    )
+    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
+        transition_job(store, actor=ACTOR, job_id=job.id, target=target)
+    with pytest.raises(BlockedError):
+        transition_job(
+            store, actor=ACTOR, job_id=job.id, target=JobStatus.COMPLETED, on=date(2026, 12, 10)
+        )
+    record(store, temperature="30")
+    with pytest.raises(BlockedError):
+        transition_job(
+            store, actor=ACTOR, job_id=job.id, target=JobStatus.COMPLETED, on=date(2026, 12, 10)
+        )
+    record(store)
+    done = transition_job(
+        store, actor=ACTOR, job_id=job.id, target=JobStatus.COMPLETED, on=date(2026, 12, 10)
+    )
+    assert done.status is JobStatus.COMPLETED
