@@ -90,6 +90,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report certificates`
 - `truemark report customers`
 - `truemark report due-forecast`
+- `truemark report environment`
+- `truemark report environment-history`
 - `truemark report instrument-history`
 - `truemark report invoice-aging`
 - `truemark report invoices`

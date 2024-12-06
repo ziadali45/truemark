@@ -11,6 +11,9 @@ from truemark.reports_aging import InvoiceAging as InvoiceAging
 from truemark.reports_aging import NonconformanceAging as NonconformanceAging
 from truemark.reports_aging import invoice_aging as invoice_aging
 from truemark.reports_aging import nonconformance_aging as nonconformance_aging
+from truemark.reports_environment import LocationSummary as LocationSummary
+from truemark.reports_environment import condition_history as condition_history
+from truemark.reports_environment import environment_summary as environment_summary
 from truemark.reports_forecast import DueForecast as DueForecast
 from truemark.reports_forecast import PromisedForecast as PromisedForecast
 from truemark.reports_forecast import due_forecast as due_forecast
