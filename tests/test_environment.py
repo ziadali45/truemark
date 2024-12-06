@@ -11,7 +11,7 @@ from helpers import run_cli as run
 from test_apply_procedure import make_typed_job
 from test_procedure_points import add_point
 from test_procedures import make_procedure
-from truemark import environment, environment_limits
+from truemark import environment, environment_limits, reports
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import apply_procedure, transition_job
 from truemark.specs import JobStatus
@@ -168,3 +168,19 @@ def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> No
     assert captured_json(capsys)["location"] == "lab-a"
     assert run(db, "environment", "list") == 0
     assert "lab-a" in capsys.readouterr().out
+
+
+def test_environment_reports(store: Store) -> None:
+    record(store, temperature="20", humidity="40")
+    record(store, temperature="22", humidity="50")
+    summary = reports.environment_summary(store)
+    assert len(summary) == 1
+    entry = summary[0]
+    assert entry.location == "lab-a"
+    assert entry.readings == 2
+    assert entry.temperature_avg_c == Decimal("21.00")
+    assert entry.humidity_max_pct == Decimal(50)
+    history = reports.condition_history(store, start=date(2026, 12, 1), end=date(2026, 12, 31))
+    assert len(history) == 2
+    empty = reports.condition_history(store, start=date(2026, 11, 1), end=date(2026, 11, 30))
+    assert empty == []
