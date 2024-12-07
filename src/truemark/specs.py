@@ -186,6 +186,11 @@ class Procedure(NamedTuple):
     required_competency: int
     active: bool
     price_cents: int = 0
+    temp_min_c: Decimal | None = None
+    temp_max_c: Decimal | None = None
+    humidity_min_pct: Decimal | None = None
+    humidity_max_pct: Decimal | None = None
+    env_policy: str = "warn"
 
 
 class ProcedurePoint(NamedTuple):

@@ -293,3 +293,30 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
     )
     add_leaf(report, "understated-uncertainty", "points below budget uncertainty", understated)
+    environment = table_handler(
+        lambda store, args: reports.environment_summary(store),
+        [
+            "location",
+            "readings",
+            "temperature_min_c",
+            "temperature_max_c",
+            "temperature_avg_c",
+            "humidity_min_pct",
+            "humidity_max_pct",
+            "humidity_avg_pct",
+            "last_recorded_on",
+        ],
+    )
+    add_leaf(report, "environment", "environmental summary per location", environment)
+    history = table_handler(
+        lambda store, args: reports.condition_history(
+            store,
+            start=parse_date("from", args.start),
+            end=parse_date("to", args.end),
+            location=args.location,
+        ),
+        ["id", "location", "temperature_c", "humidity_pct", "recorded_on", "recorded_by"],
+    )
+    parser = add_leaf(report, "environment-history", "condition readings in a range", history)
+    _add_range(parser)
+    parser.add_argument("--location")

@@ -21,6 +21,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer list`
 - `truemark customer show`
 - `truemark due`
+- `truemark environment check`
+- `truemark environment latest`
+- `truemark environment list`
+- `truemark environment record`
 - `truemark export certificates`
 - `truemark export due`
 - `truemark export invoices`
@@ -69,6 +73,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure components`
 - `truemark procedure create`
 - `truemark procedure deactivate`
+- `truemark procedure env-limits`
 - `truemark procedure list`
 - `truemark procedure points`
 - `truemark procedure price`
@@ -85,6 +90,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report certificates`
 - `truemark report customers`
 - `truemark report due-forecast`
+- `truemark report environment`
+- `truemark report environment-history`
 - `truemark report instrument-history`
 - `truemark report invoice-aging`
 - `truemark report invoices`
@@ -128,6 +135,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/traceability.md` — traceability chains and recall impact.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/quotations.md` — quotations, payments and credit notes.
+- `docs/environment.md` — condition readings, limits and policies.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

@@ -100,6 +100,12 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   and expanded uncertainty and the dominant component per procedure.
 - `report understated-uncertainty` flags open-job points whose stated
   uncertainty is below their procedure budget's expanded uncertainty.
+- `report environment` summarises condition readings per location:
+  count, temperature and humidity minima, maxima and exact averages,
+  and the last recorded day.
+- `report environment-history` lists condition readings in a
+  `--from`/`--to` range, optionally for one `--location`, for
+  compliance review.
 
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids

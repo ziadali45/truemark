@@ -400,6 +400,29 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX credit_notes_invoice_idx ON credit_notes (invoice_id, issued_on, id);
         """,
     ),
+    (
+        22,
+        "environmental condition readings and procedure limits",
+        """
+        CREATE TABLE environment_readings (
+            id INTEGER PRIMARY KEY,
+            location TEXT NOT NULL,
+            temperature_c TEXT NOT NULL,
+            humidity_pct TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX environment_readings_idx
+            ON environment_readings (location, recorded_on, id);
+        ALTER TABLE procedures ADD COLUMN temp_min_c TEXT;
+        ALTER TABLE procedures ADD COLUMN temp_max_c TEXT;
+        ALTER TABLE procedures ADD COLUMN humidity_min_pct TEXT;
+        ALTER TABLE procedures ADD COLUMN humidity_max_pct TEXT;
+        ALTER TABLE procedures ADD COLUMN env_policy TEXT NOT NULL DEFAULT 'warn'
+            CHECK (env_policy IN ('off', 'warn', 'block'));
+        """,
+    ),
 )
 
 
