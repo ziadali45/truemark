@@ -423,6 +423,23 @@ CREATE TABLE calibration_jobs (
             CHECK (env_policy IN ('off', 'warn', 'block'));
         """,
     ),
+    (
+        23,
+        "actor registry and lab settings",
+        """
+        CREATE TABLE actors (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('admin', 'technician', 'reviewer', 'auditor')),
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE lab_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 
