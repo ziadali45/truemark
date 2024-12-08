@@ -11,6 +11,8 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
+from truemark.actors import registry_active
+from truemark.actors_policy import require_role, segregation_enabled
 from truemark.budgets import list_components, procedure_budget
 from truemark.dates import add_months, parse_date
 from truemark.decisions import DecisionRule, overall_decision
@@ -22,6 +24,7 @@ from truemark.nonconformances import open_count_for_job
 from truemark.records import audit_change, from_row, list_records
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
+from truemark.technicians import get_technician
 from truemark.traceability import validate_chain
 from truemark.validation import decimal_text, page_clause, require_code
 
@@ -74,6 +77,26 @@ def _check_issuable_job(store: Store, job: CalibrationJob, *, issued_on: date) -
     return overall_decision(points, rule=DecisionRule(job.decision_rule))
 
 
+def _check_issuer(store: Store, actor: str, job: CalibrationJob) -> None:
+    """Role and segregation gate, active only with a registry in use.
+
+    Issuing needs a reviewer or admin. With segregation of duties
+    enabled the issuer must differ from the job's technician, where
+    identity is the shared code (actor ``alice`` is technician
+    ``alice``).
+    """
+    if not registry_active(store):
+        return
+    require_role(store, actor, ("reviewer", "admin"), "issue certificates")
+    if segregation_enabled(store) and job.technician_id is not None:
+        technician = get_technician(store, job.technician_id)
+        if technician.code == actor:
+            raise BlockedError(
+                f"segregation of duties: {actor!r} calibrated job {job.code} "
+                "and cannot issue its certificate"
+            )
+
+
 def issue_certificate(
     store: Store,
     *,
@@ -95,6 +118,7 @@ def issue_certificate(
     issued = parse_date("issued_on", issued_on)
     with store.mutation(actor) as actor:
         job = get_job(store, job_id)
+        _check_issuer(store, actor, job)
         result = _check_issuable_job(store, job, issued_on=issued)
         if job.completed_on is not None and issued < job.completed_on:
             raise BlockedError(f"issued_on {issued} is before job completion {job.completed_on}")

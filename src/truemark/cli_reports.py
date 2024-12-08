@@ -27,7 +27,14 @@ def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     entries = store.list_audit(
-        entity_type=args.entity_type, entity_id=args.entity_id, limit=args.limit
+        entity_type=args.entity_type,
+        entity_id=args.entity_id,
+        actor=args.by,
+        action=args.action,
+        since=parse_date("from", args.start).isoformat() if args.start else None,
+        until=parse_date("to", args.end).isoformat() if args.end else None,
+        limit=args.limit,
+        offset=args.offset,
     )
     return table_outcome(entries, ["id", "actor", "action", "entity_type", "entity_id", "detail"])
 
@@ -70,7 +77,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(subparsers, "audit", "audit trail", _audit)
     parser.add_argument("--entity-type")
     parser.add_argument("--entity-id", type=int)
+    parser.add_argument("--by", help="only this actor")
+    parser.add_argument("--action", help="only this action, e.g. job.completed")
+    parser.add_argument("--from", dest="start", help="from date YYYY-MM-DD")
+    parser.add_argument("--to", dest="end", help="to date YYYY-MM-DD")
     parser.add_argument("--limit", type=int, default=100)
+    parser.add_argument("--offset", type=int, default=0)
     schedule = add_group(subparsers, "schedule", "scheduling reports")
     risk = table_handler(
         lambda store, args: promised_risk(store, as_of=_as_of(args), within_days=args.within_days),

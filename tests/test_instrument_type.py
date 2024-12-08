@@ -38,6 +38,8 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("DROP TABLE credit_notes")
     conn.execute("DROP TABLE payments")
     conn.execute("DROP TABLE environment_readings")
+    conn.execute("DROP TABLE actors")
+    conn.execute("DROP TABLE lab_settings")
     conn.execute("DROP TABLE certificate_budget_components")
     conn.execute("DROP TABLE uncertainty_components")
     conn.execute("DROP TABLE procedure_points")
