@@ -19,7 +19,7 @@ from typing import Any
 from truemark.errors import ConflictError, DatabaseError
 from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.specs import AuditEntry
-from truemark.validation import require_actor
+from truemark.validation import page_clause, require_actor
 
 UTC = timezone.utc
 
@@ -221,18 +221,50 @@ class Store:
         )
 
     def list_audit(
-        self, *, entity_type: str | None = None, entity_id: int | None = None, limit: int = 100
+        self,
+        *,
+        entity_type: str | None = None,
+        entity_id: int | None = None,
+        actor: str | None = None,
+        action: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
     ) -> list[AuditEntry]:
+        """Audit entries, newest first, filtered and paged.
+
+        ``since``/``until`` are inclusive ISO dates compared against
+        the entry timestamp's day.
+        """
+        clause, page_params = page_clause(limit, offset)
         rows = self.query_all(
-            """
+            f"""
             SELECT id, actor, action, entity_type, entity_id, detail, created_at
             FROM audit_entries
             WHERE (? IS NULL OR entity_type = ?)
               AND (? IS NULL OR entity_id = ?)
-            ORDER BY id DESC
-            LIMIT ?
+              AND (? IS NULL OR actor = ?)
+              AND (? IS NULL OR action = ?)
+              AND (? IS NULL OR substr(created_at, 1, 10) >= ?)
+              AND (? IS NULL OR substr(created_at, 1, 10) <= ?)
+            ORDER BY id DESC{clause}
             """,
-            (entity_type, entity_type, entity_id, entity_id, limit),
+            (
+                entity_type,
+                entity_type,
+                entity_id,
+                entity_id,
+                actor,
+                actor,
+                action,
+                action,
+                since,
+                since,
+                until,
+                until,
+                *page_params,
+            ),
         )
         return [
             AuditEntry(

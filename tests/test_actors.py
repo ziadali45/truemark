@@ -80,3 +80,21 @@ def test_certificate_issuer_role_and_segregation(store: Store) -> None:
         store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11"
     )
     assert certificate.issued_by == ACTOR
+
+
+def test_audit_queries_filter_and_page(store: Store) -> None:
+    make_customer(store, code="CUST-1")
+    make_customer(store, code="CUST-2")
+    bootstrap(store)
+    by_actor = store.list_audit(actor=ACTOR)
+    assert by_actor
+    assert all(entry.actor == ACTOR for entry in by_actor)
+    creates = store.list_audit(action="customer.create")
+    assert len(creates) == 2
+    page_one = store.list_audit(limit=1, offset=0)
+    page_two = store.list_audit(limit=1, offset=1)
+    assert page_one[0].id != page_two[0].id
+    assert store.list_audit(since="2999-01-01") == []
+    assert store.list_audit(until="2000-01-01") == []
+    today = by_actor[0].created_at[:10]
+    assert store.list_audit(since=today, until=today)
