@@ -142,6 +142,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/quotations.md` — quotations, payments and credit notes.
 - `docs/environment.md` — condition readings, limits and policies.
+- `docs/actors.md` — actor registry, roles and segregation of duties.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.

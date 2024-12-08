@@ -3,10 +3,12 @@
 - The database file is created with `0600` permissions and tightened to
   `0600` on open if it already exists with wider permissions.
 - Every mutation requires a non-blank `--actor` and writes an audit entry
-  in the same transaction as the change. The actor is attribution for the
-  quality record, not authentication: anyone who can run the CLI against
-  the database file can act as any actor. Protect the file with operating
-  system permissions.
+  in the same transaction as the change. The optional actor registry
+  (`docs/actors.md`) enforces registered, active actors, roles and
+  segregation of duties once in use. It is still not authentication:
+  anyone who can run the CLI against the database file can claim any
+  registered actor code. Protect the file with operating system
+  permissions.
 - All SQL values are bound parameters; `IN` lists are bound as one JSON
   parameter via `json_each`. No user input is interpolated into SQL text.
 - Money is parsed with `Decimal` and fractional cents are refused.
