@@ -1,8 +1,11 @@
 """Actor registry, enforcement and segregation setting."""
 
+from pathlib import Path
+
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer
+from helpers import ACTOR, captured_json, make_completed_job, make_customer
+from helpers import run_cli as run
 from truemark import actors, actors_policy
 from truemark.certificates import issue_certificate
 from truemark.customers import create_customer
@@ -98,3 +101,31 @@ def test_audit_queries_filter_and_page(store: Store) -> None:
     assert store.list_audit(until="2000-01-01") == []
     today = by_actor[0].created_at[:10]
     assert store.list_audit(since=today, until=today)
+
+
+def test_actor_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
+    register = ("actor", "register", "--actor", "alice", "--code", "alice", "--name", "Alice")
+    assert run(db, *register, "--role", "admin", "--json") == 0
+    assert captured_json(capsys)["role"] == "admin"
+    stranger = (
+        "customer",
+        "create",
+        "--actor",
+        "mallory",
+        "--code",
+        "CUST-9",
+        "--name",
+        "Mallory",
+        "--json",
+    )
+    assert run(db, *stranger) == 1
+    assert captured_json(capsys)["error"] == "blocked"
+    assert run(db, "actor", "segregation", "--actor", "alice", "--state", "on", "--json") == 0
+    assert captured_json(capsys)["segregation_of_duties"] is True
+    assert run(db, "actor", "list") == 0
+    assert "alice" in capsys.readouterr().out
+    assert run(db, "audit", "--by", "alice", "--action", "settings.segregation", "--json") == 0
+    entries = captured_json(capsys)
+    assert len(entries) == 1
+    assert entries[0]["actor"] == "alice"
