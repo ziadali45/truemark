@@ -8,6 +8,12 @@ partial answer, `2` unusable input or environment.
 The list below is pinned by a test against the actual parser surface:
 adding or removing a command without updating this page fails the suite.
 
+- `truemark actor activate`
+- `truemark actor deactivate`
+- `truemark actor list`
+- `truemark actor register`
+- `truemark actor segregation`
+- `truemark actor show`
 - `truemark audit`
 - `truemark backup create`
 - `truemark backup verify`

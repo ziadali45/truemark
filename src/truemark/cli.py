@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from truemark import (
     __version__,
+    cli_actors,
     cli_backup,
     cli_billing,
     cli_certificates,
@@ -41,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"truemark {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_leaf(subparsers, "init", "create the database", _cmd_init)
+    cli_actors.register(subparsers)
     cli_customers.register(subparsers)
     cli_standards.register(subparsers)
     cli_instruments.register(subparsers)
