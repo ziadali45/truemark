@@ -33,6 +33,7 @@ _TABLES = frozenset(
         "uncertainty_components",
         "standard_findings",
         "procedure_points",
+        "actors",
     }
 )
 
