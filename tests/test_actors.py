@@ -2,8 +2,9 @@
 
 import pytest
 
-from helpers import ACTOR, make_customer
+from helpers import ACTOR, make_completed_job, make_customer
 from truemark import actors, actors_policy
+from truemark.certificates import issue_certificate
 from truemark.customers import create_customer
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
@@ -59,3 +60,23 @@ def test_segregation_setting(store: Store) -> None:
         actors_policy.set_segregation(store, actor="bob", enabled=True)
     assert actors_policy.set_segregation(store, actor=ACTOR, enabled=True)
     assert actors_policy.segregation_enabled(store)
+
+
+def test_certificate_issuer_role_and_segregation(store: Store) -> None:
+    job = make_completed_job(store)
+    bootstrap(store)
+    actors.register_actor(store, actor=ACTOR, code="bob", name="Bob", role="technician")
+    actors.register_actor(store, actor=ACTOR, code="TECH-JOB-1", name="Sam", role="reviewer")
+    with pytest.raises(BlockedError):
+        issue_certificate(
+            store, actor="bob", job_id=job.id, number="CERT-1", issued_on="2026-12-11"
+        )
+    actors_policy.set_segregation(store, actor=ACTOR, enabled=True)
+    with pytest.raises(BlockedError):
+        issue_certificate(
+            store, actor="TECH-JOB-1", job_id=job.id, number="CERT-1", issued_on="2026-12-11"
+        )
+    certificate = issue_certificate(
+        store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11"
+    )
+    assert certificate.issued_by == ACTOR
