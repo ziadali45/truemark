@@ -153,8 +153,14 @@ class Store:
         Validates the actor before opening the transaction and yields
         the cleaned name, so mutating operations state their actor and
         atomicity in one line instead of repeating both everywhere.
+        Once the actor registry is in use, unregistered or inactive
+        actors are refused here, at the one choke point every
+        mutation passes through.
         """
         cleaned = require_actor(actor)
+        from truemark.actors_policy import check_mutation_actor
+
+        check_mutation_actor(self, cleaned)
         with self.transaction():
             yield cleaned
 
