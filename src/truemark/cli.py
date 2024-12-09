@@ -31,8 +31,9 @@ from truemark import (
     cli_standards,
     cli_transfer,
 )
-from truemark.cli_common import Handler, RawHandler, add_leaf
+from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
 from truemark.errors import PartialError, TruemarkError
+from truemark.health import check_health
 from truemark.logsetup import configure as configure_logging
 from truemark.logsetup import log_event
 from truemark.render import render_json
@@ -53,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"truemark {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_leaf(subparsers, "init", "create the database", _cmd_init)
+    add_leaf(subparsers, "health", "database health checks", _cmd_health)
     cli_actors.register(subparsers)
     cli_customers.register(subparsers)
     cli_standards.register(subparsers)
@@ -74,6 +76,18 @@ def build_parser() -> argparse.ArgumentParser:
 def _cmd_init(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     payload = {"database": str(store.path), "schema_version": store.schema_version()}
     return payload, f"database ready: {store.path} (schema {store.schema_version()})"
+
+
+def _cmd_health(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    report = check_health(store)
+    payload, text = fields_outcome(report)
+    if not report.ok:
+        raise PartialError(
+            "database health problems: " + "; ".join(report.problems),
+            payload=payload,
+            text=text,
+        )
+    return payload, text
 
 
 def _command_label(args: argparse.Namespace) -> str:

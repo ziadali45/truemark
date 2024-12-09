@@ -35,6 +35,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark export due`
 - `truemark export invoices`
 - `truemark export jobs`
+- `truemark health`
 - `truemark import customers`
 - `truemark import instruments`
 - `truemark import standards`
