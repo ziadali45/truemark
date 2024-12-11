@@ -13,8 +13,10 @@
   parameter via `json_each`. No user input is interpolated into SQL text.
 - Money is parsed with `Decimal` and fractional cents are refused.
   Measurement quantities are exact Decimals, never floats.
-- Truemark makes no network calls and reads no environment variables.
-  Data leaves the machine only if the operator copies the database file.
+- Truemark makes no network calls. It reads three optional operator
+  environment variables — `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
+  `TRUEMARK_LOG_FILE` — and nothing else. Data leaves the machine only
+  if the operator copies the database file.
 - Invalid input fails loudly with a stable error code; nothing is silently
   clamped, defaulted or skipped. Exit codes: 0 answered, 1 negative or
   partial answer, 2 unusable input or environment.

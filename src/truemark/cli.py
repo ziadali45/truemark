@@ -7,7 +7,10 @@ so scripts never parse prose.
 """
 
 import argparse
+import logging
+import os
 import sys
+import time
 from collections.abc import Sequence
 
 from truemark import (
@@ -28,8 +31,11 @@ from truemark import (
     cli_standards,
     cli_transfer,
 )
-from truemark.cli_common import Handler, RawHandler, add_leaf
+from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
 from truemark.errors import PartialError, TruemarkError
+from truemark.health import check_health
+from truemark.logsetup import configure as configure_logging
+from truemark.logsetup import log_event
 from truemark.render import render_json
 from truemark.store import Store
 
@@ -38,10 +44,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="truemark", description="Calibration laboratory operations"
     )
-    parser.add_argument("--db", default="truemark.db", help="database file (default truemark.db)")
+    parser.add_argument(
+        "--db",
+        default=os.environ.get("TRUEMARK_DB", "truemark.db"),
+        help="database file (default truemark.db or TRUEMARK_DB)",
+    )
+    parser.add_argument("--log-level", help="DEBUG, INFO, WARNING, ERROR or CRITICAL")
+    parser.add_argument("--log-file", help="write structured logs to this file")
     parser.add_argument("--version", action="version", version=f"truemark {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_leaf(subparsers, "init", "create the database", _cmd_init)
+    add_leaf(subparsers, "health", "database health checks", _cmd_health)
     cli_actors.register(subparsers)
     cli_customers.register(subparsers)
     cli_standards.register(subparsers)
@@ -65,11 +78,39 @@ def _cmd_init(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return payload, f"database ready: {store.path} (schema {store.schema_version()})"
 
 
+def _cmd_health(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    report = check_health(store)
+    payload, text = fields_outcome(report)
+    if not report.ok:
+        raise PartialError(
+            "database health problems: " + "; ".join(report.problems),
+            payload=payload,
+            text=text,
+        )
+    return payload, text
+
+
+def _command_label(args: argparse.Namespace) -> str:
+    parts = [str(args.command)]
+    for key, value in vars(args).items():
+        if key.endswith("_command") and value:
+            parts.append(str(value))
+    return " ".join(parts)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     handler: Handler | None = args.handler
     raw_handler: RawHandler | None = args.raw_handler
+    try:
+        logger = configure_logging(args.log_level, args.log_file)
+    except TruemarkError as error:
+        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        return error.exit_code
+    label = _command_label(args)
+    started = time.monotonic()
+    log_event(logger, logging.INFO, "command started", command=label)
     try:
         if raw_handler is not None:
             payload, text = raw_handler(args)
@@ -83,14 +124,37 @@ def main(argv: Sequence[str] | None = None) -> int:
         # goes to stdout, the summary to stderr, and the exit code is 1.
         print(render_json(error.payload) if args.json else error.text)
         print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        log_event(
+            logger,
+            logging.WARNING,
+            "command partial",
+            command=label,
+            error=error.code,
+            duration_ms=round((time.monotonic() - started) * 1000),
+        )
         return error.exit_code
     except TruemarkError as error:
         if args.json:
             print(render_json({"error": error.code, "message": error.message}))
         else:
             print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        log_event(
+            logger,
+            logging.WARNING,
+            "command failed",
+            command=label,
+            error=error.code,
+            duration_ms=round((time.monotonic() - started) * 1000),
+        )
         return error.exit_code
     print(render_json(payload) if args.json else text)
+    log_event(
+        logger,
+        logging.INFO,
+        "command finished",
+        command=label,
+        duration_ms=round((time.monotonic() - started) * 1000),
+    )
     return 0
 
 

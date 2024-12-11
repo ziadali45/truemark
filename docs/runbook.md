@@ -47,6 +47,7 @@ truemark --db lab.db report revenue-period --from 2026-12-01 --to 2026-12-31
 truemark --db lab.db backup create --actor alice --output lab-backup.db
 truemark --db lab.db backup verify --file lab-backup.db
 truemark --db lab.db export jobs --output jobs.csv
+truemark --db lab.db health
 ```
 
 ## Weekly closing
@@ -60,6 +61,33 @@ truemark --db lab.db audit --limit 100
 Reconcile outstanding invoices against the summary, review open
 nonconformances (`nonconformance list --open-only`), and take a backup
 before any bulk import.
+
+## Health, logging and containers
+
+`truemark health` verifies SQLite integrity, foreign keys, schema
+version and database file permissions; it exits 1 with the problems
+listed when anything is unhealthy, so schedulers and the Docker
+healthcheck can rely on the exit code.
+
+Operational logs are structured JSON lines, quiet by default
+(WARNING). Raise them per command or by environment:
+
+```sh
+truemark --db lab.db --log-level INFO customer list
+TRUEMARK_LOG_LEVEL=INFO TRUEMARK_LOG_FILE=/var/log/truemark.log truemark customer list
+```
+
+Configuration by environment: `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
+`TRUEMARK_LOG_FILE` (see `.env.example`); flags override environment.
+
+The Docker image runs as a non-root user with the database on the
+`/data` volume and has no runtime dependencies to install:
+
+```sh
+docker compose run --rm truemark init
+docker compose run --rm truemark health
+docker compose run --rm truemark customer list
+```
 
 ## Incidents
 
