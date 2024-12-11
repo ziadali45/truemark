@@ -1,9 +1,11 @@
 """Payments, credit notes, and invoice balances."""
 
+from datetime import date
+
 import pytest
 
 from helpers import ACTOR, make_completed_job
-from truemark import payments, payments_credit
+from truemark import payments, payments_credit, reports
 from truemark.billing import create_invoice, get_invoice, transition_invoice
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
@@ -109,3 +111,20 @@ def test_credit_note_reduces_balance(store: Store) -> None:
         received_on="2026-12-20",
     )
     assert get_invoice(store, invoice_id).status is InvoiceStatus.PAID
+
+
+def test_aging_outstanding_is_net_of_payments(store: Store) -> None:
+    invoice_id = issued_invoice(store)
+    payments.record_payment(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        amount_cents=5000,
+        method="cash",
+        received_on="2026-12-15",
+    )
+    aging = reports.invoice_aging(store, as_of=date(2026, 12, 20))
+    current = aging[0]
+    assert current.bucket == "current"
+    assert current.invoices == 1
+    assert current.outstanding_cents == 10000

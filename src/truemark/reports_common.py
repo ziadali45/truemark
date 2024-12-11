@@ -37,3 +37,20 @@ def validate_range(start: date, end: date) -> None:
 def pass_rate(passed: int, total: int) -> float | None:
     """Pass percentage, or ``None`` when nothing was certified yet."""
     return (100.0 * passed / total) if total else None
+
+
+def invoice_balance_sql(alias: str = "i") -> str:
+    """SQL expression for one invoice's outstanding balance in cents.
+
+    Total of its lines minus payments minus credit notes, correlated
+    on the invoice alias. Receivables reports must use this rather
+    than summing line totals, which would ignore partial payments.
+    """
+    return (
+        f"(COALESCE((SELECT SUM(bl.amount_cents) FROM invoice_lines bl"
+        f" WHERE bl.invoice_id = {alias}.id), 0)"
+        f" - COALESCE((SELECT SUM(bp.amount_cents) FROM payments bp"
+        f" WHERE bp.invoice_id = {alias}.id), 0)"
+        f" - COALESCE((SELECT SUM(bc.amount_cents) FROM credit_notes bc"
+        f" WHERE bc.invoice_id = {alias}.id), 0))"
+    )

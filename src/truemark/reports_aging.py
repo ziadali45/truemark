@@ -4,6 +4,7 @@ from datetime import date
 from typing import NamedTuple
 
 from truemark.records import list_records
+from truemark.reports_common import invoice_balance_sql
 from truemark.store import Store
 
 
@@ -18,23 +19,23 @@ def invoice_aging(store: Store, *, as_of: date) -> list[InvoiceAging]:
 
     Buckets are always returned in age order, including empty ones, so
     a receivables review sees the whole shape: current (up to 30 days),
-    31-60, 61-90 and over 90 days. Paid, draft and void invoices are
-    excluded.
+    31-60, 61-90 and over 90 days. Outstanding is the balance after
+    payments and credit notes, not the invoice total. Paid, draft and
+    void invoices are excluded.
     """
     found = list_records(
         store,
         InvoiceAging,
-        """
+        f"""
         SELECT CASE
                    WHEN julianday(?) - julianday(i.issued_on) > 90 THEN 'over_90'
                    WHEN julianday(?) - julianday(i.issued_on) > 60 THEN '61_90'
                    WHEN julianday(?) - julianday(i.issued_on) > 30 THEN '31_60'
                    ELSE 'current'
                END AS bucket,
-               COUNT(DISTINCT i.id) AS invoices,
-               COALESCE(SUM(l.amount_cents), 0) AS outstanding_cents
+               COUNT(*) AS invoices,
+               COALESCE(SUM({invoice_balance_sql("i")}), 0) AS outstanding_cents
         FROM invoices i
-        JOIN invoice_lines l ON l.invoice_id = i.id
         WHERE i.status = 'issued' AND i.issued_on IS NOT NULL
         GROUP BY bucket
         """,
