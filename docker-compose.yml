@@ -1,0 +1,16 @@
+# One-shot CLI service: the database lives on the named volume.
+#   docker compose run --rm truemark init
+#   docker compose run --rm truemark customer list
+#   docker compose run --rm truemark health
+services:
+  truemark:
+    build: .
+    image: truemark:local
+    environment:
+      TRUEMARK_DB: /data/truemark.db
+      TRUEMARK_LOG_LEVEL: "${TRUEMARK_LOG_LEVEL:-WARNING}"
+    volumes:
+      - truemark-data:/data
+
+volumes:
+  truemark-data:
