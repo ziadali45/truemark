@@ -2,16 +2,8 @@
 
 import argparse
 
+from truemark import cli_common as cc
 from truemark import cli_traceability
-from truemark.cli_common import (
-    add_group,
-    add_id_leaf,
-    add_leaf,
-    add_list_leaf,
-    fields_handler,
-    page_kwargs,
-    table_handler,
-)
 from truemark.dates import optional_date
 from truemark.standards import (
     create_standard,
@@ -38,9 +30,13 @@ def _create(store: Store, args: argparse.Namespace) -> object:
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    standards = add_group(subparsers, "standard", "reference standards")
-    parser = add_leaf(
-        standards, "create", "register a reference standard", fields_handler(_create), actor=True
+    standards = cc.add_group(subparsers, "standard", "reference standards")
+    parser = cc.add_leaf(
+        standards,
+        "create",
+        "register a reference standard",
+        cc.fields_handler(_create),
+        actor=True,
     )
     parser.add_argument("--code", required=True)
     parser.add_argument("--name", required=True)
@@ -50,20 +46,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--expires-on", required=True, help="YYYY-MM-DD")
     parser.add_argument("--uncertainty", required=True)
     parser.add_argument("--unit", required=True)
-    listing = table_handler(
+    listing = cc.table_handler(
         lambda store, args: list_standards(
             store,
             expiring_before=optional_date("expiring_before", args.expiring_before),
-            **page_kwargs(args),
+            **cc.page_kwargs(args),
         ),
         ["id", "code", "name", "expires_on", "uncertainty", "unit", "active"],
     )
-    parser = add_list_leaf(standards, "list reference standards", listing)
+    parser = cc.add_list_leaf(standards, "list reference standards", listing)
     parser.add_argument("--expiring-before", help="only standards expiring by YYYY-MM-DD")
-    show = fields_handler(lambda store, args: get_standard(store, args.id))
-    add_id_leaf(standards, "show", "show one reference standard", show)
-    retire = fields_handler(
+    show = cc.fields_handler(lambda store, args: get_standard(store, args.id))
+    cc.add_id_leaf(standards, "show", "show one reference standard", show)
+    retire = cc.fields_handler(
         lambda store, args: retire_standard(store, actor=args.actor, standard_id=args.id)
     )
-    add_id_leaf(standards, "retire", "retire a reference standard", retire, actor=True)
+    cc.add_id_leaf(standards, "retire", "retire a reference standard", retire, actor=True)
     cli_traceability.register(standards)
