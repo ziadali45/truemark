@@ -54,3 +54,28 @@ def invoice_balance_sql(alias: str = "i") -> str:
         f" - COALESCE((SELECT SUM(bc.amount_cents) FROM credit_notes bc"
         f" WHERE bc.invoice_id = {alias}.id), 0))"
     )
+
+
+def invoice_collected_sql(alias: str = "i") -> str:
+    """SQL expression for cash collected against one invoice, in cents.
+
+    Payments received, plus the full total for a legacy invoice marked
+    paid by hand with no payment or credit records (settled outside
+    the system). Credit notes are not cash and never count here.
+    """
+    payments = (
+        f"COALESCE((SELECT SUM(cp.amount_cents) FROM payments cp"
+        f" WHERE cp.invoice_id = {alias}.id), 0)"
+    )
+    credits = (
+        f"COALESCE((SELECT SUM(cc.amount_cents) FROM credit_notes cc"
+        f" WHERE cc.invoice_id = {alias}.id), 0)"
+    )
+    total = (
+        f"COALESCE((SELECT SUM(cl.amount_cents) FROM invoice_lines cl"
+        f" WHERE cl.invoice_id = {alias}.id), 0)"
+    )
+    return (
+        f"({payments} + CASE WHEN {alias}.status = 'paid'"
+        f" AND {payments} = 0 AND {credits} = 0 THEN {total} ELSE 0 END)"
+    )

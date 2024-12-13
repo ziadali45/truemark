@@ -4,6 +4,7 @@ from datetime import date
 from typing import NamedTuple
 
 from truemark.records import list_records
+from truemark.reports_common import invoice_balance_sql
 from truemark.store import Store
 
 
@@ -78,7 +79,7 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
     return list_records(
         store,
         CustomerActivity,
-        """
+        f"""
         SELECT c.id AS customer_id, c.code, c.active,
                COUNT(DISTINCT CASE WHEN i.status = 'active' THEN i.id END)
                    AS instruments,
@@ -91,8 +92,7 @@ def customer_activity(store: Store, *, as_of: date) -> list[CustomerActivity]:
                COUNT(DISTINCT CASE WHEN j.status = 'completed' THEN j.id END)
                    AS completed_jobs,
                COUNT(DISTINCT cert.id) AS certificates,
-               COALESCE((SELECT SUM(l.amount_cents) FROM invoice_lines l
-                          JOIN invoices inv ON inv.id = l.invoice_id
+               COALESCE((SELECT SUM({invoice_balance_sql("inv")}) FROM invoices inv
                          WHERE inv.customer_id = c.id AND inv.status = 'issued'), 0)
                    AS outstanding_cents
         FROM customers c
