@@ -22,6 +22,10 @@ from truemark.reports_people import CustomerActivity as CustomerActivity
 from truemark.reports_people import TechnicianPerformance as TechnicianPerformance
 from truemark.reports_people import customer_activity as customer_activity
 from truemark.reports_people import technician_performance as technician_performance
+from truemark.reports_receivables import OverdueInvoice as OverdueInvoice
+from truemark.reports_receivables import StatementEntry as StatementEntry
+from truemark.reports_receivables import customer_statement as customer_statement
+from truemark.reports_receivables import overdue_invoices as overdue_invoices
 from truemark.reports_registers import CertificateRegisterEntry as CertificateRegisterEntry
 from truemark.reports_registers import InstrumentHistoryEntry as InstrumentHistoryEntry
 from truemark.reports_registers import InvoiceRegisterEntry as InvoiceRegisterEntry
