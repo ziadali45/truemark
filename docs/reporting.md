@@ -106,6 +106,13 @@ truemark --db lab.db report invoices --as-of 2026-12-20
 - `report environment-history` lists condition readings in a
   `--from`/`--to` range, optionally for one `--location`, for
   compliance review.
+- `report statement --customer ID` is the statement of account:
+  invoices, payments and credit notes in range with a running
+  balance carried from before the range.
+- `report overdue-invoices` is the dunning list: issued invoices
+  with a balance at least `--min-age-days` old (default 31),
+  escalating reminder, urgent, then final. Outstanding everywhere
+  is the balance after payments and credit notes.
 
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids
