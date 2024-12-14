@@ -5,7 +5,13 @@ from typing import NamedTuple
 
 from truemark.errors import DatabaseError
 from truemark.records import row_int as _count
-from truemark.reports_common import optional_float, optional_int, pass_rate
+from truemark.reports_common import (
+    invoice_balance_sql,
+    invoice_collected_sql,
+    optional_float,
+    optional_int,
+    pass_rate,
+)
 from truemark.store import Store
 
 
@@ -30,7 +36,7 @@ class LabSummary(NamedTuple):
 
 def lab_summary(store: Store, *, as_of: date) -> LabSummary:
     row = store.query_one(
-        """
+        f"""
         SELECT
           (SELECT COUNT(*) FROM customers WHERE active = 1) AS customers,
           (SELECT COUNT(*) FROM instruments WHERE status = 'active')
@@ -45,11 +51,11 @@ def lab_summary(store: Store, *, as_of: date) -> LabSummary:
           (SELECT COUNT(*) FROM nonconformances WHERE status = 'open')
               AS open_nonconformances,
           (SELECT COUNT(*) FROM certificates) AS certificates_issued,
-          (SELECT COALESCE(SUM(l.amount_cents), 0) FROM invoice_lines l
-            JOIN invoices i ON i.id = l.invoice_id WHERE i.status = 'issued')
+          (SELECT COALESCE(SUM({invoice_balance_sql("i")}), 0) FROM invoices i
+            WHERE i.status = 'issued')
               AS outstanding_cents,
-          (SELECT COALESCE(SUM(l.amount_cents), 0) FROM invoice_lines l
-            JOIN invoices i ON i.id = l.invoice_id WHERE i.status = 'paid')
+          (SELECT COALESCE(SUM({invoice_collected_sql("i")}), 0) FROM invoices i
+            WHERE i.status IN ('issued', 'paid'))
               AS paid_cents,
           (SELECT AVG(julianday(completed_on) - julianday(received_on))
              FROM calibration_jobs

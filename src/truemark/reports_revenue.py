@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from truemark.records import row_int as _count
 from truemark.records import row_text as _text
-from truemark.reports_common import validate_range
+from truemark.reports_common import invoice_balance_sql, invoice_collected_sql, validate_range
 from truemark.store import Store
 
 
@@ -27,15 +27,16 @@ class PeriodRevenue(NamedTuple):
     paid_cents: int
 
 
-_REVENUE_AGGREGATES = """
-               COUNT(DISTINCT i.id) AS invoices,
-               COALESCE(SUM(l.amount_cents), 0) AS revenue_cents,
+_REVENUE_AGGREGATES = f"""
+               COUNT(*) AS invoices,
+               COALESCE(SUM(COALESCE((SELECT SUM(rl.amount_cents)
+                                       FROM invoice_lines rl
+                                      WHERE rl.invoice_id = i.id), 0)), 0)
+                   AS revenue_cents,
                COALESCE(SUM(CASE WHEN i.status = 'issued'
-                                 THEN l.amount_cents ELSE 0 END), 0)
+                                 THEN {invoice_balance_sql("i")} ELSE 0 END), 0)
                    AS outstanding_cents,
-               COALESCE(SUM(CASE WHEN i.status = 'paid'
-                                 THEN l.amount_cents ELSE 0 END), 0)
-                   AS paid_cents
+               COALESCE(SUM({invoice_collected_sql("i")}), 0) AS paid_cents
 """
 
 
@@ -55,7 +56,6 @@ def _revenue_rows(store: Store, start: date, end: date, *, by_customer: bool) ->
         SELECT {select} {_REVENUE_AGGREGATES}
         FROM invoices i
         {join}
-        JOIN invoice_lines l ON l.invoice_id = i.id
         WHERE i.status IN ('issued', 'paid')
           AND i.issued_on >= ? AND i.issued_on <= ?
         {group_order}
@@ -77,8 +77,10 @@ def _revenue_amounts(row: sqlite3.Row) -> dict[str, int]:
 def revenue_by_customer(store: Store, *, start: date, end: date) -> list[CustomerRevenue]:
     """Recognised revenue per customer for invoices issued in range.
 
-    Draft and void invoices are not revenue; issued invoices are
-    outstanding and paid invoices are collected. Largest first.
+    Draft and void invoices are not revenue. Outstanding is the
+    balance after payments and credit notes; paid is cash collected
+    (payments, plus legacy invoices marked paid by hand). Largest
+    first.
     """
     rows = _revenue_rows(store, start, end, by_customer=True)
     return [

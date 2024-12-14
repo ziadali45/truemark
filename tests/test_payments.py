@@ -1,9 +1,11 @@
 """Payments, credit notes, and invoice balances."""
 
+from datetime import date
+
 import pytest
 
 from helpers import ACTOR, make_completed_job
-from truemark import payments, payments_credit
+from truemark import payments, payments_credit, reports
 from truemark.billing import create_invoice, get_invoice, transition_invoice
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
@@ -109,3 +111,55 @@ def test_credit_note_reduces_balance(store: Store) -> None:
         received_on="2026-12-20",
     )
     assert get_invoice(store, invoice_id).status is InvoiceStatus.PAID
+
+
+def test_aging_outstanding_is_net_of_payments(store: Store) -> None:
+    invoice_id = issued_invoice(store)
+    payments.record_payment(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        amount_cents=5000,
+        method="cash",
+        received_on="2026-12-15",
+    )
+    aging = reports.invoice_aging(store, as_of=date(2026, 12, 20))
+    current = aging[0]
+    assert current.bucket == "current"
+    assert current.invoices == 1
+    assert current.outstanding_cents == 10000
+
+
+def test_customer_statement_and_overdue(store: Store) -> None:
+    invoice_id = issued_invoice(store)
+    payments.record_payment(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        amount_cents=5000,
+        method="cash",
+        received_on="2026-12-15",
+    )
+    payments_credit.issue_credit_note(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        code="CN-1",
+        amount_cents=2000,
+        reason="goodwill",
+        issued_on="2026-12-16",
+    )
+    customer_id = get_instrument(store, get_job(store, 1).instrument_id).customer_id
+    statement = reports.customer_statement(
+        store, customer_id=customer_id, start=date(2026, 12, 1), end=date(2026, 12, 31)
+    )
+    assert [(entry.kind, entry.balance_cents) for entry in statement] == [
+        ("invoice", 15000),
+        ("payment", 10000),
+        ("credit_note", 8000),
+    ]
+    overdue = reports.overdue_invoices(store, as_of=date(2027, 2, 1))
+    assert len(overdue) == 1
+    assert overdue[0].balance_cents == 8000
+    assert overdue[0].level == "reminder"
+    assert reports.overdue_invoices(store, as_of=date(2026, 12, 20)) == []

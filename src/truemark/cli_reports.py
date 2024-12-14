@@ -332,3 +332,23 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = add_leaf(report, "environment-history", "condition readings in a range", history)
     _add_range(parser)
     parser.add_argument("--location")
+    statement = table_handler(
+        lambda store, args: reports.customer_statement(
+            store,
+            customer_id=args.customer,
+            start=parse_date("from", args.start),
+            end=parse_date("to", args.end),
+        ),
+        ["entry_on", "kind", "reference", "debit_cents", "credit_cents", "balance_cents"],
+    )
+    parser = add_leaf(report, "statement", "customer statement of account", statement)
+    parser.add_argument("--customer", type=int, required=True)
+    _add_range(parser)
+    overdue = table_handler(
+        lambda store, args: reports.overdue_invoices(
+            store, as_of=_as_of(args), min_age_days=args.min_age_days
+        ),
+        ["number", "customer_code", "issued_on", "age_days", "balance_cents", "level"],
+    )
+    parser = _add_as_of(add_leaf(report, "overdue-invoices", "dunning list", overdue))
+    parser.add_argument("--min-age-days", type=int, default=31)

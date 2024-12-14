@@ -15,15 +15,8 @@ it, and the docs say so.
 
 from typing import NamedTuple
 
+from truemark import records
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import (
-    audit_created,
-    ensure_unique_code,
-    flip_active,
-    get_by_code,
-    get_record,
-    list_records,
-)
 from truemark.store import Store
 from truemark.validation import page_clause, require_code, require_text
 
@@ -52,7 +45,7 @@ def registry_active(store: Store) -> bool:
 
 
 def find_actor(store: Store, code: str) -> Actor | None:
-    rows = list_records(
+    rows = records.list_records(
         store, Actor, f"SELECT {_COLUMNS} FROM actors WHERE code = ?", (code.strip(),)
     )
     return rows[0] if rows else None
@@ -69,20 +62,22 @@ def register_actor(store: Store, *, actor: str, code: str, name: str, role: str)
             require_role(store, actor, ("admin",), "administer actors")
         elif role != "admin":
             raise ValidationError("the first registered actor must be an admin")
-        ensure_unique_code(store, "actors", code, "actor")
+        records.ensure_unique_code(store, "actors", code, "actor")
         actor_id = store.insert(
             "INSERT INTO actors (code, name, role) VALUES (?, ?, ?)", (code, name, role)
         )
-        audit_created(store, actor=actor, entity_type="actor", entity_id=actor_id, code=code)
+        records.audit_created(
+            store, actor=actor, entity_type="actor", entity_id=actor_id, code=code
+        )
     return get_actor(store, actor_id)
 
 
 def get_actor(store: Store, actor_id: int) -> Actor:
-    return get_record(store, Actor, "actors", _COLUMNS, actor_id, "actor")
+    return records.get_record(store, Actor, "actors", _COLUMNS, actor_id, "actor")
 
 
 def get_actor_by_code(store: Store, code: str) -> Actor:
-    return get_by_code(store, Actor, "actors", _COLUMNS, code, "actor")
+    return records.get_by_code(store, Actor, "actors", _COLUMNS, code, "actor")
 
 
 def list_actors(
@@ -90,7 +85,7 @@ def list_actors(
 ) -> list[Actor]:
     clause, page_params = page_clause(limit, offset)
     where = "WHERE active = 1 " if active_only else ""
-    return list_records(
+    return records.list_records(
         store, Actor, f"SELECT {_COLUMNS} FROM actors {where}ORDER BY code{clause}", page_params
     )
 
@@ -105,7 +100,7 @@ def set_actor_active(store: Store, *, actor: str, actor_id: int, active: bool) -
             admins = [a for a in list_actors(store, active_only=True) if a.role == "admin"]
             if len(admins) <= 1:
                 raise ConflictError("cannot deactivate the last active admin")
-        flip_active(
+        records.flip_active(
             store,
             actor=actor,
             table="actors",
