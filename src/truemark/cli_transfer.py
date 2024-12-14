@@ -20,6 +20,7 @@ from truemark.export_entities import (
     export_invoices,
     export_jobs,
 )
+from truemark.export_more import export_payments, export_quotations
 from truemark.exporting import ExportResult
 from truemark.import_entities import import_customers, import_instruments, import_standards
 from truemark.importing import ImportReport
@@ -126,6 +127,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _export_args(parser)
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     parser.add_argument("--within-days", type=int, default=30)
+    parser = add_leaf(
+        exports, "quotations", "export quotation lines", _simple_export(export_quotations)
+    )
+    _export_args(parser)
+    parser = add_leaf(
+        exports, "payments", "export payments and credit notes", _simple_export(export_payments)
+    )
+    _export_args(parser)
 
 
 def _export_args(parser: argparse.ArgumentParser) -> None:
