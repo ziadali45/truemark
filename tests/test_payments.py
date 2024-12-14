@@ -26,6 +26,27 @@ def issued_invoice(store: Store) -> int:
     return invoice.id
 
 
+def pay_partly_and_credit(store: Store, invoice_id: int) -> None:
+    """Pay 5000 and credit 2000 against a 15000 invoice, leaving 8000."""
+    payments.record_payment(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        amount_cents=5000,
+        method="cash",
+        received_on="2026-12-15",
+    )
+    payments_credit.issue_credit_note(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice_id,
+        code="CN-1",
+        amount_cents=2000,
+        reason="goodwill",
+        issued_on="2026-12-16",
+    )
+
+
 def test_partial_then_full_payment_marks_paid(store: Store) -> None:
     invoice_id = issued_invoice(store)
     payments.record_payment(
@@ -132,23 +153,7 @@ def test_aging_outstanding_is_net_of_payments(store: Store) -> None:
 
 def test_customer_statement_and_overdue(store: Store) -> None:
     invoice_id = issued_invoice(store)
-    payments.record_payment(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice_id,
-        amount_cents=5000,
-        method="cash",
-        received_on="2026-12-15",
-    )
-    payments_credit.issue_credit_note(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice_id,
-        code="CN-1",
-        amount_cents=2000,
-        reason="goodwill",
-        issued_on="2026-12-16",
-    )
+    pay_partly_and_credit(store, invoice_id)
     customer_id = get_instrument(store, get_job(store, 1).instrument_id).customer_id
     statement = reports.customer_statement(
         store, customer_id=customer_id, start=date(2026, 12, 1), end=date(2026, 12, 31)
