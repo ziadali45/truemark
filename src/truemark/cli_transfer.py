@@ -20,7 +20,13 @@ from truemark.export_entities import (
     export_invoices,
     export_jobs,
 )
-from truemark.export_more import export_payments, export_quotations
+from truemark.export_more import (
+    export_actors,
+    export_custody,
+    export_environment,
+    export_payments,
+    export_quotations,
+)
 from truemark.exporting import ExportResult
 from truemark.import_entities import import_customers, import_instruments, import_standards
 from truemark.importing import ImportReport
@@ -135,6 +141,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         exports, "payments", "export payments and credit notes", _simple_export(export_payments)
     )
     _export_args(parser)
+    for name, exporter, help_text in (
+        ("actors", export_actors, "export registered actors"),
+        ("environment", export_environment, "export condition readings"),
+        ("custody", export_custody, "export custody events"),
+    ):
+        parser = add_leaf(exports, name, help_text, _simple_export(exporter))
+        _export_args(parser)
 
 
 def _export_args(parser: argparse.ArgumentParser) -> None:

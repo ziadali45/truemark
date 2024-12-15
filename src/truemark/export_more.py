@@ -64,3 +64,55 @@ _PAYMENT_SQL = """
 
 # Payments and credit notes together, as one money-movement ledger.
 export_payments = simple_exporter("payments", PAYMENT_COLUMNS, _PAYMENT_SQL)
+
+
+ACTOR_COLUMNS = ("code", "name", "role", "active")
+
+_ACTOR_SQL = """
+    SELECT code, name, role, active FROM actors ORDER BY code
+"""
+
+export_actors = simple_exporter("actors", ACTOR_COLUMNS, _ACTOR_SQL)
+
+ENVIRONMENT_COLUMNS = (
+    "location",
+    "temperature_c",
+    "humidity_pct",
+    "recorded_on",
+    "recorded_by",
+    "notes",
+)
+
+_ENVIRONMENT_SQL = """
+    SELECT location, temperature_c, humidity_pct, recorded_on, recorded_by, notes
+    FROM environment_readings
+    ORDER BY recorded_on, id
+"""
+
+export_environment = simple_exporter("environment", ENVIRONMENT_COLUMNS, _ENVIRONMENT_SQL)
+
+CUSTODY_COLUMNS = (
+    "instrument_code",
+    "customer_code",
+    "job_code",
+    "event_type",
+    "condition",
+    "location",
+    "handled_by",
+    "occurred_on",
+    "expected_return_on",
+    "notes",
+)
+
+_CUSTODY_SQL = """
+    SELECT i.code AS instrument_code, c.code AS customer_code,
+           j.code AS job_code, e.event_type, e.condition, e.location,
+           e.handled_by, e.occurred_on, e.expected_return_on, e.notes
+    FROM custody_events e
+    JOIN instruments i ON i.id = e.instrument_id
+    JOIN customers c ON c.id = i.customer_id
+    LEFT JOIN calibration_jobs j ON j.id = e.job_id
+    ORDER BY e.occurred_on, e.id
+"""
+
+export_custody = simple_exporter("custody", CUSTODY_COLUMNS, _CUSTODY_SQL)
