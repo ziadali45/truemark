@@ -2,7 +2,14 @@
 
 from helpers import ACTOR, make_customer, make_instrument
 from test_payments import issued_invoice, pay_partly_and_credit
-from truemark.export_more import export_payments, export_quotations
+from truemark import actors, custody, environment
+from truemark.export_more import (
+    export_actors,
+    export_custody,
+    export_environment,
+    export_payments,
+    export_quotations,
+)
 from truemark.quotations import create_quotation
 from truemark.quotations_lines import add_quote_line
 from truemark.store import Store
@@ -38,3 +45,30 @@ def test_export_quotations_and_payments(store: Store) -> None:
         ("payment", 5000),
         ("credit_note", 2000),
     ]
+
+
+def test_export_actors_environment_custody(store: Store) -> None:
+    actors.register_actor(store, actor=ACTOR, code=ACTOR, name="Alice", role="admin")
+    environment.record_reading(
+        store,
+        actor=ACTOR,
+        location="lab-a",
+        temperature_c="21.5",
+        humidity_pct="45",
+        recorded_on="2026-12-10",
+    )
+    customer = make_customer(store)
+    instrument = make_instrument(store, customer.id)
+    custody.check_in(
+        store,
+        actor=ACTOR,
+        instrument_id=instrument.id,
+        location="receiving",
+        occurred_on="2026-12-10",
+    )
+    assert export_actors(store, file_format="json").data[0]["role"] == "admin"
+    reading = export_environment(store, file_format="json").data[0]
+    assert reading["temperature_c"] == "21.5"
+    event = export_custody(store, file_format="json").data[0]
+    assert event["event_type"] == "check_in"
+    assert event["instrument_code"] == instrument.code
