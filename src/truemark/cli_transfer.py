@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
+from truemark import export_more
 from truemark.cli_common import Handler, add_group, add_leaf
 from truemark.cli_jobs import parse_status
 from truemark.dates import parse_date
@@ -19,13 +20,6 @@ from truemark.export_entities import (
     export_due,
     export_invoices,
     export_jobs,
-)
-from truemark.export_more import (
-    export_actors,
-    export_custody,
-    export_environment,
-    export_payments,
-    export_quotations,
 )
 from truemark.exporting import ExportResult
 from truemark.import_entities import import_customers, import_instruments, import_standards
@@ -133,18 +127,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _export_args(parser)
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     parser.add_argument("--within-days", type=int, default=30)
-    parser = add_leaf(
-        exports, "quotations", "export quotation lines", _simple_export(export_quotations)
-    )
-    _export_args(parser)
-    parser = add_leaf(
-        exports, "payments", "export payments and credit notes", _simple_export(export_payments)
-    )
-    _export_args(parser)
     for name, exporter, help_text in (
-        ("actors", export_actors, "export registered actors"),
-        ("environment", export_environment, "export condition readings"),
-        ("custody", export_custody, "export custody events"),
+        ("quotations", export_more.export_quotations, "export quotation lines"),
+        ("payments", export_more.export_payments, "export payments and credit notes"),
+        ("actors", export_more.export_actors, "export registered actors"),
+        ("environment", export_more.export_environment, "export condition readings"),
+        ("custody", export_more.export_custody, "export custody events"),
     ):
         parser = add_leaf(exports, name, help_text, _simple_export(exporter))
         _export_args(parser)
