@@ -10,6 +10,8 @@ is given.
 truemark --db lab.db import customers --actor alice --file customers.csv
 truemark --db lab.db import instruments --actor alice --file instruments.json
 truemark --db lab.db import standards --actor alice --file standards.csv
+truemark --db lab.db import actors --actor alice --file actors.csv
+truemark --db lab.db import environment --actor alice --file readings.csv
 ```
 
 Fields per entity:
@@ -19,6 +21,8 @@ Fields per entity:
 | customers | `code`, `name` | `email` |
 | instruments | `customer_code`, `code`, `description`, `serial`, `interval_months` | `manufacturer`, `model`, `last_calibrated_on` |
 | standards | `code`, `name`, `serial`, `traceability_ref`, `calibrated_on`, `expires_on`, `uncertainty`, `unit` | — |
+| actors | `code`, `name`, `role` | — |
+| environment | `location`, `temperature_c`, `humidity_pct`, `recorded_on` | `notes` |
 
 Rules:
 
@@ -41,6 +45,11 @@ truemark --db lab.db export jobs --format csv --output jobs.csv
 truemark --db lab.db export certificates --format json
 truemark --db lab.db export invoices --output invoices.csv
 truemark --db lab.db export due --within-days 60 --output due.csv
+truemark --db lab.db export quotations --output quotations.csv
+truemark --db lab.db export payments --output payments.csv
+truemark --db lab.db export actors --output actors.csv
+truemark --db lab.db export environment --output readings.csv
+truemark --db lab.db export custody --output custody.csv
 ```
 
 - Exports use codes, not internal ids, so a file stays meaningful outside

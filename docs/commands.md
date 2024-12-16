@@ -41,7 +41,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark export payments`
 - `truemark export quotations`
 - `truemark health`
+- `truemark import actors`
 - `truemark import customers`
+- `truemark import environment`
 - `truemark import instruments`
 - `truemark import standards`
 - `truemark init`
