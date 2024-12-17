@@ -31,12 +31,19 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment latest`
 - `truemark environment list`
 - `truemark environment record`
+- `truemark export actors`
 - `truemark export certificates`
+- `truemark export custody`
 - `truemark export due`
+- `truemark export environment`
 - `truemark export invoices`
 - `truemark export jobs`
+- `truemark export payments`
+- `truemark export quotations`
 - `truemark health`
+- `truemark import actors`
 - `truemark import customers`
+- `truemark import environment`
 - `truemark import instruments`
 - `truemark import standards`
 - `truemark init`

@@ -5,6 +5,7 @@ mean nothing outside the database that produced the file.
 """
 
 import sqlite3
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -34,6 +35,27 @@ def _run(
         output=output,
         force=force,
     )
+
+
+run_export = _run
+
+
+Exporter = Callable[..., ExportResult]
+
+
+def simple_exporter(entity: str, columns: tuple[str, ...], sql: str) -> Exporter:
+    """Build a no-filter exporter for one entity query."""
+
+    def export(
+        store: Store,
+        *,
+        file_format: str = "csv",
+        output: Path | None = None,
+        force: bool = False,
+    ) -> ExportResult:
+        return _run(store, entity, columns, sql, (), file_format, output, force)
+
+    return export
 
 
 JOB_COLUMNS = (
@@ -108,19 +130,7 @@ _CERTIFICATE_SQL = """
 """
 
 
-def export_certificates(
-    store: Store, *, file_format: str = "csv", output: Path | None = None, force: bool = False
-) -> ExportResult:
-    return _run(
-        store,
-        "certificates",
-        CERTIFICATE_COLUMNS,
-        _CERTIFICATE_SQL,
-        (),
-        file_format,
-        output,
-        force,
-    )
+export_certificates = simple_exporter("certificates", CERTIFICATE_COLUMNS, _CERTIFICATE_SQL)
 
 
 INVOICE_COLUMNS = (
@@ -144,11 +154,8 @@ _INVOICE_SQL = """
 """
 
 
-def export_invoices(
-    store: Store, *, file_format: str = "csv", output: Path | None = None, force: bool = False
-) -> ExportResult:
-    """One row per invoice line, so amounts sum straight from the file."""
-    return _run(store, "invoices", INVOICE_COLUMNS, _INVOICE_SQL, (), file_format, output, force)
+# One row per invoice line, so amounts sum straight from the file.
+export_invoices = simple_exporter("invoices", INVOICE_COLUMNS, _INVOICE_SQL)
 
 
 DUE_COLUMNS = (
