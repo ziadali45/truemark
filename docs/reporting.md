@@ -113,6 +113,11 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   with a balance at least `--min-age-days` old (default 31),
   escalating reminder, urgent, then final. Outstanding everywhere
   is the balance after payments and credit notes.
+- `report drift --instrument ID` summarises as-found deviation drift
+  per point label: rate per month, spread, out-of-control readings
+  and predicted months to tolerance breach.
+- `report drift-watchlist` ranks every instrument point with at
+  least `--min-readings` calibrations by soonest predicted breach.
 
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids

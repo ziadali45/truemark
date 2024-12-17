@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 from typing import Any
 
-from truemark import reports
+from truemark import drift_watchlist, reports
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -352,3 +352,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = _add_as_of(add_leaf(report, "overdue-invoices", "dunning list", overdue))
     parser.add_argument("--min-age-days", type=int, default=31)
+    drift_columns = [
+        "instrument_code",
+        "label",
+        "readings",
+        "last_deviation",
+        "drift_per_month",
+        "months_to_breach",
+        "out_of_control",
+    ]
+    drift = table_handler(
+        lambda store, args: drift_watchlist.instrument_drift(store, args.instrument),
+        drift_columns,
+    )
+    parser = add_leaf(report, "drift", "drift summary for one instrument", drift)
+    parser.add_argument("--instrument", type=int, required=True)
+    watchlist = table_handler(
+        lambda store, args: drift_watchlist.drift_watchlist(store, min_readings=args.min_readings),
+        drift_columns,
+    )
+    parser = add_leaf(report, "drift-watchlist", "soonest predicted tolerance breach", watchlist)
+    parser.add_argument("--min-readings", type=int, default=2)
