@@ -34,6 +34,8 @@ _TABLES = frozenset(
         "standard_findings",
         "procedure_points",
         "actors",
+        "service_contracts",
+        "contract_items",
     }
 )
 
