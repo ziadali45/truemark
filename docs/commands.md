@@ -21,6 +21,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate issue`
 - `truemark certificate list`
 - `truemark certificate show`
+- `truemark contract activate`
+- `truemark contract add-item`
+- `truemark contract cancel`
+- `truemark contract create`
+- `truemark contract due`
+- `truemark contract expire`
+- `truemark contract generate`
+- `truemark contract list`
+- `truemark contract show`
+- `truemark contract suspend`
 - `truemark customer activate`
 - `truemark customer create`
 - `truemark customer deactivate`
@@ -153,6 +163,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/traceability.md` — traceability chains and recall impact.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/quotations.md` — quotations, payments and credit notes.
+- `docs/contracts.md` — periodic service contracts.
 - `docs/environment.md` — condition readings, limits and policies.
 - `docs/actors.md` — actor registry, roles and segregation of duties.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
