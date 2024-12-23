@@ -440,6 +440,35 @@ CREATE TABLE calibration_jobs (
         );
         """,
     ),
+    (
+        24,
+        "service contracts",
+        """
+        CREATE TABLE service_contracts (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            title TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'suspended', 'expired', 'cancelled')),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE contract_items (
+            id INTEGER PRIMARY KEY,
+            contract_id INTEGER NOT NULL REFERENCES service_contracts(id),
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            procedure_id INTEGER REFERENCES procedures(id),
+            interval_months INTEGER NOT NULL CHECK (interval_months BETWEEN 1 AND 60),
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            next_due_on TEXT NOT NULL,
+            last_job_id INTEGER REFERENCES calibration_jobs(id),
+            UNIQUE (contract_id, instrument_id, procedure_id)
+        );
+        CREATE INDEX idx_contract_items_due ON contract_items (next_due_on);
+        """,
+    ),
 )
 
 
