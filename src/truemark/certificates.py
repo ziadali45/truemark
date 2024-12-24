@@ -30,7 +30,8 @@ from truemark.validation import decimal_text, page_clause, require_code
 
 _COLUMNS = (
     "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
-    "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit"
+    "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit, "
+    "supersedes_id, amendment_reason, status"
 )
 
 
