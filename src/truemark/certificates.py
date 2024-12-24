@@ -177,14 +177,21 @@ def get_certificate(store: Store, certificate_id: int) -> Certificate:
 
 
 def list_certificates(
-    store: Store, *, limit: int | None = None, offset: int = 0
+    store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[Certificate]:
     clause, page_params = page_clause(limit, offset)
+    where = ""
+    params: tuple[object, ...] = page_params
+    if status is not None:
+        if status not in ("current", "superseded", "void"):
+            raise BlockedError(f"unknown certificate status: {status!r}")
+        where = " WHERE status = ?"
+        params = (status, *page_params)
     return list_records(
         store,
         Certificate,
-        f"SELECT {_COLUMNS} FROM certificates ORDER BY issued_on, number{clause}",
-        page_params,
+        f"SELECT {_COLUMNS} FROM certificates{where} ORDER BY issued_on, number{clause}",
+        params,
     )
 
 
