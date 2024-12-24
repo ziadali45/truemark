@@ -156,6 +156,9 @@ class Certificate(NamedTuple):
     expanded_uncertainty: Decimal | None = None
     coverage_factor: Decimal | None = None
     uncertainty_unit: str = ""
+    supersedes_id: int | None = None
+    amendment_reason: str = ""
+    status: str = "current"
 
 
 class InvoiceLine(NamedTuple):

@@ -17,10 +17,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark audit`
 - `truemark backup create`
 - `truemark backup verify`
+- `truemark certificate amend`
+- `truemark certificate chain`
 - `truemark certificate check`
 - `truemark certificate issue`
 - `truemark certificate list`
 - `truemark certificate show`
+- `truemark certificate void`
 - `truemark contract activate`
 - `truemark contract add-item`
 - `truemark contract cancel`
