@@ -517,6 +517,27 @@ CREATE TABLE calibration_jobs (
             ON certificates (job_id) WHERE status = 'current';
         """,
     ),
+    (
+        26,
+        "external standard recalibration orders",
+        """
+        CREATE TABLE standard_orders (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            standard_id INTEGER NOT NULL REFERENCES reference_standards(id),
+            vendor TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'sent', 'received', 'cancelled')),
+            ordered_on TEXT NOT NULL, expected_on TEXT,
+            sent_on TEXT, received_on TEXT,
+            new_calibrated_on TEXT, new_expires_on TEXT,
+            new_traceability_ref TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX standard_orders_standard_idx ON standard_orders (standard_id);
+        """,
+    ),
 )
 
 
