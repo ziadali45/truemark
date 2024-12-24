@@ -130,19 +130,13 @@ def get_contract_by_code(store: Store, code: str) -> ServiceContract:
 def list_contracts(
     store: Store, *, customer_id: int | None = None, status: str | None = None
 ) -> list[ServiceContract]:
-    clauses: list[str] = []
-    params: list[object] = []
     if customer_id is not None:
         get_customer(store, customer_id)
-        clauses.append("customer_id = ?")
-        params.append(customer_id)
-    if status is not None:
-        clauses.append("status = ?")
-        params.append(parse_status(status).value)
-    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    parsed = parse_status(status).value if status is not None else None
+    where, params = records.where_clause([("customer_id", customer_id), ("status", parsed)])
     return records.list_records(
         store,
         ServiceContract,
         f"SELECT {_COLUMNS} FROM service_contracts{where} ORDER BY code",
-        tuple(params),
+        params,
     )
