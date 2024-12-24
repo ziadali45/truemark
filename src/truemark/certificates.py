@@ -28,11 +28,12 @@ from truemark.technicians import get_technician
 from truemark.traceability import validate_chain
 from truemark.validation import decimal_text, page_clause, require_code
 
-_COLUMNS = (
+COLUMNS = (
     "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
     "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit, "
     "supersedes_id, amendment_reason, status"
 )
+_COLUMNS = COLUMNS
 
 
 class SnapshotComponent(NamedTuple):
@@ -124,7 +125,8 @@ def issue_certificate(
         if job.completed_on is not None and issued < job.completed_on:
             raise BlockedError(f"issued_on {issued} is before job completion {job.completed_on}")
         if store.query_one(
-            "SELECT id FROM certificates WHERE job_id = ? OR number = ?", (job_id, number)
+            "SELECT id FROM certificates WHERE (job_id = ? AND status = 'current') OR number = ?",
+            (job_id, number),
         ):
             raise ConflictError(f"certificate already exists for job {job.code} or number {number}")
         instrument = get_instrument(store, job.instrument_id)
