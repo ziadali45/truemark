@@ -21,12 +21,12 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
-from truemark.records import audit_change, from_row, list_records
+from truemark.records import audit_change, from_row, list_page, list_records, where_clause
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
 from truemark.technicians import get_technician
 from truemark.traceability import validate_chain
-from truemark.validation import decimal_text, page_clause, require_code
+from truemark.validation import decimal_text, require_code
 
 COLUMNS = (
     "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
@@ -179,19 +179,16 @@ def get_certificate(store: Store, certificate_id: int) -> Certificate:
 def list_certificates(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[Certificate]:
-    clause, page_params = page_clause(limit, offset)
-    where = ""
-    params: tuple[object, ...] = page_params
-    if status is not None:
-        if status not in ("current", "superseded", "void"):
-            raise BlockedError(f"unknown certificate status: {status!r}")
-        where = " WHERE status = ?"
-        params = (status, *page_params)
-    return list_records(
+    if status is not None and status not in ("current", "superseded", "void"):
+        raise BlockedError(f"unknown certificate status: {status!r}")
+    where, params = where_clause([("status", status)])
+    return list_page(
         store,
         Certificate,
-        f"SELECT {_COLUMNS} FROM certificates{where} ORDER BY issued_on, number{clause}",
+        f"SELECT {_COLUMNS} FROM certificates{where} ORDER BY issued_on, number",
         params,
+        limit=limit,
+        offset=offset,
     )
 
 

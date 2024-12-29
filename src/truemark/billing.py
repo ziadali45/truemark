@@ -18,10 +18,17 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_change, audit_created, from_row, list_records, require_row
+from truemark.records import (
+    audit_change,
+    audit_created,
+    from_row,
+    list_records,
+    page_sql,
+    require_row,
+)
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import page_clause, require_code
+from truemark.validation import require_code
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -142,20 +149,17 @@ def list_invoices(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Invoice]:
-    clause, page_params = page_clause(limit, offset)
     status_value = status.value if status else None
-    rows = store.query_all(
-        f"""
-        SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,
-               COALESCE(SUM(l.amount_cents), 0) AS total_cents
-        FROM invoices i
-        LEFT JOIN invoice_lines l ON l.invoice_id = i.id
-        WHERE (? IS NULL OR i.status = ?)
-        GROUP BY i.id
-        ORDER BY i.number{clause}
-        """,
-        (status_value, status_value, *page_params),
+    sql, params = page_sql(
+        "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,"
+        " COALESCE(SUM(l.amount_cents), 0) AS total_cents"
+        " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
+        " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
+        (status_value, status_value),
+        limit=limit,
+        offset=offset,
     )
+    rows = store.query_all(sql, params)
     if not rows:
         return []
     invoice_ids = [int(row["id"]) for row in rows]
