@@ -18,7 +18,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.errors import ConflictError, ValidationError
 from truemark.store import Store
-from truemark.validation import page_clause, require_code, require_text
+from truemark.validation import require_code, require_text
 
 ROLES = ("admin", "technician", "reviewer", "auditor")
 _COLUMNS = "id, code, name, role, active"
@@ -83,10 +83,13 @@ def get_actor_by_code(store: Store, code: str) -> Actor:
 def list_actors(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Actor]:
-    clause, page_params = page_clause(limit, offset)
     where = "WHERE active = 1 " if active_only else ""
-    return records.list_records(
-        store, Actor, f"SELECT {_COLUMNS} FROM actors {where}ORDER BY code{clause}", page_params
+    return records.list_page(
+        store,
+        Actor,
+        f"SELECT {_COLUMNS} FROM actors {where}ORDER BY code",
+        limit=limit,
+        offset=offset,
     )
 
 

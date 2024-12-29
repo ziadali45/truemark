@@ -15,6 +15,7 @@ from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, 
 
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
+from truemark.validation import page_clause
 
 RecordT = TypeVar("RecordT", bound=NamedTuple)
 
@@ -37,6 +38,7 @@ _TABLES = frozenset(
         "service_contracts",
         "contract_items",
         "standard_orders",
+        "technician_competencies",
     }
 )
 
@@ -107,6 +109,28 @@ def list_records(
 ) -> list[RecordT]:
     """Run a bound SELECT and map every row to the record type."""
     return [from_row(record_type, row) for row in store.query_all(sql, params)]
+
+
+def list_page(
+    store: Store,
+    record_type: type[RecordT],
+    sql: str,
+    params: Sequence[Any] = (),
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[RecordT]:
+    """list_records with validated LIMIT/OFFSET pagination appended."""
+    clause, page_params = page_clause(limit, offset)
+    return list_records(store, record_type, f"{sql}{clause}", (*params, *page_params))
+
+
+def page_sql(
+    sql: str, params: Sequence[Any], *, limit: int | None = None, offset: int = 0
+) -> tuple[str, tuple[Any, ...]]:
+    """Append validated pagination to a raw SELECT and its parameters."""
+    clause, page_params = page_clause(limit, offset)
+    return f"{sql}{clause}", (*params, *page_params)
 
 
 def where_clause(filters: Sequence[tuple[str, Any]]) -> tuple[str, tuple[Any, ...]]:
