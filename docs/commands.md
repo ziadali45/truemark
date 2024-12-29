@@ -140,6 +140,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark standard-order cancel`
+- `truemark standard-order create`
+- `truemark standard-order due`
+- `truemark standard-order list`
+- `truemark standard-order overdue`
+- `truemark standard-order receive`
+- `truemark standard-order send`
 - `truemark standard chain`
 - `truemark standard close-finding`
 - `truemark standard create`

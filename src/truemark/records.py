@@ -36,6 +36,7 @@ _TABLES = frozenset(
         "actors",
         "service_contracts",
         "contract_items",
+        "standard_orders",
     }
 )
 
@@ -106,6 +107,19 @@ def list_records(
 ) -> list[RecordT]:
     """Run a bound SELECT and map every row to the record type."""
     return [from_row(record_type, row) for row in store.query_all(sql, params)]
+
+
+def where_clause(filters: Sequence[tuple[str, Any]]) -> tuple[str, tuple[Any, ...]]:
+    """Build a WHERE clause from (column, value) pairs, skipping None.
+
+    Column names are internal constants from callers, never user input;
+    values are always bound parameters.
+    """
+    active = [(column, value) for column, value in filters if value is not None]
+    if not active:
+        return "", ()
+    clause = " WHERE " + " AND ".join(f"{column} = ?" for column, _ in active)
+    return clause, tuple(value for _, value in active)
 
 
 def audit_change(
