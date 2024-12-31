@@ -9,6 +9,7 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 
 from datetime import date
 
+from truemark.competencies import require_competent
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
 from truemark.environment_limits import assess
@@ -28,13 +29,13 @@ from truemark.records import (
     ensure_unique_code,
     get_by_code,
     get_record,
-    list_records,
+    list_page,
 )
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
 from truemark.technicians import get_technician
-from truemark.validation import optional_text, page_clause, require_code
+from truemark.validation import optional_text, require_code
 
 _COLUMNS = (
     "id, code, instrument_id, technician_id, standard_id, status, received_on, "
@@ -87,6 +88,7 @@ def create_job(
             technician = get_technician(store, technician_id)
             if not technician.active:
                 raise ConflictError(f"technician {technician.code} is inactive")
+            require_competent(store, technician_id, instrument.instrument_type, on=received)
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=received)
         ensure_unique_code(store, "calibration_jobs", code, "job")
@@ -126,23 +128,16 @@ def list_jobs(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[CalibrationJob]:
-    clause, page_params = page_clause(limit, offset)
-    return list_records(
+    status_value = status.value if status else None
+    return list_page(
         store,
         CalibrationJob,
-        f"""
-        SELECT {_COLUMNS} FROM calibration_jobs
-        WHERE (? IS NULL OR status = ?)
-          AND (? IS NULL OR instrument_id = ?)
-        ORDER BY received_on, code{clause}
-        """,
-        (
-            status.value if status else None,
-            status.value if status else None,
-            instrument_id,
-            instrument_id,
-            *page_params,
-        ),
+        f"SELECT {_COLUMNS} FROM calibration_jobs"
+        " WHERE (? IS NULL OR status = ?) AND (? IS NULL OR instrument_id = ?)"
+        " ORDER BY received_on, code",
+        (status_value, status_value, instrument_id, instrument_id),
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -236,6 +231,8 @@ def assign_job(
             if not technician.active:
                 raise ConflictError(f"technician {technician.code} is inactive")
             require_competency(store, job, technician_id)
+            instrument = get_instrument(store, job.instrument_id)
+            require_competent(store, technician_id, instrument.instrument_type, on=job.received_on)
             store.execute(
                 "UPDATE calibration_jobs SET technician_id = ? WHERE id = ?",
                 (technician_id, job_id),
