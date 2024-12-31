@@ -57,6 +57,8 @@ class Customer(NamedTuple):
     email: str
     active: bool
     address: str = ""
+    credit_limit_cents: int | None = None
+    payment_terms_days: int = 30
 
 
 class Technician(NamedTuple):
@@ -177,6 +179,7 @@ class Invoice(NamedTuple):
     issued_on: date | None
     total_cents: int
     lines: tuple[InvoiceLine, ...]
+    due_on: date | None = None
 
 
 class Procedure(NamedTuple):

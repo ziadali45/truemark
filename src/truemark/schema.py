@@ -555,6 +555,17 @@ CREATE TABLE calibration_jobs (
             ON technician_competencies (technician_id, instrument_type);
         """,
     ),
+    (
+        28,
+        "customer credit terms",
+        """
+        ALTER TABLE customers ADD COLUMN credit_limit_cents INTEGER
+            CHECK (credit_limit_cents IS NULL OR credit_limit_cents >= 0);
+        ALTER TABLE customers ADD COLUMN payment_terms_days INTEGER NOT NULL
+            DEFAULT 30 CHECK (payment_terms_days BETWEEN 0 AND 365);
+        ALTER TABLE invoices ADD COLUMN due_on TEXT;
+        """,
+    ),
 )
 
 

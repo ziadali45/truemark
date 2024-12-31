@@ -46,7 +46,7 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
-        "SELECT id, customer_id, number, status, issued_on FROM invoices WHERE id = ?",
+        "SELECT id, customer_id, number, status, issued_on, due_on FROM invoices WHERE id = ?",
         (invoice_id,),
         f"invoice not found: {invoice_id}",
     )
@@ -59,6 +59,7 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
         total_cents=sum(line.amount_cents for line in lines),
         lines=lines,
+        due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
     )
 
 
@@ -151,7 +152,7 @@ def list_invoices(
 ) -> list[Invoice]:
     status_value = status.value if status else None
     sql, params = page_sql(
-        "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,"
+        "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on, i.due_on,"
         " COALESCE(SUM(l.amount_cents), 0) AS total_cents"
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
@@ -185,6 +186,7 @@ def list_invoices(
             issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
             total_cents=int(row["total_cents"]),
             lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
+            due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
         )
         for row in rows
     ]
