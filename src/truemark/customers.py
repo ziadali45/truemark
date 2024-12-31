@@ -7,11 +7,11 @@ from truemark.records import (
     flip_active,
     get_by_code,
     get_record,
-    list_records,
+    list_page,
 )
 from truemark.specs import Customer
 from truemark.store import Store
-from truemark.validation import optional_email, page_clause, require_code, require_text
+from truemark.validation import optional_email, require_code, require_text
 
 _COLUMNS = "id, code, name, email, active, address"
 
@@ -52,12 +52,13 @@ def get_customer_by_code(store: Store, code: str) -> Customer:
 def list_customers(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Customer]:
-    clause, page_params = page_clause(limit, offset)
-    return list_records(
+    return list_page(
         store,
         Customer,
-        f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
-        (1 if active_only else 0, *page_params),
+        f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code",
+        (1 if active_only else 0,),
+        limit=limit,
+        offset=offset,
     )
 
 

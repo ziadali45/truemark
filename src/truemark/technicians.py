@@ -5,7 +5,6 @@ from truemark.specs import Technician
 from truemark.store import Store
 from truemark.validation import (
     optional_email,
-    page_clause,
     require_code,
     require_positive_int,
     require_text,
@@ -52,12 +51,13 @@ def get_technician_by_code(store: Store, code: str) -> Technician:
 def list_technicians(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Technician]:
-    clause, page_params = page_clause(limit, offset)
-    return records.list_records(
+    return records.list_page(
         store,
         Technician,
-        f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code{clause}",
-        (1 if active_only else 0, *page_params),
+        f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code",
+        (1 if active_only else 0,),
+        limit=limit,
+        offset=offset,
     )
 
 

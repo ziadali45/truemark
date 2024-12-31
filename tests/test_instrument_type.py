@@ -42,6 +42,7 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("DROP TABLE lab_settings")
     conn.execute("DROP TABLE contract_items")
     conn.execute("DROP TABLE service_contracts")
+    conn.execute("DROP TABLE technician_competencies")
     conn.execute("DROP TABLE standard_orders")
     conn.execute("DROP INDEX certificates_current_job_idx")
     for column in ("supersedes_id", "amendment_reason", "status"):

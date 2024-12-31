@@ -170,6 +170,11 @@ def captured_json(capsys: pytest.CaptureFixture[str]) -> Any:
     return json.loads(capsys.readouterr().out)
 
 
+def drain(capsys: pytest.CaptureFixture[str]) -> None:
+    """Discard CLI output printed by setup steps."""
+    capsys.readouterr()
+
+
 def create_standard_cli(
     db: Path,
     *,

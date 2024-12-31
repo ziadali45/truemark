@@ -6,9 +6,8 @@ from truemark.dates import parse_date
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import apply_procedure, create_job
 from truemark.quotations import Quotation, QuotationStatus, get_quotation
-from truemark.records import audit_change
+from truemark.records import audit_change, page_sql
 from truemark.store import Store
-from truemark.validation import page_clause
 
 TRANSITIONS: dict[QuotationStatus, frozenset[QuotationStatus]] = {
     QuotationStatus.DRAFT: frozenset(
@@ -126,16 +125,13 @@ def list_quotations(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Quotation]:
-    clause, page_params = page_clause(limit, offset)
-    rows = store.query_all(
-        f"SELECT id FROM quotations WHERE (? IS NULL OR status = ?)"
-        f" AND (? IS NULL OR customer_id = ?) ORDER BY issued_on, code{clause}",
-        (
-            status.value if status else None,
-            status.value if status else None,
-            customer_id,
-            customer_id,
-            *page_params,
-        ),
+    status_value = status.value if status else None
+    sql, params = page_sql(
+        "SELECT id FROM quotations WHERE (? IS NULL OR status = ?)"
+        " AND (? IS NULL OR customer_id = ?) ORDER BY issued_on, code",
+        (status_value, status_value, customer_id, customer_id),
+        limit=limit,
+        offset=offset,
     )
+    rows = store.query_all(sql, params)
     return [get_quotation(store, int(row["id"])) for row in rows]

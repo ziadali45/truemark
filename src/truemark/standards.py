@@ -16,13 +16,12 @@ from truemark.records import (
     flip_active,
     get_by_code,
     get_record,
-    list_records,
+    list_page,
 )
 from truemark.specs import ReferenceStandard
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
-    page_clause,
     parse_non_negative_decimal,
     require_code,
     require_text,
@@ -101,20 +100,15 @@ def list_standards(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[ReferenceStandard]:
-    clause, page_params = page_clause(limit, offset)
-    return list_records(
+    expiry = expiring_before.isoformat() if expiring_before else None
+    return list_page(
         store,
         ReferenceStandard,
-        f"""
-        SELECT {_COLUMNS} FROM reference_standards
-        WHERE (? IS NULL OR expires_on <= ?)
-        ORDER BY expires_on, code{clause}
-        """,
-        (
-            expiring_before.isoformat() if expiring_before else None,
-            expiring_before.isoformat() if expiring_before else None,
-            *page_params,
-        ),
+        f"SELECT {_COLUMNS} FROM reference_standards"
+        " WHERE (? IS NULL OR expires_on <= ?) ORDER BY expires_on, code",
+        (expiry, expiry),
+        limit=limit,
+        offset=offset,
     )
 
 

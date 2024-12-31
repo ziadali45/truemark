@@ -15,12 +15,12 @@ from truemark.records import (
     ensure_unique_code,
     flip_active,
     get_record,
+    list_page,
     list_records,
 )
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
 from truemark.validation import (
-    page_clause,
     parse_point_spec,
     require_code,
     require_positive_int,
@@ -77,17 +77,15 @@ def list_procedures(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Procedure]:
-    clause, page_params = page_clause(limit, offset)
-    return list_records(
+    return list_page(
         store,
         Procedure,
-        f"""
-        SELECT {_COLUMNS} FROM procedures
-        WHERE (? IS NULL OR instrument_type = ?)
-          AND (? = 0 OR active = 1)
-        ORDER BY instrument_type, code{clause}
-        """,
-        (instrument_type, instrument_type, 1 if active_only else 0, *page_params),
+        f"SELECT {_COLUMNS} FROM procedures"
+        " WHERE (? IS NULL OR instrument_type = ?) AND (? = 0 OR active = 1)"
+        " ORDER BY instrument_type, code",
+        (instrument_type, instrument_type, 1 if active_only else 0),
+        limit=limit,
+        offset=offset,
     )
 
 

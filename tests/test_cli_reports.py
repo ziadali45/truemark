@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_invoice_cli, issue_certificate_cli
+from helpers import captured_json, create_invoice_cli, drain, issue_certificate_cli
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -11,7 +11,7 @@ def test_due_summary_and_audit(lab_db: Path, capsys: pytest.CaptureFixture[str])
     db = lab_db
     complete_job(db)
     issue_certificate_cli(db)
-    capsys.readouterr()
+    drain(capsys)
     assert run(db, "due", "--as-of", "2027-12-01", "--within-days", "30", "--json") == 0
     due = captured_json(capsys)
     assert due[0]["code"] == "CAL-1"
@@ -33,12 +33,12 @@ def test_revenue_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     db = lab_db
     complete_job(db)
     assert create_invoice_cli(db) == 0
-    capsys.readouterr()
+    drain(capsys)
     issued = run(
         db, "invoice", "transition", "1", "--actor", "alice", "--to", "issued", "--on", "2026-12-12"
     )
     assert issued == 0
-    capsys.readouterr()
+    drain(capsys)
     code = run(
         db,
         "report",
@@ -67,7 +67,7 @@ def test_revenue_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
 def test_standard_usage_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     complete_job(db)
-    capsys.readouterr()
+    drain(capsys)
     assert run(db, "report", "standard-usage", "--json") == 0
     rows = captured_json(capsys)
     assert rows[0]["code"] == "STD-1"
@@ -79,7 +79,7 @@ def test_standard_usage_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
 def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     complete_job(db)
-    capsys.readouterr()
+    drain(capsys)
     assert run(db, "report", "technicians", "--json") == 0
     assert captured_json(capsys)[0]["completed_jobs"] == 1
     assert run(db, "report", "customers", "--as-of", "2026-12-20", "--json") == 0
@@ -95,7 +95,7 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     assert forecast == 0
     assert captured_json(capsys) == []
     assert run(db, "report", "due-forecast", "--months", "0", "--json") == 2
-    capsys.readouterr()
+    drain(capsys)
     history = run(db, "report", "instrument-history", "--instrument", "1", "--json")
     assert history == 0
     assert captured_json(capsys)[0]["job_code"] == "JOB-1"
@@ -103,7 +103,7 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     timeline = captured_json(capsys)
     assert timeline[0]["action"] == "job.create"
     assert run(db, "report", "job-timeline", "--job", "999", "--json") == 2
-    capsys.readouterr()
+    drain(capsys)
     register = run(
         db,
         "report",
@@ -119,7 +119,7 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
     assert run(db, "report", "invoices", "--as-of", "2026-12-20", "--json") == 0
     assert captured_json(capsys) == []
     assert run(db, "report", "invoices", "--status", "bogus", "--json") == 2
-    capsys.readouterr()
+    drain(capsys)
     assert run(db, "report", "promised-forecast", "--as-of", "2026-12-01", "--json") == 0
     assert captured_json(capsys) == []
     assert run(db, "report", "promised-forecast", "--weeks", "0", "--json") == 2

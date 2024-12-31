@@ -538,6 +538,23 @@ CREATE TABLE calibration_jobs (
         CREATE INDEX standard_orders_standard_idx ON standard_orders (standard_id);
         """,
     ),
+    (
+        27,
+        "technician competencies",
+        """
+        CREATE TABLE technician_competencies (
+            id INTEGER PRIMARY KEY,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            instrument_type TEXT NOT NULL,
+            level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+            assessed_on TEXT NOT NULL, expires_on TEXT NOT NULL,
+            assessor TEXT NOT NULL DEFAULT '',
+            UNIQUE (technician_id, instrument_type, assessed_on)
+        );
+        CREATE INDEX competencies_technician_idx
+            ON technician_competencies (technician_id, instrument_type);
+        """,
+    ),
 )
 
 
