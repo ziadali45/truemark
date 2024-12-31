@@ -24,6 +24,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate list`
 - `truemark certificate show`
 - `truemark certificate void`
+- `truemark competency at-risk`
+- `truemark competency expiring`
+- `truemark competency gaps`
+- `truemark competency list`
+- `truemark competency matrix`
+- `truemark competency record`
 - `truemark contract activate`
 - `truemark contract add-item`
 - `truemark contract cancel`
