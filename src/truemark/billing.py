@@ -6,8 +6,9 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
+from truemark.credit import check_credit
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import (
@@ -46,7 +47,7 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
-        "SELECT id, customer_id, number, status, issued_on FROM invoices WHERE id = ?",
+        "SELECT id, customer_id, number, status, issued_on, due_on FROM invoices WHERE id = ?",
         (invoice_id,),
         f"invoice not found: {invoice_id}",
     )
@@ -59,6 +60,7 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
         total_cents=sum(line.amount_cents for line in lines),
         lines=lines,
+        due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
     )
 
 
@@ -126,15 +128,20 @@ def transition_invoice(
                 f"to {target.value}"
             )
         issued_on = invoice.issued_on
+        due_on = invoice.due_on
         if target is InvoiceStatus.ISSUED:
             if on is None:
                 raise ValidationError("issuing an invoice requires an issued_on date")
             issued_on = parse_date("issued_on", on)
+            check_credit(store, invoice.customer_id, invoice.total_cents)
+            customer = get_customer(store, invoice.customer_id)
+            due_on = issued_on + timedelta(days=customer.payment_terms_days)
         store.execute(
-            "UPDATE invoices SET status = ?, issued_on = ? WHERE id = ?",
+            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ? WHERE id = ?",
             (
                 target.value,
                 issued_on.isoformat() if issued_on else None,
+                due_on.isoformat() if due_on else None,
                 invoice_id,
             ),
         )
@@ -151,7 +158,7 @@ def list_invoices(
 ) -> list[Invoice]:
     status_value = status.value if status else None
     sql, params = page_sql(
-        "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on,"
+        "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on, i.due_on,"
         " COALESCE(SUM(l.amount_cents), 0) AS total_cents"
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
@@ -185,6 +192,7 @@ def list_invoices(
             issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
             total_cents=int(row["total_cents"]),
             lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
+            due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
         )
         for row in rows
     ]

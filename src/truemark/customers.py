@@ -13,7 +13,7 @@ from truemark.specs import Customer
 from truemark.store import Store
 from truemark.validation import optional_email, require_code, require_text
 
-_COLUMNS = "id, code, name, email, active, address"
+_COLUMNS = "id, code, name, email, active, address, credit_limit_cents, payment_terms_days"
 
 
 def create_customer(

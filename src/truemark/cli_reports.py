@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 from typing import Any
 
-from truemark import drift_watchlist, reports
+from truemark import credit, drift_watchlist, reports
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -373,3 +373,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "drift-watchlist", "soonest predicted tolerance breach", watchlist)
     parser.add_argument("--min-readings", type=int, default=2)
+    exposure = table_handler(
+        lambda store, args: credit.credit_exposure_report(store),
+        [
+            "customer_code",
+            "credit_limit_cents",
+            "exposure_cents",
+            "headroom_cents",
+            "utilisation_pct",
+        ],
+    )
+    add_leaf(report, "credit-exposure", "customer credit exposure", exposure)
