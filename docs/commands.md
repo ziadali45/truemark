@@ -41,6 +41,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract show`
 - `truemark contract suspend`
 - `truemark customer activate`
+- `truemark customer credit-terms`
 - `truemark customer create`
 - `truemark customer deactivate`
 - `truemark customer list`
@@ -121,6 +122,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark quotation send`
 - `truemark quotation show`
 - `truemark report certificates`
+- `truemark report credit-exposure`
 - `truemark report customers`
 - `truemark report due-forecast`
 - `truemark report environment`

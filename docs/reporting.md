@@ -118,6 +118,10 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   and predicted months to tolerance breach.
 - `report drift-watchlist` ranks every instrument point with at
   least `--min-readings` calibrations by soonest predicted breach.
+- `report credit-exposure` shows each customer with a credit limit
+  or outstanding balance: limit, exposure, headroom and utilisation.
+  Issuing an invoice that would exceed the limit is refused, and the
+  due date is stamped from the customer's payment terms.
 
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids

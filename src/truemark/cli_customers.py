@@ -12,12 +12,14 @@ from truemark.cli_common import (
     page_kwargs,
     table_handler,
 )
+from truemark.credit import set_credit_terms
 from truemark.customers import (
     create_customer,
     get_customer,
     list_customers,
     set_customer_active,
 )
+from truemark.money import parse_cents
 from truemark.technicians import (
     create_technician,
     get_technician,
@@ -67,6 +69,23 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_id_leaf(
         customers, "activate", "activate a customer", _customer_set_active(True), actor=True
     )
+    credit = fields_handler(
+        lambda store, args: set_credit_terms(
+            store,
+            actor=args.actor,
+            customer_id=args.id,
+            credit_limit_cents=(
+                None if args.no_limit else parse_cents("credit_limit", args.credit_limit)
+            ),
+            payment_terms_days=args.terms_days,
+        )
+    )
+    parser = add_id_leaf(
+        customers, "credit-terms", "set credit limit and terms", credit, actor=True
+    )
+    parser.add_argument("--credit-limit", help="amount, e.g. 5000.00")
+    parser.add_argument("--no-limit", action="store_true", help="remove the credit limit")
+    parser.add_argument("--terms-days", type=int, default=30)
 
     technicians = add_group(subparsers, "technician", "laboratory technicians")
     create_tech = fields_handler(
