@@ -6,8 +6,9 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
-from datetime import date
+from datetime import date, timedelta
 
+from truemark.credit import check_credit
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import (
@@ -127,15 +128,20 @@ def transition_invoice(
                 f"to {target.value}"
             )
         issued_on = invoice.issued_on
+        due_on = invoice.due_on
         if target is InvoiceStatus.ISSUED:
             if on is None:
                 raise ValidationError("issuing an invoice requires an issued_on date")
             issued_on = parse_date("issued_on", on)
+            check_credit(store, invoice.customer_id, invoice.total_cents)
+            customer = get_customer(store, invoice.customer_id)
+            due_on = issued_on + timedelta(days=customer.payment_terms_days)
         store.execute(
-            "UPDATE invoices SET status = ?, issued_on = ? WHERE id = ?",
+            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ? WHERE id = ?",
             (
                 target.value,
                 issued_on.isoformat() if issued_on else None,
+                due_on.isoformat() if due_on else None,
                 invoice_id,
             ),
         )
