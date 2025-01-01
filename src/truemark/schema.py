@@ -566,6 +566,16 @@ CREATE TABLE calibration_jobs (
         ALTER TABLE invoices ADD COLUMN due_on TEXT;
         """,
     ),
+    (
+        29,
+        "capacity planning",
+        """
+        ALTER TABLE procedures ADD COLUMN estimated_minutes INTEGER NOT NULL
+            DEFAULT 60 CHECK (estimated_minutes BETWEEN 1 AND 10080);
+        ALTER TABLE technicians ADD COLUMN weekly_capacity_minutes INTEGER NOT NULL
+            DEFAULT 2400 CHECK (weekly_capacity_minutes BETWEEN 0 AND 10080);
+        """,
+    ),
 )
 
 

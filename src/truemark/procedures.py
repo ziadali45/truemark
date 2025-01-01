@@ -29,7 +29,7 @@ from truemark.validation import (
 
 _COLUMNS = (
     "id, code, name, instrument_type, required_competency, active, price_cents, "
-    "temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, env_policy"
+    "temp_min_c, temp_max_c, humidity_min_pct, humidity_max_pct, env_policy, estimated_minutes"
 )
 _POINT_COLUMNS = (
     "id, procedure_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
