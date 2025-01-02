@@ -10,7 +10,7 @@ from truemark.validation import (
     require_text,
 )
 
-_COLUMNS = "id, code, name, email, competency_level, active"
+_COLUMNS = "id, code, name, email, competency_level, active, weekly_capacity_minutes"
 
 
 def create_technician(

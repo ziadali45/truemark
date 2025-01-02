@@ -68,6 +68,7 @@ class Technician(NamedTuple):
     email: str
     competency_level: int
     active: bool
+    weekly_capacity_minutes: int = 2400
 
 
 class ReferenceStandard(NamedTuple):
@@ -197,6 +198,7 @@ class Procedure(NamedTuple):
     humidity_min_pct: Decimal | None = None
     humidity_max_pct: Decimal | None = None
     env_policy: str = "warn"
+    estimated_minutes: int = 60
 
 
 class ProcedurePoint(NamedTuple):

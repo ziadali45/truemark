@@ -2,6 +2,7 @@
 
 import argparse
 
+from truemark import capacity
 from truemark import cli_common as cc
 from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
@@ -87,6 +88,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_id_leaf(jobs, "assign", "assign technician/standard", assign, actor=True)
     parser.add_argument("--technician", type=int)
     parser.add_argument("--standard", type=int)
+    suggest = cc.table_handler(
+        lambda store, args: capacity.suggest_assignment(store, args.id, week_of=args.week_of),
+        ["technician_code", "headroom_minutes", "fits", "competent"],
+    )
+    parser = cc.add_id_leaf(jobs, "suggest-assignment", "rank technicians for a job", suggest)
+    parser.add_argument("--week-of", required=True, help="any date in the target week")
     transition = cc.fields_handler(
         lambda store, args: transition_job(
             store,

@@ -3,7 +3,7 @@
 import argparse
 from decimal import Decimal
 
-from truemark import budgets
+from truemark import budgets, capacity
 from truemark import cli_common as cc
 from truemark.environment_limits import set_limits
 from truemark.money import parse_cents
@@ -136,6 +136,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_id_leaf(group, "price", "set the procedure list price", price, actor=True)
     parser.add_argument("--price", required=True, help="USD amount, e.g. 125.00")
+    estimate = cc.fields_handler(
+        lambda store, args: capacity.set_estimated_minutes(
+            store, actor=args.actor, procedure_id=args.id, estimated_minutes=args.minutes
+        )
+    )
+    parser = cc.add_id_leaf(group, "estimate", "set estimated duration", estimate, actor=True)
+    parser.add_argument("--minutes", type=int, required=True)
     add_point = cc.fields_handler(
         lambda store, args: add_procedure_point(
             store,
