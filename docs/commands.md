@@ -90,6 +90,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark invoice transition`
 - `truemark job apply-procedure`
 - `truemark job assign`
+- `truemark job suggest-assignment`
 - `truemark job create`
 - `truemark job decision-rule`
 - `truemark job list`
@@ -108,6 +109,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure create`
 - `truemark procedure deactivate`
 - `truemark procedure env-limits`
+- `truemark procedure estimate`
 - `truemark procedure list`
 - `truemark procedure points`
 - `truemark procedure price`
@@ -122,6 +124,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark quotation send`
 - `truemark quotation show`
 - `truemark report certificates`
+- `truemark report capacity`
 - `truemark report credit-exposure`
 - `truemark report customers`
 - `truemark report due-forecast`
@@ -167,6 +170,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark standard set-parent`
 - `truemark standard show`
 - `truemark summary`
+- `truemark technician capacity`
 - `truemark technician create`
 - `truemark technician deactivate`
 - `truemark technician list`

@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 from typing import Any
 
-from truemark import credit, drift_watchlist, reports
+from truemark import capacity, credit, drift_watchlist, reports
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -384,3 +384,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
     )
     add_leaf(report, "credit-exposure", "customer credit exposure", exposure)
+    load = table_handler(
+        lambda store, args: capacity.capacity_report(store, week_of=args.week_of),
+        [
+            "technician_code",
+            "capacity_minutes",
+            "booked_minutes",
+            "headroom_minutes",
+            "open_jobs",
+            "utilisation_pct",
+        ],
+    )
+    parser = add_leaf(report, "capacity", "technician capacity for a week", load)
+    parser.add_argument("--week-of", required=True, help="any date in the target week")
