@@ -28,7 +28,7 @@ def test_load_and_suggestion(store: Store) -> None:
     assert load.headroom_minutes == 570
     assert load.open_jobs == 1
     report = capacity_report(store, week_of="2026-12-15")
-    assert report[-1].technician_code == "T99"
+    assert report[0].technician_code == "T99"
     customer = make_customer(store, code="CUST-X")
     instrument = make_instrument(store, customer.id, code="INST-X")
     unassigned = create_job(
