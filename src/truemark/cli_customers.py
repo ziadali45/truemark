@@ -2,6 +2,7 @@
 
 import argparse
 
+from truemark.capacity import set_weekly_capacity
 from truemark.cli_common import (
     Handler,
     add_group,
@@ -119,3 +120,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     add_id_leaf(technicians, "deactivate", "deactivate a technician", deactivate, actor=True)
+    capacity = fields_handler(
+        lambda store, args: set_weekly_capacity(
+            store,
+            actor=args.actor,
+            technician_id=args.id,
+            weekly_capacity_minutes=args.minutes,
+        )
+    )
+    parser = add_id_leaf(technicians, "capacity", "set weekly capacity", capacity, actor=True)
+    parser.add_argument("--minutes", type=int, required=True, help="minutes per week")
