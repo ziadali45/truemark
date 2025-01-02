@@ -42,6 +42,8 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("DROP TABLE lab_settings")
     conn.execute("DROP TABLE contract_items")
     conn.execute("DROP TABLE service_contracts")
+    conn.execute("ALTER TABLE invoices DROP COLUMN tax_rate_pct")
+    conn.execute("ALTER TABLE invoices DROP COLUMN tax_cents")
     conn.execute("ALTER TABLE procedures DROP COLUMN estimated_minutes")
     conn.execute("ALTER TABLE technicians DROP COLUMN weekly_capacity_minutes")
     conn.execute("ALTER TABLE invoices DROP COLUMN due_on")

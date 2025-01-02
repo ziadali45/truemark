@@ -48,7 +48,7 @@ def invoice_balance_sql(alias: str = "i") -> str:
     """
     return (
         f"(COALESCE((SELECT SUM(bl.amount_cents) FROM invoice_lines bl"
-        f" WHERE bl.invoice_id = {alias}.id), 0)"
+        f" WHERE bl.invoice_id = {alias}.id), 0) + {alias}.tax_cents"
         f" - COALESCE((SELECT SUM(bp.amount_cents) FROM payments bp"
         f" WHERE bp.invoice_id = {alias}.id), 0)"
         f" - COALESCE((SELECT SUM(bc.amount_cents) FROM credit_notes bc"
@@ -72,8 +72,8 @@ def invoice_collected_sql(alias: str = "i") -> str:
         f" WHERE cc.invoice_id = {alias}.id), 0)"
     )
     total = (
-        f"COALESCE((SELECT SUM(cl.amount_cents) FROM invoice_lines cl"
-        f" WHERE cl.invoice_id = {alias}.id), 0)"
+        f"(COALESCE((SELECT SUM(cl.amount_cents) FROM invoice_lines cl"
+        f" WHERE cl.invoice_id = {alias}.id), 0) + {alias}.tax_cents)"
     )
     return (
         f"({payments} + CASE WHEN {alias}.status = 'paid'"

@@ -7,6 +7,7 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 
 from truemark.credit import check_credit
 from truemark.customers import get_customer
@@ -47,7 +48,8 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
-        "SELECT id, customer_id, number, status, issued_on, due_on FROM invoices WHERE id = ?",
+        "SELECT id, customer_id, number, status, issued_on, due_on, tax_rate_pct, tax_cents"
+        " FROM invoices WHERE id = ?",
         (invoice_id,),
         f"invoice not found: {invoice_id}",
     )
@@ -58,9 +60,11 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         number=str(row["number"]),
         status=InvoiceStatus(str(row["status"])),
         issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
-        total_cents=sum(line.amount_cents for line in lines),
+        total_cents=sum(line.amount_cents for line in lines) + int(row["tax_cents"]),
         lines=lines,
         due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
+        tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
+        tax_cents=int(row["tax_cents"]),
     )
 
 
@@ -159,7 +163,8 @@ def list_invoices(
     status_value = status.value if status else None
     sql, params = page_sql(
         "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on, i.due_on,"
-        " COALESCE(SUM(l.amount_cents), 0) AS total_cents"
+        " i.tax_rate_pct, i.tax_cents,"
+        " COALESCE(SUM(l.amount_cents), 0) + i.tax_cents AS total_cents"
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
         (status_value, status_value),
@@ -193,6 +198,8 @@ def list_invoices(
             total_cents=int(row["total_cents"]),
             lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
             due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
+            tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
+            tax_cents=int(row["tax_cents"]),
         )
         for row in rows
     ]
