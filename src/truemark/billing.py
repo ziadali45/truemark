@@ -30,7 +30,8 @@ from truemark.records import (
 )
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.tax import compute_tax_cents, tax_rate
+from truemark.validation import decimal_text, require_code
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -133,19 +134,26 @@ def transition_invoice(
             )
         issued_on = invoice.issued_on
         due_on = invoice.due_on
+        rate = invoice.tax_rate_pct
+        tax_cents = invoice.tax_cents
         if target is InvoiceStatus.ISSUED:
             if on is None:
                 raise ValidationError("issuing an invoice requires an issued_on date")
             issued_on = parse_date("issued_on", on)
-            check_credit(store, invoice.customer_id, invoice.total_cents)
+            rate = tax_rate(store)
+            tax_cents = compute_tax_cents(invoice.subtotal_cents, rate)
+            check_credit(store, invoice.customer_id, invoice.subtotal_cents + tax_cents)
             customer = get_customer(store, invoice.customer_id)
             due_on = issued_on + timedelta(days=customer.payment_terms_days)
         store.execute(
-            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ? WHERE id = ?",
+            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ?,"
+            " tax_rate_pct = ?, tax_cents = ? WHERE id = ?",
             (
                 target.value,
                 issued_on.isoformat() if issued_on else None,
                 due_on.isoformat() if due_on else None,
+                decimal_text(rate),
+                tax_cents,
                 invoice_id,
             ),
         )
