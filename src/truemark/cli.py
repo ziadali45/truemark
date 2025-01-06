@@ -32,6 +32,7 @@ from truemark import (
     cli_reports,
     cli_standard_orders,
     cli_standards,
+    cli_tax,
     cli_transfer,
 )
 from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
@@ -62,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_customers.register(subparsers)
     cli_standards.register(subparsers)
     cli_standard_orders.register(subparsers)
+    cli_tax.register(subparsers)
     cli_instruments.register(subparsers)
     cli_jobs.register(subparsers)
     cli_measurements.register(subparsers)
