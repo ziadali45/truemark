@@ -143,6 +143,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report revenue-period`
 - `truemark report standard-usage`
 - `truemark report statement`
+- `truemark report tax`
 - `truemark report technicians`
 - `truemark report uncertainty`
 - `truemark report understated-uncertainty`
@@ -174,6 +175,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark technician create`
 - `truemark technician deactivate`
 - `truemark technician list`
+- `truemark tax rate`
 - `truemark technician show`
 
 ## Guides

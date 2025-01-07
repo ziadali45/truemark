@@ -7,6 +7,7 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 
 from truemark.credit import check_credit
 from truemark.customers import get_customer
@@ -29,7 +30,8 @@ from truemark.records import (
 )
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.tax import compute_tax_cents, tax_rate
+from truemark.validation import decimal_text, require_code
 
 
 def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
@@ -47,7 +49,8 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
-        "SELECT id, customer_id, number, status, issued_on, due_on FROM invoices WHERE id = ?",
+        "SELECT id, customer_id, number, status, issued_on, due_on, tax_rate_pct, tax_cents"
+        " FROM invoices WHERE id = ?",
         (invoice_id,),
         f"invoice not found: {invoice_id}",
     )
@@ -58,9 +61,11 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         number=str(row["number"]),
         status=InvoiceStatus(str(row["status"])),
         issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
-        total_cents=sum(line.amount_cents for line in lines),
+        total_cents=sum(line.amount_cents for line in lines) + int(row["tax_cents"]),
         lines=lines,
         due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
+        tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
+        tax_cents=int(row["tax_cents"]),
     )
 
 
@@ -129,19 +134,26 @@ def transition_invoice(
             )
         issued_on = invoice.issued_on
         due_on = invoice.due_on
+        rate = invoice.tax_rate_pct
+        tax_cents = invoice.tax_cents
         if target is InvoiceStatus.ISSUED:
             if on is None:
                 raise ValidationError("issuing an invoice requires an issued_on date")
             issued_on = parse_date("issued_on", on)
-            check_credit(store, invoice.customer_id, invoice.total_cents)
+            rate = tax_rate(store)
+            tax_cents = compute_tax_cents(invoice.subtotal_cents, rate)
+            check_credit(store, invoice.customer_id, invoice.subtotal_cents + tax_cents)
             customer = get_customer(store, invoice.customer_id)
             due_on = issued_on + timedelta(days=customer.payment_terms_days)
         store.execute(
-            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ? WHERE id = ?",
+            "UPDATE invoices SET status = ?, issued_on = ?, due_on = ?,"
+            " tax_rate_pct = ?, tax_cents = ? WHERE id = ?",
             (
                 target.value,
                 issued_on.isoformat() if issued_on else None,
                 due_on.isoformat() if due_on else None,
+                decimal_text(rate),
+                tax_cents,
                 invoice_id,
             ),
         )
@@ -159,7 +171,8 @@ def list_invoices(
     status_value = status.value if status else None
     sql, params = page_sql(
         "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on, i.due_on,"
-        " COALESCE(SUM(l.amount_cents), 0) AS total_cents"
+        " i.tax_rate_pct, i.tax_cents,"
+        " COALESCE(SUM(l.amount_cents), 0) + i.tax_cents AS total_cents"
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
         (status_value, status_value),
@@ -193,6 +206,8 @@ def list_invoices(
             total_cents=int(row["total_cents"]),
             lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
             due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
+            tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
+            tax_cents=int(row["tax_cents"]),
         )
         for row in rows
     ]

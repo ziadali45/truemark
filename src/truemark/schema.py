@@ -576,6 +576,15 @@ CREATE TABLE calibration_jobs (
             DEFAULT 2400 CHECK (weekly_capacity_minutes BETWEEN 0 AND 10080);
         """,
     ),
+    (
+        30,
+        "invoice tax snapshot",
+        """
+        ALTER TABLE invoices ADD COLUMN tax_rate_pct TEXT NOT NULL DEFAULT '0';
+        ALTER TABLE invoices ADD COLUMN tax_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (tax_cents >= 0);
+        """,
+    ),
 )
 
 

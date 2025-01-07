@@ -181,6 +181,12 @@ class Invoice(NamedTuple):
     total_cents: int
     lines: tuple[InvoiceLine, ...]
     due_on: date | None = None
+    tax_rate_pct: Decimal = Decimal(0)
+    tax_cents: int = 0
+
+    @property
+    def subtotal_cents(self) -> int:
+        return self.total_cents - self.tax_cents
 
 
 class Procedure(NamedTuple):
