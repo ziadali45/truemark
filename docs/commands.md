@@ -15,7 +15,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark actor segregation`
 - `truemark actor show`
 - `truemark audit`
+- `truemark backup compare`
 - `truemark backup create`
+- `truemark backup drill`
+- `truemark backup inventory`
 - `truemark backup verify`
 - `truemark certificate amend`
 - `truemark certificate chain`
