@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
+from truemark import dunning
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
 from truemark.errors import ValidationError
 from truemark.money import format_cents, parse_cents
@@ -118,3 +119,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "amount_cents", "reason", "issued_on", "issued_by"],
     )
     cc.add_id_leaf(group, "credit-notes", "list credit notes", credits)
+    remind = cc.fields_handler(
+        lambda store, args: dunning.record_reminder(
+            store,
+            actor=args.actor,
+            invoice_id=args.id,
+            level=args.level,
+            sent_on=args.on,
+            channel=args.channel,
+            note=args.note,
+        )
+    )
+    parser = cc.add_id_leaf(group, "remind", "record a payment reminder", remind, actor=True)
+    parser.add_argument("--level", type=int, required=True, help="1, 2 or 3")
+    parser.add_argument("--on", required=True, help="sent date YYYY-MM-DD")
+    parser.add_argument("--channel", default="email", help="email, phone, letter or other")
+    parser.add_argument("--note", default="")
+    reminders = cc.table_handler(
+        lambda store, args: dunning.list_reminders(store, args.id),
+        ["id", "level", "sent_on", "sent_by", "channel", "note"],
+    )
+    cc.add_id_leaf(group, "reminders", "list payment reminders", reminders)
