@@ -118,6 +118,8 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   and predicted months to tolerance breach.
 - `report drift-watchlist` ranks every instrument point with at
   least `--min-readings` calibrations by soonest predicted breach.
+- `report due-reminders --as-of DATE` lists overdue invoices whose
+  next payment-reminder level is due.
 - `report tax --from DATE --to DATE` shows sales tax by issue month.
 - `report capacity --week-of DATE` shows technician booked minutes
   against weekly capacity for that week.

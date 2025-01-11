@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 from typing import Any
 
-from truemark import capacity, credit, drift_watchlist, reports, tax
+from truemark import capacity, credit, drift_watchlist, dunning, reports, tax
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -403,3 +403,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "tax", "sales tax by month", tax_rows)
     _add_range(parser)
+    due = table_handler(
+        lambda store, args: dunning.due_reminders(store, as_of=args.as_of),
+        [
+            "invoice_id",
+            "number",
+            "customer_code",
+            "due_on",
+            "days_overdue",
+            "balance_cents",
+            "next_level",
+            "last_level_sent",
+        ],
+    )
+    parser = add_leaf(report, "due-reminders", "reminders now due", due)
+    parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
