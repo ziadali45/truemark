@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark import capacity
+from truemark import capacity, decision_detail
 from truemark import cli_common as cc
 from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
@@ -94,6 +94,23 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_id_leaf(jobs, "suggest-assignment", "rank technicians for a job", suggest)
     parser.add_argument("--week-of", required=True, help="any date in the target week")
+    margins = cc.table_handler(
+        lambda store, args: decision_detail.job_margins(store, args.id),
+        [
+            "label",
+            "phase",
+            "decision",
+            "measured",
+            "error",
+            "margin",
+            "margin_pct",
+            "tur",
+            "risk",
+        ],
+    )
+    cc.add_id_leaf(jobs, "margins", "per-point decision margins", margins)
+    risk = cc.fields_handler(lambda store, args: decision_detail.job_risk_summary(store, args.id))
+    cc.add_id_leaf(jobs, "risk", "decision risk summary", risk)
     transition = cc.fields_handler(
         lambda store, args: transition_job(
             store,
