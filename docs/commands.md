@@ -99,6 +99,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job create`
 - `truemark job decision-rule`
 - `truemark job list`
+- `truemark job margins`
+- `truemark job risk`
 - `truemark job show`
 - `truemark job transition`
 - `truemark measurement add`
