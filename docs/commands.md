@@ -89,6 +89,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark invoice list`
 - `truemark invoice pay`
 - `truemark invoice payments`
+- `truemark invoice remind`
+- `truemark invoice reminders`
 - `truemark invoice show`
 - `truemark invoice transition`
 - `truemark job apply-procedure`
@@ -131,6 +133,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report credit-exposure`
 - `truemark report customers`
 - `truemark report due-forecast`
+- `truemark report due-reminders`
 - `truemark report environment`
 - `truemark report environment-history`
 - `truemark report instrument-history`

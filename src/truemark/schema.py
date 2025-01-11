@@ -585,6 +585,24 @@ CREATE TABLE calibration_jobs (
             CHECK (tax_cents >= 0);
         """,
     ),
+    (
+        31,
+        "invoice payment reminders",
+        """
+        CREATE TABLE invoice_reminders (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 3),
+            sent_on TEXT NOT NULL,
+            sent_by TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'email'
+                CHECK (channel IN ('email', 'phone', 'letter', 'other')),
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (invoice_id, level)
+        );
+        CREATE INDEX invoice_reminders_invoice_idx ON invoice_reminders(invoice_id);
+        """,
+    ),
 )
 
 
