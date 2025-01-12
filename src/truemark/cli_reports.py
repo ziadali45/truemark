@@ -4,7 +4,7 @@ import argparse
 from datetime import date
 from typing import Any
 
-from truemark import capacity, credit, drift_watchlist, dunning, reports, tax
+from truemark import analytics, capacity, credit, drift_watchlist, dunning, reports, tax
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -418,3 +418,33 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_leaf(report, "due-reminders", "reminders now due", due)
     parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
+    activity = table_handler(
+        lambda store, args: analytics.actor_activity(store, start=args.start, end=args.end),
+        [
+            "actor",
+            "actions",
+            "entity_types",
+            "first_action_on",
+            "last_action_on",
+            "top_action",
+            "top_action_count",
+        ],
+    )
+    parser = add_leaf(report, "actor-activity", "audit activity per actor", activity)
+    _add_range(parser)
+    conversion = table_handler(
+        lambda store, args: analytics.quote_conversion(store, start=args.start, end=args.end),
+        [
+            "period",
+            "quoted",
+            "accepted",
+            "declined",
+            "expired",
+            "open_quotes",
+            "conversion_pct",
+            "quoted_cents",
+            "accepted_cents",
+        ],
+    )
+    parser = add_leaf(report, "quote-conversion", "quotation outcomes by month", conversion)
+    _add_range(parser)
