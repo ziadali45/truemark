@@ -130,6 +130,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark quotation list`
 - `truemark quotation send`
 - `truemark quotation show`
+- `truemark report actor-activity`
 - `truemark report certificates`
 - `truemark report capacity`
 - `truemark report credit-exposure`
@@ -146,6 +147,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report drift`
 - `truemark report drift-watchlist`
 - `truemark report overdue-invoices`
+- `truemark report quote-conversion`
 - `truemark report promised-forecast`
 - `truemark report revenue-customer`
 - `truemark report revenue-period`
