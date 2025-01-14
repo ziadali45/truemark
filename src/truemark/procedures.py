@@ -7,6 +7,7 @@ points are then frozen history, unaffected by later template edits) and
 links the job to the procedure so competency can be gated.
 """
 
+from truemark import records
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.money import require_cents
 from truemark.records import (
@@ -67,6 +68,10 @@ def create_procedure(
 
 def get_procedure(store: Store, procedure_id: int) -> Procedure:
     return get_record(store, Procedure, "procedures", _COLUMNS, procedure_id, "procedure")
+
+
+def get_procedure_by_code(store: Store, code: str) -> Procedure:
+    return records.get_by_code(store, Procedure, "procedures", _COLUMNS, code, "procedure")
 
 
 def list_procedures(
