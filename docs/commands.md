@@ -68,6 +68,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark import customers`
 - `truemark import environment`
 - `truemark import instruments`
+- `truemark import jobs`
 - `truemark import standards`
 - `truemark init`
 - `truemark instrument check-in`

@@ -23,6 +23,7 @@ Fields per entity:
 | standards | `code`, `name`, `serial`, `traceability_ref`, `calibrated_on`, `expires_on`, `uncertainty`, `unit` | — |
 | actors | `code`, `name`, `role` | — |
 | environment | `location`, `temperature_c`, `humidity_pct`, `recorded_on` | `notes` |
+| jobs | `code`, `instrument_code`, `received_on` | `technician_code`, `standard_code`, `procedure_code`, `promised_on`, `price`, `notes` |
 
 Rules:
 

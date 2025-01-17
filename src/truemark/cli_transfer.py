@@ -23,7 +23,7 @@ from truemark.export_entities import (
 )
 from truemark.exporting import ExportResult
 from truemark.import_entities import import_customers, import_instruments, import_standards
-from truemark.import_more import import_actors, import_environment
+from truemark.import_more import import_actors, import_environment, import_jobs
 from truemark.importing import ImportReport
 from truemark.store import Store
 
@@ -111,6 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ("standards", import_standards),
         ("actors", import_actors),
         ("environment", import_environment),
+        ("jobs", import_jobs),
     ):
         parser = add_leaf(imports, name, f"import {name}", _import_handler(importer), actor=True)
         parser.add_argument("--file", required=True, help="CSV or JSON file")
