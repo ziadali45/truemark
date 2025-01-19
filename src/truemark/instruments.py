@@ -10,7 +10,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_change, audit_created, get_record, list_page
+from truemark.records import audit_change, audit_created, get_by_code, get_record, list_page
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -92,6 +92,10 @@ def create_instrument(
 
 def get_instrument(store: Store, instrument_id: int) -> Instrument:
     return get_record(store, Instrument, "instruments", _COLUMNS, instrument_id, "instrument")
+
+
+def get_instrument_by_code(store: Store, code: str) -> Instrument:
+    return get_by_code(store, Instrument, "instruments", _COLUMNS, code, "instrument")
 
 
 def list_instruments(
