@@ -137,6 +137,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ("actors", export_more.export_actors, "export registered actors"),
         ("environment", export_more.export_environment, "export condition readings"),
         ("custody", export_more.export_custody, "export custody events"),
+        ("contracts", export_more.export_contracts, "export service contracts"),
+        ("competencies", export_more.export_competencies, "export competencies"),
     ):
         parser = add_leaf(exports, name, help_text, _simple_export(exporter))
         _export_args(parser)
