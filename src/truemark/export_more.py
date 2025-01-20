@@ -116,3 +116,52 @@ _CUSTODY_SQL = """
 """
 
 export_custody = simple_exporter("custody", CUSTODY_COLUMNS, _CUSTODY_SQL)
+
+CONTRACT_COLUMNS = (
+    "code",
+    "customer_code",
+    "title",
+    "status",
+    "starts_on",
+    "ends_on",
+    "instrument_code",
+    "procedure_code",
+    "interval_months",
+    "price_cents",
+    "next_due_on",
+)
+
+_CONTRACT_SQL = """
+    SELECT k.code, c.code AS customer_code, k.title, k.status,
+           k.starts_on, k.ends_on, i.code AS instrument_code,
+           p.code AS procedure_code, it.interval_months, it.price_cents,
+           it.next_due_on
+    FROM service_contracts k
+    JOIN customers c ON c.id = k.customer_id
+    LEFT JOIN contract_items it ON it.contract_id = k.id
+    LEFT JOIN instruments i ON i.id = it.instrument_id
+    LEFT JOIN procedures p ON p.id = it.procedure_id
+    ORDER BY k.code, it.id
+"""
+
+# One row per contract item; an item-less draft still appears once.
+export_contracts = simple_exporter("contracts", CONTRACT_COLUMNS, _CONTRACT_SQL)
+
+COMPETENCY_COLUMNS = (
+    "technician_code",
+    "instrument_type",
+    "level",
+    "assessed_on",
+    "expires_on",
+    "assessor",
+)
+
+_COMPETENCY_SQL = """
+    SELECT t.code AS technician_code, x.instrument_type, x.level,
+           x.assessed_on, x.expires_on, x.assessor
+    FROM technician_competencies x
+    JOIN technicians t ON t.id = x.technician_id
+    ORDER BY t.code, x.instrument_type, x.assessed_on
+"""
+
+export_competencies = simple_exporter("competencies", COMPETENCY_COLUMNS, _COMPETENCY_SQL)

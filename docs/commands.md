@@ -56,6 +56,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment record`
 - `truemark export actors`
 - `truemark export certificates`
+- `truemark export competencies`
+- `truemark export contracts`
 - `truemark export custody`
 - `truemark export due`
 - `truemark export environment`
