@@ -165,3 +165,24 @@ _COMPETENCY_SQL = """
 """
 
 export_competencies = simple_exporter("competencies", COMPETENCY_COLUMNS, _COMPETENCY_SQL)
+
+REMINDER_COLUMNS = (
+    "invoice_number",
+    "customer_code",
+    "level",
+    "sent_on",
+    "sent_by",
+    "channel",
+    "note",
+)
+
+_REMINDER_SQL = """
+    SELECT i.number AS invoice_number, c.code AS customer_code, r.level,
+           r.sent_on, r.sent_by, r.channel, r.note
+    FROM invoice_reminders r
+    JOIN invoices i ON i.id = r.invoice_id
+    JOIN customers c ON c.id = i.customer_id
+    ORDER BY r.sent_on, i.number, r.level
+"""
+
+export_reminders = simple_exporter("reminders", REMINDER_COLUMNS, _REMINDER_SQL)
