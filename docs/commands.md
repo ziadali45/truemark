@@ -65,6 +65,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark export jobs`
 - `truemark export payments`
 - `truemark export quotations`
+- `truemark export reminders`
 - `truemark health`
 - `truemark import actors`
 - `truemark import customers`
