@@ -33,6 +33,8 @@ def test_init_then_customer_flow(tmp_path: Path, capsys: pytest.CaptureFixture[s
         "id": 1,
         "name": "Acme Manufacturing",
         "address": "",
+        "credit_limit_cents": None,
+        "payment_terms_days": 30,
     }
     assert run(db, "customer", "list") == 0
     assert "ACME" in capsys.readouterr().out
