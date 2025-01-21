@@ -3,7 +3,7 @@
 from helpers import ACTOR, make_customer, make_technician
 from truemark.competencies import record_competency
 from truemark.contracts import create_contract
-from truemark.export_more import export_competencies, export_contracts
+from truemark.export_more import export_competencies, export_contracts, export_reminders
 from truemark.store import Store
 
 
@@ -36,3 +36,6 @@ def test_export_contracts_and_competencies(store: Store) -> None:
     assert competencies.rows == 1
     assert competencies.data[0]["technician_code"] == "TECH-E1"
     assert competencies.data[0]["level"] == 3
+    reminders = export_reminders(store, file_format="json")
+    assert reminders.rows == 0
+    assert reminders.data == ()
