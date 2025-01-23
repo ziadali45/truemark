@@ -33,34 +33,35 @@ class ActorActivity(NamedTuple):
 
 def actor_activity(store: Store, *, start: str, end: str) -> list[ActorActivity]:
     first, last = _period(start, end)
+    # One query: the top action per actor comes from a correlated
+    # subquery, not a second round-trip per actor.
     rows = store.query_all(
-        "SELECT actor, COUNT(*) AS actions, COUNT(DISTINCT entity_type) AS types,"
-        " MIN(substr(created_at, 1, 10)) AS first_on,"
-        " MAX(substr(created_at, 1, 10)) AS last_on"
-        " FROM audit_entries WHERE substr(created_at, 1, 10) BETWEEN ? AND ?"
-        " GROUP BY actor ORDER BY actions DESC, actor",
-        (first, last),
+        "SELECT a.actor, COUNT(*) AS actions,"
+        " COUNT(DISTINCT a.entity_type) AS types,"
+        " MIN(substr(a.created_at, 1, 10)) AS first_on,"
+        " MAX(substr(a.created_at, 1, 10)) AS last_on,"
+        " (SELECT b.action FROM audit_entries b WHERE b.actor = a.actor"
+        "   AND substr(b.created_at, 1, 10) BETWEEN ? AND ?"
+        "   GROUP BY b.action ORDER BY COUNT(*) DESC, b.action LIMIT 1) AS top_action,"
+        " (SELECT COUNT(*) FROM audit_entries c WHERE c.actor = a.actor"
+        "   AND substr(c.created_at, 1, 10) BETWEEN ? AND ?"
+        "   GROUP BY c.action ORDER BY COUNT(*) DESC LIMIT 1) AS top_count"
+        " FROM audit_entries a WHERE substr(a.created_at, 1, 10) BETWEEN ? AND ?"
+        " GROUP BY a.actor ORDER BY actions DESC, a.actor",
+        (first, last, first, last, first, last),
     )
-    activity = []
-    for row in rows:
-        top = store.query_one(
-            "SELECT action, COUNT(*) AS n FROM audit_entries"
-            " WHERE actor = ? AND substr(created_at, 1, 10) BETWEEN ? AND ?"
-            " GROUP BY action ORDER BY n DESC, action LIMIT 1",
-            (str(row["actor"]), first, last),
+    return [
+        ActorActivity(
+            actor=str(row["actor"]),
+            actions=int(row["actions"]),
+            entity_types=int(row["types"]),
+            first_action_on=str(row["first_on"]),
+            last_action_on=str(row["last_on"]),
+            top_action=str(row["top_action"] or ""),
+            top_action_count=int(row["top_count"] or 0),
         )
-        activity.append(
-            ActorActivity(
-                actor=str(row["actor"]),
-                actions=int(row["actions"]),
-                entity_types=int(row["types"]),
-                first_action_on=str(row["first_on"]),
-                last_action_on=str(row["last_on"]),
-                top_action=str(top["action"]) if top else "",
-                top_action_count=int(top["n"]) if top else 0,
-            )
-        )
-    return activity
+        for row in rows
+    ]
 
 
 class QuoteConversion(NamedTuple):
