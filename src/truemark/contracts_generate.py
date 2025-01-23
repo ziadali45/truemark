@@ -67,32 +67,57 @@ def generate_due_jobs(
     """
     on = parse_date("as_of", as_of)
     created: list[str] = []
-    for item in due_items(store, as_of=as_of):
-        code = f"{item.contract_code}-{item.item_id}-{item.next_due_on:%Y%m}"
-        job = create_job(
-            store,
-            actor=actor,
-            code=code,
-            instrument_id=item.instrument_id,
-            received_on=on.isoformat(),
-            technician_id=technician_id,
-            standard_id=standard_id,
-            price_cents=item.price_cents,
-            notes=f"Service contract {item.contract_code}",
-        )
-        if item.procedure_id is not None:
-            apply_procedure(store, actor=actor, job_id=job.id, procedure_id=item.procedure_id)
-        next_due = item.next_due_on
-        while next_due <= on:
-            next_due = add_months(next_due, item.interval_months)
-        with store.mutation(actor) as actor:
-            store.execute(
-                "UPDATE contract_items SET next_due_on = ?, last_job_id = ? WHERE id = ?",
-                (next_due.isoformat(), job.id, item.item_id),
+    # One transaction for the whole run: a failure part-way (for
+    # example an incompetent technician assignment) rolls back every
+    # job created by this run instead of leaving partial work.
+    with store.transaction():
+        for item in due_items(store, as_of=as_of):
+            created.append(
+                _generate_one(
+                    store,
+                    actor=actor,
+                    item=item,
+                    on=on,
+                    technician_id=technician_id,
+                    standard_id=standard_id,
+                )
             )
-            audit_change(store, actor, "contract.generate", "contract", item.contract_id, code)
-        created.append(code)
     return created
+
+
+def _generate_one(
+    store: Store,
+    *,
+    actor: str,
+    item: DueItem,
+    on: date,
+    technician_id: int | None,
+    standard_id: int | None,
+) -> str:
+    code = f"{item.contract_code}-{item.item_id}-{item.next_due_on:%Y%m}"
+    job = create_job(
+        store,
+        actor=actor,
+        code=code,
+        instrument_id=item.instrument_id,
+        received_on=on.isoformat(),
+        technician_id=technician_id,
+        standard_id=standard_id,
+        price_cents=item.price_cents,
+        notes=f"Service contract {item.contract_code}",
+    )
+    if item.procedure_id is not None:
+        apply_procedure(store, actor=actor, job_id=job.id, procedure_id=item.procedure_id)
+    next_due = item.next_due_on
+    while next_due <= on:
+        next_due = add_months(next_due, item.interval_months)
+    with store.mutation(actor) as actor:
+        store.execute(
+            "UPDATE contract_items SET next_due_on = ?, last_job_id = ? WHERE id = ?",
+            (next_due.isoformat(), job.id, item.item_id),
+        )
+        audit_change(store, actor, "contract.generate", "contract", item.contract_id, code)
+    return code
 
 
 def expire_contracts(store: Store, *, actor: str, as_of: str) -> list[str]:
