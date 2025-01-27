@@ -5,6 +5,42 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2024-12-25
+
+### Added
+
+- Uncertainty budgets per procedure (GUM components, combined and
+  expanded uncertainty, Welch-Satterthwaite degrees of freedom),
+  decision-rule variants (guard band / simple acceptance) recorded
+  per job, and budget snapshots frozen onto certificates.
+- Traceability chains between reference standards with validation
+  at certificate issue, standard findings, recall impact analysis
+  and nonconformance auto-raise.
+- Instrument custody: check-in/check-out/transfers with condition,
+  shipping labels, ready-to-ship and overdue-return tracking.
+- Quotations with price snapshots converting to jobs on acceptance;
+  invoice payments, credit notes, customer credit terms and due
+  dates, sales tax rate with per-invoice snapshot, payment
+  reminders with escalation levels.
+- Environmental condition readings with per-procedure limits and
+  warn/block completion policy.
+- Actor registry with roles, segregation of duties, and audit
+  queries by actor/entity/period with pagination.
+- Service contracts with periodic job generation, certificate
+  amendment/reissue chains, external standard recalibration
+  orders, technician competency records and reports, capacity
+  planning with assignment suggestions.
+- Drift/SPC watchlist, decision-margin and risk reports, actor
+  activity and quote-conversion analytics, backup inventory /
+  compare / restore drill, job import and wider exports.
+- Structured JSON logging, `health` command, Dockerfile and
+  compose file, tag-triggered release workflow.
+
+### Changed
+
+- Receivables reports are net of payments and credit notes;
+  reports module split at real seams with a re-export facade.
+
 ## [0.2.0] - 2024-12-25
 
 ### Added
