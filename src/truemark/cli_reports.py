@@ -1,11 +1,19 @@
 """Scheduling, summary and audit CLI commands."""
 
 import argparse
-from datetime import date
 from typing import Any
 
 from truemark import analytics, capacity, credit, drift_watchlist, dunning, reports, tax
-from truemark.cli_common import add_group, add_leaf, fields_outcome, table_handler, table_outcome
+from truemark.cli_common import add_as_of as _add_as_of
+from truemark.cli_common import add_date_range as _add_range
+from truemark.cli_common import (
+    add_group,
+    add_leaf,
+    fields_outcome,
+    table_handler,
+    table_outcome,
+)
+from truemark.cli_common import as_of_date as _as_of
 from truemark.dates import parse_date
 from truemark.scheduling import (
     due_instruments,
@@ -15,10 +23,6 @@ from truemark.scheduling import (
     technician_workload,
 )
 from truemark.store import Store
-
-
-def _as_of(args: argparse.Namespace) -> date:
-    return parse_date("as_of", args.as_of) if args.as_of else date.today()
 
 
 def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -52,16 +56,6 @@ def _revenue(store: Store, args: argparse.Namespace, *, by_customer: bool) -> tu
     return table_outcome(
         items, [first, "invoices", "revenue_cents", "outstanding_cents", "paid_cents"]
     )
-
-
-def _add_as_of(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
-    return parser
-
-
-def _add_range(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--from", dest="start", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--to", dest="end", required=True, help="YYYY-MM-DD")
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
