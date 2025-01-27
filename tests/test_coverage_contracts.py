@@ -6,8 +6,15 @@ import pytest
 
 from helpers import ACTOR, captured_json, make_customer, make_instrument, run_cli
 from test_procedures import make_procedure
-from truemark.contracts import ContractStatus, create_contract
+from truemark.contracts import (
+    ContractStatus,
+    create_contract,
+    get_contract_by_code,
+    list_contracts,
+    parse_status,
+)
 from truemark.contracts_items import add_item, transition_contract
+from truemark.customers import set_customer_active
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import set_procedure_active, set_procedure_price
 from truemark.store import Store
@@ -64,6 +71,29 @@ def test_add_item_guards(store: Store) -> None:
     )
     with pytest.raises(BlockedError):
         add_item(store, instrument_id=instrument_id, **base)
+
+
+def test_contract_create_guards(store: Store) -> None:
+    contract_id, customer_id, _instrument_id = draft_contract(store, code="CON-C2")
+    assert get_contract_by_code(store, "CON-C2").id == contract_id
+    assert [c.code for c in list_contracts(store, customer_id=customer_id)] == ["CON-C2"]
+    with pytest.raises(ValidationError):
+        parse_status("bogus")
+    base = {"actor": ACTOR, "customer_id": customer_id, "title": "x"}
+    with pytest.raises(ValidationError):
+        create_contract(store, code="CON-C3", starts_on="2026-12-31", ends_on="2026-01-01", **base)
+    with pytest.raises(ValidationError):
+        create_contract(
+            store,
+            code="CON-C4",
+            starts_on="2026-01-01",
+            ends_on="2026-12-31",
+            notes="x" * 501,
+            **base,
+        )
+    set_customer_active(store, actor=ACTOR, customer_id=customer_id, active=False)
+    with pytest.raises(BlockedError):
+        create_contract(store, code="CON-C5", starts_on="2026-01-01", ends_on="2026-12-31", **base)
 
 
 def test_contract_cli_show(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
