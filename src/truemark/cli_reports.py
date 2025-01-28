@@ -13,7 +13,7 @@ from truemark.cli_common import (
     table_outcome,
 )
 from truemark.cli_common import as_of_date as _as_of
-from truemark.cli_reports_ops import register_operational
+from truemark.cli_reports_ops import register_operational, register_registers
 from truemark.dates import parse_date
 from truemark.scheduling import (
     due_instruments,
@@ -118,104 +118,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _add_as_of(add_leaf(schedule, "escalation", "overdue job escalations", escalation))
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
+    register_registers(report)
 
-    certificates = table_handler(
-        lambda store, args: reports.certificate_register(
-            store,
-            start=parse_date("from", args.start),
-            end=parse_date("to", args.end),
-            result=args.result,
-        ),
-        [
-            "number",
-            "issued_on",
-            "issued_by",
-            "result",
-            "job_code",
-            "instrument_code",
-            "customer_code",
-            "technician_code",
-            "standard_code",
-            "next_due_on",
-        ],
-    )
-    parser = add_leaf(report, "certificates", "certificate register for a date range", certificates)
-    _add_range(parser)
-    parser.add_argument("--result", help="pass, fail or indeterminate")
-    invoices = table_handler(
-        lambda store, args: reports.invoice_register(store, as_of=_as_of(args), status=args.status),
-        [
-            "number",
-            "status",
-            "issued_on",
-            "customer_code",
-            "lines",
-            "jobs",
-            "total_cents",
-            "age_days",
-        ],
-    )
-    parser = _add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
-    parser.add_argument("--status", help="draft, issued, paid or void")
-    promised = table_handler(
-        lambda store, args: reports.promised_forecast(store, as_of=_as_of(args), weeks=args.weeks),
-        ["period", "jobs", "customers", "technicians", "value_cents"],
-    )
-    parser = _add_as_of(add_leaf(report, "promised-forecast", "promised jobs by week", promised))
-    parser.add_argument("--weeks", type=int, default=8, help="forecast horizon, 1-26")
-    budgets = table_handler(
-        lambda store, args: reports.budget_register(store),
-        [
-            "procedure_code",
-            "instrument_type",
-            "components",
-            "unit",
-            "combined_uncertainty",
-            "expanded_uncertainty",
-            "dominant_component",
-        ],
-    )
-    add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
-    understated = table_handler(
-        lambda store, args: reports.understated_points(store),
-        [
-            "job_code",
-            "job_status",
-            "label",
-            "unit",
-            "point_uncertainty",
-            "budget_expanded_uncertainty",
-            "procedure_code",
-        ],
-    )
-    add_leaf(report, "understated-uncertainty", "points below budget uncertainty", understated)
-    environment = table_handler(
-        lambda store, args: reports.environment_summary(store),
-        [
-            "location",
-            "readings",
-            "temperature_min_c",
-            "temperature_max_c",
-            "temperature_avg_c",
-            "humidity_min_pct",
-            "humidity_max_pct",
-            "humidity_avg_pct",
-            "last_recorded_on",
-        ],
-    )
-    add_leaf(report, "environment", "environmental summary per location", environment)
-    history = table_handler(
-        lambda store, args: reports.condition_history(
-            store,
-            start=parse_date("from", args.start),
-            end=parse_date("to", args.end),
-            location=args.location,
-        ),
-        ["id", "location", "temperature_c", "humidity_pct", "recorded_on", "recorded_by"],
-    )
-    parser = add_leaf(report, "environment-history", "condition readings in a range", history)
-    _add_range(parser)
-    parser.add_argument("--location")
     statement = table_handler(
         lambda store, args: reports.customer_statement(
             store,
