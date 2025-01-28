@@ -8,7 +8,7 @@ registers the ``report`` group leaves. Behaviour is unchanged.
 import argparse
 from typing import Any
 
-from truemark import reports
+from truemark import analytics, capacity, credit, drift_watchlist, dunning, reports, tax
 from truemark.cli_common import (
     add_as_of,
     add_date_range,
@@ -236,3 +236,122 @@ def register_registers(
     parser = add_leaf(report, "environment-history", "condition readings in a range", history)
     add_date_range(parser)
     parser.add_argument("--location")
+
+
+def register_analytics(
+    report: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    """Statements, drift, credit, capacity, tax and activity reports."""
+    statement = table_handler(
+        lambda store, args: reports.customer_statement(
+            store, customer_id=args.customer, start=date_range(args)[0], end=date_range(args)[1]
+        ),
+        ["entry_on", "kind", "reference", "debit_cents", "credit_cents", "balance_cents"],
+    )
+    parser = add_leaf(report, "statement", "customer statement of account", statement)
+    parser.add_argument("--customer", type=int, required=True)
+    add_date_range(parser)
+    overdue = table_handler(
+        lambda store, args: reports.overdue_invoices(
+            store, as_of=as_of_date(args), min_age_days=args.min_age_days
+        ),
+        ["number", "customer_code", "issued_on", "age_days", "balance_cents", "level"],
+    )
+    parser = add_as_of(add_leaf(report, "overdue-invoices", "dunning list", overdue))
+    parser.add_argument("--min-age-days", type=int, default=31)
+    drift_columns = [
+        "instrument_code",
+        "label",
+        "readings",
+        "last_deviation",
+        "drift_per_month",
+        "months_to_breach",
+        "out_of_control",
+    ]
+    drift = table_handler(
+        lambda store, args: drift_watchlist.instrument_drift(store, args.instrument),
+        drift_columns,
+    )
+    parser = add_leaf(report, "drift", "drift summary for one instrument", drift)
+    parser.add_argument("--instrument", type=int, required=True)
+    watchlist = table_handler(
+        lambda store, args: drift_watchlist.drift_watchlist(store, min_readings=args.min_readings),
+        drift_columns,
+    )
+    parser = add_leaf(report, "drift-watchlist", "soonest predicted tolerance breach", watchlist)
+    parser.add_argument("--min-readings", type=int, default=2)
+    exposure = table_handler(
+        lambda store, args: credit.credit_exposure_report(store),
+        [
+            "customer_code",
+            "credit_limit_cents",
+            "exposure_cents",
+            "headroom_cents",
+            "utilisation_pct",
+        ],
+    )
+    add_leaf(report, "credit-exposure", "customer credit exposure", exposure)
+    load = table_handler(
+        lambda store, args: capacity.capacity_report(store, week_of=args.week_of),
+        [
+            "technician_code",
+            "capacity_minutes",
+            "booked_minutes",
+            "headroom_minutes",
+            "open_jobs",
+            "utilisation_pct",
+        ],
+    )
+    parser = add_leaf(report, "capacity", "technician capacity for a week", load)
+    parser.add_argument("--week-of", required=True, help="any date in the target week")
+    tax_rows = table_handler(
+        lambda store, args: tax.tax_report(store, start=args.start, end=args.end),
+        ["period", "invoices", "subtotal_cents", "tax_cents", "total_cents"],
+    )
+    parser = add_leaf(report, "tax", "sales tax by month", tax_rows)
+    add_date_range(parser)
+    due = table_handler(
+        lambda store, args: dunning.due_reminders(store, as_of=args.as_of),
+        [
+            "invoice_id",
+            "number",
+            "customer_code",
+            "due_on",
+            "days_overdue",
+            "balance_cents",
+            "next_level",
+            "last_level_sent",
+        ],
+    )
+    parser = add_leaf(report, "due-reminders", "reminders now due", due)
+    parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
+    activity = table_handler(
+        lambda store, args: analytics.actor_activity(store, start=args.start, end=args.end),
+        [
+            "actor",
+            "actions",
+            "entity_types",
+            "first_action_on",
+            "last_action_on",
+            "top_action",
+            "top_action_count",
+        ],
+    )
+    parser = add_leaf(report, "actor-activity", "audit activity per actor", activity)
+    add_date_range(parser)
+    conversion = table_handler(
+        lambda store, args: analytics.quote_conversion(store, start=args.start, end=args.end),
+        [
+            "period",
+            "quoted",
+            "accepted",
+            "declined",
+            "expired",
+            "open_quotes",
+            "conversion_pct",
+            "quoted_cents",
+            "accepted_cents",
+        ],
+    )
+    parser = add_leaf(report, "quote-conversion", "quotation outcomes by month", conversion)
+    add_date_range(parser)
