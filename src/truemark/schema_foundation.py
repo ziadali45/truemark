@@ -1,0 +1,115 @@
+"""Foundation migrations (versions 1-13): core lab entities.
+
+Split from schema.py at the version seam; ordering and SQL are
+unchanged, schema.py concatenates the tuples in version order.
+"""
+
+FOUNDATION_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
+    (
+        1,
+        "audit trail",
+        """
+        CREATE TABLE audit_entries (
+            id INTEGER PRIMARY KEY,
+            actor TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+            action TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id INTEGER NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX audit_entity_idx ON audit_entries (entity_type, entity_id);
+        """,
+    ),
+    (
+        2,
+        "customers",
+        """
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
+    (
+        3,
+        "technicians",
+        """
+        CREATE TABLE technicians (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            competency_level INTEGER NOT NULL CHECK (competency_level BETWEEN 1 AND 5),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        """,
+    ),
+    (
+        4,
+        "reference standards",
+        """
+        CREATE TABLE reference_standards (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            serial TEXT NOT NULL,
+            traceability_ref TEXT NOT NULL,
+            calibrated_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            CHECK (expires_on > calibrated_on)
+        );
+        """,
+    ),
+    (
+        5,
+        "instruments",
+        """
+        CREATE TABLE instruments (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            code TEXT NOT NULL,
+            description TEXT NOT NULL,
+            manufacturer TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            serial TEXT NOT NULL,
+            interval_months INTEGER NOT NULL CHECK (interval_months BETWEEN 1 AND 120),
+            last_calibrated_on TEXT,
+            next_due_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
+            UNIQUE (customer_id, code),
+            UNIQUE (customer_id, serial)
+        );
+        CREATE INDEX instruments_due_idx ON instruments (next_due_on);
+        """,
+    ),
+    (
+        6,
+        "calibration jobs",
+        """
+        CREATE TABLE calibration_jobs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            technician_id INTEGER REFERENCES technicians(id),
+            standard_id INTEGER REFERENCES reference_standards(id),
+            status TEXT NOT NULL DEFAULT 'received' CHECK (status IN
+                ('received','scheduled','in_progress','on_hold',
+                 'awaiting_review','completed','cancelled')),
+            received_on TEXT NOT NULL,
+            promised_on TEXT,
+            completed_on TEXT,
+            price_cents INTEGER NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX jobs_status_idx ON calibration_jobs (status);
+        CREATE INDEX jobs_instrument_idx ON calibration_jobs (instrument_id);
+        """,
+    ),
+)
