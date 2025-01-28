@@ -95,4 +95,120 @@ OPERATIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON standard_findings (standard_id, status);
         """,
     ),
+    (
+        19,
+        "instrument custody events and customer address",
+        """
+        ALTER TABLE customers ADD COLUMN address TEXT NOT NULL DEFAULT '';
+        CREATE TABLE custody_events (
+            id INTEGER PRIMARY KEY,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            event_type TEXT NOT NULL
+                CHECK (event_type IN ('check_in', 'check_out', 'transfer')),
+            condition TEXT NOT NULL DEFAULT ''
+                CHECK (condition IN ('', 'good', 'worn', 'damaged')),
+            location TEXT NOT NULL,
+            handled_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            expected_return_on TEXT,
+            occurred_on TEXT NOT NULL
+        );
+        CREATE INDEX custody_events_instrument_idx
+            ON custody_events (instrument_id, occurred_on, id);
+        """,
+    ),
+    (
+        20,
+        "quotations with priced lines and procedure list price",
+        """
+        ALTER TABLE procedures ADD COLUMN price_cents INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE quotations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'sent', 'accepted', 'declined', 'expired')),
+            issued_on TEXT NOT NULL,
+            valid_until TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE quote_lines (
+            id INTEGER PRIMARY KEY,
+            quotation_id INTEGER NOT NULL REFERENCES quotations(id),
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            procedure_id INTEGER REFERENCES procedures(id),
+            description TEXT NOT NULL,
+            unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+            job_id INTEGER REFERENCES calibration_jobs(id)
+        );
+        CREATE INDEX quote_lines_quotation_idx ON quote_lines (quotation_id, id);
+        """,
+    ),
+    (
+        21,
+        "invoice payments and credit notes",
+        """
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL,
+            reference TEXT NOT NULL DEFAULT '',
+            received_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL
+        );
+        CREATE INDEX payments_invoice_idx ON payments (invoice_id, received_on, id);
+        CREATE TABLE credit_notes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            reason TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            issued_by TEXT NOT NULL
+        );
+        CREATE INDEX credit_notes_invoice_idx ON credit_notes (invoice_id, issued_on, id);
+        """,
+    ),
+    (
+        22,
+        "environmental condition readings and procedure limits",
+        """
+        CREATE TABLE environment_readings (
+            id INTEGER PRIMARY KEY,
+            location TEXT NOT NULL,
+            temperature_c TEXT NOT NULL,
+            humidity_pct TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX environment_readings_idx
+            ON environment_readings (location, recorded_on, id);
+        ALTER TABLE procedures ADD COLUMN temp_min_c TEXT;
+        ALTER TABLE procedures ADD COLUMN temp_max_c TEXT;
+        ALTER TABLE procedures ADD COLUMN humidity_min_pct TEXT;
+        ALTER TABLE procedures ADD COLUMN humidity_max_pct TEXT;
+        ALTER TABLE procedures ADD COLUMN env_policy TEXT NOT NULL DEFAULT 'warn'
+            CHECK (env_policy IN ('off', 'warn', 'block'));
+        """,
+    ),
+    (
+        23,
+        "actor registry and lab settings",
+        """
+        CREATE TABLE actors (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('admin', 'technician', 'reviewer', 'auditor')),
+            active INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE lab_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+        """,
+    ),
 )
