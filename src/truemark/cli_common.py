@@ -8,8 +8,10 @@ very database being replaced).
 
 import argparse
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
+from truemark.dates import parse_date
 from truemark.render import render_fields, render_table
 from truemark.store import Store
 
@@ -127,3 +129,23 @@ def add_group(
 ) -> "argparse._SubParsersAction[argparse.ArgumentParser]":
     parser = subparsers.add_parser(name, help=help_text)
     return parser.add_subparsers(dest=f"{name}_command", required=True)
+
+
+def as_of_date(args: argparse.Namespace) -> date:
+    """The ``--as-of`` value as a date, defaulting to today."""
+    return parse_date("as_of", args.as_of) if args.as_of else date.today()
+
+
+def add_as_of(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
+    parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
+    return parser
+
+
+def add_date_range(parser: argparse.ArgumentParser) -> None:
+    """Required ``--from``/``--to`` pair for period reports."""
+    parser.add_argument("--from", dest="start", required=True, help="YYYY-MM-DD")
+    parser.add_argument("--to", dest="end", required=True, help="YYYY-MM-DD")
+
+
+def date_range(args: argparse.Namespace) -> tuple[date, date]:
+    return parse_date("from", args.start), parse_date("to", args.end)
