@@ -3,15 +3,18 @@
 ## Setup
 
 ```sh
-python -m venv .venv
-.venv/bin/pip install -r requirements-dev.lock
-.venv/bin/pip install -e . --no-deps
+pip install uv
+uv sync --locked --extra dev
 ```
 
-`requirements-dev.lock` pins the exact development tool versions used
-by the quality gate (Python 3.12 on Linux, including transitive
-packages). On other platforms or Python versions, install the `dev`
-extra ranges instead: `.venv/bin/pip install -e ".[dev]"`.
+`uv.lock` is the recognised lockfile: it pins the exact development
+tool versions (including transitive packages, per platform and
+Python version) and CI installs with `uv sync --locked --extra dev`
+on every matrix leg. Runtime dependencies are empty; the `dev`
+extra in `pyproject.toml` declares the tool ranges the lock
+resolves. Regenerate the lock with `uv lock` after changing those
+ranges, and commit the result. `requirements-dev.lock` is kept as
+the pip-audit input for the dependency audit step.
 
 ## Checks (all must pass)
 
