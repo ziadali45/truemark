@@ -169,4 +169,57 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX invoice_reminders_invoice_idx ON invoice_reminders(invoice_id);
         """,
     ),
+    (
+        32,
+        "lab branches and inter-branch transfers",
+        """
+        CREATE TABLE branches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            city TEXT NOT NULL DEFAULT '',
+            timezone TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            opened_on TEXT
+        );
+        ALTER TABLE technicians ADD COLUMN branch_id INTEGER REFERENCES branches(id);
+        ALTER TABLE reference_standards ADD COLUMN branch_id INTEGER
+            REFERENCES branches(id);
+        ALTER TABLE calibration_jobs ADD COLUMN branch_id INTEGER
+            REFERENCES branches(id);
+        CREATE INDEX technicians_branch_idx ON technicians (branch_id);
+        CREATE INDEX standards_branch_idx ON reference_standards (branch_id);
+        CREATE INDEX jobs_branch_idx ON calibration_jobs (branch_id, status);
+        CREATE TABLE branch_transfers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            entity_kind TEXT NOT NULL CHECK (entity_kind IN ('standard', 'instrument')),
+            standard_id INTEGER REFERENCES reference_standards(id),
+            instrument_id INTEGER REFERENCES instruments(id),
+            from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            status TEXT NOT NULL DEFAULT 'in_transit'
+                CHECK (status IN ('in_transit', 'received', 'cancelled')),
+            dispatched_on TEXT NOT NULL,
+            dispatched_by TEXT NOT NULL,
+            expected_on TEXT,
+            received_on TEXT,
+            received_by TEXT NOT NULL DEFAULT '',
+            condition_on_receipt TEXT NOT NULL DEFAULT ''
+                CHECK (condition_on_receipt IN ('', 'good', 'worn', 'damaged')),
+            notes TEXT NOT NULL DEFAULT '',
+            CHECK (from_branch_id <> to_branch_id),
+            CHECK ((entity_kind = 'standard' AND standard_id IS NOT NULL
+                    AND instrument_id IS NULL)
+                OR (entity_kind = 'instrument' AND instrument_id IS NOT NULL
+                    AND standard_id IS NULL))
+        );
+        CREATE INDEX branch_transfers_status_idx
+            ON branch_transfers (status, dispatched_on);
+        CREATE INDEX branch_transfers_standard_idx
+            ON branch_transfers (standard_id, status);
+        CREATE INDEX branch_transfers_instrument_idx
+            ON branch_transfers (instrument_id, status);
+        """,
+    ),
 )

@@ -39,6 +39,8 @@ _TABLES = frozenset(
         "contract_items",
         "standard_orders",
         "technician_competencies",
+        "branches",
+        "branch_transfers",
     }
 )
 
