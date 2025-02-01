@@ -62,7 +62,11 @@ def test_dev_lockfile_pins_every_direct_tool() -> None:
         assert tool in pinned
         assert pinned[tool][0].isdigit()
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "pip install -r requirements-dev.lock" in ci
+    assert "uv sync --locked --extra dev" in ci
+    assert "pip-audit -r requirements-dev.lock" in ci
+    uv_lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    for tool in ("pytest", "ruff", "mypy", "coverage"):
+        assert f'name = "{tool}"' in uv_lock
 
 
 def test_runbook_walkthrough_commands_all_succeed(
