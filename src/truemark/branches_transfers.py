@@ -47,6 +47,15 @@ _COLUMNS = (
 )
 
 
+def _require_in_transit(store: Store, transfer_id: int) -> BranchTransfer:
+    transfer = get_transfer(store, transfer_id)
+    if transfer.status != "in_transit":
+        raise InvalidTransitionError(
+            f"transfer {transfer.code} is {transfer.status}, not in transit"
+        )
+    return transfer
+
+
 def get_transfer(store: Store, transfer_id: int) -> BranchTransfer:
     return records.get_record(
         store, BranchTransfer, "branch_transfers", _COLUMNS, transfer_id, "transfer"
@@ -138,11 +147,7 @@ def receive_transfer(
     received = parse_date("received_on", received_on)
     parsed_condition = parse_condition(condition)
     with store.mutation(actor) as actor:
-        transfer = get_transfer(store, transfer_id)
-        if transfer.status != "in_transit":
-            raise InvalidTransitionError(
-                f"transfer {transfer.code} is {transfer.status}, not in transit"
-            )
+        transfer = _require_in_transit(store, transfer_id)
         if received < transfer.dispatched_on:
             raise ValidationError("received_on is before dispatched_on")
         destination = get_branch(store, transfer.to_branch_id)
@@ -173,3 +178,48 @@ def receive_transfer(
             store, actor, "transfer.receive", "branch_transfer", transfer_id, destination.code
         )
     return get_transfer(store, transfer_id)
+
+
+def cancel_transfer(
+    store: Store, *, actor: str, transfer_id: int, reason: str = ""
+) -> BranchTransfer:
+    """Cancel an in-transit transfer; the entity stays at its origin."""
+    with store.mutation(actor) as actor:
+        transfer = _require_in_transit(store, transfer_id)
+        store.execute(
+            "UPDATE branch_transfers SET status = 'cancelled' WHERE id = ?", (transfer_id,)
+        )
+        records.audit_change(
+            store,
+            actor,
+            "transfer.cancel",
+            "branch_transfer",
+            transfer_id,
+            optional_text("reason", reason) or transfer.code,
+        )
+    return get_transfer(store, transfer_id)
+
+
+def list_transfers(
+    store: Store,
+    *,
+    status: str | None = None,
+    branch_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[BranchTransfer]:
+    if status is not None and status not in ("in_transit", "received", "cancelled"):
+        raise ValidationError(f"unknown transfer status: {status}")
+    if branch_id is not None:
+        get_branch(store, branch_id)
+    return records.list_page(
+        store,
+        BranchTransfer,
+        f"SELECT {_COLUMNS} FROM branch_transfers"
+        " WHERE (? IS NULL OR status = ?)"
+        " AND (? IS NULL OR from_branch_id = ? OR to_branch_id = ?)"
+        " ORDER BY dispatched_on, code",
+        (status, status, branch_id, branch_id, branch_id),
+        limit=limit,
+        offset=offset,
+    )
