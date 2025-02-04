@@ -222,4 +222,41 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON branch_transfers (instrument_id, status);
         """,
     ),
+    (
+        33,
+        "proficiency testing rounds and results",
+        """
+        CREATE TABLE pt_rounds (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            measurand TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT '',
+            assigned_value TEXT NOT NULL,
+            assigned_uncertainty TEXT NOT NULL,
+            sigma_pt TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'open', 'closed')),
+            opened_on TEXT,
+            closed_on TEXT,
+            branch_id INTEGER REFERENCES branches(id)
+        );
+        CREATE TABLE pt_results (
+            id INTEGER PRIMARY KEY,
+            round_id INTEGER NOT NULL REFERENCES pt_rounds(id),
+            participant_code TEXT NOT NULL,
+            participant_name TEXT NOT NULL DEFAULT '',
+            is_own_lab INTEGER NOT NULL DEFAULT 0 CHECK (is_own_lab IN (0, 1)),
+            value TEXT NOT NULL,
+            uncertainty TEXT NOT NULL,
+            reported_on TEXT NOT NULL,
+            corrective_action TEXT NOT NULL DEFAULT '',
+            nonconformance_id INTEGER REFERENCES nonconformances(id),
+            UNIQUE (round_id, participant_code)
+        );
+        CREATE INDEX pt_results_round_idx ON pt_results (round_id, participant_code);
+        CREATE INDEX pt_rounds_status_idx ON pt_rounds (status, code);
+        """,
+    ),
 )

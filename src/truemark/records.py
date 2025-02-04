@@ -41,6 +41,8 @@ _TABLES = frozenset(
         "technician_competencies",
         "branches",
         "branch_transfers",
+        "pt_rounds",
+        "pt_results",
     }
 )
 
