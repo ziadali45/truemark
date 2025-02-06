@@ -43,6 +43,11 @@ _TABLES = frozenset(
         "branch_transfers",
         "pt_rounds",
         "pt_results",
+        "internal_audits",
+        "audit_findings",
+        "capa_actions",
+        "controlled_documents",
+        "document_revisions",
     }
 )
 
