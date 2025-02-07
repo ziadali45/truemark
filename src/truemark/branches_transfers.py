@@ -15,7 +15,7 @@ from truemark import records
 from truemark.branches import get_branch, require_active_branch
 from truemark.custody import CustodyEventType, parse_condition, record_event
 from truemark.dates import optional_date, parse_date
-from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
+from truemark.errors import BlockedError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.standards import get_standard
 from truemark.store import Store
@@ -49,10 +49,7 @@ _COLUMNS = (
 
 def _require_in_transit(store: Store, transfer_id: int) -> BranchTransfer:
     transfer = get_transfer(store, transfer_id)
-    if transfer.status != "in_transit":
-        raise InvalidTransitionError(
-            f"transfer {transfer.code} is {transfer.status}, not in transit"
-        )
+    records.require_status("transfer", transfer.code, transfer.status, "in_transit")
     return transfer
 
 
@@ -151,10 +148,16 @@ def receive_transfer(
         if received < transfer.dispatched_on:
             raise ValidationError("received_on is before dispatched_on")
         destination = get_branch(store, transfer.to_branch_id)
-        store.execute(
-            "UPDATE branch_transfers SET status = 'received', received_on = ?,"
-            " received_by = ?, condition_on_receipt = ? WHERE id = ?",
-            (received.isoformat(), actor, parsed_condition.value, transfer_id),
+        records.update_fields(
+            store,
+            "branch_transfers",
+            transfer_id,
+            {
+                "status": "received",
+                "received_on": received.isoformat(),
+                "received_by": actor,
+                "condition_on_receipt": parsed_condition.value,
+            },
         )
         if transfer.standard_id is not None:
             store.execute(
@@ -186,9 +189,7 @@ def cancel_transfer(
     """Cancel an in-transit transfer; the entity stays at its origin."""
     with store.mutation(actor) as actor:
         transfer = _require_in_transit(store, transfer_id)
-        store.execute(
-            "UPDATE branch_transfers SET status = 'cancelled' WHERE id = ?", (transfer_id,)
-        )
+        records.update_fields(store, "branch_transfers", transfer_id, {"status": "cancelled"})
         records.audit_change(
             store,
             actor,
@@ -208,8 +209,7 @@ def list_transfers(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[BranchTransfer]:
-    if status is not None and status not in ("in_transit", "received", "cancelled"):
-        raise ValidationError(f"unknown transfer status: {status}")
+    records.validate_status("transfer", status, ("in_transit", "received", "cancelled"))
     if branch_id is not None:
         get_branch(store, branch_id)
     return records.list_page(

@@ -13,7 +13,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
-from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
 from truemark.store import Store
 from truemark.validation import page_clause
 
@@ -199,6 +199,31 @@ def flip_active(
     store.audit(
         actor=actor, action=action, entity_type=entity_type, entity_id=entity_id, detail=code
     )
+
+
+def require_status(label: str, code: str, current: str, expected: str) -> None:
+    """Refuse a lifecycle transition from the wrong status."""
+    if current != expected:
+        raise InvalidTransitionError(f"{label} {code} is {current}, not {expected}")
+
+
+def update_fields(store: Store, table: str, entity_id: int, assignments: dict[str, Any]) -> None:
+    """UPDATE named columns of one row; column names are internal constants."""
+    columns = ", ".join(f"{column} = ?" for column in assignments)
+    store.execute(
+        f"UPDATE {_table(table)} SET {columns} WHERE id = ?",
+        (*assignments.values(), entity_id),
+    )
+
+
+def validate_status(label: str, status: str | None, allowed: tuple[str, ...]) -> None:
+    if status is not None and status not in allowed:
+        raise ValidationError(f"unknown {label} status: {status}")
+
+
+def count_where(store: Store, sql: str, params: Sequence[Any]) -> int:
+    row = require_row(store, sql, params, "count query returned no row")
+    return int(row[0])
 
 
 def _convert(annotation: Any, value: Any) -> Any:

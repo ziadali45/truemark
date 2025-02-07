@@ -80,8 +80,7 @@ def get_audit(store: Store, audit_id: int) -> InternalAudit:
 def list_audits(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[InternalAudit]:
-    if status is not None and status not in _STATUSES:
-        raise ValidationError(f"unknown audit status: {status}")
+    records.validate_status("audit", status, _STATUSES)
     return records.list_page(
         store,
         InternalAudit,
@@ -97,11 +96,15 @@ def start_audit(store: Store, *, actor: str, audit_id: int, started_on: str) -> 
     started = parse_date("started_on", started_on)
     with store.mutation(actor) as actor:
         audit = get_audit(store, audit_id)
-        if audit.status != "planned":
-            raise InvalidTransitionError(f"audit {audit.code} is {audit.status}, not planned")
-        store.execute(
-            "UPDATE internal_audits SET status = 'in_progress', started_on = ? WHERE id = ?",
-            (started.isoformat(), audit_id),
+        records.require_status("audit", audit.code, audit.status, "planned")
+        records.update_fields(
+            store,
+            "internal_audits",
+            audit_id,
+            {
+                "status": "in_progress",
+                "started_on": started.isoformat(),
+            },
         )
         records.audit_change(store, actor, "audit.start", "internal_audit", audit_id, audit.code)
     return get_audit(store, audit_id)
@@ -114,23 +117,26 @@ def complete_audit(
     cleaned_conclusion = require_text("conclusion", conclusion, max_length=1000)
     with store.mutation(actor) as actor:
         audit = get_audit(store, audit_id)
-        if audit.status != "in_progress":
-            raise InvalidTransitionError(f"audit {audit.code} is {audit.status}, not in progress")
+        records.require_status("audit", audit.code, audit.status, "in_progress")
         if audit.started_on is not None and completed < audit.started_on:
             raise ValidationError("completed_on is before started_on")
-        open_major = store.query_one(
-            "SELECT COUNT(*) AS n FROM audit_findings WHERE audit_id = ?"
+        open_major = records.count_where(
+            store,
+            "SELECT COUNT(*) FROM audit_findings WHERE audit_id = ?"
             " AND severity = 'major' AND status = 'open'",
             (audit_id,),
         )
-        if open_major is not None and int(open_major["n"]) > 0:
-            raise BlockedError(
-                f"audit {audit.code} has {int(open_major['n'])} open major finding(s)"
-            )
-        store.execute(
-            "UPDATE internal_audits SET status = 'completed', completed_on = ?,"
-            " conclusion = ? WHERE id = ?",
-            (completed.isoformat(), cleaned_conclusion, audit_id),
+        if open_major > 0:
+            raise BlockedError(f"audit {audit.code} has {open_major} open major finding(s)")
+        records.update_fields(
+            store,
+            "internal_audits",
+            audit_id,
+            {
+                "status": "completed",
+                "completed_on": completed.isoformat(),
+                "conclusion": cleaned_conclusion,
+            },
         )
         records.audit_change(store, actor, "audit.complete", "internal_audit", audit_id, audit.code)
     return get_audit(store, audit_id)
