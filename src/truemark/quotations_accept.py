@@ -6,7 +6,7 @@ from truemark.dates import parse_date
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import apply_procedure, create_job
 from truemark.quotations import Quotation, QuotationStatus, get_quotation
-from truemark.records import audit_change, page_sql
+from truemark.records import audit_change, page_sql, update_fields
 from truemark.store import Store
 
 TRANSITIONS: dict[QuotationStatus, frozenset[QuotationStatus]] = {
@@ -35,7 +35,7 @@ def transition_quotation(
             raise ValidationError(f"quotation {quote.code} has no lines to send")
         if target is QuotationStatus.ACCEPTED:
             raise ValidationError("accept via accept_quotation so jobs are created")
-        store.execute("UPDATE quotations SET status = ? WHERE id = ?", (target.value, quotation_id))
+        update_fields(store, "quotations", quotation_id, {"status": target.value})
         audit_change(
             store, actor, f"quotation.{target.value}", "quotation", quotation_id, quote.code
         )
@@ -53,9 +53,7 @@ def expire_quotations(store: Store, *, actor: str, as_of: str) -> list[str]:
             (day.isoformat(),),
         )
         for row in rows:
-            store.execute(
-                "UPDATE quotations SET status = 'expired' WHERE id = ?", (int(row["id"]),)
-            )
+            update_fields(store, "quotations", int(row["id"]), {"status": "expired"})
             audit_change(
                 store, actor, "quotation.expired", "quotation", int(row["id"]), str(row["code"])
             )
@@ -103,9 +101,9 @@ def accept_quotation(
             )
             if line.procedure_id is not None:
                 apply_procedure(store, actor=actor, job_id=job.id, procedure_id=line.procedure_id)
-            store.execute("UPDATE quote_lines SET job_id = ? WHERE id = ?", (job.id, line.id))
+            update_fields(store, "quote_lines", line.id, {"job_id": job.id})
             job_codes.append(job.code)
-        store.execute("UPDATE quotations SET status = 'accepted' WHERE id = ?", (quotation_id,))
+        update_fields(store, "quotations", quotation_id, {"status": "accepted"})
         audit_change(
             store,
             actor,

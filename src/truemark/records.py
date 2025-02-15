@@ -48,6 +48,8 @@ _TABLES = frozenset(
         "capa_actions",
         "controlled_documents",
         "document_revisions",
+        "quote_lines",
+        "invoices",
     }
 )
 
