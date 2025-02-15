@@ -2,16 +2,11 @@
 
 import argparse
 from collections.abc import Callable
-from datetime import date
 
 from truemark import branches, branches_assign, branches_report, branches_transfers
 from truemark import cli_common as cc
 from truemark.branches_assign import BranchAssignment
 from truemark.store import Store
-
-
-def _today(args: argparse.Namespace) -> str:
-    return str(args.as_of or date.today().isoformat())
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -28,11 +23,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_leaf(group, "create", "create a branch", create, actor=True)
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--name", required=True)
-    parser.add_argument("--city")
-    parser.add_argument("--timezone")
-    parser.add_argument("--opened-on")
+    cc.add_flags(parser, ("--code", "--name"), ("--city", "--timezone", "--opened-on"))
     listing = cc.table_handler(
         lambda store, args: branches.list_branches(
             store, active_only=args.active_only, **cc.page_kwargs(args)
@@ -40,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "name", "city", "timezone", "active", "opened_on"],
     )
     parser = cc.add_list_leaf(group, "list branches", listing)
-    parser.add_argument("--active-only", action="store_true")
+    cc.add_active_only(parser)
     show = cc.fields_handler(lambda store, args: branches.get_branch(store, args.id))
     cc.add_id_leaf(group, "show", "show one branch", show)
 
@@ -93,18 +84,21 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         "transfers_in_transit",
     ]
     summary = cc.fields_handler(
-        lambda store, args: branches_report.branch_summary(store, args.id, as_of=_today(args))
+        lambda store, args: branches_report.branch_summary(
+            store, args.id, as_of=cc.as_of_text(args)
+        )
     )
     parser = cc.add_id_leaf(group, "summary", "branch operating summary", summary)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     consolidation = cc.table_handler(
-        lambda store, args: branches_report.consolidation(store, as_of=_today(args)), columns
+        lambda store, args: branches_report.consolidation(store, as_of=cc.as_of_text(args)),
+        columns,
     )
     parser = cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     overdue = cc.table_handler(
         lambda store, args: branches_report.overdue_transfers(
-            store, as_of=_today(args), min_days=args.min_days
+            store, as_of=cc.as_of_text(args), min_days=args.min_days
         ),
         [
             "code",
@@ -117,7 +111,7 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         ],
     )
     parser = cc.add_leaf(group, "overdue-transfers", "transfers long in transit", overdue)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     parser.add_argument("--min-days", type=int, default=3)
 
 
@@ -145,14 +139,11 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         cc.fields_handler(dispatch),
         actor=True,
     )
-    parser.add_argument("--code", required=True)
+    cc.add_flags(parser, ("--code", "--dispatched-on"), ("--expected-on", "--notes"))
     parser.add_argument("--standard", type=int)
     parser.add_argument("--instrument", type=int)
     parser.add_argument("--from-branch", type=int, required=True)
     parser.add_argument("--to-branch", type=int, required=True)
-    parser.add_argument("--dispatched-on", required=True)
-    parser.add_argument("--expected-on")
-    parser.add_argument("--notes")
     receive = cc.fields_handler(
         lambda store, args: branches_transfers.receive_transfer(
             store,
@@ -191,7 +182,7 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         ],
     )
     parser = cc.add_list_leaf(group, "list transfers", listing)
-    parser.add_argument("--status")
+    cc.add_status_filter(parser)
     parser.add_argument("--branch", type=int)
     show = cc.fields_handler(lambda store, args: branches_transfers.get_transfer(store, args.id))
     cc.add_id_leaf(group, "show", "show one transfer", show)

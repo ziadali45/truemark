@@ -105,8 +105,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_leaf(
         group, "create", "create a procedure template", cc.fields_handler(_create), actor=True
     )
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--name", required=True)
+    cc.add_flags(parser, ("--code", "--name"))
     parser.add_argument("--type", required=True, help="instrument type, e.g. caliper")
     parser.add_argument("--required-level", type=int, required=True, help="competency 1-5")
     parser.add_argument("--price", help="list price USD amount, e.g. 125.00")
@@ -118,7 +117,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_list_leaf(group, "list procedure templates", listing)
     parser.add_argument("--type", help="only this instrument type")
-    parser.add_argument("--active-only", action="store_true")
+    cc.add_active_only(parser)
     cc.add_id_leaf(group, "show", "show a procedure and its points", _show)
     deactivate = cc.fields_handler(
         lambda store, args: set_procedure_active(
@@ -153,7 +152,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_leaf(group, "add-point", "add a template point", add_point, actor=True)
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_procedure_arg(parser)
     cc.add_point_arguments(parser)
     parser.add_argument("--sort-order", type=int, default=0)
     points = cc.table_handler(
@@ -161,7 +160,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty"],
     )
     parser = cc.add_leaf(group, "points", "list template points", points)
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_procedure_arg(parser)
     parser = cc.add_leaf(
         group,
         "add-component",
@@ -169,7 +168,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(_add_component),
         actor=True,
     )
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_procedure_arg(parser)
     parser.add_argument("--name", required=True)
     parser.add_argument("--kind", required=True, help="type_a or type_b")
     parser.add_argument(
@@ -186,7 +185,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "name", "kind", "distribution", "estimate", "standard_uncertainty", "contribution"],
     )
     parser = cc.add_leaf(group, "components", "list uncertainty budget components", components)
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_procedure_arg(parser)
     remove = cc.fields_handler(
         lambda store, args: _component_payload(
             budgets.remove_component(store, actor=args.actor, component_id=args.id)
@@ -194,7 +193,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     cc.add_id_leaf(group, "remove-component", "remove an uncertainty component", remove, actor=True)
     parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget)
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_procedure_arg(parser)
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
     env_limits = cc.fields_handler(
         lambda store, args: set_limits(

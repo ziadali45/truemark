@@ -40,7 +40,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     ):
         parser.add_argument(flag, required=True)
     parser.add_argument("--provider")
-    parser.add_argument("--branch", type=int)
+    cc.add_id_arg(parser, "--branch")
     listing = cc.table_handler(
         lambda store, args: proficiency.list_rounds(
             store, status=args.status, **cc.page_kwargs(args)
@@ -48,7 +48,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "title", "measurand", "unit", "status", "assigned_value", "sigma_pt"],
     )
     parser = cc.add_list_leaf(group, "list PT rounds", listing)
-    parser.add_argument("--status")
+    cc.add_status_filter(parser)
     show = cc.fields_handler(lambda store, args: proficiency.get_round(store, args.id))
     cc.add_id_leaf(group, "show", "show one PT round", show)
     opening = cc.fields_handler(
@@ -57,14 +57,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_id_leaf(group, "open", "open a PT round", opening, actor=True)
-    parser.add_argument("--on", required=True)
+    cc.add_on(parser)
     closing = cc.fields_handler(
         lambda store, args: proficiency.close_round(
             store, actor=args.actor, round_id=args.id, closed_on=args.on
         )
     )
     parser = cc.add_id_leaf(group, "close", "close a PT round", closing, actor=True)
-    parser.add_argument("--on", required=True)
+    cc.add_on(parser)
     summary = cc.fields_handler(
         lambda store, args: proficiency_report.round_summary(store, args.id)
     )
@@ -90,11 +90,11 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         group, "record", "record a participant result", cc.fields_handler(record), actor=True
     )
     parser.add_argument("--round", type=int, required=True)
-    parser.add_argument("--participant", required=True)
-    parser.add_argument("--name")
-    parser.add_argument("--value", required=True)
-    parser.add_argument("--uncertainty", required=True)
-    parser.add_argument("--reported-on", required=True)
+    cc.add_flags(
+        parser,
+        ("--participant", "--value", "--uncertainty", "--reported-on"),
+        ("--name",),
+    )
     parser.add_argument("--own-lab", action="store_true")
     scored = cc.table_handler(
         lambda store, args: proficiency_results.scored_results(store, args.id),
@@ -133,8 +133,8 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         group, "raise-nc", "raise NC from a PT result", cc.fields_handler(raise_nc), actor=True
     )
     parser.add_argument("--job", type=int, required=True)
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--on", required=True)
+    cc.add_flags(parser, ("--code",))
+    cc.add_on(parser)
     parser.add_argument("--severity", default="major")
     history = cc.table_handler(
         lambda store, args: proficiency_report.participant_history(store, args.participant),
