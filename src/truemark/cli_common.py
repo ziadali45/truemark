@@ -136,6 +136,11 @@ def as_of_date(args: argparse.Namespace) -> date:
     return parse_date("as_of", args.as_of) if args.as_of else date.today()
 
 
+def as_of_text(args: argparse.Namespace) -> str:
+    """The ``--as-of`` value as ISO text, defaulting to today."""
+    return as_of_date(args).isoformat()
+
+
 def add_as_of(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     return parser
@@ -149,3 +154,91 @@ def add_date_range(parser: argparse.ArgumentParser) -> None:
 
 def date_range(args: argparse.Namespace) -> tuple[date, date]:
     return parse_date("from", args.start), parse_date("to", args.end)
+
+
+def add_on(parser: argparse.ArgumentParser) -> None:
+    """Required ``--on`` date argument for lifecycle transitions."""
+    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
+
+
+def add_note(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
+    parser.add_argument("--note", required=required)
+
+
+def add_transition_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    verb: str,
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    *,
+    on: bool = True,
+    note: bool = False,
+    note_required: bool = False,
+) -> argparse.ArgumentParser:
+    """Id + actor + optional --on/--note leaf for lifecycle transitions."""
+    parser = add_id_leaf(subparsers, verb, help_text, fields_handler(produce), actor=True)
+    if on:
+        add_on(parser)
+    if note or note_required:
+        add_note(parser, required=note_required)
+    return parser
+
+
+def add_within_days(parser: argparse.ArgumentParser, default: int = 90) -> None:
+    parser.add_argument("--within-days", type=int, default=default, help="look-ahead window")
+
+
+def add_id_arg(parser: argparse.ArgumentParser, flag: str, *, required: bool = False) -> None:
+    parser.add_argument(flag, type=int, required=required, help=f"{flag[2:]} id")
+
+
+def add_active_only(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
+
+
+def add_status_filter(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--status", help="only rows in this status")
+
+
+def add_procedure_arg(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--procedure", type=int, required=True, help="procedure id")
+
+
+def add_flags(
+    parser: argparse.ArgumentParser,
+    required: tuple[str, ...] = (),
+    optional: tuple[str, ...] = (),
+) -> argparse.ArgumentParser:
+    """Plain value flags, required ones first."""
+    for flag in required:
+        parser.add_argument(flag, required=True)
+    for flag in optional:
+        parser.add_argument(flag)
+    return parser
+
+
+def add_create_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    required_flags: tuple[str, ...],
+) -> argparse.ArgumentParser:
+    """Actor create leaf whose required flags are plain value options."""
+    parser = add_leaf(subparsers, "create", help_text, fields_handler(produce), actor=True)
+    for flag in required_flags:
+        parser.add_argument(flag, required=True)
+    return parser
+
+
+def add_listing_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    columns: list[str],
+    filter_flags: tuple[str, ...] = (),
+) -> argparse.ArgumentParser:
+    """Paginated table list leaf with optional plain filter flags."""
+    parser = add_list_leaf(subparsers, help_text, table_handler(produce, columns))
+    for flag in filter_flags:
+        parser.add_argument(flag)
+    return parser
