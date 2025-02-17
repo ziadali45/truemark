@@ -30,6 +30,7 @@ from truemark.records import (
     get_by_code,
     get_record,
     list_page,
+    update_fields,
 )
 from truemark.specs import CalibrationJob, InstrumentStatus, JobStatus
 from truemark.standards import require_usable_standard
@@ -203,9 +204,7 @@ def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int)
             """,
             (job_id, procedure_id),
         )
-        store.execute(
-            "UPDATE calibration_jobs SET procedure_id = ? WHERE id = ?", (procedure_id, job_id)
-        )
+        update_fields(store, "calibration_jobs", job_id, {"procedure_id": procedure_id})
         audit_change(
             store, actor, "job.procedure", "job", job_id, f"{procedure.code}:{len(points)} points"
         )
@@ -233,16 +232,14 @@ def assign_job(
             require_competency(store, job, technician_id)
             instrument = get_instrument(store, job.instrument_id)
             require_competent(store, technician_id, instrument.instrument_type, on=job.received_on)
-            store.execute(
-                "UPDATE calibration_jobs SET technician_id = ? WHERE id = ?",
-                (technician_id, job_id),
-            )
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=job.received_on)
-            store.execute(
-                "UPDATE calibration_jobs SET standard_id = ? WHERE id = ?",
-                (standard_id, job_id),
-            )
+        assignments = {
+            key: value
+            for key, value in (("technician_id", technician_id), ("standard_id", standard_id))
+            if value is not None
+        }
+        update_fields(store, "calibration_jobs", job_id, assignments)
         audit_change(
             store,
             actor,
@@ -348,10 +345,7 @@ def set_decision_rule(
             )
         if job.decision_rule == rule.value:
             raise ConflictError(f"job {job.code} already uses decision rule {rule.value}")
-        store.execute(
-            "UPDATE calibration_jobs SET decision_rule = ? WHERE id = ?",
-            (rule.value, job_id),
-        )
+        update_fields(store, "calibration_jobs", job_id, {"decision_rule": rule.value})
         audit_change(
             store,
             actor,

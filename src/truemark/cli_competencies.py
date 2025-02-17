@@ -1,15 +1,10 @@
 """Technician competency CLI commands."""
 
 import argparse
-from datetime import date
 
 from truemark import cli_common as cc
 from truemark import competencies, competencies_report
 from truemark.store import Store
-
-
-def _as_of(args: argparse.Namespace) -> str:
-    return str(args.as_of or date.today().isoformat())
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -46,28 +41,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--instrument-type")
     expiring = cc.table_handler(
         lambda store, args: competencies_report.expiring_competencies(
-            store, as_of=_as_of(args), within_days=args.within_days
+            store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["technician_code", "instrument_type", "level", "expires_on", "days_left"],
     )
     parser = cc.add_leaf(group, "expiring", "competencies expiring soon", expiring)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     parser.add_argument("--within-days", type=int, default=90)
     matrix = cc.table_handler(
-        lambda store, args: competencies_report.competency_matrix(store, as_of=_as_of(args)),
+        lambda store, args: competencies_report.competency_matrix(store, as_of=cc.as_of_text(args)),
         ["technician_code", "instrument_type", "level", "expires_on"],
     )
     parser = cc.add_leaf(group, "matrix", "technician by instrument type matrix", matrix)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     gaps = cc.table_handler(
-        lambda store, args: competencies_report.coverage_gaps(store, as_of=_as_of(args)),
+        lambda store, args: competencies_report.coverage_gaps(store, as_of=cc.as_of_text(args)),
         ["instrument_type", "competent_technicians", "risk"],
     )
     parser = cc.add_leaf(group, "gaps", "types with thin competency cover", gaps)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)
     at_risk = cc.table_handler(
-        lambda store, args: competencies_report.jobs_at_risk(store, as_of=_as_of(args)),
+        lambda store, args: competencies_report.jobs_at_risk(store, as_of=cc.as_of_text(args)),
         ["job_code", "technician_code", "instrument_type", "competency_expires_on", "promised_on"],
     )
     parser = cc.add_leaf(group, "at-risk", "jobs outliving technician competency", at_risk)
-    parser.add_argument("--as-of")
+    cc.add_as_of(parser)

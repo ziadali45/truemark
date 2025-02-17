@@ -1,17 +1,12 @@
 """External standard recalibration order CLI commands."""
 
 import argparse
-from datetime import date
 
 from truemark import cli_common as cc
 from truemark import standard_orders_receive as sor
 from truemark.money import parse_cents
 from truemark.standard_orders import create_order, list_orders
 from truemark.store import Store
-
-
-def _as_of(args: argparse.Namespace) -> str:
-    return str(args.as_of or date.today().isoformat())
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -84,14 +79,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     cc.add_id_leaf(group, "cancel", "cancel an order", cancel, actor=True)
     overdue = cc.table_handler(
-        lambda store, args: sor.overdue_orders(store, as_of=_as_of(args)),
+        lambda store, args: sor.overdue_orders(store, as_of=cc.as_of_text(args)),
         ["order_code", "standard_code", "vendor", "expected_on", "days_overdue", "level"],
     )
     parser = cc.add_leaf(group, "overdue", "sent orders past expected return", overdue)
     parser.add_argument("--as-of", help="overdue as of YYYY-MM-DD (default today)")
     due = cc.table_handler(
         lambda store, args: sor.standards_due_for_recalibration(
-            store, as_of=_as_of(args), within_days=args.within_days
+            store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["standard_code", "expires_on", "days_left", "open_order_code"],
     )

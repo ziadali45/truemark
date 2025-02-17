@@ -5,6 +5,8 @@ import argparse
 from truemark.capacity import set_weekly_capacity
 from truemark.cli_common import (
     Handler,
+    add_active_only,
+    add_flags,
     add_group,
     add_id_leaf,
     add_leaf,
@@ -50,9 +52,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = add_leaf(customers, "create", "create a customer", create, actor=True)
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--name", required=True)
-    parser.add_argument("--email")
+    add_flags(parser, ("--code", "--name"), ("--email",))
     parser.add_argument("--address", help="postal address for shipping labels")
     listing = table_handler(
         lambda store, args: list_customers(
@@ -61,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "name", "email", "active"],
     )
     parser = add_list_leaf(customers, "list customers", listing)
-    parser.add_argument("--active-only", action="store_true")
+    add_active_only(parser)
     show = fields_handler(lambda store, args: get_customer(store, args.id))
     add_id_leaf(customers, "show", "show one customer", show)
     add_id_leaf(
@@ -100,10 +100,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = add_leaf(technicians, "create", "create a technician", create_tech, actor=True)
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--name", required=True)
+    add_flags(parser, ("--code", "--name"), ("--email",))
     parser.add_argument("--level", type=int, required=True, help="competency level 1-5")
-    parser.add_argument("--email")
     tech_listing = table_handler(
         lambda store, args: list_technicians(
             store, active_only=args.active_only, **page_kwargs(args)
@@ -111,7 +109,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "name", "competency_level", "active"],
     )
     parser = add_list_leaf(technicians, "list technicians", tech_listing)
-    parser.add_argument("--active-only", action="store_true")
+    add_active_only(parser)
     tech_show = fields_handler(lambda store, args: get_technician(store, args.id))
     add_id_leaf(technicians, "show", "show one technician", tech_show)
     deactivate = fields_handler(

@@ -13,7 +13,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.branches import require_active_branch
 from truemark.dates import parse_date
-from truemark.errors import InvalidTransitionError, ValidationError
+from truemark.errors import ValidationError
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
@@ -118,8 +118,7 @@ def get_round(store: Store, round_id: int) -> PtRound:
 def list_rounds(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[PtRound]:
-    if status is not None and status not in ("draft", "open", "closed"):
-        raise ValidationError(f"unknown PT round status: {status}")
+    records.validate_status("PT round", status, ("draft", "open", "closed"))
     return records.list_page(
         store,
         PtRound,
@@ -137,15 +136,11 @@ def _transition(
     column = "opened_on" if to_status == "open" else "closed_on"
     with store.mutation(actor) as actor:
         pt_round = get_round(store, round_id)
-        if pt_round.status != from_status:
-            raise InvalidTransitionError(
-                f"PT round {pt_round.code} is {pt_round.status}, not {from_status}"
-            )
+        records.require_status("PT round", pt_round.code, pt_round.status, from_status)
         if to_status == "closed" and pt_round.opened_on is not None and day < pt_round.opened_on:
             raise ValidationError("closed_on is before opened_on")
-        store.execute(
-            f"UPDATE pt_rounds SET status = ?, {column} = ? WHERE id = ?",
-            (to_status, day.isoformat(), round_id),
+        records.update_fields(
+            store, "pt_rounds", round_id, {"status": to_status, column: day.isoformat()}
         )
         records.audit_change(
             store, actor, f"pt_round.{to_status}", "pt_round", round_id, pt_round.code

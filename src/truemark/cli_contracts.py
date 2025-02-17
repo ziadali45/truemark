@@ -28,14 +28,6 @@ def _show(store: Store, args: argparse.Namespace) -> dict[str, object]:
     return payload
 
 
-def _as_of(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
-
-
-def _as_of_value(args: argparse.Namespace) -> str:
-    return str(args.as_of or date.today().isoformat())
-
-
 def _transition(target: ContractStatus) -> cc.Handler:
     return cc.fields_handler(
         lambda store, args: transition_contract(
@@ -90,7 +82,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_leaf(group, "list", "list contracts", listing)
     parser.add_argument("--customer", type=int)
-    parser.add_argument("--status")
+    cc.add_status_filter(parser)
     cc.add_id_leaf(group, "show", "show a contract with items", cc.fields_handler(_show))
     for name, target in (
         ("activate", ContractStatus.ACTIVE),
@@ -99,30 +91,30 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     ):
         cc.add_id_leaf(group, name, f"{name} a contract", _transition(target), actor=True)
     due = cc.table_handler(
-        lambda store, args: due_items(store, as_of=_as_of_value(args)),
+        lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
         ["contract_code", "instrument_code", "next_due_on", "days_overdue", "price_cents"],
     )
     parser = cc.add_leaf(group, "due", "contract items due for a visit", due)
-    _as_of(parser)
+    cc.add_as_of(parser)
     generate = cc.fields_handler(
         lambda store, args: {
             "created": generate_due_jobs(
                 store,
                 actor=args.actor,
-                as_of=_as_of_value(args),
+                as_of=cc.as_of_text(args),
                 technician_id=args.technician,
                 standard_id=args.standard,
             )
         }
     )
     parser = cc.add_leaf(group, "generate", "create jobs for due items", generate, actor=True)
-    _as_of(parser)
+    cc.add_as_of(parser)
     parser.add_argument("--technician", type=int)
     parser.add_argument("--standard", type=int)
     expire = cc.fields_handler(
         lambda store, args: {
-            "expired": expire_contracts(store, actor=args.actor, as_of=_as_of_value(args))
+            "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
         }
     )
     parser = cc.add_leaf(group, "expire", "expire contracts past their end", expire, actor=True)
-    _as_of(parser)
+    cc.add_as_of(parser)

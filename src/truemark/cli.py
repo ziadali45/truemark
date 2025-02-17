@@ -16,13 +16,16 @@ from collections.abc import Sequence
 from truemark import (
     __version__,
     cli_actors,
+    cli_audit,
     cli_backup,
     cli_billing,
     cli_branches,
+    cli_capa,
     cli_certificates,
     cli_competencies,
     cli_contracts,
     cli_customers,
+    cli_documents,
     cli_environment,
     cli_instruments,
     cli_jobs,
@@ -81,6 +84,9 @@ def build_parser() -> argparse.ArgumentParser:
     cli_backup.register(subparsers)
     cli_branches.register(subparsers)
     cli_proficiency.register(subparsers)
+    cli_audit.register(subparsers)
+    cli_capa.register(subparsers)
+    cli_documents.register(subparsers)
     cli_reports.register(subparsers)
     return parser
 
