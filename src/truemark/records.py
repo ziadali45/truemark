@@ -50,6 +50,9 @@ _TABLES = frozenset(
         "document_revisions",
         "quote_lines",
         "invoices",
+        "technician_certifications",
+        "training_records",
+        "procedure_authorizations",
     }
 )
 
@@ -130,16 +133,45 @@ def list_page(
     *,
     limit: int | None = None,
     offset: int = 0,
+    page: tuple[int | None, int] | None = None,
 ) -> list[RecordT]:
     """list_records with validated LIMIT/OFFSET pagination appended."""
+    if page is not None:
+        limit, offset = page
     clause, page_params = page_clause(limit, offset)
     return list_records(store, record_type, f"{sql}{clause}", (*params, *page_params))
 
 
+def list_filtered(
+    store: Store,
+    record_type: type[RecordT],
+    table: str,
+    columns: str,
+    filters: Sequence[tuple[str, Any]],
+    order: str,
+    page: tuple[int | None, int] = (None, 0),
+) -> list[RecordT]:
+    """Paginated table listing with equality filters, skipping None.
+
+    Table, column and order names are internal constants from
+    callers; filter values are always bound parameters.
+    """
+    where, params = where_clause(filters)
+    sql = f"SELECT {columns} FROM {_table(table)}{where} ORDER BY {order}"
+    return list_page(store, record_type, sql, params, page=page)
+
+
 def page_sql(
-    sql: str, params: Sequence[Any], *, limit: int | None = None, offset: int = 0
+    sql: str,
+    params: Sequence[Any],
+    *,
+    limit: int | None = None,
+    offset: int = 0,
+    page: tuple[int | None, int] | None = None,
 ) -> tuple[str, tuple[Any, ...]]:
     """Append validated pagination to a raw SELECT and its parameters."""
+    if page is not None:
+        limit, offset = page
     clause, page_params = page_clause(limit, offset)
     return f"{sql}{clause}", (*params, *page_params)
 
@@ -215,6 +247,16 @@ def update_fields(store: Store, table: str, entity_id: int, assignments: dict[st
     store.execute(
         f"UPDATE {_table(table)} SET {columns} WHERE id = ?",
         (*assignments.values(), entity_id),
+    )
+
+
+def insert_fields(store: Store, table: str, assignments: dict[str, Any]) -> int:
+    """INSERT one row from named columns; names are internal constants."""
+    columns = ", ".join(assignments)
+    marks = ", ".join("?" for _ in assignments)
+    return store.insert(
+        f"INSERT INTO {_table(table)} ({columns}) VALUES ({marks})",
+        tuple(assignments.values()),
     )
 
 
