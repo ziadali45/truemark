@@ -107,8 +107,7 @@ def list_standards(
         f"SELECT {_COLUMNS} FROM reference_standards"
         " WHERE (? IS NULL OR expires_on <= ?) ORDER BY expires_on, code",
         (expiry, expiry),
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )
 
 

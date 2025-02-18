@@ -10,7 +10,7 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_change, audit_created, get_by_code, get_record, list_page
+from truemark.records import audit_change, audit_created, get_by_code, get_record, list_filtered
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -106,15 +106,14 @@ def list_instruments(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Instrument]:
-    return list_page(
+    return list_filtered(
         store,
         Instrument,
-        f"SELECT {_COLUMNS} FROM instruments"
-        " WHERE (? IS NULL OR customer_id = ?) AND (? = 1 OR status = 'active')"
-        " ORDER BY customer_id, code",
-        (customer_id, customer_id, 1 if include_retired else 0),
-        limit=limit,
-        offset=offset,
+        "instruments",
+        _COLUMNS,
+        [("customer_id", customer_id), ("status", None if include_retired else "active")],
+        "customer_id, code",
+        (limit, offset),
     )
 
 

@@ -89,21 +89,20 @@ def create_round(
         require_active_branch(store, branch_id)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "pt_rounds", cleaned_code, "PT round")
-        round_id = store.insert(
-            "INSERT INTO pt_rounds (code, title, measurand, unit, provider,"
-            " assigned_value, assigned_uncertainty, sigma_pt, branch_id)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                require_text("title", title),
-                require_text("measurand", measurand, max_length=120),
-                require_text("unit", unit, max_length=32),
-                optional_text("provider", provider, max_length=120),
-                decimal_text(values[0]),
-                decimal_text(values[1]),
-                decimal_text(values[2]),
-                branch_id,
-            ),
+        round_id = records.insert_fields(
+            store,
+            "pt_rounds",
+            {
+                "code": cleaned_code,
+                "title": require_text("title", title),
+                "measurand": require_text("measurand", measurand, max_length=120),
+                "unit": require_text("unit", unit, max_length=32),
+                "provider": optional_text("provider", provider, max_length=120),
+                "assigned_value": decimal_text(values[0]),
+                "assigned_uncertainty": decimal_text(values[1]),
+                "sigma_pt": decimal_text(values[2]),
+                "branch_id": branch_id,
+            },
         )
         records.audit_created(
             store, actor=actor, entity_type="pt_round", entity_id=round_id, code=cleaned_code
@@ -119,13 +118,14 @@ def list_rounds(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[PtRound]:
     records.validate_status("PT round", status, ("draft", "open", "closed"))
-    return records.list_page(
+    return records.list_filtered(
         store,
         PtRound,
-        f"SELECT {_ROUND_COLUMNS} FROM pt_rounds WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (status, status),
-        limit=limit,
-        offset=offset,
+        "pt_rounds",
+        _ROUND_COLUMNS,
+        [("status", status)],
+        "code",
+        (limit, offset),
     )
 
 

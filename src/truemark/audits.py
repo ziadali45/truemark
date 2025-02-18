@@ -55,17 +55,17 @@ def create_audit(
         require_active_branch(store, branch_id)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "internal_audits", cleaned_code, "audit")
-        audit_id = store.insert(
-            "INSERT INTO internal_audits (code, title, scope, lead_auditor, branch_id,"
-            " planned_on) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                require_text("title", title),
-                require_text("scope", scope, max_length=500),
-                require_text("lead_auditor", lead_auditor, max_length=120),
-                branch_id,
-                planned.isoformat(),
-            ),
+        audit_id = records.insert_fields(
+            store,
+            "internal_audits",
+            {
+                "code": cleaned_code,
+                "title": require_text("title", title),
+                "scope": require_text("scope", scope, max_length=500),
+                "lead_auditor": require_text("lead_auditor", lead_auditor, max_length=120),
+                "branch_id": branch_id,
+                "planned_on": planned.isoformat(),
+            },
         )
         records.audit_created(
             store, actor=actor, entity_type="internal_audit", entity_id=audit_id, code=cleaned_code
@@ -81,14 +81,14 @@ def list_audits(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[InternalAudit]:
     records.validate_status("audit", status, _STATUSES)
-    return records.list_page(
+    return records.list_filtered(
         store,
         InternalAudit,
-        f"SELECT {_COLUMNS} FROM internal_audits"
-        " WHERE (? IS NULL OR status = ?) ORDER BY planned_on, code",
-        (status, status),
-        limit=limit,
-        offset=offset,
+        "internal_audits",
+        _COLUMNS,
+        [("status", status)],
+        "planned_on, code",
+        (limit, offset),
     )
 
 

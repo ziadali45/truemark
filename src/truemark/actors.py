@@ -83,13 +83,14 @@ def get_actor_by_code(store: Store, code: str) -> Actor:
 def list_actors(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Actor]:
-    where = "WHERE active = 1 " if active_only else ""
-    return records.list_page(
+    return records.list_filtered(
         store,
         Actor,
-        f"SELECT {_COLUMNS} FROM actors {where}ORDER BY code",
-        limit=limit,
-        offset=offset,
+        "actors",
+        _COLUMNS,
+        [("active", 1 if active_only else None)],
+        "code",
+        (limit, offset),
     )
 
 

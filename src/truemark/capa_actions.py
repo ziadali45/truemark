@@ -77,18 +77,18 @@ def create_action(
                 f"nonconformance not found: {nonconformance_id}",
             )
         records.ensure_unique_code(store, "capa_actions", cleaned_code, "CAPA action")
-        action_id = store.insert(
-            "INSERT INTO capa_actions (code, finding_id, nonconformance_id, kind,"
-            " description, owner, due_on) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                finding_id,
-                nonconformance_id,
-                kind,
-                require_text("description", description, max_length=1000),
-                require_text("owner", owner, max_length=120),
-                due.isoformat(),
-            ),
+        action_id = records.insert_fields(
+            store,
+            "capa_actions",
+            {
+                "code": cleaned_code,
+                "finding_id": finding_id,
+                "nonconformance_id": nonconformance_id,
+                "kind": kind,
+                "description": require_text("description", description, max_length=1000),
+                "owner": require_text("owner", owner, max_length=120),
+                "due_on": due.isoformat(),
+            },
         )
         records.audit_change(store, actor, "capa.create", "capa_action", action_id, cleaned_code)
     return get_action(store, action_id)
@@ -107,14 +107,14 @@ def list_actions(
     offset: int = 0,
 ) -> list[CapaAction]:
     records.validate_status("CAPA", status, ("open", "done", "verified", "cancelled"))
-    return records.list_page(
+    return records.list_filtered(
         store,
         CapaAction,
-        f"SELECT {_COLUMNS} FROM capa_actions WHERE (? IS NULL OR status = ?)"
-        " AND (? IS NULL OR owner = ?) ORDER BY due_on, code",
-        (status, status, owner, owner),
-        limit=limit,
-        offset=offset,
+        "capa_actions",
+        _COLUMNS,
+        [("status", status), ("owner", owner)],
+        "due_on, code",
+        (limit, offset),
     )
 
 

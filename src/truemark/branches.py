@@ -45,15 +45,16 @@ def create_branch(
     opened = optional_date("opened_on", opened_on)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "branches", cleaned_code, "branch")
-        branch_id = store.insert(
-            "INSERT INTO branches (code, name, city, timezone, opened_on) VALUES (?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                cleaned_name,
-                optional_text("city", city, max_length=120),
-                optional_text("timezone", timezone, max_length=64),
-                opened.isoformat() if opened else None,
-            ),
+        branch_id = records.insert_fields(
+            store,
+            "branches",
+            {
+                "code": cleaned_code,
+                "name": cleaned_name,
+                "city": optional_text("city", city, max_length=120),
+                "timezone": optional_text("timezone", timezone, max_length=64),
+                "opened_on": opened.isoformat() if opened else None,
+            },
         )
         records.audit_created(
             store, actor=actor, entity_type="branch", entity_id=branch_id, code=cleaned_code
@@ -72,13 +73,14 @@ def get_branch_by_code(store: Store, code: str) -> Branch:
 def list_branches(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Branch]:
-    return records.list_page(
+    return records.list_filtered(
         store,
         Branch,
-        f"SELECT {_COLUMNS} FROM branches WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
-        limit=limit,
-        offset=offset,
+        "branches",
+        _COLUMNS,
+        [("active", 1 if active_only else None)],
+        "code",
+        (limit, offset),
     )
 
 

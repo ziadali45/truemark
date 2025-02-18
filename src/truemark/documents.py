@@ -69,17 +69,17 @@ def create_document(
     created = parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "controlled_documents", cleaned_code, "document")
-        document_id = store.insert(
-            "INSERT INTO controlled_documents (code, title, kind, owner,"
-            " review_interval_months, created_on) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                require_text("title", title),
-                kind,
-                require_text("owner", owner, max_length=120),
-                interval,
-                created.isoformat(),
-            ),
+        document_id = records.insert_fields(
+            store,
+            "controlled_documents",
+            {
+                "code": cleaned_code,
+                "title": require_text("title", title),
+                "kind": kind,
+                "owner": require_text("owner", owner, max_length=120),
+                "review_interval_months": interval,
+                "created_on": created.isoformat(),
+            },
         )
         records.audit_created(
             store, actor=actor, entity_type="document", entity_id=document_id, code=cleaned_code
@@ -97,14 +97,14 @@ def list_documents(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[ControlledDocument]:
     records.validate_status("document", status, ("active", "obsolete"))
-    return records.list_page(
+    return records.list_filtered(
         store,
         ControlledDocument,
-        f"SELECT {_DOC_COLUMNS} FROM controlled_documents"
-        " WHERE (? IS NULL OR status = ?) ORDER BY code",
-        (status, status),
-        limit=limit,
-        offset=offset,
+        "controlled_documents",
+        _DOC_COLUMNS,
+        [("status", status)],
+        "code",
+        (limit, offset),
     )
 
 
@@ -122,16 +122,16 @@ def add_revision(
             (document_id,),
         )
         next_revision = int(row["top"]) + 1 if row is not None else 1
-        revision_id = store.insert(
-            "INSERT INTO document_revisions (document_id, revision, summary, author, created_on)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (
-                document_id,
-                next_revision,
-                require_text("summary", summary, max_length=500),
-                actor,
-                created.isoformat(),
-            ),
+        revision_id = records.insert_fields(
+            store,
+            "document_revisions",
+            {
+                "document_id": document_id,
+                "revision": next_revision,
+                "summary": require_text("summary", summary, max_length=500),
+                "author": actor,
+                "created_on": created.isoformat(),
+            },
         )
         records.audit_change(
             store,

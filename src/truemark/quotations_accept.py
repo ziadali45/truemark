@@ -128,8 +128,7 @@ def list_quotations(
         "SELECT id FROM quotations WHERE (? IS NULL OR status = ?)"
         " AND (? IS NULL OR customer_id = ?) ORDER BY issued_on, code",
         (status_value, status_value, customer_id, customer_id),
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )
     rows = store.query_all(sql, params)
     return [get_quotation(store, int(row["id"])) for row in rows]
