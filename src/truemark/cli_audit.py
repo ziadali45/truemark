@@ -62,13 +62,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_id_leaf(group, "summary", "audit summary", summary)
     cc.add_as_of(parser)
-    upcoming = cc.table_handler(
+    parser = cc.add_table_leaf(
+        group,
+        "upcoming",
+        "planned audits coming up",
         lambda store, args: audit_report.upcoming_audits(
             store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["code", "title", "lead_auditor", "planned_on", "days_until"],
     )
-    parser = cc.add_leaf(group, "upcoming", "planned audits coming up", upcoming)
     cc.add_as_of(parser)
     cc.add_within_days(parser)
     programme = cc.fields_handler(
@@ -76,11 +78,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_leaf(group, "programme", "annual programme completion", programme)
     parser.add_argument("--year", type=int, required=True)
-    ageing = cc.table_handler(
+    parser = cc.add_table_leaf(
+        group,
+        "ageing",
+        "open finding ageing",
         lambda store, args: audit_programme.finding_ageing(store, as_of=cc.as_of_text(args)),
         ["code", "severity", "raised_on", "age_days", "bucket"],
     )
-    parser = cc.add_leaf(group, "ageing", "open finding ageing", ageing)
     cc.add_as_of(parser)
     _register_findings(group)
 
