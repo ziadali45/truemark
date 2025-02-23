@@ -9,6 +9,7 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 
 from datetime import date
 
+from truemark.authorizations import require_authorized
 from truemark.competencies import require_competent
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
@@ -137,8 +138,7 @@ def list_jobs(
         " WHERE (? IS NULL OR status = ?) AND (? IS NULL OR instrument_id = ?)"
         " ORDER BY received_on, code",
         (status_value, status_value, instrument_id, instrument_id),
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )
 
 
@@ -154,6 +154,7 @@ def require_competency(store: Store, job: CalibrationJob, technician_id: int) ->
             f"procedure {procedure.code} requirement {procedure.required_competency} "
             f"for job {job.code}"
         )
+    require_authorized(store, technician_id, job.procedure_id, on=job.received_on)
 
 
 def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int) -> CalibrationJob:
