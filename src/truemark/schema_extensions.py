@@ -398,4 +398,35 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON procedure_authorizations (technician_id, procedure_id, status);
         """,
     ),
+    (
+        37,
+        "customer notification batches and queued notices",
+        """
+        CREATE TABLE notification_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('due_reminder', 'certificate_ready', 'overdue_digest')),
+            created_on TEXT NOT NULL,
+            created_by TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'generated'
+                CHECK (status IN ('generated', 'exported')),
+            exported_on TEXT
+        );
+        CREATE TABLE notifications (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES notification_batches(id),
+            dedupe_key TEXT NOT NULL UNIQUE,
+            recipient TEXT NOT NULL,
+            subject TEXT NOT NULL,
+            body TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'queued'
+                CHECK (status IN ('queued', 'exported', 'acknowledged')),
+            acknowledged_on TEXT
+        );
+        CREATE INDEX notifications_batch_idx ON notifications (batch_id, status);
+        """,
+    ),
 )
