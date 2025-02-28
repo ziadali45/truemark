@@ -220,6 +220,5 @@ def list_transfers(
         " AND (? IS NULL OR from_branch_id = ? OR to_branch_id = ?)"
         " ORDER BY dispatched_on, code",
         (status, status, branch_id, branch_id, branch_id),
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )

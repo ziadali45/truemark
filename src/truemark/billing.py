@@ -176,8 +176,7 @@ def list_invoices(
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
         (status_value, status_value),
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )
     rows = store.query_all(sql, params)
     if not rows:

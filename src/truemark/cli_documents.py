@@ -85,12 +85,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         on=False,
     )
-    due = cc.table_handler(
+    parser = cc.add_table_leaf(
+        group,
+        "review-due",
+        "documents due for review",
         lambda store, args: documents_report.review_due(
             store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["document_code", "title", "revision", "next_review_on", "days_until_review", "overdue"],
     )
-    parser = cc.add_leaf(group, "review-due", "documents due for review", due)
     cc.add_as_of(parser)
     cc.add_within_days(parser)

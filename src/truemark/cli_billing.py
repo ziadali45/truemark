@@ -109,16 +109,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--on", required=True, help="issue date YYYY-MM-DD")
     balance = cc.fields_handler(lambda store, args: invoice_balance(store, args.id))
     cc.add_id_leaf(group, "balance", "show invoice balance", balance)
-    payments = cc.table_handler(
+    cc.add_id_table_leaf(
+        group,
+        "payments",
+        "list payments",
         lambda store, args: list_payments(store, args.id),
         ["id", "amount_cents", "method", "reference", "received_on", "recorded_by"],
     )
-    cc.add_id_leaf(group, "payments", "list payments", payments)
-    credits = cc.table_handler(
+    cc.add_id_table_leaf(
+        group,
+        "credit-notes",
+        "list credit notes",
         lambda store, args: list_credit_notes(store, args.id),
         ["id", "code", "amount_cents", "reason", "issued_on", "issued_by"],
     )
-    cc.add_id_leaf(group, "credit-notes", "list credit notes", credits)
     remind = cc.fields_handler(
         lambda store, args: dunning.record_reminder(
             store,
@@ -135,8 +139,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--on", required=True, help="sent date YYYY-MM-DD")
     parser.add_argument("--channel", default="email", help="email, phone, letter or other")
     parser.add_argument("--note", default="")
-    reminders = cc.table_handler(
+    cc.add_id_table_leaf(
+        group,
+        "reminders",
+        "list payment reminders",
         lambda store, args: dunning.list_reminders(store, args.id),
         ["id", "level", "sent_on", "sent_by", "channel", "note"],
     )
-    cc.add_id_leaf(group, "reminders", "list payment reminders", reminders)

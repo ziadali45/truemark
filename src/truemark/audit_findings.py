@@ -63,18 +63,18 @@ def raise_finding(
         if audit.status not in ("planned", "in_progress"):
             raise BlockedError(f"audit {audit.code} is {audit.status}; findings are frozen")
         records.ensure_unique_code(store, "audit_findings", cleaned_code, "finding")
-        finding_id = store.insert(
-            "INSERT INTO audit_findings (audit_id, code, clause, severity, description,"
-            " evidence, raised_on) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                audit_id,
-                cleaned_code,
-                optional_text("clause", clause, max_length=64),
-                severity,
-                require_text("description", description, max_length=1000),
-                optional_text("evidence", evidence, max_length=1000),
-                raised.isoformat(),
-            ),
+        finding_id = records.insert_fields(
+            store,
+            "audit_findings",
+            {
+                "audit_id": audit_id,
+                "code": cleaned_code,
+                "clause": optional_text("clause", clause, max_length=64),
+                "severity": severity,
+                "description": require_text("description", description, max_length=1000),
+                "evidence": optional_text("evidence", evidence, max_length=1000),
+                "raised_on": raised.isoformat(),
+            },
         )
         records.audit_change(
             store, actor, "finding.raise", "audit_finding", finding_id, cleaned_code
@@ -97,14 +97,14 @@ def list_findings(
     offset: int = 0,
 ) -> list[AuditFinding]:
     records.validate_status("finding", status, ("open", "closed"))
-    return records.list_page(
+    return records.list_filtered(
         store,
         AuditFinding,
-        f"SELECT {_COLUMNS} FROM audit_findings WHERE (? IS NULL OR audit_id = ?)"
-        " AND (? IS NULL OR status = ?) ORDER BY raised_on, code",
-        (audit_id, audit_id, status, status),
-        limit=limit,
-        offset=offset,
+        "audit_findings",
+        _COLUMNS,
+        [("audit_id", audit_id), ("status", status)],
+        "raised_on, code",
+        (limit, offset),
     )
 
 

@@ -7,7 +7,7 @@ from truemark.records import (
     flip_active,
     get_by_code,
     get_record,
-    list_page,
+    list_filtered,
 )
 from truemark.specs import Customer
 from truemark.store import Store
@@ -52,13 +52,14 @@ def get_customer_by_code(store: Store, code: str) -> Customer:
 def list_customers(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Customer]:
-    return list_page(
+    return list_filtered(
         store,
         Customer,
-        f"SELECT {_COLUMNS} FROM customers WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
-        limit=limit,
-        offset=offset,
+        "customers",
+        _COLUMNS,
+        [("active", 1 if active_only else None)],
+        "code",
+        (limit, offset),
     )
 
 

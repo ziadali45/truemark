@@ -16,7 +16,7 @@ from truemark.records import (
     ensure_unique_code,
     flip_active,
     get_record,
-    list_page,
+    list_filtered,
     list_records,
 )
 from truemark.specs import Procedure, ProcedurePoint
@@ -82,15 +82,14 @@ def list_procedures(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Procedure]:
-    return list_page(
+    return list_filtered(
         store,
         Procedure,
-        f"SELECT {_COLUMNS} FROM procedures"
-        " WHERE (? IS NULL OR instrument_type = ?) AND (? = 0 OR active = 1)"
-        " ORDER BY instrument_type, code",
-        (instrument_type, instrument_type, 1 if active_only else 0),
-        limit=limit,
-        offset=offset,
+        "procedures",
+        _COLUMNS,
+        [("instrument_type", instrument_type), ("active", 1 if active_only else None)],
+        "instrument_type, code",
+        (limit, offset),
     )
 
 

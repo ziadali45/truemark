@@ -187,8 +187,7 @@ def list_certificates(
         Certificate,
         f"SELECT {_COLUMNS} FROM certificates{where} ORDER BY issued_on, number",
         params,
-        limit=limit,
-        offset=offset,
+        page=(limit, offset),
     )
 
 

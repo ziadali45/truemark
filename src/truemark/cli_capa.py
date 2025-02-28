@@ -62,9 +62,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         note=True,
     )
-    overdue = cc.table_handler(
+    parser = cc.add_table_leaf(
+        group,
+        "overdue",
+        "overdue CAPA actions",
         lambda store, args: audit_report.overdue_capa(store, as_of=cc.as_of_text(args)),
         ["code", "kind", "owner", "due_on", "days_overdue", "finding_code", "status"],
     )
-    parser = cc.add_leaf(group, "overdue", "overdue CAPA actions", overdue)
     cc.add_as_of(parser)

@@ -242,3 +242,25 @@ def add_listing_leaf(
     for flag in filter_flags:
         parser.add_argument(flag)
     return parser
+
+
+def add_table_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    verb: str,
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    columns: list[str],
+) -> argparse.ArgumentParser:
+    """Named table-report leaf (not the paginated ``list`` verb)."""
+    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns))
+
+
+def add_id_table_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    verb: str,
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    columns: list[str],
+) -> argparse.ArgumentParser:
+    """Id-scoped table leaf, for child rows of one parent record."""
+    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns))

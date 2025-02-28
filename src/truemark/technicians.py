@@ -51,13 +51,14 @@ def get_technician_by_code(store: Store, code: str) -> Technician:
 def list_technicians(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Technician]:
-    return records.list_page(
+    return records.list_filtered(
         store,
         Technician,
-        f"SELECT {_COLUMNS} FROM technicians WHERE (? = 0 OR active = 1) ORDER BY code",
-        (1 if active_only else 0,),
-        limit=limit,
-        offset=offset,
+        "technicians",
+        _COLUMNS,
+        [("active", 1 if active_only else None)],
+        "code",
+        (limit, offset),
     )
 
 

@@ -63,18 +63,17 @@ def record_competency(
             raise ConflictError(
                 f"{technician.code} already assessed for {cleaned_type} on {assessed}"
             )
-        competency_id = store.insert(
-            "INSERT INTO technician_competencies"
-            " (technician_id, instrument_type, level, assessed_on, expires_on, assessor)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                technician_id,
-                cleaned_type,
-                level,
-                assessed.isoformat(),
-                expires.isoformat(),
-                assessor.strip(),
-            ),
+        competency_id = records.insert_fields(
+            store,
+            "technician_competencies",
+            {
+                "technician_id": technician_id,
+                "instrument_type": cleaned_type,
+                "level": level,
+                "assessed_on": assessed.isoformat(),
+                "expires_on": expires.isoformat(),
+                "assessor": assessor.strip(),
+            },
         )
         detail = f"{technician.code}:{cleaned_type}:level {level} until {expires}"
         audit_change(store, actor, "competency.record", "technician", technician_id, detail)

@@ -350,4 +350,52 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON document_revisions (document_id, status);
         """,
     ),
+    (
+        36,
+        "technician certifications, training and procedure authorizations",
+        """
+        CREATE TABLE technician_certifications (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            title TEXT NOT NULL,
+            issuer TEXT NOT NULL DEFAULT '',
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'revoked')),
+            revoked_on TEXT,
+            revoke_reason TEXT NOT NULL DEFAULT '',
+            CHECK (expires_on > issued_on)
+        );
+        CREATE INDEX certifications_tech_idx
+            ON technician_certifications (technician_id, status, expires_on);
+        CREATE TABLE training_records (
+            id INTEGER PRIMARY KEY,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            course TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT '',
+            completed_on TEXT NOT NULL,
+            hours REAL NOT NULL DEFAULT 0 CHECK (hours >= 0),
+            outcome TEXT NOT NULL DEFAULT 'attended'
+                CHECK (outcome IN ('pass', 'fail', 'attended')),
+            certificate_ref TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX training_tech_idx ON training_records (technician_id, completed_on);
+        CREATE TABLE procedure_authorizations (
+            id INTEGER PRIMARY KEY,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            authorized_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            authorized_by TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'revoked')),
+            status_reason TEXT NOT NULL DEFAULT '',
+            CHECK (expires_on > authorized_on)
+        );
+        CREATE INDEX authorizations_tech_idx
+            ON procedure_authorizations (technician_id, procedure_id, status);
+        """,
+    ),
 )

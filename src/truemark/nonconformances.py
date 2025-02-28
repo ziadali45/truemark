@@ -7,7 +7,7 @@ recorded resolution so the quality record explains itself.
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, list_page
+from truemark.records import audit_change, from_row, list_filtered
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
 from truemark.validation import require_code, require_text
@@ -76,15 +76,14 @@ def list_nonconformances(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Nonconformance]:
-    return list_page(
+    return list_filtered(
         store,
         Nonconformance,
-        f"SELECT {_COLUMNS} FROM nonconformances"
-        " WHERE (? IS NULL OR job_id = ?) AND (? = 0 OR status = 'open')"
-        " ORDER BY opened_on, code",
-        (job_id, job_id, 1 if open_only else 0),
-        limit=limit,
-        offset=offset,
+        "nonconformances",
+        _COLUMNS,
+        [("job_id", job_id), ("status", "open" if open_only else None)],
+        "opened_on, code",
+        (limit, offset),
     )
 
 

@@ -17,11 +17,13 @@ from truemark import (
     __version__,
     cli_actors,
     cli_audit,
+    cli_authorizations,
     cli_backup,
     cli_billing,
     cli_branches,
     cli_capa,
     cli_certificates,
+    cli_certifications,
     cli_competencies,
     cli_contracts,
     cli_customers,
@@ -86,6 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
     cli_proficiency.register(subparsers)
     cli_audit.register(subparsers)
     cli_capa.register(subparsers)
+    cli_certifications.register(subparsers)
+    cli_authorizations.register(subparsers)
     cli_documents.register(subparsers)
     cli_reports.register(subparsers)
     return parser

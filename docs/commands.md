@@ -15,11 +15,31 @@ adding or removing a command without updating this page fails the suite.
 - `truemark actor segregation`
 - `truemark actor show`
 - `truemark audit`
+- `truemark authorization gaps`
+- `truemark authorization grant`
+- `truemark authorization matrix`
+- `truemark authorization status`
 - `truemark backup compare`
 - `truemark backup create`
 - `truemark backup drill`
 - `truemark backup inventory`
 - `truemark backup verify`
+- `truemark branch activate`
+- `truemark branch assign-job`
+- `truemark branch assign-standard`
+- `truemark branch assign-technician`
+- `truemark branch consolidation`
+- `truemark branch create`
+- `truemark branch deactivate`
+- `truemark branch list`
+- `truemark branch overdue-transfers`
+- `truemark branch show`
+- `truemark branch summary`
+- `truemark capa complete`
+- `truemark capa create`
+- `truemark capa list`
+- `truemark capa overdue`
+- `truemark capa verify`
 - `truemark certificate amend`
 - `truemark certificate chain`
 - `truemark certificate check`
@@ -27,6 +47,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate list`
 - `truemark certificate show`
 - `truemark certificate void`
+- `truemark certification coverage`
+- `truemark certification expiring`
+- `truemark certification list`
+- `truemark certification record`
+- `truemark certification revoke`
 - `truemark competency at-risk`
 - `truemark competency expiring`
 - `truemark competency gaps`
@@ -49,6 +74,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer deactivate`
 - `truemark customer list`
 - `truemark customer show`
+- `truemark document approve`
+- `truemark document create`
+- `truemark document list`
+- `truemark document obsolete`
+- `truemark document review-due`
+- `truemark document revise`
+- `truemark document revisions`
+- `truemark document withdraw`
 - `truemark due`
 - `truemark environment check`
 - `truemark environment latest`
@@ -86,6 +119,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument retire`
 - `truemark instrument show`
 - `truemark instrument transfer`
+- `truemark internal-audit ageing`
+- `truemark internal-audit close-finding`
+- `truemark internal-audit complete`
+- `truemark internal-audit create`
+- `truemark internal-audit findings`
+- `truemark internal-audit list`
+- `truemark internal-audit programme`
+- `truemark internal-audit raise-finding`
+- `truemark internal-audit start`
+- `truemark internal-audit summary`
+- `truemark internal-audit upcoming`
 - `truemark invoice balance`
 - `truemark invoice create`
 - `truemark invoice credit-note`
@@ -126,6 +170,18 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure price`
 - `truemark procedure remove-component`
 - `truemark procedure show`
+- `truemark pt close`
+- `truemark pt corrective`
+- `truemark pt create`
+- `truemark pt history`
+- `truemark pt list`
+- `truemark pt open`
+- `truemark pt own-history`
+- `truemark pt raise-nc`
+- `truemark pt record`
+- `truemark pt scored`
+- `truemark pt show`
+- `truemark pt summary`
 - `truemark quotation accept`
 - `truemark quotation add-line`
 - `truemark quotation create`
@@ -191,6 +247,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark technician list`
 - `truemark tax rate`
 - `truemark technician show`
+- `truemark training list`
+- `truemark training record`
+- `truemark training summary`
+- `truemark transfer cancel`
+- `truemark transfer dispatch`
+- `truemark transfer list`
+- `truemark transfer receive`
+- `truemark transfer show`
 
 ## Guides
 
@@ -207,5 +271,8 @@ adding or removing a command without updating this page fails the suite.
 - `docs/scheduling.md` — risk, workload, standard impact, escalation.
 - `docs/reporting.md` — pagination, summary depth, revenue reports.
 - `docs/runbook.md` — daily, weekly and incident operations.
+- `docs/branches.md` — multi-branch scoping, transfers, consolidation.
+- `docs/proficiency.md` — PT rounds, z-scores, En numbers, outliers.
+- `docs/quality-system.md` — audits, CAPA, documents, certifications.
 - `docs/architecture.md` — module layout and design rules.
 - `docs/security.md` — data handling and trust boundaries.
