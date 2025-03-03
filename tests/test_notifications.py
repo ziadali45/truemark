@@ -7,7 +7,8 @@ import pytest
 from helpers import ACTOR, make_completed_job, make_customer, make_instrument, make_job
 from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
-from truemark.notifications import acknowledge_notice, batch_counts, list_notices
+from truemark.notifications import list_notices
+from truemark.notifications_admin import acknowledge_notice, batch_counts
 from truemark.notifications_export import export_batch
 from truemark.notifications_generate import (
     generate_certificate_ready,

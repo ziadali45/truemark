@@ -10,20 +10,9 @@ acknowledgement records that a notice was handled.
 from datetime import date
 from typing import NamedTuple
 
+from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import BlockedError, ValidationError
-from truemark.records import (
-    audit_change,
-    audit_created,
-    ensure_unique_code,
-    get_record,
-    insert_fields,
-    list_filtered,
-    list_records,
-    require_status,
-    update_fields,
-    validate_status,
-)
+from truemark.errors import ValidationError
 from truemark.store import Store
 from truemark.validation import require_code, require_text
 
@@ -68,20 +57,20 @@ def create_batch(
     cleaned = require_code("code", code)
     created = parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
-        ensure_unique_code(store, "notification_batches", cleaned, "notification batch")
-        batch_id = insert_fields(
+        records.ensure_unique_code(store, "notification_batches", cleaned, "notification batch")
+        batch_id = records.insert_fields(
             store,
             "notification_batches",
             {"code": cleaned, "kind": kind, "created_on": created.isoformat(), "created_by": actor},
         )
-        audit_created(
+        records.audit_created(
             store, actor=actor, entity_type="notification_batch", entity_id=batch_id, code=cleaned
         )
     return get_batch(store, batch_id)
 
 
 def get_batch(store: Store, batch_id: int) -> NotificationBatch:
-    return get_record(
+    return records.get_record(
         store,
         NotificationBatch,
         "notification_batches",
@@ -101,8 +90,8 @@ def list_batches(
 ) -> list[NotificationBatch]:
     if kind is not None and kind not in KINDS:
         raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
-    validate_status("notification batch", status, ("generated", "exported"))
-    return list_filtered(
+    records.validate_status("notification batch", status, ("generated", "exported"))
+    return records.list_filtered(
         store,
         NotificationBatch,
         "notification_batches",
@@ -133,11 +122,11 @@ def queue_notice(
     key = require_text("dedupe_key", dedupe_key, max_length=200)
     with store.mutation(actor) as actor:
         batch = get_batch(store, batch_id)
-        require_status("notification batch", batch.code, batch.status, "generated")
+        records.require_status("notification batch", batch.code, batch.status, "generated")
         existing = store.query_one("SELECT id FROM notifications WHERE dedupe_key = ?", (key,))
         if existing is not None:
             return None
-        notice_id = insert_fields(
+        notice_id = records.insert_fields(
             store,
             "notifications",
             {
@@ -150,18 +139,22 @@ def queue_notice(
                 "entity_id": entity_id,
             },
         )
-        audit_change(store, actor, "notification.queue", "notification_batch", batch_id, key)
+        records.audit_change(
+            store, actor, "notification.queue", "notification_batch", batch_id, key
+        )
     return get_notice(store, notice_id)
 
 
 def get_notice(store: Store, notice_id: int) -> Notification:
-    return get_record(store, Notification, "notifications", _COLUMNS, notice_id, "notification")
+    return records.get_record(
+        store, Notification, "notifications", _COLUMNS, notice_id, "notification"
+    )
 
 
 def list_notices(store: Store, batch_id: int, *, status: str | None = None) -> list[Notification]:
     get_batch(store, batch_id)
-    validate_status("notification", status, ("queued", "exported", "acknowledged"))
-    return list_filtered(
+    records.validate_status("notification", status, ("queued", "exported", "acknowledged"))
+    return records.list_filtered(
         store,
         Notification,
         "notifications",
@@ -169,49 +162,3 @@ def list_notices(store: Store, batch_id: int, *, status: str | None = None) -> l
         [("batch_id", batch_id), ("status", status)],
         "recipient, subject",
     )
-
-
-def acknowledge_notice(
-    store: Store, *, actor: str, notice_id: int, acknowledged_on: str
-) -> Notification:
-    day = parse_date("acknowledged_on", acknowledged_on)
-    with store.mutation(actor) as actor:
-        notice = get_notice(store, notice_id)
-        if notice.status == "acknowledged":
-            raise BlockedError(f"notification {notice.dedupe_key} already acknowledged")
-        update_fields(
-            store,
-            "notifications",
-            notice_id,
-            {"status": "acknowledged", "acknowledged_on": day.isoformat()},
-        )
-        audit_change(
-            store,
-            actor,
-            "notification.acknowledge",
-            "notification_batch",
-            notice.batch_id,
-            notice.dedupe_key,
-        )
-    return get_notice(store, notice_id)
-
-
-def batch_counts(store: Store, batch_id: int) -> dict[str, int]:
-    """Notice counts by status for one batch, zeroes included."""
-    get_batch(store, batch_id)
-    rows = list_records(
-        store,
-        _StatusCount,
-        "SELECT status, COUNT(*) AS total FROM notifications WHERE batch_id = ? GROUP BY status",
-        (batch_id,),
-    )
-    counts = {"queued": 0, "exported": 0, "acknowledged": 0}
-    for row in rows:
-        counts[row.status] = row.total
-    counts["total"] = sum(counts.values())
-    return counts
-
-
-class _StatusCount(NamedTuple):
-    status: str
-    total: int
