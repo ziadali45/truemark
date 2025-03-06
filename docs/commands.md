@@ -157,6 +157,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark nonconformance close`
 - `truemark nonconformance list`
 - `truemark nonconformance open`
+- `truemark notification acknowledge`
+- `truemark notification counts`
+- `truemark notification export`
+- `truemark notification generate-certificates`
+- `truemark notification generate-due`
+- `truemark notification generate-overdue`
+- `truemark notification list`
+- `truemark notification notices`
 - `truemark procedure add-component`
 - `truemark procedure add-point`
 - `truemark procedure budget`
@@ -274,5 +282,6 @@ adding or removing a command without updating this page fails the suite.
 - `docs/branches.md` — multi-branch scoping, transfers, consolidation.
 - `docs/proficiency.md` — PT rounds, z-scores, En numbers, outliers.
 - `docs/quality-system.md` — audits, CAPA, documents, certifications.
+- `docs/notifications.md` — due reminders, certificate notices, digests.
 - `docs/architecture.md` — module layout and design rules.
 - `docs/security.md` — data handling and trust boundaries.

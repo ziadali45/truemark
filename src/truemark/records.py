@@ -53,6 +53,8 @@ _TABLES = frozenset(
         "technician_certifications",
         "training_records",
         "procedure_authorizations",
+        "notification_batches",
+        "notifications",
     }
 )
 
