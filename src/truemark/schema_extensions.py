@@ -429,4 +429,20 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX notifications_batch_idx ON notifications (batch_id, status);
         """,
     ),
+    (
+        38,
+        "scheduled report snapshots",
+        """
+        CREATE TABLE report_snapshots (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('lab_summary', 'operations', 'quality')),
+            as_of TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created_by TEXT NOT NULL
+        );
+        CREATE INDEX report_snapshots_kind_idx ON report_snapshots (kind, as_of);
+        """,
+    ),
 )

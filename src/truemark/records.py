@@ -55,6 +55,7 @@ _TABLES = frozenset(
         "procedure_authorizations",
         "notification_batches",
         "notifications",
+        "report_snapshots",
     }
 )
 
