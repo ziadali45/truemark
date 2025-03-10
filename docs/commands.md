@@ -230,6 +230,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark snapshot capture`
+- `truemark snapshot compare`
+- `truemark snapshot list`
+- `truemark snapshot show`
 - `truemark standard-order cancel`
 - `truemark standard-order create`
 - `truemark standard-order due`
