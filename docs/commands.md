@@ -165,6 +165,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark notification generate-overdue`
 - `truemark notification list`
 - `truemark notification notices`
+- `truemark portal pack`
 - `truemark procedure add-component`
 - `truemark procedure add-point`
 - `truemark procedure budget`
