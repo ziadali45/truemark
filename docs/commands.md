@@ -111,6 +111,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument check-out`
 - `truemark instrument create`
 - `truemark instrument custody`
+- `truemark instrument gaps`
 - `truemark instrument history`
 - `truemark instrument label`
 - `truemark instrument labels`
@@ -118,6 +119,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument overdue`
 - `truemark instrument retire`
 - `truemark instrument show`
+- `truemark instrument timeline`
 - `truemark instrument transfer`
 - `truemark internal-audit ageing`
 - `truemark internal-audit close-finding`
