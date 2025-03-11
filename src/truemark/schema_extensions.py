@@ -445,4 +445,23 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX report_snapshots_kind_idx ON report_snapshots (kind, as_of);
         """,
     ),
+    (
+        39,
+        "procedure revisions",
+        """
+        CREATE TABLE procedure_revisions (
+            id INTEGER PRIMARY KEY,
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            revision_no INTEGER NOT NULL CHECK (revision_no >= 1),
+            summary TEXT NOT NULL,
+            effective_on TEXT,
+            approved_by TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'effective', 'superseded')),
+            UNIQUE (procedure_id, revision_no)
+        );
+        CREATE INDEX procedure_revisions_proc_idx
+            ON procedure_revisions (procedure_id, status);
+        """,
+    ),
 )
