@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import cli_custody
+from truemark import cli_custody, history
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -61,4 +61,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id)
     )
     cc.add_id_leaf(instruments, "retire", "retire an instrument", retire, actor=True)
+    timeline = cc.table_handler(
+        lambda store, args: history.instrument_history(store, args.id),
+        ["occurred_on", "kind", "reference", "detail"],
+    )
+    cc.add_id_leaf(instruments, "timeline", "instrument service timeline", timeline)
+    gaps = cc.table_handler(
+        lambda store, args: history.calibration_gaps(store, args.id),
+        ["previous_on", "next_on", "gap_days", "interval_months", "late"],
+    )
+    cc.add_id_leaf(instruments, "gaps", "gaps between calibrations", gaps)
     cli_custody.register(instruments)
