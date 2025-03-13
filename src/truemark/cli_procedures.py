@@ -3,7 +3,7 @@
 import argparse
 from decimal import Decimal
 
-from truemark import budgets, capacity
+from truemark import budgets, capacity, procedure_revisions
 from truemark import cli_common as cc
 from truemark.environment_limits import set_limits
 from truemark.money import parse_cents
@@ -215,3 +215,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--humidity-min", help="minimum humidity percent")
     parser.add_argument("--humidity-max", help="maximum humidity percent")
     parser.add_argument("--policy", default="warn", help="off, warn or block")
+    draft = cc.fields_handler(
+        lambda store, args: procedure_revisions.draft_revision(
+            store, actor=args.actor, procedure_id=args.id, summary=args.summary
+        )
+    )
+    parser = cc.add_id_leaf(group, "revise", "draft a procedure revision", draft, actor=True)
+    parser.add_argument("--summary", required=True)
+    approve = cc.fields_handler(
+        lambda store, args: procedure_revisions.approve_revision(
+            store, actor=args.actor, revision_id=args.id, effective_on=args.on
+        )
+    )
+    parser = cc.add_id_leaf(
+        group, "approve-revision", "approve a draft revision", approve, actor=True
+    )
+    cc.add_on(parser)
+    revisions = cc.table_handler(
+        lambda store, args: procedure_revisions.list_revisions(store, args.id),
+        ["id", "revision_no", "summary", "effective_on", "approved_by", "status"],
+    )
+    cc.add_id_leaf(group, "revisions", "list procedure revisions", revisions)
