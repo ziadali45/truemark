@@ -170,6 +170,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark portal pack`
 - `truemark procedure add-component`
 - `truemark procedure add-point`
+- `truemark procedure approve-revision`
 - `truemark procedure budget`
 - `truemark procedure components`
 - `truemark procedure create`
@@ -180,6 +181,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure points`
 - `truemark procedure price`
 - `truemark procedure remove-component`
+- `truemark procedure revise`
+- `truemark procedure revisions`
 - `truemark procedure show`
 - `truemark pt close`
 - `truemark pt corrective`
