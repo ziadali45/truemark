@@ -464,4 +464,23 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON procedure_revisions (procedure_id, status);
         """,
     ),
+    (
+        40,
+        "multi-currency invoicing",
+        """
+        ALTER TABLE invoices ADD COLUMN currency TEXT NOT NULL DEFAULT 'EGP';
+        CREATE TABLE exchange_rates (
+            id INTEGER PRIMARY KEY,
+            from_currency TEXT NOT NULL,
+            to_currency TEXT NOT NULL,
+            rate TEXT NOT NULL,
+            effective_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            UNIQUE (from_currency, to_currency, effective_on),
+            CHECK (from_currency <> to_currency)
+        );
+        CREATE INDEX exchange_rates_pair_idx
+            ON exchange_rates (from_currency, to_currency, effective_on);
+        """,
+    ),
 )
