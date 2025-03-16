@@ -26,6 +26,7 @@ from truemark import (
     cli_certifications,
     cli_competencies,
     cli_contracts,
+    cli_currency,
     cli_customers,
     cli_documents,
     cli_environment,
@@ -71,6 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_leaf(subparsers, "health", "database health checks", _cmd_health)
     cli_actors.register(subparsers)
     cli_customers.register(subparsers)
+    cli_currency.register(subparsers)
     cli_standards.register(subparsers)
     cli_standard_orders.register(subparsers)
     cli_tax.register(subparsers)
