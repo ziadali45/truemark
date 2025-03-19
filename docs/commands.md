@@ -74,6 +74,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer deactivate`
 - `truemark customer list`
 - `truemark customer show`
+- `truemark currency convert`
+- `truemark currency list`
+- `truemark currency outstanding`
+- `truemark currency set-rate`
 - `truemark document approve`
 - `truemark document create`
 - `truemark document list`
