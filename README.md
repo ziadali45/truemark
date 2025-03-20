@@ -3,8 +3,11 @@
 Calibration laboratory operations from the command line: customers,
 technicians, reference standards with traceability and expiry, customer
 instruments, calibration jobs, measurement points with uncertainty-aware
-pass/fail decisions, certificates, nonconformances, due-date scheduling and
-billing in USD cents.
+pass/fail decisions, certificates, nonconformances, due-date scheduling,
+multi-branch labs with inter-branch transfers, proficiency testing,
+internal audit and CAPA, document control, technician certifications and
+procedure authorizations, customer notification batches, report
+snapshots, and billing in integer cents with dated exchange rates.
 
 Truemark stores its data in a single SQLite database file created with
 `0600` permissions. Every mutation is recorded in an audit trail with a
@@ -40,6 +43,16 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Import | `import customers/instruments/standards` |
 | Export | `export jobs/certificates/invoices/due` |
 | Backup | `backup create/verify`, `restore` |
+| Branches | `branch create/list/show/assign-*`, `transfer dispatch/receive/cancel/list` |
+| Proficiency | `pt create-round/open/close/record/scored/report` |
+| Quality system | `internal-audit plan/start/complete`, `capa create/complete/verify`, `document create/approve/review-due` |
+| Credentials | `certification record/list/revoke/expiring`, `training record/list`, `authorization grant/status/matrix` |
+| Notifications | `notification generate-due/generate-certificates/generate-overdue/export/acknowledge` |
+| Snapshots | `snapshot capture/list/show/compare` |
+| Currency | `currency set-rate/list/convert/outstanding` |
+| Portal | `portal pack`, `instrument timeline/gaps` |
+| Commercial | `quotation create/accept`, `contract create/suspend`, `tax set/list`, `standard-order create/receive` |
+| People | `competency grant/list`, `health` |
 
 ## Decision rule
 
@@ -51,8 +64,10 @@ nonconformances and a reference standard that was usable on the issue date;
 issuing advances the instrument's next due date by its interval.
 
 See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
-`docs/backup-restore.md`, `docs/procedures.md` and
-`docs/scheduling.md` and `docs/reporting.md`. List commands accept
+`docs/backup-restore.md`, `docs/procedures.md`, `docs/scheduling.md`,
+`docs/reporting.md`, `docs/branches.md`, `docs/proficiency.md`,
+`docs/quality-system.md` and `docs/notifications.md`. The full leaf
+reference is `docs/commands.md`. List commands accept
 `--limit`/`--offset` pagination.
 
 ## Exit codes
