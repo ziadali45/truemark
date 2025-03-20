@@ -16,7 +16,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, list_records
+from truemark.records import audit_change, from_row, insert_fields, list_records
 from truemark.store import Store
 from truemark.validation import require_text
 
@@ -103,21 +103,20 @@ def record_event(
 ) -> CustodyEvent:
     if condition is Condition.DAMAGED and not notes:
         raise ValidationError("damaged condition requires notes describing the damage")
-    event_id = store.insert(
-        "INSERT INTO custody_events (instrument_id, job_id, event_type, condition,"
-        " location, handled_by, notes, expected_return_on, occurred_on)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            instrument_id,
-            job_id,
-            event_type.value,
-            condition.value if condition else "",
-            location,
-            actor,
-            notes,
-            expected_return_on.isoformat() if expected_return_on else None,
-            occurred_on.isoformat(),
-        ),
+    event_id = insert_fields(
+        store,
+        "custody_events",
+        {
+            "instrument_id": instrument_id,
+            "job_id": job_id,
+            "event_type": event_type.value,
+            "condition": condition.value if condition else "",
+            "location": location,
+            "handled_by": actor,
+            "notes": notes,
+            "expected_return_on": (expected_return_on.isoformat() if expected_return_on else None),
+            "occurred_on": occurred_on.isoformat(),
+        },
     )
     audit_change(store, actor, f"custody.{event_type.value}", "instrument", instrument_id, location)
     row = store.query_one(f"SELECT {_COLUMNS} FROM custody_events WHERE id = ?", (event_id,))

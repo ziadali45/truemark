@@ -58,6 +58,7 @@ _TABLES = frozenset(
         "report_snapshots",
         "procedure_revisions",
         "exchange_rates",
+        "custody_events",
     }
 )
 

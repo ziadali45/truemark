@@ -7,6 +7,7 @@ from truemark.records import (
     flip_active,
     get_by_code,
     get_record,
+    insert_fields,
     list_filtered,
 )
 from truemark.specs import Customer
@@ -33,9 +34,10 @@ def create_customer(
         raise ValidationError("address must be at most 500 characters")
     with store.mutation(actor) as actor:
         ensure_unique_code(store, "customers", code, "customer")
-        customer_id = store.insert(
-            "INSERT INTO customers (code, name, email, address) VALUES (?, ?, ?, ?)",
-            (code, name, email, address),
+        customer_id = insert_fields(
+            store,
+            "customers",
+            {"code": code, "name": name, "email": email, "address": address},
         )
         audit_created(store, actor=actor, entity_type="customer", entity_id=customer_id, code=code)
     return get_customer(store, customer_id)
