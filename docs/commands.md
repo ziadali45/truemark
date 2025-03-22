@@ -117,6 +117,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument custody`
 - `truemark instrument gaps`
 - `truemark instrument history`
+- `truemark instrument interval-advice`
+- `truemark instrument interval-fleet`
 - `truemark instrument label`
 - `truemark instrument labels`
 - `truemark instrument list`
