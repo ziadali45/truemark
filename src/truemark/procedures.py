@@ -16,6 +16,7 @@ from truemark.records import (
     ensure_unique_code,
     flip_active,
     get_record,
+    insert_fields,
     list_filtered,
     list_records,
 )
@@ -55,10 +56,16 @@ def create_procedure(
     price_cents = require_cents("price", price_cents)
     with store.mutation(actor) as actor:
         ensure_unique_code(store, "procedures", code, "procedure")
-        procedure_id = store.insert(
-            "INSERT INTO procedures (code, name, instrument_type, required_competency, price_cents)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (code, name, instrument_type, level, price_cents),
+        procedure_id = insert_fields(
+            store,
+            "procedures",
+            {
+                "code": code,
+                "name": name,
+                "instrument_type": instrument_type,
+                "required_competency": level,
+                "price_cents": price_cents,
+            },
         )
         audit_created(
             store, actor=actor, entity_type="procedure", entity_id=procedure_id, code=code
