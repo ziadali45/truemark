@@ -483,4 +483,34 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON exchange_rates (from_currency, to_currency, effective_on);
         """,
     ),
+    (
+        41,
+        "subcontracted calibration",
+        """
+        CREATE TABLE subcontractors (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            accreditation TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        CREATE TABLE subcontract_orders (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            subcontractor_id INTEGER NOT NULL REFERENCES subcontractors(id),
+            sent_on TEXT NOT NULL,
+            promised_on TEXT,
+            returned_on TEXT,
+            result TEXT NOT NULL DEFAULT ''
+                CHECK (result IN ('', 'pass', 'fail', 'indeterminate')),
+            certificate_ref TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'sent'
+                CHECK (status IN ('sent', 'returned', 'cancelled'))
+        );
+        CREATE INDEX subcontract_orders_job_idx ON subcontract_orders (job_id);
+        CREATE INDEX subcontract_orders_status_idx
+            ON subcontract_orders (status, promised_on);
+        """,
+    ),
 )

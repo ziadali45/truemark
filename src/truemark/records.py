@@ -59,6 +59,8 @@ _TABLES = frozenset(
         "procedure_revisions",
         "exchange_rates",
         "custody_events",
+        "subcontractors",
+        "subcontract_orders",
     }
 )
 
