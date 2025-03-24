@@ -247,6 +247,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark snapshot list`
 - `truemark snapshot show`
 - `truemark standard-order cancel`
+- `truemark subcontract add-lab`
+- `truemark subcontract labs`
+- `truemark subcontract list`
+- `truemark subcontract overdue`
+- `truemark subcontract return`
+- `truemark subcontract send`
 - `truemark standard-order create`
 - `truemark standard-order due`
 - `truemark standard-order list`
