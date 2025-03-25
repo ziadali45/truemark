@@ -80,22 +80,21 @@ def create_order(
     )
     if open_order is not None:
         raise BlockedError(f"standard {standard.code} already has open order {open_order['code']}")
-    params = (
-        cleaned,
-        standard_id,
-        require_text("vendor", vendor),
-        ordered.isoformat(),
-        expected.isoformat() if expected else None,
-        cost_cents,
-        notes.strip(),
-    )
+    vendor_name = require_text("vendor", vendor)
     with store.mutation(actor) as actor:
         ensure_unique_code(store, "standard_orders", cleaned, "standard order")
-        order_id = store.insert(
-            "INSERT INTO standard_orders"
-            " (code, standard_id, vendor, ordered_on, expected_on, cost_cents, notes)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            params,
+        order_id = records.insert_fields(
+            store,
+            "standard_orders",
+            {
+                "code": cleaned,
+                "standard_id": standard_id,
+                "vendor": vendor_name,
+                "ordered_on": ordered.isoformat(),
+                "expected_on": expected.isoformat() if expected else None,
+                "cost_cents": cost_cents,
+                "notes": notes.strip(),
+            },
         )
         audit_change(store, actor, "standard_order.create", "standard", standard_id, cleaned)
     return get_order(store, order_id)
@@ -118,10 +117,11 @@ def list_orders(
             parsed = OrderStatus(status.strip().lower()).value
         except ValueError:
             raise ValidationError(f"unknown order status: {status!r}") from None
-    where, params = records.where_clause([("standard_id", standard_id), ("status", parsed)])
-    return records.list_records(
+    return records.list_filtered(
         store,
         StandardOrder,
-        f"SELECT {_COLUMNS} FROM standard_orders{where} ORDER BY ordered_on, code",
-        params,
+        "standard_orders",
+        _COLUMNS,
+        [("standard_id", standard_id), ("status", parsed)],
+        "ordered_on, code",
     )
