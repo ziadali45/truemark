@@ -61,6 +61,7 @@ _TABLES = frozenset(
         "custody_events",
         "subcontractors",
         "subcontract_orders",
+        "invoice_lines",
     }
 )
 
