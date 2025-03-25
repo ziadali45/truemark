@@ -16,6 +16,7 @@ from truemark.records import (
     flip_active,
     get_by_code,
     get_record,
+    insert_fields,
     list_page,
 )
 from truemark.specs import ReferenceStandard
@@ -58,19 +59,19 @@ def create_standard(
     unit = require_text("unit", unit, max_length=32)
     with store.mutation(actor) as actor:
         ensure_unique_code(store, "reference_standards", code, "reference standard")
-        standard_id = store.insert(
-            "INSERT INTO reference_standards (code, name, serial, traceability_ref,"
-            " calibrated_on, expires_on, uncertainty, unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                code,
-                name,
-                serial,
-                traceability_ref,
-                calibrated.isoformat(),
-                expires.isoformat(),
-                decimal_text(uncertainty_value),
-                unit,
-            ),
+        standard_id = insert_fields(
+            store,
+            "reference_standards",
+            {
+                "code": code,
+                "name": name,
+                "serial": serial,
+                "traceability_ref": traceability_ref,
+                "calibrated_on": calibrated.isoformat(),
+                "expires_on": expires.isoformat(),
+                "uncertainty": decimal_text(uncertainty_value),
+                "unit": unit,
+            },
         )
         audit_created(store, actor=actor, entity_type="standard", entity_id=standard_id, code=code)
     return get_standard(store, standard_id)
