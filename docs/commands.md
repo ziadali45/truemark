@@ -242,6 +242,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark sla branches`
+- `truemark sla forecast`
+- `truemark sla summary`
+- `truemark sla technicians`
 - `truemark snapshot capture`
 - `truemark snapshot compare`
 - `truemark snapshot list`

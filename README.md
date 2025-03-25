@@ -54,6 +54,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Commercial | `quotation create/accept`, `contract create/suspend`, `tax set/list`, `standard-order create/receive` |
 | People | `competency grant/list`, `health` |
 | Subcontracting | `subcontract add-lab/labs/send/return/list/overdue` |
+| SLA | `sla summary/technicians/branches/forecast` |
 
 ## Decision rule
 
