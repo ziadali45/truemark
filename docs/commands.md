@@ -238,6 +238,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report uncertainty`
 - `truemark report understated-uncertainty`
 - `truemark restore`
+- `truemark retention report`
 - `truemark schedule escalation`
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
