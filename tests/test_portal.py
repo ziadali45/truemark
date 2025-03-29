@@ -36,3 +36,50 @@ def test_customer_pack_includes_jobs_and_certificates(store: Store) -> None:
     assert pack["recent_jobs"][0]["status"] == "completed"
     assert pack["current_certificates"] == []
     assert pack["invoices"] == []
+
+
+def test_render_pack_markdown_full_sections() -> None:
+    pack = {
+        "customer": {"code": "ACME", "name": "Acme", "email": "a@example.com"},
+        "as_of": "2026-12-25",
+        "instruments": [
+            {
+                "code": "CAL-1",
+                "description": "Caliper",
+                "serial_number": "SN-1",
+                "status": "active",
+                "last_calibrated_on": "2026-01-31",
+                "next_due_on": "2027-01-31",
+                "due_state": "current",
+            }
+        ],
+        "recent_jobs": [
+            {
+                "code": "JOB-1",
+                "instrument_code": "CAL-1",
+                "status": "completed",
+                "received_on": "2026-12-01",
+                "promised_on": "2026-12-15",
+            }
+        ],
+        "current_certificates": [
+            {
+                "number": "CERT-1",
+                "instrument_code": "CAL-1",
+                "issued_on": "2026-12-10",
+                "result": "pass",
+            }
+        ],
+        "invoices": [{"number": "INV-1", "status": "issued", "total_cents": 12500}],
+        "summary": {
+            "instruments_total": 1,
+            "instruments_overdue": 0,
+            "instruments_due_soon": 0,
+            "outstanding_cents": 12500,
+        },
+    }
+    markdown = render_pack_markdown(pack)
+    assert "CERT-1 for CAL-1, issued 2026-12-10, result pass" in markdown
+    assert "JOB-1 (CAL-1): completed" in markdown
+    assert "INV-1: issued, 12500 cents" in markdown
+    assert "Outstanding balance: 12500 cents" in markdown
