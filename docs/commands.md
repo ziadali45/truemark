@@ -8,6 +8,10 @@ partial answer, `2` unusable input or environment.
 The list below is pinned by a test against the actual parser surface:
 adding or removing a command without updating this page fails the suite.
 
+- `truemark activity actions`
+- `truemark activity actors`
+- `truemark activity days`
+- `truemark activity entity`
 - `truemark actor activate`
 - `truemark actor deactivate`
 - `truemark actor list`
