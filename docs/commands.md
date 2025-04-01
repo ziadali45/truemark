@@ -314,5 +314,6 @@ adding or removing a command without updating this page fails the suite.
 - `docs/proficiency.md` — PT rounds, z-scores, En numbers, outliers.
 - `docs/quality-system.md` — audits, CAPA, documents, certifications.
 - `docs/notifications.md` — due reminders, certificate notices, digests.
+- `docs/operations.md` — snapshots, SLA, currency, subcontracting, retention.
 - `docs/architecture.md` — module layout and design rules.
 - `docs/security.md` — data handling and trust boundaries.

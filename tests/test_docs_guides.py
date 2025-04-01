@@ -59,6 +59,20 @@ def test_quality_guide_covers_people_commands() -> None:
     assert "courses and hours per technician" in text
 
 
+def test_operations_guide_covers_operations_commands() -> None:
+    text = _guide("operations.md")
+    groups = (
+        "notification ", "snapshot ", "currency ", "subcontract ",
+        "sla ", "retention ", "activity ", "portal ",
+    )
+    for prefix in groups:
+        for leaf in _leaves(prefix):
+            assert leaf in text, leaf
+    assert "nothing is sent directly" in text
+    assert "A missing rate is refused" in text
+    assert "it never deletes" in text
+
+
 def test_command_reference_links_new_guides() -> None:
     text = _guide("commands.md")
     assert "`docs/branches.md`" in text
