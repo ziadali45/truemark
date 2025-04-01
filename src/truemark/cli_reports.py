@@ -22,6 +22,7 @@ from truemark.scheduling import (
     technician_workload,
 )
 from truemark.store import Store
+from truemark.workload import workload_forecast
 
 
 def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -115,6 +116,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
     )
     _add_as_of(add_leaf(schedule, "escalation", "overdue job escalations", escalation))
+    forecast = table_handler(
+        lambda store, args: workload_forecast(
+            store, as_of=_as_of(args).isoformat(), weeks=args.weeks
+        ),
+        ["week_start", "instruments_due", "customers", "overdue_carried"],
+    )
+    parser = _add_as_of(add_leaf(schedule, "forecast", "forward workload by week", forecast))
+    parser.add_argument("--weeks", type=int, default=8)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)
