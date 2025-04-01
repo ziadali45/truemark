@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
-from truemark.records import audit_change, from_row, list_records, require_row
+from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.store import Store
 from truemark.validation import decimal_text, optional_text, parse_decimal, require_text
 
@@ -52,17 +52,17 @@ def record_reading(
     day = parse_date("recorded_on", recorded_on)
     note_text = optional_text("notes", notes, max_length=500)
     with store.mutation(actor) as actor:
-        reading_id = store.insert(
-            "INSERT INTO environment_readings (location, temperature_c, humidity_pct,"
-            " recorded_on, recorded_by, notes) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                location,
-                decimal_text(temperature),
-                decimal_text(humidity),
-                day.isoformat(),
-                actor,
-                note_text,
-            ),
+        reading_id = insert_fields(
+            store,
+            "environment_readings",
+            {
+                "location": location,
+                "temperature_c": decimal_text(temperature),
+                "humidity_pct": decimal_text(humidity),
+                "recorded_on": day.isoformat(),
+                "recorded_by": actor,
+                "notes": note_text,
+            },
         )
         audit_change(
             store,
