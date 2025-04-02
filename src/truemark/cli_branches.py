@@ -100,15 +100,10 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         lambda store, args: branches_report.overdue_transfers(
             store, as_of=cc.as_of_text(args), min_days=args.min_days
         ),
-        [
-            "code",
-            "entity_kind",
-            "entity_code",
-            "from_branch_code",
-            "to_branch_code",
-            "dispatched_on",
-            "days_in_transit",
-        ],
+        cc.cols(
+            "code entity_kind entity_code from_branch_code to_branch_code "
+            "dispatched_on days_in_transit"
+        ),
     )
     parser = cc.add_leaf(group, "overdue-transfers", "transfers long in transit", overdue)
     cc.add_as_of(parser)
@@ -169,17 +164,10 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         lambda store, args: branches_transfers.list_transfers(
             store, status=args.status, branch_id=args.branch, **cc.page_kwargs(args)
         ),
-        [
-            "id",
-            "code",
-            "entity_kind",
-            "from_branch_id",
-            "to_branch_id",
-            "status",
-            "dispatched_on",
-            "expected_on",
-            "received_on",
-        ],
+        cc.cols(
+            "id code entity_kind from_branch_id to_branch_id status "
+            "dispatched_on expected_on received_on"
+        ),
     )
     parser = cc.add_list_leaf(group, "list transfers", listing)
     cc.add_status_filter(parser)

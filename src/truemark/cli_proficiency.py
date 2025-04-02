@@ -98,16 +98,9 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
     parser.add_argument("--own-lab", action="store_true")
     scored = cc.table_handler(
         lambda store, args: proficiency_results.scored_results(store, args.id),
-        [
-            "participant_code",
-            "value",
-            "uncertainty",
-            "z_score",
-            "en_number",
-            "verdict",
-            "en_satisfactory",
-            "outlier",
-        ],
+        cc.cols(
+            "participant_code value uncertainty z_score en_number verdict en_satisfactory outlier"
+        ),
     )
     cc.add_id_leaf(group, "scored", "scored results for a round", scored)
     corrective = cc.fields_handler(
@@ -136,14 +129,15 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
     cc.add_flags(parser, ("--code",))
     cc.add_on(parser)
     parser.add_argument("--severity", default="major")
+    history_columns = cc.cols("round_code measurand unit value z_score en_number verdict outlier")
     history = cc.table_handler(
         lambda store, args: proficiency_report.participant_history(store, args.participant),
-        ["round_code", "measurand", "unit", "value", "z_score", "en_number", "verdict", "outlier"],
+        history_columns,
     )
     parser = cc.add_leaf(group, "history", "participant history across rounds", history)
     parser.add_argument("--participant", required=True)
     own = cc.table_handler(
         lambda store, args: proficiency_report.own_lab_history(store),
-        ["round_code", "measurand", "unit", "value", "z_score", "en_number", "verdict", "outlier"],
+        history_columns,
     )
     cc.add_leaf(group, "own-history", "own lab PT history", own)
