@@ -513,4 +513,26 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON subcontract_orders (status, promised_on);
         """,
     ),
+    (
+        42,
+        "risk register",
+        """
+        CREATE TABLE risks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('technical', 'commercial', 'compliance',
+                                    'operational', 'safety')),
+            likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
+            impact INTEGER NOT NULL CHECK (impact BETWEEN 1 AND 5),
+            owner TEXT NOT NULL,
+            mitigation TEXT NOT NULL DEFAULT '',
+            review_on TEXT,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'mitigated', 'closed'))
+        );
+        CREATE INDEX risks_status_idx ON risks (status, review_on);
+        """,
+    ),
 )
