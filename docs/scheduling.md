@@ -31,4 +31,8 @@ truemark --db lab.db schedule escalation
   month, `critical` beyond that. Unassigned overdue jobs are included
   with no technician rather than hidden.
 
+- `schedule forecast` buckets instruments coming due by week so
+  staffing can be planned before the queue forms; overdue
+  instruments are carried into the first week explicitly.
+
 A negative `--within-days` is refused with exit code `2`.

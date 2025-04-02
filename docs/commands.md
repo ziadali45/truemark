@@ -244,6 +244,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark restore`
 - `truemark retention report`
 - `truemark schedule escalation`
+- `truemark schedule forecast`
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
