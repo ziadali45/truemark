@@ -14,6 +14,7 @@ from truemark.cli_common import (
     add_date_range,
     add_leaf,
     as_of_date,
+    cols,
     date_range,
     table_handler,
     table_outcome,
@@ -54,43 +55,23 @@ def register_operational(
     add_date_range(parser)
     usage = table_handler(
         lambda store, args: reports.standard_usage(store),
-        [
-            "code",
-            "active",
-            "expires_on",
-            "jobs",
-            "open_jobs",
-            "completed_jobs",
-            "certificates",
-            "last_used_on",
-        ],
+        cols("code active expires_on jobs open_jobs completed_jobs certificates last_used_on"),
     )
     add_leaf(report, "standard-usage", "work supported by each reference standard", usage)
     technicians = table_handler(
         lambda store, args: reports.technician_performance(store),
-        [
-            "code",
-            "completed_jobs",
-            "average_turnaround_days",
-            "certificates_pass",
-            "certificates_fail",
-            "certificates_indeterminate",
-            "pass_rate_percent",
-        ],
+        cols(
+            "code completed_jobs average_turnaround_days certificates_pass "
+            "certificates_fail certificates_indeterminate pass_rate_percent"
+        ),
     )
     add_leaf(report, "technicians", "technician performance", technicians)
     customers = table_handler(
         lambda store, args: reports.customer_activity(store, as_of=as_of_date(args)),
-        [
-            "code",
-            "active",
-            "instruments",
-            "overdue_instruments",
-            "open_jobs",
-            "completed_jobs",
-            "certificates",
-            "outstanding_cents",
-        ],
+        cols(
+            "code active instruments overdue_instruments open_jobs "
+            "completed_jobs certificates outstanding_cents"
+        ),
     )
     add_as_of(add_leaf(report, "customers", "customer activity", customers))
     aging = table_handler(
@@ -113,17 +94,10 @@ def register_operational(
     parser.add_argument("--months", type=int, default=12, help="forecast horizon, 1-36")
     history = table_handler(
         lambda store, args: reports.instrument_history(store, instrument_id=args.instrument),
-        [
-            "job_code",
-            "status",
-            "received_on",
-            "completed_on",
-            "technician_code",
-            "standard_code",
-            "certificate_number",
-            "certificate_result",
-            "price_cents",
-        ],
+        cols(
+            "job_code status received_on completed_on technician_code standard_code "
+            "certificate_number certificate_result price_cents"
+        ),
     )
     parser = add_leaf(
         report, "instrument-history", "calibration history for an instrument", history
@@ -145,18 +119,10 @@ def register_registers(
         lambda store, args: reports.certificate_register(
             store, start=date_range(args)[0], end=date_range(args)[1], result=args.result
         ),
-        [
-            "number",
-            "issued_on",
-            "issued_by",
-            "result",
-            "job_code",
-            "instrument_code",
-            "customer_code",
-            "technician_code",
-            "standard_code",
-            "next_due_on",
-        ],
+        cols(
+            "number issued_on issued_by result job_code instrument_code "
+            "customer_code technician_code standard_code next_due_on"
+        ),
     )
     parser = add_leaf(report, "certificates", "certificate register for a date range", certificates)
     add_date_range(parser)
@@ -165,16 +131,7 @@ def register_registers(
         lambda store, args: reports.invoice_register(
             store, as_of=as_of_date(args), status=args.status
         ),
-        [
-            "number",
-            "status",
-            "issued_on",
-            "customer_code",
-            "lines",
-            "jobs",
-            "total_cents",
-            "age_days",
-        ],
+        cols("number status issued_on customer_code lines jobs total_cents age_days"),
     )
     parser = add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
     parser.add_argument("--status", help="draft, issued, paid or void")
@@ -188,43 +145,26 @@ def register_registers(
     parser.add_argument("--weeks", type=int, default=8, help="forecast horizon, 1-26")
     budgets = table_handler(
         lambda store, args: reports.budget_register(store),
-        [
-            "procedure_code",
-            "instrument_type",
-            "components",
-            "unit",
-            "combined_uncertainty",
-            "expanded_uncertainty",
-            "dominant_component",
-        ],
+        cols(
+            "procedure_code instrument_type components unit combined_uncertainty "
+            "expanded_uncertainty dominant_component"
+        ),
     )
     add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
     understated = table_handler(
         lambda store, args: reports.understated_points(store),
-        [
-            "job_code",
-            "job_status",
-            "label",
-            "unit",
-            "point_uncertainty",
-            "budget_expanded_uncertainty",
-            "procedure_code",
-        ],
+        cols(
+            "job_code job_status label unit point_uncertainty "
+            "budget_expanded_uncertainty procedure_code"
+        ),
     )
     add_leaf(report, "understated-uncertainty", "points below budget uncertainty", understated)
     environment = table_handler(
         lambda store, args: reports.environment_summary(store),
-        [
-            "location",
-            "readings",
-            "temperature_min_c",
-            "temperature_max_c",
-            "temperature_avg_c",
-            "humidity_min_pct",
-            "humidity_max_pct",
-            "humidity_avg_pct",
-            "last_recorded_on",
-        ],
+        cols(
+            "location readings temperature_min_c temperature_max_c temperature_avg_c "
+            "humidity_min_pct humidity_max_pct humidity_avg_pct last_recorded_on"
+        ),
     )
     add_leaf(report, "environment", "environmental summary per location", environment)
     history = table_handler(
@@ -259,15 +199,10 @@ def register_analytics(
     )
     parser = add_as_of(add_leaf(report, "overdue-invoices", "dunning list", overdue))
     parser.add_argument("--min-age-days", type=int, default=31)
-    drift_columns = [
-        "instrument_code",
-        "label",
-        "readings",
-        "last_deviation",
-        "drift_per_month",
-        "months_to_breach",
-        "out_of_control",
-    ]
+    drift_columns = cols(
+        "instrument_code label readings last_deviation "
+        "drift_per_month months_to_breach out_of_control"
+    )
     drift = table_handler(
         lambda store, args: drift_watchlist.instrument_drift(store, args.instrument),
         drift_columns,
@@ -282,25 +217,15 @@ def register_analytics(
     parser.add_argument("--min-readings", type=int, default=2)
     exposure = table_handler(
         lambda store, args: credit.credit_exposure_report(store),
-        [
-            "customer_code",
-            "credit_limit_cents",
-            "exposure_cents",
-            "headroom_cents",
-            "utilisation_pct",
-        ],
+        cols("customer_code credit_limit_cents exposure_cents headroom_cents utilisation_pct"),
     )
     add_leaf(report, "credit-exposure", "customer credit exposure", exposure)
     load = table_handler(
         lambda store, args: capacity.capacity_report(store, week_of=args.week_of),
-        [
-            "technician_code",
-            "capacity_minutes",
-            "booked_minutes",
-            "headroom_minutes",
-            "open_jobs",
-            "utilisation_pct",
-        ],
+        cols(
+            "technician_code capacity_minutes booked_minutes headroom_minutes "
+            "open_jobs utilisation_pct"
+        ),
     )
     parser = add_leaf(report, "capacity", "technician capacity for a week", load)
     parser.add_argument("--week-of", required=True, help="any date in the target week")
@@ -312,46 +237,27 @@ def register_analytics(
     add_date_range(parser)
     due = table_handler(
         lambda store, args: dunning.due_reminders(store, as_of=args.as_of),
-        [
-            "invoice_id",
-            "number",
-            "customer_code",
-            "due_on",
-            "days_overdue",
-            "balance_cents",
-            "next_level",
-            "last_level_sent",
-        ],
+        cols(
+            "invoice_id number customer_code due_on days_overdue balance_cents "
+            "next_level last_level_sent"
+        ),
     )
     parser = add_leaf(report, "due-reminders", "reminders now due", due)
     parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
     activity = table_handler(
         lambda store, args: analytics.actor_activity(store, start=args.start, end=args.end),
-        [
-            "actor",
-            "actions",
-            "entity_types",
-            "first_action_on",
-            "last_action_on",
-            "top_action",
-            "top_action_count",
-        ],
+        cols(
+            "actor actions entity_types first_action_on last_action_on top_action top_action_count"
+        ),
     )
     parser = add_leaf(report, "actor-activity", "audit activity per actor", activity)
     add_date_range(parser)
     conversion = table_handler(
         lambda store, args: analytics.quote_conversion(store, start=args.start, end=args.end),
-        [
-            "period",
-            "quoted",
-            "accepted",
-            "declined",
-            "expired",
-            "open_quotes",
-            "conversion_pct",
-            "quoted_cents",
-            "accepted_cents",
-        ],
+        cols(
+            "period quoted accepted declined expired open_quotes conversion_pct "
+            "quoted_cents accepted_cents"
+        ),
     )
     parser = add_leaf(report, "quote-conversion", "quotation outcomes by month", conversion)
     add_date_range(parser)
