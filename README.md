@@ -58,6 +58,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Retention | `retention report` |
 | Activity | `activity actors/actions/entity/days` |
 | Risks | `risk create/list/status/overdue-reviews/summary` |
+| Review | `review pack` |
 
 ## Decision rule
 

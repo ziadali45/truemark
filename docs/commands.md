@@ -243,6 +243,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report understated-uncertainty`
 - `truemark restore`
 - `truemark retention report`
+- `truemark review pack`
 - `truemark risk create`
 - `truemark risk list`
 - `truemark risk overdue-reviews`
