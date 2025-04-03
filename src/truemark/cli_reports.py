@@ -7,6 +7,7 @@ from truemark.cli_common import add_as_of as _add_as_of
 from truemark.cli_common import (
     add_group,
     add_leaf,
+    cols,
     fields_outcome,
     table_handler,
     table_outcome,
@@ -65,15 +66,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     schedule = add_group(subparsers, "schedule", "scheduling reports")
     risk = table_handler(
         lambda store, args: promised_risk(store, as_of=_as_of(args), within_days=args.within_days),
-        [
-            "code",
-            "status",
-            "customer_code",
-            "technician_code",
-            "promised_on",
-            "days_until_promised",
-            "overdue",
-        ],
+        cols("code status customer_code technician_code promised_on days_until_promised overdue"),
     )
     parser = _add_as_of(add_leaf(schedule, "risk", "jobs at promised-date risk", risk))
     parser.add_argument("--within-days", type=int, default=7)
@@ -81,15 +74,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: technician_workload(
             store, as_of=_as_of(args), active_only=args.active_only
         ),
-        [
-            "code",
-            "name",
-            "active",
-            "open_jobs",
-            "overdue_jobs",
-            "unpromised_jobs",
-            "next_promised_on",
-        ],
+        cols("code name active open_jobs overdue_jobs unpromised_jobs next_promised_on"),
     )
     parser = _add_as_of(add_leaf(schedule, "workload", "technician workload", workload))
     parser.add_argument("--active-only", action="store_true")
@@ -105,15 +90,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--within-days", type=int, default=30)
     escalation = table_handler(
         lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
-        [
-            "code",
-            "status",
-            "customer_code",
-            "technician_code",
-            "promised_on",
-            "days_overdue",
-            "level",
-        ],
+        cols("code status customer_code technician_code promised_on days_overdue level"),
     )
     _add_as_of(add_leaf(schedule, "escalation", "overdue job escalations", escalation))
     forecast = table_handler(
