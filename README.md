@@ -57,6 +57,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | SLA | `sla summary/technicians/branches/forecast` |
 | Retention | `retention report` |
 | Activity | `activity actors/actions/entity/days` |
+| Risks | `risk create/list/status/overdue-reviews/summary` |
 
 ## Decision rule
 
