@@ -96,6 +96,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment list`
 - `truemark environment record`
 - `truemark export actors`
+- `truemark feedback list`
+- `truemark feedback record`
+- `truemark feedback status`
+- `truemark feedback summary`
 - `truemark export certificates`
 - `truemark export competencies`
 - `truemark export contracts`
