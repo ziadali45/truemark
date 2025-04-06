@@ -15,7 +15,14 @@ from typing import NamedTuple
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_created, ensure_unique_code, from_row, list_records, require_row
+from truemark.records import (
+    audit_created,
+    ensure_unique_code,
+    from_row,
+    insert_fields,
+    list_records,
+    require_row,
+)
 from truemark.store import Store
 from truemark.validation import optional_text, require_code
 
@@ -100,10 +107,16 @@ def create_quotation(
         if not customer.active:
             raise ConflictError(f"customer {customer.code} is inactive")
         ensure_unique_code(store, "quotations", code, "quotation")
-        quotation_id = store.insert(
-            "INSERT INTO quotations (code, customer_id, issued_on, valid_until, notes)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (code, customer_id, issued.isoformat(), valid.isoformat(), notes_text),
+        quotation_id = insert_fields(
+            store,
+            "quotations",
+            {
+                "code": code,
+                "customer_id": customer_id,
+                "issued_on": issued.isoformat(),
+                "valid_until": valid.isoformat(),
+                "notes": notes_text,
+            },
         )
         audit_created(
             store, actor=actor, entity_type="quotation", entity_id=quotation_id, code=code

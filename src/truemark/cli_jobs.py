@@ -96,17 +96,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--week-of", required=True, help="any date in the target week")
     margins = cc.table_handler(
         lambda store, args: decision_detail.job_margins(store, args.id),
-        [
-            "label",
-            "phase",
-            "decision",
-            "measured",
-            "error",
-            "margin",
-            "margin_pct",
-            "tur",
-            "risk",
-        ],
+        cc.cols("label phase decision measured error margin margin_pct tur risk"),
     )
     cc.add_id_leaf(jobs, "margins", "per-point decision margins", margins)
     risk = cc.fields_handler(lambda store, args: decision_detail.job_risk_summary(store, args.id))

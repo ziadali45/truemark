@@ -6,7 +6,7 @@ exact; floats never touch a measurement.
 
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, list_records, require_row
+from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
 from truemark.validation import decimal_text, parse_decimal, parse_point_spec
@@ -49,10 +49,19 @@ def add_point(
         )
         if clash is not None:
             raise ConflictError(f"measurement label already exists on job {job.code}: {spec.label}")
-        point_id = store.insert(
-            "INSERT INTO measurement_points (job_id, label, nominal, unit, tolerance_plus,"
-            " tolerance_minus, uncertainty) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (job_id, *spec.storage_values()),
+        label, nominal, unit, tol_plus, tol_minus, uncertainty = spec.storage_values()
+        point_id = insert_fields(
+            store,
+            "measurement_points",
+            {
+                "job_id": job_id,
+                "label": label,
+                "nominal": nominal,
+                "unit": unit,
+                "tolerance_plus": tol_plus,
+                "tolerance_minus": tol_minus,
+                "uncertainty": uncertainty,
+            },
         )
         audit_change(
             store, actor, "measurement.add", "measurement", point_id, f"{job.code}:{spec.label}"

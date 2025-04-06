@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 from truemark import (
     __version__,
+    cli_activity,
     cli_actors,
     cli_audit,
     cli_authorizations,
@@ -26,20 +27,29 @@ from truemark import (
     cli_certifications,
     cli_competencies,
     cli_contracts,
+    cli_currency,
     cli_customers,
     cli_documents,
     cli_environment,
+    cli_feedback,
     cli_instruments,
     cli_jobs,
     cli_measurements,
     cli_nonconformances,
     cli_notifications,
+    cli_portal,
     cli_procedures,
     cli_proficiency,
     cli_quotations,
     cli_reports,
+    cli_retention,
+    cli_review,
+    cli_risks,
+    cli_sla,
+    cli_snapshots,
     cli_standard_orders,
     cli_standards,
+    cli_subcontract,
     cli_tax,
     cli_transfer,
 )
@@ -69,6 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_leaf(subparsers, "health", "database health checks", _cmd_health)
     cli_actors.register(subparsers)
     cli_customers.register(subparsers)
+    cli_currency.register(subparsers)
     cli_standards.register(subparsers)
     cli_standard_orders.register(subparsers)
     cli_tax.register(subparsers)
@@ -83,17 +94,26 @@ def build_parser() -> argparse.ArgumentParser:
     cli_competencies.register(subparsers)
     cli_billing.register(subparsers)
     cli_environment.register(subparsers)
+    cli_feedback.register(subparsers)
     cli_transfer.register(subparsers)
     cli_backup.register(subparsers)
     cli_branches.register(subparsers)
     cli_proficiency.register(subparsers)
+    cli_activity.register(subparsers)
     cli_audit.register(subparsers)
     cli_capa.register(subparsers)
     cli_certifications.register(subparsers)
     cli_authorizations.register(subparsers)
     cli_documents.register(subparsers)
     cli_notifications.register(subparsers)
+    cli_portal.register(subparsers)
+    cli_retention.register(subparsers)
+    cli_review.register(subparsers)
+    cli_risks.register(subparsers)
     cli_reports.register(subparsers)
+    cli_sla.register(subparsers)
+    cli_snapshots.register(subparsers)
+    cli_subcontract.register(subparsers)
     return parser
 
 

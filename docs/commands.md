@@ -8,6 +8,10 @@ partial answer, `2` unusable input or environment.
 The list below is pinned by a test against the actual parser surface:
 adding or removing a command without updating this page fails the suite.
 
+- `truemark activity actions`
+- `truemark activity actors`
+- `truemark activity days`
+- `truemark activity entity`
 - `truemark actor activate`
 - `truemark actor deactivate`
 - `truemark actor list`
@@ -74,6 +78,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer deactivate`
 - `truemark customer list`
 - `truemark customer show`
+- `truemark currency convert`
+- `truemark currency list`
+- `truemark currency outstanding`
+- `truemark currency set-rate`
 - `truemark document approve`
 - `truemark document create`
 - `truemark document list`
@@ -88,6 +96,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment list`
 - `truemark environment record`
 - `truemark export actors`
+- `truemark feedback list`
+- `truemark feedback record`
+- `truemark feedback status`
+- `truemark feedback summary`
 - `truemark export certificates`
 - `truemark export competencies`
 - `truemark export contracts`
@@ -111,13 +123,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument check-out`
 - `truemark instrument create`
 - `truemark instrument custody`
+- `truemark instrument gaps`
 - `truemark instrument history`
+- `truemark instrument interval-advice`
+- `truemark instrument interval-fleet`
 - `truemark instrument label`
 - `truemark instrument labels`
 - `truemark instrument list`
 - `truemark instrument overdue`
 - `truemark instrument retire`
 - `truemark instrument show`
+- `truemark instrument timeline`
 - `truemark instrument transfer`
 - `truemark internal-audit ageing`
 - `truemark internal-audit close-finding`
@@ -165,8 +181,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark notification generate-overdue`
 - `truemark notification list`
 - `truemark notification notices`
+- `truemark portal pack`
 - `truemark procedure add-component`
 - `truemark procedure add-point`
+- `truemark procedure approve-revision`
 - `truemark procedure budget`
 - `truemark procedure components`
 - `truemark procedure create`
@@ -177,6 +195,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure points`
 - `truemark procedure price`
 - `truemark procedure remove-component`
+- `truemark procedure revise`
+- `truemark procedure revisions`
 - `truemark procedure show`
 - `truemark pt close`
 - `truemark pt corrective`
@@ -226,11 +246,33 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report uncertainty`
 - `truemark report understated-uncertainty`
 - `truemark restore`
+- `truemark retention report`
+- `truemark review pack`
+- `truemark risk create`
+- `truemark risk list`
+- `truemark risk overdue-reviews`
+- `truemark risk status`
+- `truemark risk summary`
 - `truemark schedule escalation`
+- `truemark schedule forecast`
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark sla branches`
+- `truemark sla forecast`
+- `truemark sla summary`
+- `truemark sla technicians`
+- `truemark snapshot capture`
+- `truemark snapshot compare`
+- `truemark snapshot list`
+- `truemark snapshot show`
 - `truemark standard-order cancel`
+- `truemark subcontract add-lab`
+- `truemark subcontract labs`
+- `truemark subcontract list`
+- `truemark subcontract overdue`
+- `truemark subcontract return`
+- `truemark subcontract send`
 - `truemark standard-order create`
 - `truemark standard-order due`
 - `truemark standard-order list`
@@ -283,5 +325,6 @@ adding or removing a command without updating this page fails the suite.
 - `docs/proficiency.md` — PT rounds, z-scores, En numbers, outliers.
 - `docs/quality-system.md` — audits, CAPA, documents, certifications.
 - `docs/notifications.md` — due reminders, certificate notices, digests.
+- `docs/operations.md` — snapshots, SLA, currency, subcontracting, retention.
 - `docs/architecture.md` — module layout and design rules.
 - `docs/security.md` — data handling and trust boundaries.

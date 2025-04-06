@@ -7,7 +7,7 @@ recorded resolution so the quality record explains itself.
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, list_filtered
+from truemark.records import audit_change, from_row, insert_fields, list_filtered
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
 from truemark.validation import require_code, require_text
@@ -45,10 +45,17 @@ def open_nonconformance(
             raise ValidationError(f"opened_on {opened} is before job received_on {job.received_on}")
         if store.query_one("SELECT id FROM nonconformances WHERE code = ?", (code,)):
             raise ConflictError(f"nonconformance code already exists: {code}")
-        nc_id = store.insert(
-            "INSERT INTO nonconformances (job_id, code, severity, description,"
-            " opened_by, opened_on) VALUES (?, ?, ?, ?, ?, ?)",
-            (job_id, code, severity.value, description, actor, opened.isoformat()),
+        nc_id = insert_fields(
+            store,
+            "nonconformances",
+            {
+                "job_id": job_id,
+                "code": code,
+                "severity": severity.value,
+                "description": description,
+                "opened_by": actor,
+                "opened_on": opened.isoformat(),
+            },
         )
         audit_change(
             store,

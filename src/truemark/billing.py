@@ -24,6 +24,7 @@ from truemark.records import (
     audit_change,
     audit_created,
     from_row,
+    insert_fields,
     list_records,
     page_sql,
     require_row,
@@ -100,15 +101,19 @@ def create_invoice(
             raise ConflictError(
                 f"job already billed: {', '.join(str(row['job_id']) for row in billed)}"
             )
-        invoice_id = store.insert(
-            "INSERT INTO invoices (customer_id, number) VALUES (?, ?)",
-            (customer_id, number),
+        invoice_id = insert_fields(
+            store, "invoices", {"customer_id": customer_id, "number": number}
         )
         for job in jobs:
-            store.insert(
-                "INSERT INTO invoice_lines (invoice_id, job_id, description, amount_cents)"
-                " VALUES (?, ?, ?, ?)",
-                (invoice_id, job.id, f"Calibration {job.code}", job.price_cents),
+            insert_fields(
+                store,
+                "invoice_lines",
+                {
+                    "invoice_id": invoice_id,
+                    "job_id": job.id,
+                    "description": f"Calibration {job.code}",
+                    "amount_cents": job.price_cents,
+                },
             )
         audit_created(store, actor=actor, entity_type="invoice", entity_id=invoice_id, code=number)
     return get_invoice(store, invoice_id)

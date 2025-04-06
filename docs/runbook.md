@@ -103,3 +103,19 @@ docker compose run --rm truemark customer list
   the database by hand.
 - **Overdue escalation:** reassign or re-promise explicitly through a
   new job note; promised dates are history and are not rewritten.
+
+## Scheduled operations
+
+- **Weekly:** generate due reminders (`notification generate-due`),
+  export the batch for the mail tool, and capture an operations
+  snapshot (`snapshot capture --kind operations`) so the trend is
+  comparable next week.
+- **Monthly:** capture `lab_summary` and `quality` snapshots, review
+  expiring credentials (`certification expiring`), overdue CAPA
+  (`capa overdue`) and documents due for review (`document review-due`).
+- **Quarterly:** compare snapshots (`snapshot compare`), run the
+  audit programme coverage report (`internal-audit programme`), and
+  check proficiency-testing corrective actions are closed.
+- **Exchange rates:** record a rate (`currency set-rate`) whenever the
+  bank rate moves; conversions use the latest rate on or before the
+  date and refuse when none exists — never backfill silently.

@@ -10,7 +10,14 @@ from datetime import date
 from truemark.customers import get_customer
 from truemark.dates import add_months, optional_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import audit_change, audit_created, get_by_code, get_record, list_filtered
+from truemark.records import (
+    audit_change,
+    audit_created,
+    get_by_code,
+    get_record,
+    insert_fields,
+    list_filtered,
+)
 from truemark.specs import Instrument, InstrumentStatus
 from truemark.store import Store
 from truemark.validation import (
@@ -67,22 +74,21 @@ def create_instrument(
             raise ConflictError(
                 f"instrument code or serial already exists for customer {customer.code}"
             )
-        instrument_id = store.insert(
-            "INSERT INTO instruments (customer_id, code, instrument_type, description,"
-            " manufacturer, model, serial, interval_months, last_calibrated_on, next_due_on)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                customer_id,
-                code,
-                instrument_type,
-                description,
-                manufacturer,
-                model,
-                serial,
-                interval,
-                last.isoformat() if last else None,
-                next_due.isoformat() if next_due else None,
-            ),
+        instrument_id = insert_fields(
+            store,
+            "instruments",
+            {
+                "customer_id": customer_id,
+                "code": code,
+                "instrument_type": instrument_type,
+                "description": description,
+                "manufacturer": manufacturer,
+                "model": model,
+                "serial": serial,
+                "interval_months": interval,
+                "last_calibrated_on": last.isoformat() if last else None,
+                "next_due_on": next_due.isoformat() if next_due else None,
+            },
         )
         audit_created(
             store, actor=actor, entity_type="instrument", entity_id=instrument_id, code=code

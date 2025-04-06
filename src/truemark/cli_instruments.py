@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import cli_custody
+from truemark import cli_custody, history, intervals
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -61,4 +61,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id)
     )
     cc.add_id_leaf(instruments, "retire", "retire an instrument", retire, actor=True)
+    timeline = cc.table_handler(
+        lambda store, args: history.instrument_history(store, args.id),
+        ["occurred_on", "kind", "reference", "detail"],
+    )
+    cc.add_id_leaf(instruments, "timeline", "instrument service timeline", timeline)
+    gaps = cc.table_handler(
+        lambda store, args: history.calibration_gaps(store, args.id),
+        ["previous_on", "next_on", "gap_days", "interval_months", "late"],
+    )
+    cc.add_id_leaf(instruments, "gaps", "gaps between calibrations", gaps)
+    advice = cc.fields_handler(lambda store, args: intervals.interval_advice(store, args.id))
+    cc.add_id_leaf(instruments, "interval-advice", "interval adjustment advice", advice)
+    fleet = cc.table_handler(
+        lambda store, args: intervals.fleet_interval_advice(store),
+        [
+            "instrument_code",
+            "current_months",
+            "recommended_months",
+            "action",
+            "worst_ratio",
+            "rationale",
+        ],
+    )
+    cc.add_leaf(instruments, "interval-fleet", "interval advice for all instruments", fleet)
     cli_custody.register(instruments)

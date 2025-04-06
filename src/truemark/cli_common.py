@@ -46,6 +46,11 @@ def table_outcome(rows: list[Any], columns: list[str]) -> tuple[object, str]:
     return rows, render_table(rows, columns)
 
 
+def cols(spec: str) -> list[str]:
+    """Table columns from a space-separated spec, e.g. ``cols("code name")``."""
+    return spec.split()
+
+
 def fields_handler(produce: Callable[[Store, argparse.Namespace], Any]) -> Handler:
     """Handler for a single-object command: produce it, render fields."""
 

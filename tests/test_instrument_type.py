@@ -29,6 +29,32 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     with Store.open(old, create=True) as store:
         make_customer(store)
     conn = sqlite3.connect(str(old))
+    for table in (
+        "exchange_rates",
+        "procedure_revisions",
+        "report_snapshots",
+        "notifications",
+        "notification_batches",
+        "procedure_authorizations",
+        "training_records",
+        "technician_certifications",
+        "document_revisions",
+        "controlled_documents",
+        "capa_actions",
+        "audit_findings",
+        "internal_audits",
+        "pt_results",
+        "pt_rounds",
+        "branch_transfers",
+        "branches",
+    ):
+        conn.execute(f"DROP TABLE {table}")
+    for index in ("technicians_branch_idx", "standards_branch_idx", "jobs_branch_idx"):
+        conn.execute(f"DROP INDEX {index}")
+    conn.execute("ALTER TABLE invoices DROP COLUMN currency")
+    conn.execute("ALTER TABLE technicians DROP COLUMN branch_id")
+    conn.execute("ALTER TABLE reference_standards DROP COLUMN branch_id")
+    conn.execute("ALTER TABLE calibration_jobs DROP COLUMN branch_id")
     conn.execute("DROP TABLE standard_findings")
     conn.execute("DROP TABLE custody_events")
     conn.execute("ALTER TABLE customers DROP COLUMN address")

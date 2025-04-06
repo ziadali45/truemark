@@ -17,7 +17,7 @@ from truemark.billing import get_invoice, transition_invoice
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.money import require_cents
-from truemark.records import audit_change, from_row, list_records, require_row
+from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import optional_text
@@ -116,10 +116,17 @@ def record_payment(
     reference_text = optional_text("reference", reference, max_length=200)
     with store.mutation(actor) as actor:
         balance = require_open_balance(store, invoice_id, amount_cents)
-        payment_id = store.insert(
-            "INSERT INTO payments (invoice_id, amount_cents, method, reference,"
-            " received_on, recorded_by) VALUES (?, ?, ?, ?, ?, ?)",
-            (invoice_id, amount_cents, method, reference_text, received.isoformat(), actor),
+        payment_id = insert_fields(
+            store,
+            "payments",
+            {
+                "invoice_id": invoice_id,
+                "amount_cents": amount_cents,
+                "method": method,
+                "reference": reference_text,
+                "received_on": received.isoformat(),
+                "recorded_by": actor,
+            },
         )
         audit_change(
             store,

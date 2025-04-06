@@ -55,6 +55,17 @@ _TABLES = frozenset(
         "procedure_authorizations",
         "notification_batches",
         "notifications",
+        "report_snapshots",
+        "procedure_revisions",
+        "exchange_rates",
+        "custody_events",
+        "subcontractors",
+        "subcontract_orders",
+        "invoice_lines",
+        "payments",
+        "environment_readings",
+        "risks",
+        "customer_feedback",
     }
 )
 

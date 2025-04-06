@@ -175,6 +175,18 @@ def drain(capsys: pytest.CaptureFixture[str]) -> None:
     capsys.readouterr()
 
 
+def cli_json(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> Any:
+    """Run one CLI command expecting success and parse its JSON output."""
+    assert run_cli(db, *argv, "--json") == 0
+    return captured_json(capsys)
+
+
+def seeded_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Seed the standard lab fixture and discard its output."""
+    seed_lab_cli(db)
+    drain(capsys)
+
+
 def create_standard_cli(
     db: Path,
     *,

@@ -429,4 +429,131 @@ EXTENSIONS_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX notifications_batch_idx ON notifications (batch_id, status);
         """,
     ),
+    (
+        38,
+        "scheduled report snapshots",
+        """
+        CREATE TABLE report_snapshots (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('lab_summary', 'operations', 'quality')),
+            as_of TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            created_by TEXT NOT NULL
+        );
+        CREATE INDEX report_snapshots_kind_idx ON report_snapshots (kind, as_of);
+        """,
+    ),
+    (
+        39,
+        "procedure revisions",
+        """
+        CREATE TABLE procedure_revisions (
+            id INTEGER PRIMARY KEY,
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            revision_no INTEGER NOT NULL CHECK (revision_no >= 1),
+            summary TEXT NOT NULL,
+            effective_on TEXT,
+            approved_by TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'effective', 'superseded')),
+            UNIQUE (procedure_id, revision_no)
+        );
+        CREATE INDEX procedure_revisions_proc_idx
+            ON procedure_revisions (procedure_id, status);
+        """,
+    ),
+    (
+        40,
+        "multi-currency invoicing",
+        """
+        ALTER TABLE invoices ADD COLUMN currency TEXT NOT NULL DEFAULT 'EGP';
+        CREATE TABLE exchange_rates (
+            id INTEGER PRIMARY KEY,
+            from_currency TEXT NOT NULL,
+            to_currency TEXT NOT NULL,
+            rate TEXT NOT NULL,
+            effective_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            UNIQUE (from_currency, to_currency, effective_on),
+            CHECK (from_currency <> to_currency)
+        );
+        CREATE INDEX exchange_rates_pair_idx
+            ON exchange_rates (from_currency, to_currency, effective_on);
+        """,
+    ),
+    (
+        41,
+        "subcontracted calibration",
+        """
+        CREATE TABLE subcontractors (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            accreditation TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+        );
+        CREATE TABLE subcontract_orders (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            subcontractor_id INTEGER NOT NULL REFERENCES subcontractors(id),
+            sent_on TEXT NOT NULL,
+            promised_on TEXT,
+            returned_on TEXT,
+            result TEXT NOT NULL DEFAULT ''
+                CHECK (result IN ('', 'pass', 'fail', 'indeterminate')),
+            certificate_ref TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'sent'
+                CHECK (status IN ('sent', 'returned', 'cancelled'))
+        );
+        CREATE INDEX subcontract_orders_job_idx ON subcontract_orders (job_id);
+        CREATE INDEX subcontract_orders_status_idx
+            ON subcontract_orders (status, promised_on);
+        """,
+    ),
+    (
+        42,
+        "risk register",
+        """
+        CREATE TABLE risks (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('technical', 'commercial', 'compliance',
+                                    'operational', 'safety')),
+            likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
+            impact INTEGER NOT NULL CHECK (impact BETWEEN 1 AND 5),
+            owner TEXT NOT NULL,
+            mitigation TEXT NOT NULL DEFAULT '',
+            review_on TEXT,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'mitigated', 'closed'))
+        );
+        CREATE INDEX risks_status_idx ON risks (status, review_on);
+        """,
+    ),
+    (
+        43,
+        "customer feedback",
+        """
+        CREATE TABLE customer_feedback (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            received_on TEXT NOT NULL,
+            channel TEXT NOT NULL
+                CHECK (channel IN ('survey', 'email', 'phone', 'complaint', 'audit')),
+            score INTEGER CHECK (score BETWEEN 1 AND 5),
+            comment TEXT NOT NULL DEFAULT '',
+            follow_up TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'actioned', 'closed'))
+        );
+        CREATE INDEX customer_feedback_customer_idx
+            ON customer_feedback (customer_id, received_on);
+        """,
+    ),
 )
