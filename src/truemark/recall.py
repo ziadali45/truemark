@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
-from truemark.records import audit_change, from_row, list_records
+from truemark.records import audit_change, from_row, insert_fields, list_records
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.validation import decimal_text, parse_decimal, require_code, require_text
@@ -66,17 +66,17 @@ def record_finding(
             )
         if store.query_one("SELECT id FROM standard_findings WHERE code = ?", (code,)):
             raise ConflictError(f"finding code already exists: {code}")
-        finding_id = store.insert(
-            "INSERT INTO standard_findings (code, standard_id, found_on, deviation,"
-            " description, reported_by) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                code,
-                standard_id,
-                found.isoformat(),
-                decimal_text(deviation_value),
-                description,
-                actor,
-            ),
+        finding_id = insert_fields(
+            store,
+            "standard_findings",
+            {
+                "code": code,
+                "standard_id": standard_id,
+                "found_on": found.isoformat(),
+                "deviation": decimal_text(deviation_value),
+                "description": description,
+                "reported_by": actor,
+            },
         )
         audit_change(
             store,

@@ -5,7 +5,7 @@ from truemark.instruments import get_instrument
 from truemark.money import require_cents
 from truemark.procedures import get_procedure
 from truemark.quotations import LINE_COLUMNS, QuotationStatus, QuoteLine, get_quotation
-from truemark.records import audit_change, from_row, require_row
+from truemark.records import audit_change, from_row, insert_fields, require_row
 from truemark.store import Store
 from truemark.validation import optional_text
 
@@ -51,10 +51,16 @@ def add_quote_line(
             raise ValidationError("unit_price_cents is required without a procedure")
         if not description_text:
             description_text = f"Calibration of {instrument.code}"
-        line_id = store.insert(
-            "INSERT INTO quote_lines (quotation_id, instrument_id, procedure_id,"
-            " description, unit_price_cents) VALUES (?, ?, ?, ?, ?)",
-            (quotation_id, instrument_id, procedure_id, description_text, price),
+        line_id = insert_fields(
+            store,
+            "quote_lines",
+            {
+                "quotation_id": quotation_id,
+                "instrument_id": instrument_id,
+                "procedure_id": procedure_id,
+                "description": description_text,
+                "unit_price_cents": price,
+            },
         )
         audit_change(
             store,
