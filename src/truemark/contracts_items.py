@@ -72,11 +72,17 @@ def add_item(
         )
         if existing is not None:
             raise ConflictError("instrument is already covered under this procedure")
-        item_id = store.insert(
-            "INSERT INTO contract_items"
-            " (contract_id, instrument_id, procedure_id, interval_months,"
-            " price_cents, next_due_on) VALUES (?, ?, ?, ?, ?, ?)",
-            (contract_id, instrument_id, procedure_id, interval_months, price, due.isoformat()),
+        item_id = records.insert_fields(
+            store,
+            "contract_items",
+            {
+                "contract_id": contract_id,
+                "instrument_id": instrument_id,
+                "procedure_id": procedure_id,
+                "interval_months": interval_months,
+                "price_cents": price,
+                "next_due_on": due.isoformat(),
+            },
         )
         audit_change(store, actor, "contract.add_item", "contract", contract_id, instrument.code)
     return records.get_record(

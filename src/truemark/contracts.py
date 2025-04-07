@@ -98,18 +98,17 @@ def create_contract(
         ensure_unique_code(store, "service_contracts", cleaned, "service contract")
         if len(notes.strip()) > 500:
             raise ValidationError("notes must be at most 500 characters")
-        contract_id = store.insert(
-            "INSERT INTO service_contracts"
-            " (code, customer_id, title, starts_on, ends_on, notes)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                cleaned,
-                customer_id,
-                require_text("title", title),
-                starts.isoformat(),
-                ends.isoformat(),
-                notes.strip(),
-            ),
+        contract_id = records.insert_fields(
+            store,
+            "service_contracts",
+            {
+                "code": cleaned,
+                "customer_id": customer_id,
+                "title": require_text("title", title),
+                "starts_on": starts.isoformat(),
+                "ends_on": ends.isoformat(),
+                "notes": notes.strip(),
+            },
         )
         audit_change(store, actor, "contract.create", "contract", contract_id, cleaned)
     return get_contract(store, contract_id)

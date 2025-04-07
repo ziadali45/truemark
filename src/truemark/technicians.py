@@ -28,9 +28,10 @@ def create_technician(
     email = optional_email(email)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "technicians", code, "technician")
-        technician_id = store.insert(
-            "INSERT INTO technicians (code, name, email, competency_level) VALUES (?, ?, ?, ?)",
-            (code, name, email, level),
+        technician_id = records.insert_fields(
+            store,
+            "technicians",
+            {"code": code, "name": name, "email": email, "competency_level": level},
         )
         records.audit_created(
             store, actor=actor, entity_type="technician", entity_id=technician_id, code=code
