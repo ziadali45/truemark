@@ -75,14 +75,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_id_leaf(instruments, "interval-advice", "interval adjustment advice", advice)
     fleet = cc.table_handler(
         lambda store, args: intervals.fleet_interval_advice(store),
-        [
-            "instrument_code",
-            "current_months",
-            "recommended_months",
-            "action",
-            "worst_ratio",
-            "rationale",
-        ],
+        cc.cols("instrument_code current_months recommended_months action worst_ratio rationale"),
     )
     cc.add_leaf(instruments, "interval-fleet", "interval advice for all instruments", fleet)
     cli_custody.register(instruments)

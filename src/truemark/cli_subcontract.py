@@ -61,17 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: subcontract.list_orders(
             store, status=args.status, **cc.page_kwargs(args)
         ),
-        [
-            "id",
-            "code",
-            "job_id",
-            "subcontractor_id",
-            "sent_on",
-            "promised_on",
-            "returned_on",
-            "result",
-            "status",
-        ],
+        cc.cols("id code job_id subcontractor_id sent_on promised_on returned_on result status"),
         ("--status",),
     )
     overdue = cc.table_handler(

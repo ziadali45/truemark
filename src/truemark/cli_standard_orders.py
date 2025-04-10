@@ -36,16 +36,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         parser.add_argument(flag)
     listing = cc.table_handler(
         lambda store, args: list_orders(store, standard_id=args.standard, status=args.status),
-        [
-            "id",
-            "code",
-            "standard_id",
-            "vendor",
-            "status",
-            "ordered_on",
-            "expected_on",
-            "cost_cents",
-        ],
+        cc.cols("id code standard_id vendor status ordered_on expected_on cost_cents"),
     )
     parser = cc.add_leaf(group, "list", "list recalibration orders", listing)
     parser.add_argument("--standard", type=int)
