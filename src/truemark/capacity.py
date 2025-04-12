@@ -92,12 +92,19 @@ def technician_load(store: Store, technician_id: int, *, week_of: str) -> Techni
     monday, sunday = week_bounds(parse_date("week_of", week_of))
     placeholders = ", ".join("?" for _ in OPEN_STATUSES)
     rows = store.query_all(
-        f"SELECT id FROM calibration_jobs WHERE technician_id = ?"
-        f" AND status IN ({placeholders})"
-        " AND (promised_on IS NULL OR promised_on BETWEEN ? AND ?)",
+        "SELECT j.id, p.estimated_minutes AS procedure_minutes,"
+        " (SELECT COUNT(*) FROM measurement_points mp WHERE mp.job_id = j.id) AS points"
+        " FROM calibration_jobs j LEFT JOIN procedures p ON p.id = j.procedure_id"
+        f" WHERE j.technician_id = ? AND j.status IN ({placeholders})"
+        " AND (j.promised_on IS NULL OR j.promised_on BETWEEN ? AND ?)",
         (technician_id, *OPEN_STATUSES, monday.isoformat(), sunday.isoformat()),
     )
-    booked = sum(job_estimate_minutes(store, int(row["id"])) for row in rows)
+    booked = sum(
+        int(row["procedure_minutes"])
+        if row["procedure_minutes"] is not None
+        else max(30, 15 * int(row["points"]))
+        for row in rows
+    )
     capacity = technician.weekly_capacity_minutes
     return TechnicianLoad(
         technician_code=technician.code,
