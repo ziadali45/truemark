@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import get_procedure
-from truemark.records import audit_change, from_row, list_records
+from truemark.records import audit_change, from_row, insert_fields, list_records
 from truemark.store import Store
 from truemark.uncertainty import (
     BudgetComponent,
@@ -123,20 +123,19 @@ def add_component(
         )
         if clash is not None:
             raise ConflictError(f"component already exists on {procedure.code}: {name}")
-        component_id = store.insert(
-            "INSERT INTO uncertainty_components (procedure_id, name, kind, distribution,"
-            " estimate, sensitivity, degrees_of_freedom, source)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                procedure_id,
-                name,
-                kind.value,
-                distribution.value,
-                decimal_text(estimate_value),
-                decimal_text(sensitivity_value),
-                degrees_of_freedom,
-                source_text,
-            ),
+        component_id = insert_fields(
+            store,
+            "uncertainty_components",
+            {
+                "procedure_id": procedure_id,
+                "name": name,
+                "kind": kind.value,
+                "distribution": distribution.value,
+                "estimate": decimal_text(estimate_value),
+                "sensitivity": decimal_text(sensitivity_value),
+                "degrees_of_freedom": degrees_of_freedom,
+                "source": source_text,
+            },
         )
         audit_change(
             store,

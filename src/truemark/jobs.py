@@ -30,6 +30,7 @@ from truemark.records import (
     ensure_unique_code,
     get_by_code,
     get_record,
+    insert_fields,
     list_page,
     update_fields,
 )
@@ -94,21 +95,20 @@ def create_job(
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=received)
         ensure_unique_code(store, "calibration_jobs", code, "job")
-        job_id = store.insert(
-            "INSERT INTO calibration_jobs (code, instrument_id, technician_id, standard_id,"
-            " received_on, promised_on, price_cents, notes, decision_rule)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                code,
-                instrument_id,
-                technician_id,
-                standard_id,
-                received.isoformat(),
-                promised.isoformat() if promised else None,
-                price_cents,
-                notes,
-                decision_rule.value,
-            ),
+        job_id = insert_fields(
+            store,
+            "calibration_jobs",
+            {
+                "code": code,
+                "instrument_id": instrument_id,
+                "technician_id": technician_id,
+                "standard_id": standard_id,
+                "received_on": received.isoformat(),
+                "promised_on": promised.isoformat() if promised else None,
+                "price_cents": price_cents,
+                "notes": notes,
+                "decision_rule": decision_rule.value,
+            },
         )
         audit_created(store, actor=actor, entity_type="job", entity_id=job_id, code=code)
     return get_job(store, job_id)
