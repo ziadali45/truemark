@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from enum import Enum
+from functools import cache
 from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
 from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
@@ -312,6 +313,12 @@ def _convert(annotation: Any, value: Any) -> Any:
     raise ValidationError(f"unsupported record field type: {annotation}")
 
 
+@cache
+def _hints_for(record_type: type[NamedTuple]) -> dict[str, Any]:
+    """Type hints per record class, resolved once (not per row)."""
+    return get_type_hints(record_type)
+
+
 def from_row(record_type: type[RecordT], row: sqlite3.Row) -> RecordT:
     """Build a NamedTuple record from a row, field by field.
 
@@ -322,7 +329,7 @@ def from_row(record_type: type[RecordT], row: sqlite3.Row) -> RecordT:
     bool/int, ISO text becomes date, numeric text becomes Decimal,
     and enum fields are constructed from their stored value.
     """
-    hints = get_type_hints(record_type)
+    hints = _hints_for(record_type)
     columns = set(row.keys())
     values = {
         field: _convert(hints[field], row[field])
