@@ -183,6 +183,7 @@ class Invoice(NamedTuple):
     due_on: date | None = None
     tax_rate_pct: Decimal = Decimal(0)
     tax_cents: int = 0
+    currency: str = "EGP"
 
     @property
     def subtotal_cents(self) -> int:

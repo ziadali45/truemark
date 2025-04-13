@@ -37,6 +37,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 customer_id=args.customer,
                 number=args.number,
                 job_ids=args.jobs,
+                currency=args.currency,
             )
         )
     )
@@ -44,6 +45,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--customer", type=int, required=True)
     parser.add_argument("--number", required=True)
     parser.add_argument("--jobs", type=int, nargs="+", required=True)
+    parser.add_argument("--currency", default="EGP")
     listing = cc.table_handler(
         lambda store, args: [
             invoice_payload(invoice)

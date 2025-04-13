@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from truemark.credit import check_credit
+from truemark.currency import require_currency
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import (
@@ -50,8 +51,8 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
-        "SELECT id, customer_id, number, status, issued_on, due_on, tax_rate_pct, tax_cents"
-        " FROM invoices WHERE id = ?",
+        "SELECT id, customer_id, number, status, issued_on, due_on, tax_rate_pct, tax_cents,"
+        " currency FROM invoices WHERE id = ?",
         (invoice_id,),
         f"invoice not found: {invoice_id}",
     )
@@ -67,13 +68,21 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
         tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
         tax_cents=int(row["tax_cents"]),
+        currency=str(row["currency"]),
     )
 
 
 def create_invoice(
-    store: Store, *, actor: str, customer_id: int, number: str, job_ids: list[int]
+    store: Store,
+    *,
+    actor: str,
+    customer_id: int,
+    number: str,
+    job_ids: list[int],
+    currency: str = "EGP",
 ) -> Invoice:
     number = require_code("number", number)
+    currency = require_currency("currency", currency)
     if not job_ids:
         raise ValidationError("invoice requires at least one job")
     if len(set(job_ids)) != len(job_ids):
@@ -102,7 +111,9 @@ def create_invoice(
                 f"job already billed: {', '.join(str(row['job_id']) for row in billed)}"
             )
         invoice_id = insert_fields(
-            store, "invoices", {"customer_id": customer_id, "number": number}
+            store,
+            "invoices",
+            {"customer_id": customer_id, "number": number, "currency": currency},
         )
         for job in jobs:
             insert_fields(
@@ -176,7 +187,7 @@ def list_invoices(
     status_value = status.value if status else None
     sql, params = page_sql(
         "SELECT i.id, i.customer_id, i.number, i.status, i.issued_on, i.due_on,"
-        " i.tax_rate_pct, i.tax_cents,"
+        " i.tax_rate_pct, i.tax_cents, i.currency,"
         " COALESCE(SUM(l.amount_cents), 0) + i.tax_cents AS total_cents"
         " FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id"
         " WHERE (? IS NULL OR i.status = ?) GROUP BY i.id ORDER BY i.number",
@@ -212,6 +223,7 @@ def list_invoices(
             due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
             tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
             tax_cents=int(row["tax_cents"]),
+            currency=str(row["currency"]),
         )
         for row in rows
     ]
