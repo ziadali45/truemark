@@ -4,7 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR
+from helpers import ACTOR, make_completed_job
+from truemark.billing import create_invoice, transition_invoice
 from truemark.currency import (
     convert_cents,
     list_rates,
@@ -13,6 +14,7 @@ from truemark.currency import (
     set_rate,
 )
 from truemark.errors import BlockedError, ValidationError
+from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
 
@@ -96,3 +98,47 @@ def test_rate_validation_and_missing_rate(store: Store) -> None:
     with pytest.raises(BlockedError, match="no EUR->EGP"):
         rate_on(store, from_currency="EUR", to_currency="EGP", on="2026-12-15")
     assert outstanding_by_currency(store, base_currency="EGP", as_of="2026-12-15") == []
+
+
+def test_invoice_currency_writer_and_outstanding(store: Store) -> None:
+    job = make_completed_job(store)
+    row = store.query_one(
+        "SELECT i.customer_id AS cid FROM calibration_jobs j"
+        " JOIN instruments i ON i.id = j.instrument_id WHERE j.id = ?",
+        (job.id,),
+    )
+    assert row is not None
+    invoice = create_invoice(
+        store,
+        actor=ACTOR,
+        customer_id=int(row["cid"]),
+        number="INV-USD-1",
+        job_ids=[job.id],
+        currency="usd",
+    )
+    assert invoice.currency == "USD"
+    transition_invoice(
+        store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on="2026-12-12"
+    )
+    set_rate(
+        store,
+        actor=ACTOR,
+        from_currency="USD",
+        to_currency="EGP",
+        rate="48",
+        effective_on="2026-12-01",
+    )
+    report = outstanding_by_currency(store, base_currency="EGP", as_of="2026-12-15")
+    assert len(report) == 1
+    assert report[0]["currency"] == "USD"
+    assert report[0]["total_cents"] == job.price_cents
+    assert report[0]["converted_cents"] == job.price_cents * 48
+    with pytest.raises(ValidationError, match="currency"):
+        create_invoice(
+            store,
+            actor=ACTOR,
+            customer_id=int(row["cid"]),
+            number="INV-BAD",
+            job_ids=[job.id],
+            currency="dollars",
+        )
