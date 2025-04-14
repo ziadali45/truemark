@@ -61,18 +61,20 @@ def record_result(
         )
         if duplicate is not None:
             raise ConflictError(f"participant {code} already reported in {pt_round.code}")
-        result_id = store.insert(
-            "INSERT INTO pt_results (round_id, participant_code, participant_name,"
-            " is_own_lab, value, uncertainty, reported_on) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                round_id,
-                code,
-                optional_text("participant_name", participant_name, max_length=160),
-                1 if is_own_lab else 0,
-                decimal_text(measured),
-                decimal_text(expanded),
-                reported.isoformat(),
-            ),
+        result_id = records.insert_fields(
+            store,
+            "pt_results",
+            {
+                "round_id": round_id,
+                "participant_code": code,
+                "participant_name": optional_text(
+                    "participant_name", participant_name, max_length=160
+                ),
+                "is_own_lab": 1 if is_own_lab else 0,
+                "value": decimal_text(measured),
+                "uncertainty": decimal_text(expanded),
+                "reported_on": reported.isoformat(),
+            },
         )
         records.audit_change(
             store, actor, "pt_result.record", "pt_round", round_id, f"{pt_round.code}:{code}"

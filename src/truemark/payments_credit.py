@@ -5,7 +5,7 @@ from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.money import require_cents
 from truemark.payments import CreditNote, require_open_balance
-from truemark.records import audit_change, from_row, list_records, require_row
+from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import require_code, require_text
@@ -34,10 +34,17 @@ def issue_credit_note(
         balance = require_open_balance(store, invoice_id, amount_cents)
         if store.query_one("SELECT id FROM credit_notes WHERE code = ?", (code,)):
             raise ConflictError(f"credit note code already exists: {code}")
-        credit_id = store.insert(
-            "INSERT INTO credit_notes (code, invoice_id, amount_cents, reason, issued_on,"
-            " issued_by) VALUES (?, ?, ?, ?, ?, ?)",
-            (code, invoice_id, amount_cents, reason, issued.isoformat(), actor),
+        credit_id = insert_fields(
+            store,
+            "credit_notes",
+            {
+                "code": code,
+                "invoice_id": invoice_id,
+                "amount_cents": amount_cents,
+                "reason": reason,
+                "issued_on": issued.isoformat(),
+                "issued_by": actor,
+            },
         )
         audit_change(
             store,

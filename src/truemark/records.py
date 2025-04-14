@@ -67,6 +67,8 @@ _TABLES = frozenset(
         "environment_readings",
         "risks",
         "customer_feedback",
+        "invoice_reminders",
+        "credit_notes",
     }
 )
 

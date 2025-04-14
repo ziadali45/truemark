@@ -92,22 +92,21 @@ def dispatch_transfer(
         )
         if open_row is not None:
             raise BlockedError(f"{kind} {entity_code} already in transit under {open_row['code']}")
-        transfer_id = store.insert(
-            "INSERT INTO branch_transfers (code, entity_kind, standard_id, instrument_id,"
-            " from_branch_id, to_branch_id, dispatched_on, dispatched_by, expected_on, notes)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                cleaned_code,
-                kind,
-                standard_id,
-                instrument_id,
-                from_branch_id,
-                to_branch_id,
-                dispatched.isoformat(),
-                actor,
-                expected.isoformat() if expected else None,
-                optional_text("notes", notes),
-            ),
+        transfer_id = records.insert_fields(
+            store,
+            "branch_transfers",
+            {
+                "code": cleaned_code,
+                "entity_kind": kind,
+                "standard_id": standard_id,
+                "instrument_id": instrument_id,
+                "from_branch_id": from_branch_id,
+                "to_branch_id": to_branch_id,
+                "dispatched_on": dispatched.isoformat(),
+                "dispatched_by": actor,
+                "expected_on": expected.isoformat() if expected else None,
+                "notes": optional_text("notes", notes),
+            },
         )
         detail = f"{entity_code}: {origin.code} -> {destination.code}"
         records.audit_change(

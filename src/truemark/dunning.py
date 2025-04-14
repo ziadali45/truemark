@@ -13,7 +13,7 @@ from typing import NamedTuple
 from truemark.billing import get_invoice
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.records import audit_change, from_row
+from truemark.records import audit_change, from_row, insert_fields
 from truemark.reports_common import invoice_balance_sql
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
@@ -77,10 +77,17 @@ def record_reminder(
             raise ConflictError(f"level {level} reminder already sent for {invoice.number}")
         if level > 1 and level - 1 not in existing:
             raise BlockedError(f"send level {level - 1} before level {level}")
-        reminder_id = store.insert(
-            "INSERT INTO invoice_reminders"
-            " (invoice_id, level, sent_on, sent_by, channel, note) VALUES (?, ?, ?, ?, ?, ?)",
-            (invoice_id, level, when.isoformat(), actor, channel, note),
+        reminder_id = insert_fields(
+            store,
+            "invoice_reminders",
+            {
+                "invoice_id": invoice_id,
+                "level": level,
+                "sent_on": when.isoformat(),
+                "sent_by": actor,
+                "channel": channel,
+                "note": note,
+            },
         )
         audit_change(
             store,
