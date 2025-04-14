@@ -37,7 +37,12 @@ def table_inventory(path: Path) -> list[TableCount]:
         ]
         counts = [
             TableCount(
-                table=name, rows=int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
+                table=name,
+                rows=int(
+                    conn.execute(
+                        f'SELECT COUNT(*) FROM "{name.replace(chr(34), chr(34) * 2)}"'
+                    ).fetchone()[0]
+                ),
             )
             for name in tables
         ]
