@@ -30,6 +30,10 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         make_customer(store)
     conn = sqlite3.connect(str(old))
     for table in (
+        "customer_feedback",
+        "risks",
+        "subcontract_orders",
+        "subcontractors",
         "exchange_rates",
         "procedure_revisions",
         "report_snapshots",
