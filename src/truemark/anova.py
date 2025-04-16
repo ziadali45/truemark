@@ -70,8 +70,10 @@ def one_way_anova(groups: list[list[Decimal]]) -> AnovaResult:
     if ms_within == 0:
         raise ValidationError("within-group variance is zero; F ratio undefined")
     # Between-group variance component (random-effects model), floored at 0.
-    harmonic = Decimal(total_n) / sum((Decimal(1) / size for size in sizes), Decimal(0))
-    between_var = (ms_between - ms_within) / harmonic
+    # Effective group size n0 (equals the group size when balanced).
+    squares = sum((Decimal(size * size) for size in sizes), Decimal(0))
+    n0 = (Decimal(total_n) - squares / total_n) / df_between
+    between_var = (ms_between - ms_within) / n0
     if between_var < 0:
         between_var = Decimal(0)
     return AnovaResult(
