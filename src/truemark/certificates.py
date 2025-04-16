@@ -21,7 +21,14 @@ from truemark.instruments import get_instrument, record_calibration
 from truemark.jobs import get_job
 from truemark.measurements import list_points
 from truemark.nonconformances import open_count_for_job
-from truemark.records import audit_change, from_row, list_page, list_records, where_clause
+from truemark.records import (
+    audit_change,
+    from_row,
+    insert_fields,
+    list_page,
+    list_records,
+    where_clause,
+)
 from truemark.specs import CalibrationJob, Certificate, Decision, JobStatus
 from truemark.store import Store
 from truemark.technicians import get_technician
@@ -135,23 +142,24 @@ def issue_certificate(
         budget = None
         if job.procedure_id is not None and list_components(store, job.procedure_id):
             budget = procedure_budget(store, job.procedure_id, coverage_factor=coverage_factor)
-        certificate_id = store.insert(
-            "INSERT INTO certificates (job_id, number, issued_on, issued_by, result,"
-            " next_due_on, decision_rule, combined_uncertainty, expanded_uncertainty,"
-            " coverage_factor, uncertainty_unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                job_id,
-                number,
-                issued.isoformat(),
-                actor,
-                result.value,
-                next_due.isoformat(),
-                job.decision_rule,
-                decimal_text(budget.result.combined) if budget else None,
-                decimal_text(budget.result.expanded_reported) if budget else None,
-                decimal_text(coverage_factor) if budget else None,
-                budget.unit if budget else "",
-            ),
+        certificate_id = insert_fields(
+            store,
+            "certificates",
+            {
+                "job_id": job_id,
+                "number": number,
+                "issued_on": issued.isoformat(),
+                "issued_by": actor,
+                "result": result.value,
+                "next_due_on": next_due.isoformat(),
+                "decision_rule": job.decision_rule,
+                "combined_uncertainty": decimal_text(budget.result.combined) if budget else None,
+                "expanded_uncertainty": (
+                    decimal_text(budget.result.expanded_reported) if budget else None
+                ),
+                "coverage_factor": decimal_text(coverage_factor) if budget else None,
+                "uncertainty_unit": budget.unit if budget else "",
+            },
         )
         if budget is not None and job.procedure_id is not None:
             _snapshot_components(store, certificate_id, job.procedure_id)
@@ -194,21 +202,20 @@ def list_certificates(
 def _snapshot_components(store: Store, certificate_id: int, procedure_id: int) -> None:
     for stored in list_components(store, procedure_id):
         component = stored.component
-        store.insert(
-            "INSERT INTO certificate_budget_components (certificate_id, name, kind,"
-            " distribution, estimate, sensitivity, standard_uncertainty, contribution,"
-            " source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                certificate_id,
-                component.name,
-                component.kind.value,
-                component.distribution.value,
-                decimal_text(component.estimate),
-                decimal_text(component.sensitivity),
-                decimal_text(component.standard_uncertainty),
-                decimal_text(component.contribution),
-                stored.source,
-            ),
+        insert_fields(
+            store,
+            "certificate_budget_components",
+            {
+                "certificate_id": certificate_id,
+                "name": component.name,
+                "kind": component.kind.value,
+                "distribution": component.distribution.value,
+                "estimate": decimal_text(component.estimate),
+                "sensitivity": decimal_text(component.sensitivity),
+                "standard_uncertainty": decimal_text(component.standard_uncertainty),
+                "contribution": decimal_text(component.contribution),
+                "source": stored.source,
+            },
         )
 
 
