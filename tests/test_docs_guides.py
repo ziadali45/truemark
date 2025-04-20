@@ -62,8 +62,14 @@ def test_quality_guide_covers_people_commands() -> None:
 def test_operations_guide_covers_operations_commands() -> None:
     text = _guide("operations.md")
     groups = (
-        "notification ", "snapshot ", "currency ", "subcontract ",
-        "sla ", "retention ", "activity ", "portal ",
+        "notification ",
+        "snapshot ",
+        "currency ",
+        "subcontract ",
+        "sla ",
+        "retention ",
+        "activity ",
+        "portal ",
     )
     for prefix in groups:
         for leaf in _leaves(prefix):

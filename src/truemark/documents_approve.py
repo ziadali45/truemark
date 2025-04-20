@@ -7,7 +7,6 @@ The next review date is the effective date plus the document's
 review interval in calendar months.
 """
 
-
 from truemark import records
 from truemark.dates import add_months, parse_date
 from truemark.documents import (
