@@ -5,6 +5,47 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.4.0] - 2024-12-25
+
+### Added
+
+- Multi-branch labs: branches, per-branch scoping of technicians,
+  standards and jobs, inter-branch transfers with custody, branch
+  summaries and consolidation reporting.
+- Proficiency testing: PT rounds and participant results with exact
+  z-scores and En numbers, outlier flags, and corrective-action
+  linkage to nonconformances.
+- Internal audit and CAPA: audit plans and findings, corrective and
+  preventive actions with verification, and controlled documents
+  with revisions, approvals and review-due tracking.
+- Technician certification lifecycle: certifications with expiry,
+  training records, and a per-procedure authorization matrix that
+  can block job assignment.
+- Customer notifications: idempotent due-date, certificate-ready and
+  overdue reminder batches with CSV/JSON/text export (no sending).
+- Operations depth: report snapshots, customer portal pack,
+  instrument history and interval advice, procedure revisions,
+  multi-currency invoicing with exchange rates, subcontracting,
+  SLA and activity analytics, retention eligibility, workload
+  forecast, risk register, management-review pack and customer
+  feedback.
+- Statistics library: control charts, drift regression, Monte Carlo
+  uncertainty propagation, unit conversion, business days,
+  significant figures, tolerance stack-up, gauge R&R, process
+  capability, one-way ANOVA, Grubbs outlier test and Weibull
+  reliability fitting.
+- Real `uv.lock` generated from the dev extra; CI installs with
+  `uv sync --locked` and keeps pip-audit on the pinned lockfile.
+
+### Changed
+
+- `cli_reports.py` and `schema.py` split at real seams; shared CLI
+  and record helpers factored into `cli_common.py` / `records.py`.
+- Invoice creation accepts a currency (default EGP), so
+  outstanding-by-currency reporting reflects real invoice currencies.
+- Technician load is one query (no per-job N+1); record type hints
+  are cached per class.
+
 ## [0.3.0] - 2024-12-25
 
 ### Added
