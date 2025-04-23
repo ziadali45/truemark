@@ -7,9 +7,11 @@ from truemark.dates import add_months, days_between, parse_date
 from truemark.errors import ValidationError
 from truemark.validation import (
     decimal_text,
+    optional_choice,
     optional_email,
     parse_decimal,
     require_actor,
+    require_choice,
     require_code,
     require_positive_int,
 )
@@ -60,6 +62,16 @@ def test_decimal_parsing_and_text() -> None:
     for bad in ["NaN", "inf", "1,5", ""]:
         with pytest.raises(ValidationError):
             parse_decimal("nominal", bad)
+
+
+def test_choice_validation() -> None:
+    assert require_choice("channel", "email", ("email", "phone")) == "email"
+    assert optional_choice("channel", None, ("email", "phone")) is None
+    assert optional_choice("channel", "phone", ("email", "phone")) == "phone"
+    with pytest.raises(ValidationError, match="channel must be one of: email, phone"):
+        require_choice("channel", "fax", ("email", "phone"))
+    with pytest.raises(ValidationError, match="channel must be one of"):
+        optional_choice("channel", "fax", ("email", "phone"))
 
 
 def test_positive_int() -> None:

@@ -15,7 +15,7 @@ from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import get_job
 from truemark.store import Store
-from truemark.validation import optional_text
+from truemark.validation import optional_choice, optional_text, require_choice
 
 CHANNELS = ("survey", "email", "phone", "complaint", "audit")
 STATUSES = ("open", "actioned", "closed")
@@ -47,8 +47,7 @@ def record_feedback(
     comment: str = "",
     job_id: int | None = None,
 ) -> Feedback:
-    if channel not in CHANNELS:
-        raise ValidationError(f"channel must be one of: {', '.join(CHANNELS)}")
+    require_choice("channel", channel, CHANNELS)
     if score is not None and not 1 <= score <= 5:
         raise ValidationError("score must be between 1 and 5")
     received = parse_date("received_on", received_on)
@@ -89,8 +88,7 @@ def list_feedback(
     offset: int = 0,
 ) -> list[Feedback]:
     records.validate_status("feedback", status, STATUSES)
-    if channel is not None and channel not in CHANNELS:
-        raise ValidationError(f"channel must be one of: {', '.join(CHANNELS)}")
+    optional_choice("channel", channel, CHANNELS)
     return records.list_filtered(
         store,
         Feedback,
