@@ -8,6 +8,97 @@ unchanged, schema.py concatenates the tuples in version order.
 
 QUALITY_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     (
+        34,
+        "internal audits, findings and CAPA actions",
+        """
+        CREATE TABLE internal_audits (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            lead_auditor TEXT NOT NULL,
+            branch_id INTEGER REFERENCES branches(id),
+            planned_on TEXT NOT NULL,
+            started_on TEXT,
+            completed_on TEXT,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'in_progress', 'completed', 'cancelled')),
+            conclusion TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE audit_findings (
+            id INTEGER PRIMARY KEY,
+            audit_id INTEGER NOT NULL REFERENCES internal_audits(id),
+            code TEXT NOT NULL UNIQUE,
+            clause TEXT NOT NULL DEFAULT '',
+            severity TEXT NOT NULL
+                CHECK (severity IN ('observation', 'minor', 'major')),
+            description TEXT NOT NULL,
+            evidence TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            raised_on TEXT NOT NULL,
+            closed_on TEXT,
+            closure_note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX audit_findings_audit_idx ON audit_findings (audit_id, status);
+        CREATE TABLE capa_actions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            finding_id INTEGER REFERENCES audit_findings(id),
+            nonconformance_id INTEGER REFERENCES nonconformances(id),
+            kind TEXT NOT NULL CHECK (kind IN ('corrective', 'preventive')),
+            description TEXT NOT NULL,
+            owner TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'done', 'verified', 'cancelled')),
+            completed_on TEXT,
+            completion_note TEXT NOT NULL DEFAULT '',
+            verified_by TEXT NOT NULL DEFAULT '',
+            verified_on TEXT,
+            verification_note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX capa_actions_status_idx ON capa_actions (status, due_on);
+        CREATE INDEX capa_actions_finding_idx ON capa_actions (finding_id, status);
+        """,
+    ),
+    (
+        35,
+        "controlled documents and revisions",
+        """
+        CREATE TABLE controlled_documents (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('procedure', 'work_instruction', 'form', 'policy', 'manual')),
+            owner TEXT NOT NULL,
+            review_interval_months INTEGER NOT NULL DEFAULT 12
+                CHECK (review_interval_months BETWEEN 1 AND 60),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'obsolete')),
+            created_on TEXT NOT NULL
+        );
+        CREATE TABLE document_revisions (
+            id INTEGER PRIMARY KEY,
+            document_id INTEGER NOT NULL REFERENCES controlled_documents(id),
+            revision INTEGER NOT NULL CHECK (revision >= 1),
+            summary TEXT NOT NULL,
+            author TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'approved', 'superseded', 'withdrawn')),
+            created_on TEXT NOT NULL,
+            approved_by TEXT NOT NULL DEFAULT '',
+            approved_on TEXT,
+            effective_on TEXT,
+            next_review_on TEXT,
+            UNIQUE (document_id, revision)
+        );
+        CREATE INDEX document_revisions_doc_idx
+            ON document_revisions (document_id, status);
+        """,
+    ),
+    (
         36,
         "technician certifications, training and procedure authorizations",
         """
