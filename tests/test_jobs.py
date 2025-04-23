@@ -13,7 +13,8 @@ from helpers import (
 )
 from truemark.decisions import DecisionRule
 from truemark.errors import ConflictError, ExpiredStandardError, InvalidTransitionError
-from truemark.jobs import assign_job, create_job, list_jobs, set_decision_rule, transition_job
+from truemark.jobs import assign_job, create_job, list_jobs
+from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.specs import JobStatus
 from truemark.store import Store
 

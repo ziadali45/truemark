@@ -4,7 +4,7 @@ import pytest
 
 from helpers import ACTOR, make_job, make_point
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
-from truemark.jobs import transition_job
+from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import list_points, record_reading
 from truemark.specs import JobStatus
 from truemark.store import Store
