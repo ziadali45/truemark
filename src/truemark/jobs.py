@@ -247,8 +247,3 @@ def assign_job(
             f"technician={technician_id} standard={standard_id}",
         )
     return get_job(store, job_id)
-
-
-# Lifecycle entry points live in jobs_lifecycle; re-exported here
-# while callers migrate to the new module.
-from truemark.jobs_lifecycle import set_decision_rule, transition_job  # noqa: E402,F401
