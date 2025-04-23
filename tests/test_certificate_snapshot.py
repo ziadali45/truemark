@@ -9,7 +9,8 @@ from test_procedure_points import add_point
 from test_procedures import make_procedure
 from truemark.budgets import add_component, list_components, remove_component
 from truemark.certificates import issue_certificate, list_snapshot_components
-from truemark.jobs import apply_procedure, transition_job
+from truemark.jobs import apply_procedure
+from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import list_points, record_reading
 from truemark.specs import Decision, JobStatus
 from truemark.store import Store

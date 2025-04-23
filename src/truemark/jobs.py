@@ -7,13 +7,10 @@ reference standard that was usable on the completion date; the detailed
 certificate gate (measurements, nonconformances) lives in certificates.py.
 """
 
-from datetime import date
-
 from truemark.authorizations import require_authorized
 from truemark.competencies import require_competent
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
-from truemark.environment_limits import assess
 from truemark.errors import (
     BlockedError,
     CompetencyError,
@@ -248,111 +245,5 @@ def assign_job(
             "job",
             job_id,
             f"technician={technician_id} standard={standard_id}",
-        )
-    return get_job(store, job_id)
-
-
-def transition_job(
-    store: Store,
-    *,
-    actor: str,
-    job_id: int,
-    target: JobStatus,
-    on: date | None = None,
-) -> CalibrationJob:
-    with store.mutation(actor) as actor:
-        job = get_job(store, job_id)
-        allowed = TRANSITIONS[job.status]
-        if target not in allowed:
-            names = ", ".join(sorted(s.value for s in allowed)) or "none (terminal)"
-            raise InvalidTransitionError(
-                f"job {job.code} cannot move from {job.status.value} to {target.value}; "
-                f"allowed: {names}"
-            )
-        completed_on: str | None = None
-        env_note = ""
-        if target is JobStatus.COMPLETED:
-            if job.technician_id is None:
-                raise InvalidTransitionError(
-                    f"job {job.code} has no technician; assign one before completing"
-                )
-            if job.standard_id is None:
-                raise InvalidTransitionError(
-                    f"job {job.code} has no reference standard; assign one before completing"
-                )
-            completion_day = on or job.received_on
-            if completion_day < job.received_on:
-                raise ValidationError(
-                    f"completed_on {completion_day} is before received_on {job.received_on}"
-                )
-            require_competency(store, job, job.technician_id)
-            require_usable_standard(store, job.standard_id, on=completion_day)
-            env_note = _environment_gate(store, job, completion_day)
-            completed_on = completion_day.isoformat()
-        store.execute(
-            "UPDATE calibration_jobs SET status = ?,"
-            " completed_on = COALESCE(?, completed_on) WHERE id = ?",
-            (target.value, completed_on, job_id),
-        )
-        audit_change(
-            store,
-            actor,
-            f"job.{target.value}",
-            "job",
-            job_id,
-            f"{job.status.value} -> {target.value}{env_note}",
-        )
-    return get_job(store, job_id)
-
-
-def _environment_gate(store: Store, job: CalibrationJob, completion_day: date) -> str:
-    """Apply the job procedure's environmental policy at completion.
-
-    ``block`` refuses completion without an in-limits reading;
-    ``warn`` allows it and returns the violations for the audit
-    detail; ``off`` and procedure-less jobs are unchecked.
-    """
-    if job.procedure_id is None:
-        return ""
-    procedure = get_procedure(store, job.procedure_id)
-    if procedure.env_policy == "off":
-        return ""
-    assessment = assess(store, procedure, on=completion_day)
-    if assessment.ok:
-        return ""
-    detail = "; ".join(assessment.violations)
-    if procedure.env_policy == "block":
-        raise BlockedError(
-            f"job {job.code} cannot complete: environmental conditions "
-            f"for procedure {procedure.code}: {detail}"
-        )
-    return f" (environment warning: {detail})"
-
-
-def set_decision_rule(
-    store: Store, *, actor: str, job_id: int, rule: DecisionRule
-) -> CalibrationJob:
-    """Record which decision rule a job will be certified under.
-
-    The rule may change while the job is open; once completed (or
-    cancelled) it is frozen, because changing it after the fact would
-    rewrite the basis of the result.
-    """
-    with store.mutation(actor) as actor:
-        job = get_job(store, job_id)
-        if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
-            raise InvalidTransitionError(
-                f"job {job.code} is {job.status.value}; decision rule is frozen"
-            )
-        if job.decision_rule == rule.value:
-            raise ConflictError(f"job {job.code} already uses decision rule {rule.value}")
-        update_fields(store, "calibration_jobs", job_id, {"decision_rule": rule.value})
-        audit_change(
-            store,
-            actor,
-            "job.decision_rule",
-            "job",
-            job_id,
-            f"{job.decision_rule} -> {rule.value}",
         )
     return get_job(store, job_id)

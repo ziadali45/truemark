@@ -13,7 +13,8 @@ from helpers import (
 )
 from truemark.drift import point_history
 from truemark.drift_watchlist import drift_watchlist, instrument_drift
-from truemark.jobs import create_job, transition_job
+from truemark.jobs import create_job
+from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import record_reading
 from truemark.specs import JobStatus
 from truemark.store import Store

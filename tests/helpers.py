@@ -10,7 +10,8 @@ import pytest
 from truemark.cli import main
 from truemark.customers import create_customer
 from truemark.instruments import create_instrument
-from truemark.jobs import create_job, transition_job
+from truemark.jobs import create_job
+from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import add_point, record_reading
 from truemark.nonconformances import open_nonconformance
 from truemark.specs import (

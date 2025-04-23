@@ -7,7 +7,7 @@ import pytest
 from helpers import ACTOR, make_job, make_point, make_standard
 from truemark.certificates import check_issuable, issue_certificate
 from truemark.errors import BlockedError, ExpiredStandardError, NotFoundError
-from truemark.jobs import transition_job
+from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import record_reading
 from truemark.specs import JobStatus
 from truemark.standards import retire_standard, set_parent_standard

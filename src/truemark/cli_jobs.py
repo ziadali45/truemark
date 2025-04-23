@@ -7,15 +7,8 @@ from truemark import cli_common as cc
 from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
-from truemark.jobs import (
-    apply_procedure,
-    assign_job,
-    create_job,
-    get_job,
-    list_jobs,
-    set_decision_rule,
-    transition_job,
-)
+from truemark.jobs import apply_procedure, assign_job, create_job, get_job, list_jobs
+from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store

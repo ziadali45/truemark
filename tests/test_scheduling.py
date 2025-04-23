@@ -5,7 +5,8 @@ import pytest
 from helpers import ACTOR, make_customer, make_instrument, make_job, make_technician
 from truemark.errors import ValidationError
 from truemark.instruments import create_instrument
-from truemark.jobs import create_job, transition_job
+from truemark.jobs import create_job
+from truemark.jobs_lifecycle import transition_job
 from truemark.scheduling import (
     due_instruments,
     expiring_standard_impact,
