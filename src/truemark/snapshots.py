@@ -18,7 +18,7 @@ from truemark.errors import ValidationError
 from truemark.reports_summary import lab_summary
 from truemark.scheduling import due_instruments, overdue_escalations
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.validation import optional_choice, require_choice, require_code
 
 KINDS = ("lab_summary", "operations", "quality")
 
@@ -94,8 +94,7 @@ def _quality_payload(store: Store, day: date) -> dict[str, float]:
 
 
 def capture_snapshot(store: Store, *, actor: str, code: str, kind: str, as_of: str) -> Snapshot:
-    if kind not in KINDS:
-        raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
+    require_choice("kind", kind, KINDS)
     cleaned = require_code("code", code)
     day = parse_date("as_of", as_of)
     if kind == "lab_summary":
@@ -135,8 +134,7 @@ def get_snapshot(store: Store, snapshot_id: int) -> Snapshot:
 def list_snapshots(
     store: Store, *, kind: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[Snapshot]:
-    if kind is not None and kind not in KINDS:
-        raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
+    optional_choice("kind", kind, KINDS)
     return records.list_filtered(
         store,
         Snapshot,

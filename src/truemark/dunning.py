@@ -17,7 +17,7 @@ from truemark.records import audit_change, from_row, insert_fields
 from truemark.reports_common import invoice_balance_sql
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
-from truemark.validation import require_text
+from truemark.validation import require_choice, require_text
 
 CHANNELS = ("email", "phone", "letter", "other")
 LEVEL_START_DAYS = {1: 1, 2: 15, 3: 31}
@@ -64,8 +64,7 @@ def record_reminder(
 ) -> Reminder:
     if level not in LEVEL_START_DAYS:
         raise ValidationError("reminder level must be 1, 2 or 3")
-    if channel not in CHANNELS:
-        raise ValidationError(f"channel must be one of {', '.join(CHANNELS)}")
+    require_choice("channel", channel, CHANNELS)
     when = parse_date("sent_on", sent_on)
     note = require_text("note", note, max_length=500) if note.strip() else ""
     with store.mutation(actor) as actor:

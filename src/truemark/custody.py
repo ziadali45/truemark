@@ -18,7 +18,7 @@ from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.records import audit_change, from_row, insert_fields, list_records
 from truemark.store import Store
-from truemark.validation import require_text
+from truemark.validation import require_choice, require_text
 
 
 class CustodyEventType(str, Enum):
@@ -53,11 +53,7 @@ _COLUMNS = (
 
 
 def parse_condition(value: str) -> Condition:
-    try:
-        return Condition(value)
-    except ValueError:
-        choices = ", ".join(item.value for item in Condition)
-        raise ValidationError(f"condition must be one of: {choices}") from None
+    return Condition(require_choice("condition", value, tuple(item.value for item in Condition)))
 
 
 def latest_event(store: Store, instrument_id: int) -> CustodyEvent | None:

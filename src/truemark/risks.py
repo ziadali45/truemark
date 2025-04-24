@@ -11,9 +11,14 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import optional_date, parse_date
-from truemark.errors import ValidationError
 from truemark.store import Store
-from truemark.validation import require_code, require_positive_int, require_text
+from truemark.validation import (
+    optional_choice,
+    require_choice,
+    require_code,
+    require_positive_int,
+    require_text,
+)
 
 CATEGORIES = ("technical", "commercial", "compliance", "operational", "safety")
 STATUSES = ("open", "mitigated", "closed")
@@ -60,8 +65,7 @@ def create_risk(
     mitigation: str = "",
     review_on: str | None = None,
 ) -> Risk:
-    if category not in CATEGORIES:
-        raise ValidationError(f"category must be one of: {', '.join(CATEGORIES)}")
+    require_choice("category", category, CATEGORIES)
     cleaned = require_code("code", code)
     review = optional_date("review_on", review_on)
     with store.mutation(actor) as actor:
@@ -94,8 +98,7 @@ def list_risks(
     store: Store, *, status: str | None = None, category: str | None = None
 ) -> list[Risk]:
     records.validate_status("risk", status, STATUSES)
-    if category is not None and category not in CATEGORIES:
-        raise ValidationError(f"category must be one of: {', '.join(CATEGORIES)}")
+    optional_choice("category", category, CATEGORIES)
     risks = records.list_filtered(
         store,
         Risk,

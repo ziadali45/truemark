@@ -8,7 +8,7 @@ from truemark.errors import BlockedError, ValidationError
 from truemark.records import audit_change, insert_fields, list_page
 from truemark.store import Store
 from truemark.technicians import get_technician
-from truemark.validation import require_text
+from truemark.validation import require_choice, require_text
 
 OUTCOMES = ("pass", "fail", "attended")
 
@@ -51,8 +51,7 @@ def record_training(
     technician = get_technician(store, technician_id)
     if not technician.active:
         raise BlockedError(f"technician {technician.code} is inactive")
-    if outcome not in OUTCOMES:
-        raise ValidationError(f"outcome must be one of: {', '.join(OUTCOMES)}")
+    require_choice("outcome", outcome, OUTCOMES)
     if hours < 0 or hours > 1000:
         raise ValidationError("hours must be between 0 and 1000")
     completed = parse_date("completed_on", completed_on)

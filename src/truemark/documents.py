@@ -10,11 +10,10 @@ the history readable — obsolete documents are never deleted.
 from datetime import date
 from typing import NamedTuple
 
-from truemark import records
-from truemark.dates import parse_date
-from truemark.errors import BlockedError, ValidationError
+from truemark import dates, records
+from truemark.errors import BlockedError
 from truemark.store import Store
-from truemark.validation import require_code, require_positive_int, require_text
+from truemark.validation import require_choice, require_code, require_positive_int, require_text
 
 KINDS = ("procedure", "work_instruction", "form", "policy", "manual")
 
@@ -63,10 +62,9 @@ def create_document(
     review_interval_months: int = 12,
 ) -> ControlledDocument:
     cleaned_code = require_code("code", code)
-    if kind not in KINDS:
-        raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
+    require_choice("kind", kind, KINDS)
     interval = require_positive_int("review_interval_months", review_interval_months, maximum=60)
-    created = parse_date("created_on", created_on)
+    created = dates.parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
         records.ensure_unique_code(store, "controlled_documents", cleaned_code, "document")
         document_id = records.insert_fields(
@@ -111,7 +109,7 @@ def list_documents(
 def add_revision(
     store: Store, *, actor: str, document_id: int, summary: str, created_on: str
 ) -> DocumentRevision:
-    created = parse_date("created_on", created_on)
+    created = dates.parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
         document = get_document(store, document_id)
         if document.status != "active":

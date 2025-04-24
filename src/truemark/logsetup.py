@@ -16,7 +16,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from truemark.errors import ValidationError
+from truemark.validation import require_choice
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 _LOGGER_NAME = "truemark"
@@ -41,10 +41,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def parse_level(value: str) -> str:
-    cleaned = value.strip().upper()
-    if cleaned not in LEVELS:
-        raise ValidationError(f"log level must be one of: {', '.join(LEVELS)}; got {value!r}")
-    return cleaned
+    return require_choice("log level", value.strip().upper(), LEVELS)
 
 
 def configure(level: str | None = None, log_file: str | None = None) -> logging.Logger:

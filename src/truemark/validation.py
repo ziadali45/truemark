@@ -70,6 +70,20 @@ def require_code(field: str, value: str) -> str:
     return cleaned
 
 
+def require_choice(field: str, value: str, allowed: tuple[str, ...]) -> str:
+    """A value from a closed set, refused loudly with the choices named."""
+    if value not in allowed:
+        raise ValidationError(f"{field} must be one of: {', '.join(allowed)}; got {value!r}")
+    return value
+
+
+def optional_choice(field: str, value: str | None, allowed: tuple[str, ...]) -> str | None:
+    """require_choice for filters: None passes through, junk is refused."""
+    if value is None:
+        return None
+    return require_choice(field, value, allowed)
+
+
 def optional_email(value: str | None) -> str:
     if value is None or not value.strip():
         return ""

@@ -17,7 +17,7 @@ from truemark.audits import get_audit
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
-from truemark.validation import optional_text, require_code, require_text
+from truemark.validation import optional_text, require_choice, require_code, require_text
 
 SEVERITIES = ("observation", "minor", "major")
 
@@ -55,8 +55,7 @@ def raise_finding(
     evidence: str = "",
 ) -> AuditFinding:
     cleaned_code = require_code("code", code)
-    if severity not in SEVERITIES:
-        raise ValidationError(f"severity must be one of: {', '.join(SEVERITIES)}")
+    require_choice("severity", severity, SEVERITIES)
     raised = parse_date("raised_on", raised_on)
     with store.mutation(actor) as actor:
         audit = get_audit(store, audit_id)
