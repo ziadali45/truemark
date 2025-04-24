@@ -18,7 +18,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.errors import ConflictError, ValidationError
 from truemark.store import Store
-from truemark.validation import require_code, require_text
+from truemark.validation import require_choice, require_code, require_text
 
 ROLES = ("admin", "technician", "reviewer", "auditor")
 _COLUMNS = "id, code, name, role, active"
@@ -33,10 +33,7 @@ class Actor(NamedTuple):
 
 
 def parse_role(value: str) -> str:
-    cleaned = value.strip().lower()
-    if cleaned not in ROLES:
-        raise ValidationError(f"role must be one of: {', '.join(ROLES)}; got {value!r}")
-    return cleaned
+    return require_choice("role", value.strip().lower(), ROLES)
 
 
 def registry_active(store: Store) -> bool:

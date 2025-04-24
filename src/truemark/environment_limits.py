@@ -17,7 +17,7 @@ from truemark.procedures import get_procedure
 from truemark.records import audit_change
 from truemark.specs import Procedure
 from truemark.store import Store
-from truemark.validation import decimal_text
+from truemark.validation import decimal_text, require_choice
 
 POLICIES = ("off", "warn", "block")
 
@@ -32,10 +32,7 @@ class ConditionAssessment(NamedTuple):
 
 
 def parse_policy(value: str) -> str:
-    cleaned = value.strip().lower()
-    if cleaned not in POLICIES:
-        raise ValidationError(f"env_policy must be one of: {', '.join(POLICIES)}; got {value!r}")
-    return cleaned
+    return require_choice("env_policy", value.strip().lower(), POLICIES)
 
 
 def _optional_bound(field: str, value: str | None, low: Decimal, high: Decimal) -> Decimal | None:

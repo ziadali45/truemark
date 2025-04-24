@@ -14,7 +14,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import get_job
 from truemark.store import Store
-from truemark.validation import require_code, require_text
+from truemark.validation import require_choice, require_code, require_text
 
 
 class Subcontractor(NamedTuple):
@@ -151,8 +151,7 @@ def return_order(
     result: str,
     certificate_ref: str,
 ) -> SubcontractOrder:
-    if result not in RESULTS:
-        raise ValidationError(f"result must be one of: {', '.join(RESULTS)}")
+    require_choice("result", result, RESULTS)
     reference = require_text("certificate_ref", certificate_ref, max_length=200)
     returned = parse_date("returned_on", returned_on)
     with store.mutation(actor) as actor:
