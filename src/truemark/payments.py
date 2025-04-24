@@ -20,7 +20,7 @@ from truemark.money import require_cents
 from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
-from truemark.validation import optional_text
+from truemark.validation import optional_text, require_choice
 
 METHODS = ("bank_transfer", "card", "cash", "cheque", "other")
 _COLUMNS = "id, invoice_id, amount_cents, method, reference, received_on, recorded_by"
@@ -57,10 +57,7 @@ class InvoiceBalance(NamedTuple):
 
 
 def parse_method(value: str) -> str:
-    cleaned = value.strip().lower()
-    if cleaned not in METHODS:
-        raise ValidationError(f"method must be one of: {', '.join(METHODS)}; got {value!r}")
-    return cleaned
+    return require_choice("method", value.strip().lower(), METHODS)
 
 
 def invoice_balance(store: Store, invoice_id: int) -> InvoiceBalance:

@@ -10,10 +10,11 @@ import io
 import json
 
 from truemark.dates import parse_date
-from truemark.errors import BlockedError, ValidationError
+from truemark.errors import BlockedError
 from truemark.notifications import Notification, get_batch, list_notices
 from truemark.records import audit_change, require_status, update_fields
 from truemark.store import Store
+from truemark.validation import require_choice
 
 FORMATS = ("csv", "json", "text")
 
@@ -67,8 +68,7 @@ def _render_text(batch_code: str, kind: str, notices: list[Notification]) -> str
 
 def export_batch(store: Store, *, actor: str, batch_id: int, format: str, exported_on: str) -> str:
     """Render queued notices and mark the batch exported."""
-    if format not in FORMATS:
-        raise ValidationError(f"format must be one of: {', '.join(FORMATS)}")
+    require_choice("format", format, FORMATS)
     day = parse_date("exported_on", exported_on)
     with store.mutation(actor) as actor:
         batch = get_batch(store, batch_id)

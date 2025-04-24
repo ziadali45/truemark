@@ -12,9 +12,8 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
 from truemark.store import Store
-from truemark.validation import require_code, require_text
+from truemark.validation import optional_choice, require_choice, require_code, require_text
 
 KINDS = ("due_reminder", "certificate_ready", "overdue_digest")
 
@@ -52,8 +51,7 @@ _COLUMNS = (
 def create_batch(
     store: Store, *, actor: str, code: str, kind: str, created_on: str
 ) -> NotificationBatch:
-    if kind not in KINDS:
-        raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
+    require_choice("kind", kind, KINDS)
     cleaned = require_code("code", code)
     created = parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
@@ -88,8 +86,7 @@ def list_batches(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[NotificationBatch]:
-    if kind is not None and kind not in KINDS:
-        raise ValidationError(f"kind must be one of: {', '.join(KINDS)}")
+    optional_choice("kind", kind, KINDS)
     records.validate_status("notification batch", status, ("generated", "exported"))
     return records.list_filtered(
         store,
