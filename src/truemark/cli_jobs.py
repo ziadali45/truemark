@@ -66,9 +66,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_list_leaf(jobs, "list calibration jobs", listing)
     parser.add_argument("--status")
     parser.add_argument("--instrument", type=int)
-    cc.add_id_leaf(
-        jobs, "show", "show one job", cc.fields_handler(lambda store, args: get_job(store, args.id))
-    )
+    cc.add_show_leaf(jobs, "show one job", get_job)
     assign = cc.fields_handler(
         lambda store, args: assign_job(
             store,

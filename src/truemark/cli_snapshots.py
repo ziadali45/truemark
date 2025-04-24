@@ -33,13 +33,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "kind", "as_of", "created_by"],
         ("--kind",),
     )
-    show = cc.fields_handler(
-        lambda store, args: {
-            **snapshots.get_snapshot(store, args.id)._asdict(),
-            "payload": snapshots.snapshot_payload(snapshots.get_snapshot(store, args.id)),
-        }
-    )
-    cc.add_id_leaf(group, "show", "show one snapshot with payload", show)
+
+    def show_payload(store: Store, snapshot_id: int) -> dict[str, object]:
+        snap = snapshots.get_snapshot(store, snapshot_id)
+        return {**snap._asdict(), "payload": snapshots.snapshot_payload(snap)}
+
+    cc.add_show_leaf(group, "show one snapshot with payload", show_payload)
     compare = cc.table_handler(
         lambda store, args: snapshots.compare_snapshots(
             store, before_id=args.before, after_id=args.after
