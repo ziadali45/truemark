@@ -84,8 +84,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_list_leaf(group, "list quotations", listing)
     parser.add_argument("--status")
     parser.add_argument("--customer", type=int)
-    show = cc.fields_handler(lambda store, args: quotations.get_quotation(store, args.id))
-    cc.add_id_leaf(group, "show", "show a quotation with lines", show)
+    cc.add_show_leaf(group, "show a quotation with lines", quotations.get_quotation)
     send = cc.fields_handler(
         lambda store, args: quotations_accept.transition_quotation(
             store, actor=args.actor, quotation_id=args.id, target=QuotationStatus.SENT

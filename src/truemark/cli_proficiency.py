@@ -49,8 +49,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_list_leaf(group, "list PT rounds", listing)
     cc.add_status_filter(parser)
-    show = cc.fields_handler(lambda store, args: proficiency.get_round(store, args.id))
-    cc.add_id_leaf(group, "show", "show one PT round", show)
+    cc.add_show_leaf(group, "show one PT round", proficiency.get_round)
     opening = cc.fields_handler(
         lambda store, args: proficiency.open_round(
             store, actor=args.actor, round_id=args.id, opened_on=args.on

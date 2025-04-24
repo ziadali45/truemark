@@ -59,8 +59,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_list_leaf(group, "list invoices", listing)
     parser.add_argument("--status")
-    show = cc.fields_handler(lambda store, args: invoice_payload(get_invoice(store, args.id)))
-    cc.add_id_leaf(group, "show", "show one invoice", show)
+    cc.add_show_leaf(
+        group,
+        "show one invoice",
+        lambda store, invoice_id: invoice_payload(get_invoice(store, invoice_id)),
+    )
     transition = cc.fields_handler(
         lambda store, args: invoice_payload(
             transition_invoice(

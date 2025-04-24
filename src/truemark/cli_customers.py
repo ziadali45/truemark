@@ -11,6 +11,7 @@ from truemark.cli_common import (
     add_id_leaf,
     add_leaf,
     add_list_leaf,
+    add_show_leaf,
     fields_handler,
     page_kwargs,
     table_handler,
@@ -62,8 +63,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_list_leaf(customers, "list customers", listing)
     add_active_only(parser)
-    show = fields_handler(lambda store, args: get_customer(store, args.id))
-    add_id_leaf(customers, "show", "show one customer", show)
+    add_show_leaf(customers, "show one customer", get_customer)
     add_id_leaf(
         customers, "deactivate", "deactivate a customer", _customer_set_active(False), actor=True
     )
@@ -110,8 +110,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = add_list_leaf(technicians, "list technicians", tech_listing)
     add_active_only(parser)
-    tech_show = fields_handler(lambda store, args: get_technician(store, args.id))
-    add_id_leaf(technicians, "show", "show one technician", tech_show)
+    add_show_leaf(technicians, "show one technician", get_technician)
     deactivate = fields_handler(
         lambda store, args: set_technician_active(
             store, actor=args.actor, technician_id=args.id, active=False
