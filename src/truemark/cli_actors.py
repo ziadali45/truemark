@@ -34,8 +34,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_list_leaf(group, "list registered actors", listing)
     parser.add_argument("--active-only", action="store_true")
-    show = cc.fields_handler(lambda store, args: get_actor(store, args.id))
-    cc.add_id_leaf(group, "show", "show one actor", show)
+    cc.add_show_leaf(group, "show one actor", get_actor)
     deactivate = cc.fields_handler(
         lambda store, args: set_actor_active(
             store, actor=args.actor, actor_id=args.id, active=False

@@ -269,3 +269,14 @@ def add_id_table_leaf(
 ) -> argparse.ArgumentParser:
     """Id-scoped table leaf, for child rows of one parent record."""
     return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns))
+
+
+def add_show_leaf(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    help_text: str,
+    getter: Callable[[Store, int], Any],
+) -> argparse.ArgumentParser:
+    """The ``show <id>`` leaf every entity group carries."""
+    return add_id_leaf(
+        subparsers, "show", help_text, fields_handler(lambda store, args: getter(store, args.id))
+    )

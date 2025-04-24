@@ -32,8 +32,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_list_leaf(group, "list branches", listing)
     cc.add_active_only(parser)
-    show = cc.fields_handler(lambda store, args: branches.get_branch(store, args.id))
-    cc.add_id_leaf(group, "show", "show one branch", show)
+    cc.add_show_leaf(group, "show one branch", branches.get_branch)
 
     def activation(flag: bool) -> cc.Handler:
         def produce(store: Store, args: argparse.Namespace) -> object:
@@ -172,5 +171,4 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
     parser = cc.add_list_leaf(group, "list transfers", listing)
     cc.add_status_filter(parser)
     parser.add_argument("--branch", type=int)
-    show = cc.fields_handler(lambda store, args: branches_transfers.get_transfer(store, args.id))
-    cc.add_id_leaf(group, "show", "show one transfer", show)
+    cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)
