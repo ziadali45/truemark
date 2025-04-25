@@ -170,6 +170,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark measurement add`
 - `truemark measurement list`
 - `truemark measurement record`
+- `truemark metrics prometheus`
+- `truemark metrics series`
+- `truemark metrics show`
 - `truemark nonconformance close`
 - `truemark nonconformance list`
 - `truemark nonconformance open`
