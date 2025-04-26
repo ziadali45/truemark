@@ -62,6 +62,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Feedback | `feedback record/list/status/summary` |
 | Metrics | `metrics show/series/prometheus` |
 | Intervals | `interval review/list/decide/history` |
+| Assets | `asset acquire/list/show/transition/dispose/events/register` |
 
 ## Decision rule
 

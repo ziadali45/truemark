@@ -17,6 +17,7 @@ from truemark import (
     __version__,
     cli_activity,
     cli_actors,
+    cli_assets,
     cli_audit,
     cli_authorizations,
     cli_backup,
@@ -119,6 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_subcontract.register(subparsers)
     cli_metrics.register(subparsers)
     cli_intervals.register(subparsers)
+    cli_assets.register(subparsers)
     return parser
 
 

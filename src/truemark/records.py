@@ -71,6 +71,8 @@ _TABLES = frozenset(
         "credit_notes",
         "certificate_budget_components",
         "interval_reviews",
+        "equipment_assets",
+        "asset_events",
     }
 )
 

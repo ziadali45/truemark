@@ -127,4 +127,46 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON interval_reviews (decision, reviewed_on);
         """,
     ),
+    (
+        45,
+        "measurement equipment assets",
+        """
+        CREATE TABLE equipment_assets (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            serial TEXT NOT NULL DEFAULT '',
+            supplier TEXT NOT NULL DEFAULT '',
+            acquired_on TEXT NOT NULL,
+            cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
+            useful_life_months INTEGER NOT NULL
+                CHECK (useful_life_months BETWEEN 1 AND 600),
+            salvage_cents INTEGER NOT NULL DEFAULT 0 CHECK (salvage_cents >= 0),
+            branch_id INTEGER REFERENCES branches(id),
+            status TEXT NOT NULL DEFAULT 'in_service'
+                CHECK (status IN ('in_service', 'maintenance', 'retired', 'disposed')),
+            disposed_on TEXT,
+            disposal_method TEXT NOT NULL DEFAULT ''
+                CHECK (disposal_method IN ('', 'sold', 'scrapped', 'donated', 'returned')),
+            disposal_proceeds_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (disposal_proceeds_cents >= 0),
+            notes TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX equipment_assets_status_idx
+            ON equipment_assets (status, category);
+        CREATE TABLE asset_events (
+            id INTEGER PRIMARY KEY,
+            asset_id INTEGER NOT NULL REFERENCES equipment_assets(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('acquired', 'maintenance_start', 'maintenance_end',
+                                'retired', 'disposed', 'returned_to_service')),
+            occurred_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0)
+        );
+        CREATE INDEX asset_events_asset_idx ON asset_events (asset_id, occurred_on);
+        """,
+    ),
 )
