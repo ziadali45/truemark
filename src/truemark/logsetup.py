@@ -9,10 +9,13 @@ Logs are for operations, never a substitute for the audit trail in
 the database.
 """
 
+import contextvars
 import json
 import logging
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,6 +23,28 @@ from truemark.validation import require_choice
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 _LOGGER_NAME = "truemark"
+_SENSITIVE = ("password", "token", "secret", "api_key", "authorization")
+_CONTEXT: contextvars.ContextVar[dict[str, object] | None] = contextvars.ContextVar(
+    "truemark_log_context", default=None
+)
+
+
+@contextmanager
+def log_context(**fields: object) -> Iterator[None]:
+    """Attach fields to every log line emitted inside the block."""
+    token = _CONTEXT.set({**(_CONTEXT.get() or {}), **fields})
+    try:
+        yield
+    finally:
+        _CONTEXT.reset(token)
+
+
+def _redact(fields: dict[str, object]) -> dict[str, object]:
+    """Sensitive field values never reach a log line, whatever the caller did."""
+    return {
+        key: ("[redacted]" if any(word in key.lower() for word in _SENSITIVE) else value)
+        for key, value in fields.items()
+    }
 
 
 class JsonFormatter(logging.Formatter):
@@ -34,10 +59,13 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        payload.update(_redact(dict(_CONTEXT.get() or {})))
         fields = getattr(record, "fields", None)
         if isinstance(fields, dict):
-            payload.update(fields)
-        return json.dumps(payload, sort_keys=True)
+            payload.update(_redact(fields))
+        if record.exc_info and record.exc_info[0] is not None:
+            payload["exception"] = record.exc_info[0].__name__
+        return json.dumps(payload, sort_keys=True, default=str)
 
 
 def parse_level(value: str) -> str:
