@@ -57,7 +57,7 @@ _COLUMNS = (
 )
 
 
-def _event(
+def record_asset_event(
     store: Store,
     *,
     asset_id: int,
@@ -124,7 +124,7 @@ def acquire_asset(
                 "notes": optional_text("notes", notes),
             },
         )
-        _event(store, asset_id=asset_id, kind="acquired", occurred_on=day, actor=actor)
+        record_asset_event(store, asset_id=asset_id, kind="acquired", occurred_on=day, actor=actor)
         records.audit_created(
             store, actor=actor, entity_type="asset", entity_id=asset_id, code=cleaned
         )
