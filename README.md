@@ -61,6 +61,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Review | `review pack` |
 | Feedback | `feedback record/list/status/summary` |
 | Metrics | `metrics show/series/prometheus` |
+| Intervals | `interval review/list/decide/history` |
 
 ## Decision rule
 

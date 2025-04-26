@@ -98,4 +98,33 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON customer_feedback (customer_id, received_on);
         """,
     ),
+    (
+        44,
+        "calibration interval reviews",
+        """
+        CREATE TABLE interval_reviews (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            reviewed_on TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL,
+            current_months INTEGER NOT NULL CHECK (current_months BETWEEN 1 AND 120),
+            recommended_months INTEGER NOT NULL
+                CHECK (recommended_months BETWEEN 1 AND 120),
+            action TEXT NOT NULL CHECK (action IN ('extend', 'shorten', 'keep')),
+            worst_ratio TEXT NOT NULL,
+            jobs_considered INTEGER NOT NULL CHECK (jobs_considered >= 0),
+            rationale TEXT NOT NULL DEFAULT '',
+            decision TEXT NOT NULL DEFAULT 'pending'
+                CHECK (decision IN ('pending', 'applied', 'rejected')),
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            decision_note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX interval_reviews_instrument_idx
+            ON interval_reviews (instrument_id, reviewed_on);
+        CREATE INDEX interval_reviews_decision_idx
+            ON interval_reviews (decision, reviewed_on);
+        """,
+    ),
 )

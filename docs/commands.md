@@ -135,6 +135,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument show`
 - `truemark instrument timeline`
 - `truemark instrument transfer`
+- `truemark interval decide`
+- `truemark interval history`
+- `truemark interval list`
+- `truemark interval review`
 - `truemark internal-audit ageing`
 - `truemark internal-audit close-finding`
 - `truemark internal-audit complete`
