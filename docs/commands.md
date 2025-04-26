@@ -18,6 +18,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark actor register`
 - `truemark actor segregation`
 - `truemark actor show`
+- `truemark asset acquire`
+- `truemark asset dispose`
+- `truemark asset events`
+- `truemark asset list`
+- `truemark asset register`
+- `truemark asset show`
+- `truemark asset transition`
 - `truemark audit`
 - `truemark authorization gaps`
 - `truemark authorization grant`
