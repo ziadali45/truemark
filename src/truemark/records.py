@@ -70,6 +70,7 @@ _TABLES = frozenset(
         "invoice_reminders",
         "credit_notes",
         "certificate_budget_components",
+        "interval_reviews",
     }
 )
 
