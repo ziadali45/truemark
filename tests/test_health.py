@@ -18,6 +18,12 @@ def test_health_ok(store: Store) -> None:
     assert report.foreign_key_violations == 0
     assert report.schema_version == len(MIGRATIONS)
     assert report.problems == ()
+    assert report.page_count > 0
+    assert report.freelist_pages >= 0
+    assert report.journal_mode in {"memory", "delete", "wal", "truncate", "persist"}
+    assert report.table_count > 20
+    assert report.audit_entries >= 0
+    assert report.encoding == "UTF-8"
 
 
 def test_health_flags_wide_permissions(tmp_path: Path) -> None:
