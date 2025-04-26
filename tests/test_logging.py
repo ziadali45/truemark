@@ -1,6 +1,7 @@
 """Structured operational logging."""
 
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,23 @@ def test_default_level_keeps_stderr_quiet(lab_db: Path, capsys: pytest.CaptureFi
     assert run_cli(lab_db, "customer", "list") == 0
     captured = capsys.readouterr()
     assert "command started" not in captured.err
+
+
+def test_log_context_and_redaction(tmp_path: Path) -> None:
+    log_file = tmp_path / "ctx.log"
+    logger = logsetup.configure("INFO", str(log_file))
+    with logsetup.log_context(command="job list", api_token="should-not-appear"):
+        logsetup.log_event(logger, logging.INFO, "inside", password="also-secret", rows=3)
+    logsetup.log_event(logger, logging.INFO, "outside")
+    for handler in logger.handlers:
+        handler.flush()
+    entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
+    assert entries[0]["command"] == "job list"
+    assert entries[0]["api_token"] == "[redacted]"
+    assert entries[0]["password"] == "[redacted]"
+    assert entries[0]["rows"] == 3
+    assert "command" not in entries[1]
+    assert "should-not-appear" not in log_file.read_text(encoding="utf-8")
 
 
 def test_bad_log_level_refused(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:

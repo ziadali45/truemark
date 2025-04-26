@@ -25,6 +25,22 @@ class HealthReport(NamedTuple):
     permissions: str
     ok: bool
     problems: tuple[str, ...]
+    page_count: int = 0
+    freelist_pages: int = 0
+    journal_mode: str = ""
+    table_count: int = 0
+    audit_entries: int = 0
+    encoding: str = ""
+
+
+def _pragma_int(store: Store, name: str) -> int:
+    row = store.query_one(f"PRAGMA {name}")
+    return int(row[0]) if row else 0
+
+
+def _pragma_text(store: Store, name: str) -> str:
+    row = store.query_one(f"PRAGMA {name}")
+    return str(row[0]) if row else ""
 
 
 def check_health(store: Store) -> HealthReport:
@@ -40,6 +56,14 @@ def check_health(store: Store) -> HealthReport:
         problems.append(f"{len(fk_rows)} foreign key violation(s)")
     if version != expected:
         problems.append(f"schema version {version}, expected {expected}")
+    page_count = _pragma_int(store, "page_count")
+    freelist_pages = _pragma_int(store, "freelist_count")
+    if page_count and freelist_pages * 2 > page_count:
+        problems.append(f"database is {freelist_pages} of {page_count} pages free; consider VACUUM")
+    table_row = store.query_one(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    )
+    audit_row = store.query_one("SELECT COUNT(*) FROM audit_entries")
     size_bytes = 0
     permissions = ""
     if store.path is not None and store.path.exists():
@@ -58,4 +82,10 @@ def check_health(store: Store) -> HealthReport:
         permissions=permissions,
         ok=not problems,
         problems=tuple(problems),
+        page_count=page_count,
+        freelist_pages=freelist_pages,
+        journal_mode=_pragma_text(store, "journal_mode"),
+        table_count=int(table_row[0]) if table_row else 0,
+        audit_entries=int(audit_row[0]) if audit_row else 0,
+        encoding=_pragma_text(store, "encoding"),
     )

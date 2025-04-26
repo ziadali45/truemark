@@ -60,6 +60,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Risks | `risk create/list/status/overdue-reviews/summary` |
 | Review | `review pack` |
 | Feedback | `feedback record/list/status/summary` |
+| Metrics | `metrics show/series/prometheus` |
 
 ## Decision rule
 

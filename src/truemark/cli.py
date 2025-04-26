@@ -35,6 +35,7 @@ from truemark import (
     cli_instruments,
     cli_jobs,
     cli_measurements,
+    cli_metrics,
     cli_nonconformances,
     cli_notifications,
     cli_portal,
@@ -58,6 +59,7 @@ from truemark.errors import PartialError, TruemarkError
 from truemark.health import check_health
 from truemark.logsetup import configure as configure_logging
 from truemark.logsetup import log_event
+from truemark.metrics import record_command
 from truemark.render import render_json
 from truemark.store import Store
 
@@ -114,6 +116,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_sla.register(subparsers)
     cli_snapshots.register(subparsers)
     cli_subcontract.register(subparsers)
+    cli_metrics.register(subparsers)
     return parser
 
 
@@ -142,6 +145,24 @@ def _command_label(args: argparse.Namespace) -> str:
     return " ".join(parts)
 
 
+def _finish(
+    logger: logging.Logger,
+    label: str,
+    started: float,
+    *,
+    ok: bool,
+    message: str,
+    error_code: str | None = None,
+) -> None:
+    """Log and count one finished command; the single exit-path recorder."""
+    duration_ms = round((time.monotonic() - started) * 1000)
+    record_command(label, duration_ms=duration_ms, ok=ok)
+    fields: dict[str, object] = {"command": label, "duration_ms": duration_ms}
+    if error_code is not None:
+        fields["error"] = error_code
+    log_event(logger, logging.INFO if ok else logging.WARNING, message, **fields)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -168,37 +189,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         # goes to stdout, the summary to stderr, and the exit code is 1.
         print(render_json(error.payload) if args.json else error.text)
         print(f"error [{error.code}]: {error.message}", file=sys.stderr)
-        log_event(
-            logger,
-            logging.WARNING,
-            "command partial",
-            command=label,
-            error=error.code,
-            duration_ms=round((time.monotonic() - started) * 1000),
-        )
+        _finish(logger, label, started, ok=False, message="command partial", error_code=error.code)
         return error.exit_code
     except TruemarkError as error:
         if args.json:
             print(render_json({"error": error.code, "message": error.message}))
         else:
             print(f"error [{error.code}]: {error.message}", file=sys.stderr)
-        log_event(
-            logger,
-            logging.WARNING,
-            "command failed",
-            command=label,
-            error=error.code,
-            duration_ms=round((time.monotonic() - started) * 1000),
-        )
+        _finish(logger, label, started, ok=False, message="command failed", error_code=error.code)
         return error.exit_code
     print(render_json(payload) if args.json else text)
-    log_event(
-        logger,
-        logging.INFO,
-        "command finished",
-        command=label,
-        duration_ms=round((time.monotonic() - started) * 1000),
-    )
+    _finish(logger, label, started, ok=True, message="command finished")
     return 0
 
 
