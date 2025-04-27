@@ -4,33 +4,23 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, drain, run_cli, seed_lab_cli
+from helpers import captured_json, create_instrument_cli, drain, run_cli, seed_lab_cli
 
 
 def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seed_lab_cli(db)
     drain(capsys)
-    instrument = [
-        "instrument",
-        "create",
-        "--actor",
-        "alice",
-        "--customer",
-        "1",
-        "--code",
-        "CAL-2",
-        "--description",
-        "Micrometer",
-        "--serial",
-        "SN-2",
-        "--interval-months",
-        "12",
-        "--type",
-        "micrometer",
-        "--last-calibrated-on",
-        "2026-01-31",
-    ]
-    assert run_cli(db, *instrument) == 0
+    assert (
+        create_instrument_cli(
+            db,
+            code="CAL-2",
+            description="Micrometer",
+            serial="SN-2",
+            instrument_type="micrometer",
+            extra=("--last-calibrated-on", "2026-01-31"),
+        )
+        == 0
+    )
     drain(capsys)
     generate = [
         "notification",
