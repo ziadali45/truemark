@@ -233,6 +233,37 @@ def create_customer_cli(
     )
 
 
+def create_instrument_cli(
+    db: Path,
+    *,
+    code: str = "CAL-1",
+    description: str = "Caliper",
+    serial: str = "SN-1",
+    instrument_type: str = "caliper",
+    extra: tuple[str, ...] = (),
+) -> int:
+    return run_cli(
+        db,
+        "instrument",
+        "create",
+        "--actor",
+        "alice",
+        "--customer",
+        "1",
+        "--code",
+        code,
+        "--description",
+        description,
+        "--serial",
+        serial,
+        "--interval-months",
+        "12",
+        "--type",
+        instrument_type,
+        *extra,
+    )
+
+
 def seed_lab_cli(db: Path) -> None:
     """One customer, technician, standard and instrument, ids all 1."""
     run_cli(db, "init")
@@ -251,25 +282,7 @@ def seed_lab_cli(db: Path) -> None:
         "3",
     )
     create_standard_cli(db)
-    run_cli(
-        db,
-        "instrument",
-        "create",
-        "--actor",
-        "alice",
-        "--customer",
-        "1",
-        "--code",
-        "CAL-1",
-        "--description",
-        "Caliper",
-        "--serial",
-        "SN-1",
-        "--interval-months",
-        "12",
-        "--type",
-        "caliper",
-    )
+    create_instrument_cli(db)
 
 
 def create_procedure_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
