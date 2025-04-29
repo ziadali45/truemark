@@ -63,6 +63,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Metrics | `metrics show/series/prometheus` |
 | Intervals | `interval review/list/decide/history` |
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
+| Accreditation | `scope create/list/show/check/status/assess/assessments` |
 
 ## Decision rule
 
