@@ -267,6 +267,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark risk overdue-reviews`
 - `truemark risk status`
 - `truemark risk summary`
+- `truemark scope assess`
+- `truemark scope assessments`
+- `truemark scope check`
+- `truemark scope create`
+- `truemark scope list`
+- `truemark scope show`
+- `truemark scope status`
 - `truemark schedule escalation`
 - `truemark schedule forecast`
 - `truemark schedule risk`

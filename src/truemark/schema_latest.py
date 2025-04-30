@@ -169,4 +169,44 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX asset_events_asset_idx ON asset_events (asset_id, occurred_on);
         """,
     ),
+    (
+        46,
+        "accreditation scope and CMC tables",
+        """
+        CREATE TABLE accreditation_scopes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            parameter TEXT NOT NULL,
+            instrument_type TEXT NOT NULL DEFAULT '',
+            range_low TEXT NOT NULL,
+            range_high TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            cmc_value TEXT NOT NULL,
+            cmc_kind TEXT NOT NULL DEFAULT 'absolute'
+                CHECK (cmc_kind IN ('absolute', 'relative_ppm')),
+            coverage_factor TEXT NOT NULL DEFAULT '2',
+            branch_id INTEGER REFERENCES branches(id),
+            valid_from TEXT NOT NULL,
+            valid_to TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'withdrawn')),
+            accrediting_body TEXT NOT NULL DEFAULT '',
+            certificate_ref TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX accreditation_scopes_parameter_idx
+            ON accreditation_scopes (parameter, status);
+        CREATE TABLE scope_assessments (
+            id INTEGER PRIMARY KEY,
+            scope_id INTEGER NOT NULL REFERENCES accreditation_scopes(id),
+            assessed_on TEXT NOT NULL,
+            assessor TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('confirmed', 'extended', 'reduced', 'suspended')),
+            note TEXT NOT NULL DEFAULT '',
+            next_assessment_on TEXT
+        );
+        CREATE INDEX scope_assessments_scope_idx
+            ON scope_assessments (scope_id, assessed_on);
+        """,
+    ),
 )

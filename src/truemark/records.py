@@ -73,6 +73,8 @@ _TABLES = frozenset(
         "interval_reviews",
         "equipment_assets",
         "asset_events",
+        "accreditation_scopes",
+        "scope_assessments",
     }
 )
 
