@@ -61,7 +61,7 @@ class AccreditationScope(NamedTuple):
         )
 
 
-_COLUMNS = (
+SCOPE_COLUMNS = (
     "id, code, parameter, instrument_type, range_low, range_high, unit, cmc_value, "
     "cmc_kind, coverage_factor, branch_id, valid_from, valid_to, status, "
     "accrediting_body, certificate_ref"
@@ -104,7 +104,7 @@ def create_scope(
             store,
             AccreditationScope,
             "accreditation_scopes",
-            _COLUMNS,
+            SCOPE_COLUMNS,
             [("parameter", cleaned_parameter), ("status", "active")],
             "code",
         )
@@ -146,5 +146,5 @@ def create_scope(
 
 def get_scope(store: Store, scope_id: int) -> AccreditationScope:
     return records.get_record(
-        store, AccreditationScope, "accreditation_scopes", _COLUMNS, scope_id, "scope"
+        store, AccreditationScope, "accreditation_scopes", SCOPE_COLUMNS, scope_id, "scope"
     )

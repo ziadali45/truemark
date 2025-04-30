@@ -5,16 +5,10 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from truemark import records
-from truemark.accreditation import STATUSES, AccreditationScope, get_scope
+from truemark.accreditation import SCOPE_COLUMNS, STATUSES, AccreditationScope, get_scope
 from truemark.errors import ConflictError
 from truemark.store import Store
 from truemark.validation import parse_decimal, require_choice
-
-_COLUMNS = (
-    "id, code, parameter, instrument_type, range_low, range_high, unit, cmc_value, "
-    "cmc_kind, coverage_factor, branch_id, valid_from, valid_to, status, "
-    "accrediting_body, certificate_ref"
-)
 
 
 def list_scopes(
@@ -30,7 +24,7 @@ def list_scopes(
         store,
         AccreditationScope,
         "accreditation_scopes",
-        _COLUMNS,
+        SCOPE_COLUMNS,
         [("parameter", parameter), ("status", status)],
         "parameter, code",
         page=(limit, offset),
