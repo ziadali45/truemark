@@ -50,7 +50,7 @@ class EquipmentAsset(NamedTuple):
         return self.cost_cents - depreciable * elapsed // self.useful_life_months
 
 
-_COLUMNS = (
+ASSET_COLUMNS = (
     "id, code, name, category, serial, supplier, acquired_on, cost_cents, "
     "useful_life_months, salvage_cents, branch_id, status, disposed_on, "
     "disposal_method, disposal_proceeds_cents, notes"
@@ -133,5 +133,5 @@ def acquire_asset(
 
 def get_asset(store: Store, asset_id: int) -> EquipmentAsset:
     return records.get_record(
-        store, EquipmentAsset, "equipment_assets", _COLUMNS, asset_id, "asset"
+        store, EquipmentAsset, "equipment_assets", ASSET_COLUMNS, asset_id, "asset"
     )

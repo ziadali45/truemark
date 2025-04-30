@@ -2,6 +2,7 @@
 
 from truemark import records
 from truemark.assets import (
+    ASSET_COLUMNS,
     DISPOSAL_METHODS,
     STATUSES,
     EquipmentAsset,
@@ -13,12 +14,6 @@ from truemark.errors import ConflictError
 from truemark.money import require_cents
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice
-
-_COLUMNS = (
-    "id, code, name, category, serial, supplier, acquired_on, cost_cents, "
-    "useful_life_months, salvage_cents, branch_id, status, disposed_on, "
-    "disposal_method, disposal_proceeds_cents, notes"
-)
 
 _TRANSITIONS = {
     "maintenance": ("in_service", "maintenance_start"),
@@ -40,7 +35,7 @@ def list_assets(
         store,
         EquipmentAsset,
         "equipment_assets",
-        _COLUMNS,
+        ASSET_COLUMNS,
         [("status", status), ("category", category)],
         "code",
         page=(limit, offset),
