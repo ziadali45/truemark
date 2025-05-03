@@ -279,7 +279,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark sla assess-credit`
 - `truemark sla branches`
+- `truemark sla credit-balance`
+- `truemark sla list`
+- `truemark sla settle-credit`
+- `truemark sla terms`
 - `truemark sla forecast`
 - `truemark sla summary`
 - `truemark sla technicians`
