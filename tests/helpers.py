@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from truemark.cli import main
+from truemark.contracts import ServiceContract, create_contract
 from truemark.customers import create_customer
 from truemark.instruments import create_instrument
 from truemark.jobs import create_job
@@ -79,6 +80,18 @@ def make_instrument(
     )
 
 
+def make_contract(store: Store, customer_id: int, code: str = "CON-1") -> ServiceContract:
+    return create_contract(
+        store,
+        actor=ACTOR,
+        code=code,
+        customer_id=customer_id,
+        title="Annual cover",
+        starts_on="2026-01-01",
+        ends_on="2027-12-31",
+    )
+
+
 def make_job(
     store: Store,
     code: str = "JOB-1",
@@ -144,21 +157,20 @@ def make_nonconformance(
     )
 
 
+def complete_job(store: Store, job_id: int, on: date = date(2026, 12, 10)) -> CalibrationJob:
+    """Walk a job through its states to completed on a date."""
+    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
+        transition_job(store, actor=ACTOR, job_id=job_id, target=target)
+    return transition_job(store, actor=ACTOR, job_id=job_id, target=JobStatus.COMPLETED, on=on)
+
+
 def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1") -> CalibrationJob:
     """A completed job with one measured point (nominal 10, tolerance 0.5)."""
     job = make_job(store, code=code)
     point = make_point(store, job.id)
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
-    for target in (JobStatus.SCHEDULED, JobStatus.IN_PROGRESS, JobStatus.AWAITING_REVIEW):
-        transition_job(store, actor=ACTOR, job_id=job.id, target=target)
-    return transition_job(
-        store,
-        actor=ACTOR,
-        job_id=job.id,
-        target=JobStatus.COMPLETED,
-        on=date(2026, 12, 10),
-    )
+    return complete_job(store, job.id)
 
 
 def run_cli(db: Path, *argv: str) -> int:

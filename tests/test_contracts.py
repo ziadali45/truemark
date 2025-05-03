@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument
+from helpers import ACTOR, make_contract, make_customer, make_instrument
 from truemark.contracts import ContractStatus, create_contract, list_contracts
 from truemark.contracts_generate import (
     add_months,
@@ -21,15 +21,7 @@ from truemark.store import Store
 def active_contract(store: Store) -> tuple[int, int]:
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
-    contract = create_contract(
-        store,
-        actor=ACTOR,
-        code="CON-1",
-        customer_id=customer.id,
-        title="Annual cover",
-        starts_on="2026-01-01",
-        ends_on="2027-12-31",
-    )
+    contract = make_contract(store, customer.id)
     add_item(
         store,
         actor=ACTOR,
