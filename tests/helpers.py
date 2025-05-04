@@ -297,6 +297,12 @@ def seed_lab_cli(db: Path) -> None:
     create_instrument_cli(db)
 
 
+def create_contract_cli(db: Path, *, code: str = "CON-1") -> int:
+    argv = ["contract", "create", "--actor", "alice", "--code", code, "--customer", "1"]
+    argv += ["--title", "Cover", "--starts-on", "2026-01-01", "--ends-on", "2027-12-31"]
+    return run_cli(db, *argv)
+
+
 def create_procedure_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     return run_cli(
         db,
