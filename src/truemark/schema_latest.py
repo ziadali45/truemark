@@ -209,4 +209,39 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON scope_assessments (scope_id, assessed_on);
         """,
     ),
+    (
+        47,
+        "contract SLA terms and credits",
+        """
+        CREATE TABLE sla_terms (
+            id INTEGER PRIMARY KEY,
+            contract_id INTEGER NOT NULL UNIQUE REFERENCES service_contracts(id),
+            turnaround_days INTEGER NOT NULL CHECK (turnaround_days BETWEEN 1 AND 365),
+            credit_pct_per_late_day TEXT NOT NULL,
+            cap_pct TEXT NOT NULL,
+            grace_days INTEGER NOT NULL DEFAULT 0 CHECK (grace_days BETWEEN 0 AND 30),
+            agreed_on TEXT NOT NULL,
+            agreed_by TEXT NOT NULL
+        );
+        CREATE TABLE sla_credits (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            contract_id INTEGER NOT NULL REFERENCES service_contracts(id),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            jobs_considered INTEGER NOT NULL CHECK (jobs_considered >= 0),
+            late_jobs INTEGER NOT NULL CHECK (late_jobs >= 0),
+            late_days INTEGER NOT NULL CHECK (late_days >= 0),
+            period_value_cents INTEGER NOT NULL CHECK (period_value_cents >= 0),
+            credit_cents INTEGER NOT NULL CHECK (credit_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'assessed'
+                CHECK (status IN ('assessed', 'issued', 'applied', 'waived')),
+            assessed_on TEXT NOT NULL,
+            assessed_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (contract_id, period_start, period_end)
+        );
+        CREATE INDEX sla_credits_contract_idx ON sla_credits (contract_id, status);
+        """,
+    ),
 )

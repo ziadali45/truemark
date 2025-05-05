@@ -75,6 +75,8 @@ _TABLES = frozenset(
         "asset_events",
         "accreditation_scopes",
         "scope_assessments",
+        "sla_terms",
+        "sla_credits",
     }
 )
 
