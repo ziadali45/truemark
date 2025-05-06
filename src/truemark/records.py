@@ -77,6 +77,8 @@ _TABLES = frozenset(
         "scope_assessments",
         "sla_terms",
         "sla_credits",
+        "complaints",
+        "complaint_events",
     }
 )
 

@@ -244,4 +244,45 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX sla_credits_contract_idx ON sla_credits (contract_id, status);
         """,
     ),
+    (
+        48,
+        "customer complaints workflow",
+        """
+        CREATE TABLE complaints (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            certificate_id INTEGER REFERENCES certificates(id),
+            received_on TEXT NOT NULL,
+            channel TEXT NOT NULL
+                CHECK (channel IN ('email', 'phone', 'letter', 'audit', 'portal')),
+            category TEXT NOT NULL
+                CHECK (category IN ('result', 'turnaround', 'certificate',
+                                    'billing', 'communication', 'other')),
+            severity TEXT NOT NULL DEFAULT 'minor'
+                CHECK (severity IN ('minor', 'major', 'critical')),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'received'
+                CHECK (status IN ('received', 'acknowledged', 'investigating',
+                                  'responded', 'closed', 'rejected')),
+            owner TEXT NOT NULL DEFAULT '', acknowledged_on TEXT,
+            response_due_on TEXT, responded_on TEXT, closed_on TEXT,
+            response TEXT NOT NULL DEFAULT '', root_cause TEXT NOT NULL DEFAULT '',
+            corrective_action TEXT NOT NULL DEFAULT '',
+            satisfaction INTEGER CHECK (satisfaction BETWEEN 1 AND 5)
+        );
+        CREATE INDEX complaints_status_idx ON complaints (status, response_due_on);
+        CREATE INDEX complaints_customer_idx ON complaints (customer_id, received_on);
+        CREATE TABLE complaint_events (
+            id INTEGER PRIMARY KEY,
+            complaint_id INTEGER NOT NULL REFERENCES complaints(id),
+            kind TEXT NOT NULL,
+            occurred_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX complaint_events_idx ON complaint_events (complaint_id, occurred_on);
+        """,
+    ),
 )
