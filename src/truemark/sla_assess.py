@@ -57,12 +57,14 @@ def assess_credit(
         credit = int(
             (Decimal(value) * pct / Decimal(100)).quantize(Decimal(1), rounding=ROUND_HALF_UP)
         )
-        records.ensure_unique_code(store, "sla_credits", cleaned, "credit")
-        credit_id = records.insert_fields(
+        credit_id = records.create_coded(
             store,
-            "sla_credits",
-            {
-                "code": cleaned,
+            actor=actor,
+            table="sla_credits",
+            label="credit",
+            entity_type="sla_credit",
+            code=cleaned,
+            fields={
                 "contract_id": contract_id,
                 "period_start": start.isoformat(),
                 "period_end": end.isoformat(),
@@ -75,9 +77,6 @@ def assess_credit(
                 "assessed_by": actor,
                 "note": optional_text("note", note),
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="sla_credit", entity_id=credit_id, code=cleaned
         )
     return get_credit(store, credit_id)
 

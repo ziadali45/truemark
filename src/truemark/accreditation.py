@@ -115,12 +115,14 @@ def create_scope(
                     f"scope {existing.code} already covers {cleaned_parameter} "
                     f"{existing.range_low}..{existing.range_high} {cleaned_unit}"
                 )
-        records.ensure_unique_code(store, "accreditation_scopes", cleaned, "scope")
-        scope_id = records.insert_fields(
+        scope_id = records.create_coded(
             store,
-            "accreditation_scopes",
-            {
-                "code": cleaned,
+            actor=actor,
+            table="accreditation_scopes",
+            label="scope",
+            entity_type="scope",
+            code=cleaned,
+            fields={
                 "parameter": cleaned_parameter,
                 "instrument_type": optional_text("instrument_type", instrument_type),
                 "range_low": decimal_text(low),
@@ -137,9 +139,6 @@ def create_scope(
                 "accrediting_body": optional_text("accrediting_body", accrediting_body),
                 "certificate_ref": optional_text("certificate_ref", certificate_ref),
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="scope", entity_id=scope_id, code=cleaned
         )
     return get_scope(store, scope_id)
 
