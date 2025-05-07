@@ -234,6 +234,28 @@ def ensure_unique_code(store: Store, table: str, code: str, label: str) -> None:
         raise ConflictError(f"{label} code already exists: {code}")
 
 
+def create_coded(
+    store: Store,
+    *,
+    actor: str,
+    table: str,
+    label: str,
+    entity_type: str,
+    code: str,
+    fields: dict[str, object],
+) -> int:
+    """Insert a coded entity: uniqueness check, insert, creation audit.
+
+    The three steps every coded creator performs, in the caller's
+    transaction, so a duplicate code never leaves a partial row or
+    an audit entry for a record that does not exist.
+    """
+    ensure_unique_code(store, table, code, label)
+    entity_id = insert_fields(store, table, {"code": code, **fields})
+    audit_created(store, actor=actor, entity_type=entity_type, entity_id=entity_id, code=code)
+    return entity_id
+
+
 def flip_active(
     store: Store,
     *,
