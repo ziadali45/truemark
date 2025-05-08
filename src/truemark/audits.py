@@ -54,21 +54,20 @@ def create_audit(
     if branch_id is not None:
         require_active_branch(store, branch_id)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "internal_audits", cleaned_code, "audit")
-        audit_id = records.insert_fields(
+        audit_id = records.create_coded(
             store,
-            "internal_audits",
-            {
-                "code": cleaned_code,
+            actor=actor,
+            table="internal_audits",
+            label="audit",
+            entity_type="internal_audit",
+            code=cleaned_code,
+            fields={
                 "title": require_text("title", title),
                 "scope": require_text("scope", scope, max_length=500),
                 "lead_auditor": require_text("lead_auditor", lead_auditor, max_length=120),
                 "branch_id": branch_id,
                 "planned_on": planned.isoformat(),
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="internal_audit", entity_id=audit_id, code=cleaned_code
         )
     return get_audit(store, audit_id)
 

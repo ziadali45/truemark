@@ -69,12 +69,14 @@ def create_risk(
     cleaned = require_code("code", code)
     review = optional_date("review_on", review_on)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "risks", cleaned, "risk")
-        risk_id = records.insert_fields(
+        risk_id = records.create_coded(
             store,
-            "risks",
-            {
-                "code": cleaned,
+            actor=actor,
+            table="risks",
+            label="risk",
+            entity_type="risk",
+            code=cleaned,
+            fields={
                 "title": require_text("title", title, max_length=300),
                 "category": category,
                 "likelihood": require_positive_int("likelihood", likelihood, maximum=5),
@@ -83,9 +85,6 @@ def create_risk(
                 "mitigation": mitigation.strip(),
                 "review_on": review.isoformat() if review else None,
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="risk", entity_id=risk_id, code=cleaned
         )
     return get_risk(store, risk_id)
 
