@@ -59,12 +59,14 @@ def register_actor(store: Store, *, actor: str, code: str, name: str, role: str)
             require_role(store, actor, ("admin",), "administer actors")
         elif role != "admin":
             raise ValidationError("the first registered actor must be an admin")
-        records.ensure_unique_code(store, "actors", code, "actor")
-        actor_id = records.insert_fields(
-            store, "actors", {"code": code, "name": name, "role": role}
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="actor", entity_id=actor_id, code=code
+        actor_id = records.create_coded(
+            store,
+            actor=actor,
+            table="actors",
+            label="actor",
+            entity_type="actor",
+            code=code,
+            fields={"name": name, "role": role},
         )
     return get_actor(store, actor_id)
 

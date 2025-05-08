@@ -55,14 +55,14 @@ def create_batch(
     cleaned = require_code("code", code)
     created = parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "notification_batches", cleaned, "notification batch")
-        batch_id = records.insert_fields(
+        batch_id = records.create_coded(
             store,
-            "notification_batches",
-            {"code": cleaned, "kind": kind, "created_on": created.isoformat(), "created_by": actor},
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="notification_batch", entity_id=batch_id, code=cleaned
+            actor=actor,
+            table="notification_batches",
+            label="notification batch",
+            entity_type="notification_batch",
+            code=cleaned,
+            fields={"kind": kind, "created_on": created.isoformat(), "created_by": actor},
         )
     return get_batch(store, batch_id)
 

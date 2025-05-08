@@ -107,20 +107,19 @@ def capture_snapshot(store: Store, *, actor: str, code: str, kind: str, as_of: s
     else:
         payload = _quality_payload(store, day)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "report_snapshots", cleaned, "snapshot")
-        snapshot_id = records.insert_fields(
+        snapshot_id = records.create_coded(
             store,
-            "report_snapshots",
-            {
-                "code": cleaned,
+            actor=actor,
+            table="report_snapshots",
+            label="snapshot",
+            entity_type="report_snapshot",
+            code=cleaned,
+            fields={
                 "kind": kind,
                 "as_of": day.isoformat(),
                 "payload": json.dumps(payload, sort_keys=True),
                 "created_by": actor,
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="report_snapshot", entity_id=snapshot_id, code=cleaned
         )
     return get_snapshot(store, snapshot_id)
 
