@@ -68,12 +68,12 @@ def create_document(
     with store.mutation(actor) as actor:
         document_id = records.create_coded(
             store,
-            actor=actor,
-            table="controlled_documents",
-            label="document",
-            entity_type="document",
-            code=cleaned_code,
-            fields={
+            actor,
+            "controlled_documents",
+            "document",
+            "document",
+            cleaned_code,
+            {
                 "title": require_text("title", title),
                 "kind": kind,
                 "owner": require_text("owner", owner, max_length=120),

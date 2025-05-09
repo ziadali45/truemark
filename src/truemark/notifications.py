@@ -57,12 +57,12 @@ def create_batch(
     with store.mutation(actor) as actor:
         batch_id = records.create_coded(
             store,
-            actor=actor,
-            table="notification_batches",
-            label="notification batch",
-            entity_type="notification_batch",
-            code=cleaned,
-            fields={"kind": kind, "created_on": created.isoformat(), "created_by": actor},
+            actor,
+            "notification_batches",
+            "notification batch",
+            "notification_batch",
+            cleaned,
+            {"kind": kind, "created_on": created.isoformat(), "created_by": actor},
         )
     return get_batch(store, batch_id)
 

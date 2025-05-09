@@ -90,12 +90,12 @@ def create_round(
     with store.mutation(actor) as actor:
         round_id = records.create_coded(
             store,
-            actor=actor,
-            table="pt_rounds",
-            label="PT round",
-            entity_type="pt_round",
-            code=cleaned_code,
-            fields={
+            actor,
+            "pt_rounds",
+            "PT round",
+            "pt_round",
+            cleaned_code,
+            {
                 "title": require_text("title", title),
                 "measurand": require_text("measurand", measurand, max_length=120),
                 "unit": require_text("unit", unit, max_length=32),

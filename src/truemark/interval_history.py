@@ -68,12 +68,12 @@ def record_review(
         advice = interval_advice(store, instrument_id, recent_jobs=recent_jobs)
         review_id = records.create_coded(
             store,
-            actor=actor,
-            table="interval_reviews",
-            label="interval review",
-            entity_type="interval_review",
-            code=cleaned,
-            fields={
+            actor,
+            "interval_reviews",
+            "interval review",
+            "interval_review",
+            cleaned,
+            {
                 "instrument_id": instrument_id,
                 "reviewed_on": day.isoformat(),
                 "reviewed_by": actor,
