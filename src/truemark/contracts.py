@@ -12,7 +12,6 @@ from truemark import records
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
-from truemark.records import audit_change, ensure_unique_code
 from truemark.store import Store
 from truemark.validation import require_code, require_text
 
@@ -94,15 +93,17 @@ def create_contract(
     customer = get_customer(store, customer_id)
     if not customer.active:
         raise BlockedError(f"customer {customer.code} is inactive")
+    if len(notes.strip()) > 500:
+        raise ValidationError("notes must be at most 500 characters")
     with store.mutation(actor) as actor:
-        ensure_unique_code(store, "service_contracts", cleaned, "service contract")
-        if len(notes.strip()) > 500:
-            raise ValidationError("notes must be at most 500 characters")
-        contract_id = records.insert_fields(
+        contract_id = records.create_coded(
             store,
+            actor,
             "service_contracts",
+            "service contract",
+            "contract",
+            cleaned,
             {
-                "code": cleaned,
                 "customer_id": customer_id,
                 "title": require_text("title", title),
                 "starts_on": starts.isoformat(),
@@ -110,7 +111,6 @@ def create_contract(
                 "notes": notes.strip(),
             },
         )
-        audit_change(store, actor, "contract.create", "contract", contract_id, cleaned)
     return get_contract(store, contract_id)
 
 
