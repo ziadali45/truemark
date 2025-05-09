@@ -51,18 +51,14 @@ def create_subcontractor(
 ) -> Subcontractor:
     cleaned = require_code("code", code)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "subcontractors", cleaned, "subcontractor")
-        sub_id = records.insert_fields(
+        sub_id = records.create_coded(
             store,
+            actor,
             "subcontractors",
-            {
-                "code": cleaned,
-                "name": require_text("name", name),
-                "accreditation": accreditation.strip(),
-            },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="subcontractor", entity_id=sub_id, code=cleaned
+            "subcontractor",
+            "subcontractor",
+            cleaned,
+            {"name": require_text("name", name), "accreditation": accreditation.strip()},
         )
     return get_subcontractor(store, sub_id)
 
