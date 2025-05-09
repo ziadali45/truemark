@@ -23,11 +23,9 @@ from truemark.money import require_cents
 from truemark.procedures import get_procedure, list_procedure_points
 from truemark.records import (
     audit_change,
-    audit_created,
-    ensure_unique_code,
+    create_coded,
     get_by_code,
     get_record,
-    insert_fields,
     list_page,
     update_fields,
 )
@@ -91,12 +89,14 @@ def create_job(
             require_competent(store, technician_id, instrument.instrument_type, on=received)
         if standard_id is not None:
             require_usable_standard(store, standard_id, on=received)
-        ensure_unique_code(store, "calibration_jobs", code, "job")
-        job_id = insert_fields(
+        job_id = create_coded(
             store,
+            actor,
             "calibration_jobs",
+            "job",
+            "job",
+            code,
             {
-                "code": code,
                 "instrument_id": instrument_id,
                 "technician_id": technician_id,
                 "standard_id": standard_id,
@@ -107,7 +107,6 @@ def create_job(
                 "decision_rule": decision_rule.value,
             },
         )
-        audit_created(store, actor=actor, entity_type="job", entity_id=job_id, code=code)
     return get_job(store, job_id)
 
 
