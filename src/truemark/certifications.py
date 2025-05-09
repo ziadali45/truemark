@@ -13,9 +13,8 @@ from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.records import (
     audit_change,
-    ensure_unique_code,
+    create_coded,
     get_record,
-    insert_fields,
     list_filtered,
     list_records,
     require_status,
@@ -66,21 +65,24 @@ def record_certification(
         raise ValidationError("expires_on must be after issued_on")
     cleaned = require_code("code", code)
     with store.mutation(actor) as actor:
-        ensure_unique_code(store, "technician_certifications", cleaned, "certification")
-        cert_id = insert_fields(
+        cert_id = create_coded(
             store,
+            actor,
             "technician_certifications",
+            "certification",
+            "certification",
+            cleaned,
             {
-                "code": cleaned,
                 "technician_id": technician_id,
                 "title": require_text("title", title, max_length=160),
                 "issuer": issuer.strip(),
                 "issued_on": issued.isoformat(),
                 "expires_on": expires.isoformat(),
             },
+            audit_action="certification.record",
+            audit_entity=("technician", technician_id),
+            audit_detail=f"{cleaned}:{technician.code}:until {expires}",
         )
-        detail = f"{cleaned}:{technician.code}:until {expires}"
-        audit_change(store, actor, "certification.record", "technician", technician_id, detail)
     return get_certification(store, cert_id)
 
 
