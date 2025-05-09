@@ -19,6 +19,7 @@ from truemark.complaints import (
     record_complaint_event,
 )
 from truemark.dates import parse_date
+from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 from truemark.validation import optional_text, require_text
 
@@ -137,3 +138,62 @@ def respond_complaint(
         "corrective_action": optional_text("corrective_action", corrective_action),
     }
     return _advance(store, actor, complaint_id, "investigating", "responded", day, fields)
+
+
+def close_complaint(
+    store: Store,
+    *,
+    actor: str,
+    complaint_id: int,
+    on: str,
+    corrective_action: str | None = None,
+    satisfaction: int | None = None,
+) -> Complaint:
+    """Close a responded complaint, optionally scoring satisfaction.
+
+    A corrective action recorded at response time satisfies the
+    closure requirement; otherwise one must be supplied now, so a
+    complaint never closes with the cause known but nothing done.
+    Satisfaction is the customer's score, recorded only when the
+    customer actually gave one; an unscored closure stays null
+    rather than defaulting to a flattering midpoint. The closure
+    date is the day the laboratory finished, which may be after
+    the response the customer received, and both dates stay on
+    the record so turnaround reporting can use either honestly.
+    """
+    day = parse_date("on", on)
+    complaint = get_complaint(store, complaint_id)
+    action = optional_text("corrective_action", corrective_action) or complaint.corrective_action
+    if complaint.status == "responded" and not action:
+        raise BlockedError("closing a complaint requires a corrective action")
+    if satisfaction is not None and not 1 <= satisfaction <= 5:
+        raise ValidationError("satisfaction must be between 1 and 5")
+    fields: dict[str, object] = {
+        "closed_on": day.isoformat(),
+        "corrective_action": action,
+        "satisfaction": satisfaction,
+    }
+    return _advance(store, actor, complaint_id, "responded", "closed", day, fields)
+
+
+def reject_complaint(
+    store: Store, *, actor: str, complaint_id: int, on: str, reason: str
+) -> Complaint:
+    """Reject a complaint assessed as not substantiated, with reason.
+
+    Rejection is only available before a response is sent: once
+    the customer has the laboratory's answer, the complaint must
+    run to closure so the answer and its outcome stay linked.
+    The reason is stored as the response text, because that is
+    what the customer is told, and the closure date marks when
+    the laboratory stopped working on it.
+    """
+    day = parse_date("on", on)
+    complaint = get_complaint(store, complaint_id)
+    if complaint.status in ("responded", "closed", "rejected"):
+        raise BlockedError(f"complaint {complaint.code} is {complaint.status}, cannot reject")
+    fields: dict[str, object] = {
+        "closed_on": day.isoformat(),
+        "response": require_text("reason", reason, max_length=2000),
+    }
+    return _advance(store, actor, complaint_id, complaint.status, "rejected", day, fields)
