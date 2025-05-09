@@ -61,22 +61,22 @@ def raise_finding(
         audit = get_audit(store, audit_id)
         if audit.status not in ("planned", "in_progress"):
             raise BlockedError(f"audit {audit.code} is {audit.status}; findings are frozen")
-        records.ensure_unique_code(store, "audit_findings", cleaned_code, "finding")
-        finding_id = records.insert_fields(
+        finding_id = records.create_coded(
             store,
+            actor,
             "audit_findings",
+            "finding",
+            "audit_finding",
+            cleaned_code,
             {
                 "audit_id": audit_id,
-                "code": cleaned_code,
                 "clause": optional_text("clause", clause, max_length=64),
                 "severity": severity,
                 "description": require_text("description", description, max_length=1000),
                 "evidence": optional_text("evidence", evidence, max_length=1000),
                 "raised_on": raised.isoformat(),
             },
-        )
-        records.audit_change(
-            store, actor, "finding.raise", "audit_finding", finding_id, cleaned_code
+            audit_action="finding.raise",
         )
     return get_finding(store, finding_id)
 

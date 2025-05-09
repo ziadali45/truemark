@@ -242,16 +242,23 @@ def create_coded(
     entity_type: str,
     code: str,
     fields: dict[str, object],
+    *,
+    audit_action: str | None = None,
 ) -> int:
     """Insert a coded entity: uniqueness check, insert, creation audit.
 
     The three steps every coded creator performs, in the caller's
     transaction, so a duplicate code never leaves a partial row or
-    an audit entry for a record that does not exist.
+    an audit entry for a record that does not exist. Creators whose
+    established audit action is not ``<entity>.create`` pass it
+    explicitly so history stays comparable across the change.
     """
     ensure_unique_code(store, table, code, label)
     entity_id = insert_fields(store, table, {"code": code, **fields})
-    audit_created(store, actor=actor, entity_type=entity_type, entity_id=entity_id, code=code)
+    if audit_action is None:
+        audit_created(store, actor=actor, entity_type=entity_type, entity_id=entity_id, code=code)
+    else:
+        audit_change(store, actor, audit_action, entity_type, entity_id, code)
     return entity_id
 
 

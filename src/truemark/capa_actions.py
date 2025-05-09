@@ -76,12 +76,14 @@ def create_action(
                 (nonconformance_id,),
                 f"nonconformance not found: {nonconformance_id}",
             )
-        records.ensure_unique_code(store, "capa_actions", cleaned_code, "CAPA action")
-        action_id = records.insert_fields(
+        action_id = records.create_coded(
             store,
+            actor,
             "capa_actions",
+            "CAPA action",
+            "capa_action",
+            cleaned_code,
             {
-                "code": cleaned_code,
                 "finding_id": finding_id,
                 "nonconformance_id": nonconformance_id,
                 "kind": kind,
@@ -89,8 +91,8 @@ def create_action(
                 "owner": require_text("owner", owner, max_length=120),
                 "due_on": due.isoformat(),
             },
+            audit_action="capa.create",
         )
-        records.audit_change(store, actor, "capa.create", "capa_action", action_id, cleaned_code)
     return get_action(store, action_id)
 
 
