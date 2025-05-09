@@ -59,12 +59,12 @@ def assess_credit(
         )
         credit_id = records.create_coded(
             store,
-            actor=actor,
-            table="sla_credits",
-            label="credit",
-            entity_type="sla_credit",
-            code=cleaned,
-            fields={
+            actor,
+            "sla_credits",
+            "credit",
+            "sla_credit",
+            cleaned,
+            {
                 "contract_id": contract_id,
                 "period_start": start.isoformat(),
                 "period_end": end.isoformat(),

@@ -109,12 +109,12 @@ def capture_snapshot(store: Store, *, actor: str, code: str, kind: str, as_of: s
     with store.mutation(actor) as actor:
         snapshot_id = records.create_coded(
             store,
-            actor=actor,
-            table="report_snapshots",
-            label="snapshot",
-            entity_type="report_snapshot",
-            code=cleaned,
-            fields={
+            actor,
+            "report_snapshots",
+            "snapshot",
+            "report_snapshot",
+            cleaned,
+            {
                 "kind": kind,
                 "as_of": day.isoformat(),
                 "payload": json.dumps(payload, sort_keys=True),

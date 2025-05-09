@@ -71,12 +71,12 @@ def create_risk(
     with store.mutation(actor) as actor:
         risk_id = records.create_coded(
             store,
-            actor=actor,
-            table="risks",
-            label="risk",
-            entity_type="risk",
-            code=cleaned,
-            fields={
+            actor,
+            "risks",
+            "risk",
+            "risk",
+            cleaned,
+            {
                 "title": require_text("title", title, max_length=300),
                 "category": category,
                 "likelihood": require_positive_int("likelihood", likelihood, maximum=5),
