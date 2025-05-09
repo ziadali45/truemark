@@ -56,12 +56,12 @@ def create_audit(
     with store.mutation(actor) as actor:
         audit_id = records.create_coded(
             store,
-            actor=actor,
-            table="internal_audits",
-            label="audit",
-            entity_type="internal_audit",
-            code=cleaned_code,
-            fields={
+            actor,
+            "internal_audits",
+            "audit",
+            "internal_audit",
+            cleaned_code,
+            {
                 "title": require_text("title", title),
                 "scope": require_text("scope", scope, max_length=500),
                 "lead_auditor": require_text("lead_auditor", lead_auditor, max_length=120),

@@ -106,12 +106,12 @@ def acquire_asset(
     with store.mutation(actor) as actor:
         asset_id = records.create_coded(
             store,
-            actor=actor,
-            table="equipment_assets",
-            label="asset",
-            entity_type="asset",
-            code=cleaned,
-            fields={
+            actor,
+            "equipment_assets",
+            "asset",
+            "asset",
+            cleaned,
+            {
                 "name": require_text("name", name, max_length=200),
                 "category": require_text("category", category, max_length=100),
                 "serial": optional_text("serial", serial, max_length=100),

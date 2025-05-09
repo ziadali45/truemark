@@ -46,12 +46,12 @@ def create_branch(
     with store.mutation(actor) as actor:
         branch_id = records.create_coded(
             store,
-            actor=actor,
-            table="branches",
-            label="branch",
-            entity_type="branch",
-            code=cleaned_code,
-            fields={
+            actor,
+            "branches",
+            "branch",
+            "branch",
+            cleaned_code,
+            {
                 "name": cleaned_name,
                 "city": optional_text("city", city, max_length=120),
                 "timezone": optional_text("timezone", timezone, max_length=64),

@@ -117,12 +117,12 @@ def create_scope(
                 )
         scope_id = records.create_coded(
             store,
-            actor=actor,
-            table="accreditation_scopes",
-            label="scope",
-            entity_type="scope",
-            code=cleaned,
-            fields={
+            actor,
+            "accreditation_scopes",
+            "scope",
+            "scope",
+            cleaned,
+            {
                 "parameter": cleaned_parameter,
                 "instrument_type": optional_text("instrument_type", instrument_type),
                 "range_low": decimal_text(low),

@@ -236,7 +236,6 @@ def ensure_unique_code(store: Store, table: str, code: str, label: str) -> None:
 
 def create_coded(
     store: Store,
-    *,
     actor: str,
     table: str,
     label: str,

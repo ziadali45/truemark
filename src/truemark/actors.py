@@ -60,13 +60,7 @@ def register_actor(store: Store, *, actor: str, code: str, name: str, role: str)
         elif role != "admin":
             raise ValidationError("the first registered actor must be an admin")
         actor_id = records.create_coded(
-            store,
-            actor=actor,
-            table="actors",
-            label="actor",
-            entity_type="actor",
-            code=code,
-            fields={"name": name, "role": role},
+            store, actor, "actors", "actor", "actor", code, {"name": name, "role": role}
         )
     return get_actor(store, actor_id)
 
