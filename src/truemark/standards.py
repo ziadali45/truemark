@@ -11,12 +11,10 @@ from truemark.dates import parse_date
 from truemark.errors import BlockedError, ExpiredStandardError, ValidationError
 from truemark.records import (
     audit_change,
-    audit_created,
-    ensure_unique_code,
+    create_coded,
     flip_active,
     get_by_code,
     get_record,
-    insert_fields,
     list_page,
 )
 from truemark.specs import ReferenceStandard
@@ -58,12 +56,14 @@ def create_standard(
     uncertainty_value = parse_non_negative_decimal("uncertainty", uncertainty)
     unit = require_text("unit", unit, max_length=32)
     with store.mutation(actor) as actor:
-        ensure_unique_code(store, "reference_standards", code, "reference standard")
-        standard_id = insert_fields(
+        standard_id = create_coded(
             store,
+            actor,
             "reference_standards",
+            "reference standard",
+            "standard",
+            code,
             {
-                "code": code,
                 "name": name,
                 "serial": serial,
                 "traceability_ref": traceability_ref,
@@ -73,7 +73,6 @@ def create_standard(
                 "unit": unit,
             },
         )
-        audit_created(store, actor=actor, entity_type="standard", entity_id=standard_id, code=code)
     return get_standard(store, standard_id)
 
 
