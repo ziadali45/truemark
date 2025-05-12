@@ -64,6 +64,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Intervals | `interval review/list/decide/history` |
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
+| Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
 
 ## Decision rule
 

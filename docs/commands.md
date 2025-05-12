@@ -63,6 +63,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certification list`
 - `truemark certification record`
 - `truemark certification revoke`
+- `truemark complaint acknowledge`
+- `truemark complaint ageing`
+- `truemark complaint close`
+- `truemark complaint events`
+- `truemark complaint investigate`
+- `truemark complaint list`
+- `truemark complaint receive`
+- `truemark complaint reject`
+- `truemark complaint respond`
+- `truemark complaint show`
+- `truemark complaint summary`
 - `truemark competency at-risk`
 - `truemark competency expiring`
 - `truemark competency gaps`
