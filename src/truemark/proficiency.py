@@ -88,12 +88,14 @@ def create_round(
     if branch_id is not None:
         require_active_branch(store, branch_id)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "pt_rounds", cleaned_code, "PT round")
-        round_id = records.insert_fields(
+        round_id = records.create_coded(
             store,
+            actor,
             "pt_rounds",
+            "PT round",
+            "pt_round",
+            cleaned_code,
             {
-                "code": cleaned_code,
                 "title": require_text("title", title),
                 "measurand": require_text("measurand", measurand, max_length=120),
                 "unit": require_text("unit", unit, max_length=32),
@@ -103,9 +105,6 @@ def create_round(
                 "sigma_pt": decimal_text(values[2]),
                 "branch_id": branch_id,
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="pt_round", entity_id=round_id, code=cleaned_code
         )
     return get_round(store, round_id)
 

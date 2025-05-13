@@ -66,12 +66,14 @@ def record_review(
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is retired")
         advice = interval_advice(store, instrument_id, recent_jobs=recent_jobs)
-        records.ensure_unique_code(store, "interval_reviews", cleaned, "interval review")
-        review_id = records.insert_fields(
+        review_id = records.create_coded(
             store,
+            actor,
             "interval_reviews",
+            "interval review",
+            "interval_review",
+            cleaned,
             {
-                "code": cleaned,
                 "instrument_id": instrument_id,
                 "reviewed_on": day.isoformat(),
                 "reviewed_by": actor,
@@ -82,9 +84,6 @@ def record_review(
                 "jobs_considered": advice.jobs_considered,
                 "rationale": advice.rationale,
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="interval_review", entity_id=review_id, code=cleaned
         )
     return get_review(store, review_id)
 

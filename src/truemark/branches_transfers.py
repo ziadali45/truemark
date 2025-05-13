@@ -85,18 +85,20 @@ def dispatch_transfer(
         raise ValidationError("expected_on is before dispatched_on")
     kind, entity_id, entity_code = _entity(store, standard_id, instrument_id)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "branch_transfers", cleaned_code, "transfer")
         open_row = store.query_one(
             f"SELECT code FROM branch_transfers WHERE {kind}_id = ? AND status = 'in_transit'",
             (entity_id,),
         )
         if open_row is not None:
             raise BlockedError(f"{kind} {entity_code} already in transit under {open_row['code']}")
-        transfer_id = records.insert_fields(
+        transfer_id = records.create_coded(
             store,
+            actor,
             "branch_transfers",
+            "transfer",
+            "branch_transfer",
+            cleaned_code,
             {
-                "code": cleaned_code,
                 "entity_kind": kind,
                 "standard_id": standard_id,
                 "instrument_id": instrument_id,
@@ -107,10 +109,8 @@ def dispatch_transfer(
                 "expected_on": expected.isoformat() if expected else None,
                 "notes": optional_text("notes", notes),
             },
-        )
-        detail = f"{entity_code}: {origin.code} -> {destination.code}"
-        records.audit_change(
-            store, actor, "transfer.dispatch", "branch_transfer", transfer_id, detail
+            audit_action="transfer.dispatch",
+            audit_detail=f"{entity_code}: {origin.code} -> {destination.code}",
         )
     return get_transfer(store, transfer_id)
 

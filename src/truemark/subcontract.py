@@ -51,18 +51,14 @@ def create_subcontractor(
 ) -> Subcontractor:
     cleaned = require_code("code", code)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "subcontractors", cleaned, "subcontractor")
-        sub_id = records.insert_fields(
+        sub_id = records.create_coded(
             store,
+            actor,
             "subcontractors",
-            {
-                "code": cleaned,
-                "name": require_text("name", name),
-                "accreditation": accreditation.strip(),
-            },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="subcontractor", entity_id=sub_id, code=cleaned
+            "subcontractor",
+            "subcontractor",
+            cleaned,
+            {"name": require_text("name", name), "accreditation": accreditation.strip()},
         )
     return get_subcontractor(store, sub_id)
 
@@ -105,19 +101,22 @@ def send_job(
         )
         if open_order is not None:
             raise BlockedError(f"job {job.code} already out under {open_order['code']}")
-        records.ensure_unique_code(store, "subcontract_orders", cleaned, "subcontract order")
-        order_id = records.insert_fields(
+        order_id = records.create_coded(
             store,
+            actor,
             "subcontract_orders",
+            "subcontract order",
+            "subcontract_order",
+            cleaned,
             {
-                "code": cleaned,
                 "job_id": job_id,
                 "subcontractor_id": subcontractor_id,
                 "sent_on": sent.isoformat(),
                 "promised_on": promised.isoformat() if promised else None,
             },
+            audit_action="subcontract.send",
+            audit_entity=("calibration_job", job_id),
         )
-        records.audit_change(store, actor, "subcontract.send", "calibration_job", job_id, cleaned)
     return get_order(store, order_id)
 
 

@@ -104,12 +104,14 @@ def acquire_asset(
     if salvage > cost:
         raise ValidationError("salvage must not exceed cost")
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "equipment_assets", cleaned, "asset")
-        asset_id = records.insert_fields(
+        asset_id = records.create_coded(
             store,
+            actor,
             "equipment_assets",
+            "asset",
+            "asset",
+            cleaned,
             {
-                "code": cleaned,
                 "name": require_text("name", name, max_length=200),
                 "category": require_text("category", category, max_length=100),
                 "serial": optional_text("serial", serial, max_length=100),
@@ -125,9 +127,6 @@ def acquire_asset(
             },
         )
         record_asset_event(store, asset_id=asset_id, kind="acquired", occurred_on=day, actor=actor)
-        records.audit_created(
-            store, actor=actor, entity_type="asset", entity_id=asset_id, code=cleaned
-        )
     return get_asset(store, asset_id)
 
 

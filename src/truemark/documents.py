@@ -66,21 +66,20 @@ def create_document(
     interval = require_positive_int("review_interval_months", review_interval_months, maximum=60)
     created = dates.parse_date("created_on", created_on)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "controlled_documents", cleaned_code, "document")
-        document_id = records.insert_fields(
+        document_id = records.create_coded(
             store,
+            actor,
             "controlled_documents",
+            "document",
+            "document",
+            cleaned_code,
             {
-                "code": cleaned_code,
                 "title": require_text("title", title),
                 "kind": kind,
                 "owner": require_text("owner", owner, max_length=120),
                 "review_interval_months": interval,
                 "created_on": created.isoformat(),
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="document", entity_id=document_id, code=cleaned_code
         )
     return get_document(store, document_id)
 

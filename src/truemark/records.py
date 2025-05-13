@@ -77,6 +77,8 @@ _TABLES = frozenset(
         "scope_assessments",
         "sla_terms",
         "sla_credits",
+        "complaints",
+        "complaint_events",
     }
 )
 
@@ -230,6 +232,40 @@ def ensure_unique_code(store: Store, table: str, code: str, label: str) -> None:
     row = store.query_one(f"SELECT id FROM {_table(table)} WHERE code = ?", (code,))
     if row is not None:
         raise ConflictError(f"{label} code already exists: {code}")
+
+
+def create_coded(
+    store: Store,
+    actor: str,
+    table: str,
+    label: str,
+    entity_type: str,
+    code: str,
+    fields: dict[str, object],
+    *,
+    audit_action: str | None = None,
+    audit_entity: tuple[str, int] | None = None,
+    audit_detail: str | None = None,
+) -> int:
+    """Insert a coded entity: uniqueness check, insert, creation audit.
+
+    The three steps every coded creator performs, in the caller's
+    transaction, so a duplicate code never leaves a partial row or
+    an audit entry for a record that does not exist. Creators whose
+    established audit action is not ``<entity>.create`` pass it
+    explicitly so history stays comparable across the change; a
+    creator audited against a parent entity (an order against its
+    standard, a dispatch against its job) passes that entity and
+    detail instead of the new row's own identity.
+    """
+    ensure_unique_code(store, table, code, label)
+    entity_id = insert_fields(store, table, {"code": code, **fields})
+    if audit_action is None:
+        audit_created(store, actor=actor, entity_type=entity_type, entity_id=entity_id, code=code)
+    else:
+        audit_type, audit_id = audit_entity or (entity_type, entity_id)
+        audit_change(store, actor, audit_action, audit_type, audit_id, audit_detail or code)
+    return entity_id
 
 
 def flip_active(

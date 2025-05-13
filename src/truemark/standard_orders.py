@@ -15,7 +15,6 @@ from typing import NamedTuple
 from truemark import records
 from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ValidationError
-from truemark.records import audit_change, ensure_unique_code
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.validation import require_code, require_text
@@ -82,12 +81,14 @@ def create_order(
         raise BlockedError(f"standard {standard.code} already has open order {open_order['code']}")
     vendor_name = require_text("vendor", vendor)
     with store.mutation(actor) as actor:
-        ensure_unique_code(store, "standard_orders", cleaned, "standard order")
-        order_id = records.insert_fields(
+        order_id = records.create_coded(
             store,
+            actor,
             "standard_orders",
+            "standard order",
+            "standard_order",
+            cleaned,
             {
-                "code": cleaned,
                 "standard_id": standard_id,
                 "vendor": vendor_name,
                 "ordered_on": ordered.isoformat(),
@@ -95,8 +96,9 @@ def create_order(
                 "cost_cents": cost_cents,
                 "notes": notes.strip(),
             },
+            audit_action="standard_order.create",
+            audit_entity=("standard", standard_id),
         )
-        audit_change(store, actor, "standard_order.create", "standard", standard_id, cleaned)
     return get_order(store, order_id)
 
 

@@ -44,20 +44,19 @@ def create_branch(
     cleaned_name = require_text("name", name)
     opened = optional_date("opened_on", opened_on)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "branches", cleaned_code, "branch")
-        branch_id = records.insert_fields(
+        branch_id = records.create_coded(
             store,
+            actor,
             "branches",
+            "branch",
+            "branch",
+            cleaned_code,
             {
-                "code": cleaned_code,
                 "name": cleaned_name,
                 "city": optional_text("city", city, max_length=120),
                 "timezone": optional_text("timezone", timezone, max_length=64),
                 "opened_on": opened.isoformat() if opened else None,
             },
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="branch", entity_id=branch_id, code=cleaned_code
         )
     return get_branch(store, branch_id)
 

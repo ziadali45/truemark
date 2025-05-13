@@ -27,14 +27,14 @@ def create_technician(
     level = require_positive_int("competency_level", competency_level, maximum=5)
     email = optional_email(email)
     with store.mutation(actor) as actor:
-        records.ensure_unique_code(store, "technicians", code, "technician")
-        technician_id = records.insert_fields(
+        technician_id = records.create_coded(
             store,
+            actor,
             "technicians",
-            {"code": code, "name": name, "email": email, "competency_level": level},
-        )
-        records.audit_created(
-            store, actor=actor, entity_type="technician", entity_id=technician_id, code=code
+            "technician",
+            "technician",
+            code,
+            {"name": name, "email": email, "competency_level": level},
         )
     return get_technician(store, technician_id)
 

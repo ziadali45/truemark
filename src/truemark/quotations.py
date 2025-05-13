@@ -16,10 +16,8 @@ from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.records import (
-    audit_created,
-    ensure_unique_code,
+    create_coded,
     from_row,
-    insert_fields,
     list_records,
     require_row,
 )
@@ -106,19 +104,18 @@ def create_quotation(
         customer = get_customer(store, customer_id)
         if not customer.active:
             raise ConflictError(f"customer {customer.code} is inactive")
-        ensure_unique_code(store, "quotations", code, "quotation")
-        quotation_id = insert_fields(
+        quotation_id = create_coded(
             store,
+            actor,
             "quotations",
+            "quotation",
+            "quotation",
+            code,
             {
-                "code": code,
                 "customer_id": customer_id,
                 "issued_on": issued.isoformat(),
                 "valid_until": valid.isoformat(),
                 "notes": notes_text,
             },
-        )
-        audit_created(
-            store, actor=actor, entity_type="quotation", entity_id=quotation_id, code=code
         )
     return get_quotation(store, quotation_id)
