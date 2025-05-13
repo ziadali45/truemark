@@ -4,25 +4,24 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_instrument_cli, drain, run_cli, seed_lab_cli
+from helpers import cli_json, create_instrument_cli, drain, seeded_cli
 
 
 def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seed_lab_cli(db)
-    drain(capsys)
-    assert (
-        create_instrument_cli(
-            db,
-            code="CAL-2",
-            description="Micrometer",
-            serial="SN-2",
-            instrument_type="micrometer",
-            extra=("--last-calibrated-on", "2026-01-31"),
-        )
-        == 0
+    seeded_cli(db, capsys)
+    created = create_instrument_cli(
+        db,
+        code="CAL-2",
+        description="Micrometer",
+        serial="SN-2",
+        instrument_type="micrometer",
+        extra=("--last-calibrated-on", "2026-01-31"),
     )
+    assert created == 0
     drain(capsys)
-    generate = [
+    result = cli_json(
+        db,
+        capsys,
         "notification",
         "generate-due",
         "--actor",
@@ -33,21 +32,17 @@ def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str])
         "2027-01-15",
         "--within-days",
         "30",
-        "--json",
-    ]
-    assert run_cli(db, *generate) == 0
-    result = captured_json(capsys)
+    )
     assert result["queued"] == 1
     assert result["batch_code"] == "DUE-CLI"
-    assert run_cli(db, "notification", "list", "--json") == 0
-    batches = captured_json(capsys)
+    batches = cli_json(db, capsys, "notification", "list")
     assert [batch["code"] for batch in batches] == ["DUE-CLI"]
-    assert run_cli(db, "notification", "notices", "1", "--json") == 0
-    notices = captured_json(capsys)
+    notices = cli_json(db, capsys, "notification", "notices", "1")
     assert notices[0]["status"] == "queued"
-    assert run_cli(db, "notification", "counts", "1", "--json") == 0
-    assert captured_json(capsys)["total"] == 1
-    export = [
+    assert cli_json(db, capsys, "notification", "counts", "1")["total"] == 1
+    exported = cli_json(
+        db,
+        capsys,
         "notification",
         "export",
         "1",
@@ -57,16 +52,16 @@ def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str])
         "csv",
         "--as-of",
         "2027-01-15",
-        "--json",
-    ]
-    assert run_cli(db, *export) == 0
-    exported = captured_json(capsys)
+    )
     assert exported["format"] == "csv"
     assert "DUE-CLI" in exported["content"]
-    ack = ["notification", "acknowledge", "1", "--actor", "alice", "--on", "2027-01-16", "--json"]
-    assert run_cli(db, *ack) == 0
-    assert captured_json(capsys)["status"] == "acknowledged"
-    overdue = [
+    ack = cli_json(
+        db, capsys, "notification", "acknowledge", "1", "--actor", "alice", "--on", "2027-01-16"
+    )
+    assert ack["status"] == "acknowledged"
+    overdue = cli_json(
+        db,
+        capsys,
         "notification",
         "generate-overdue",
         "--actor",
@@ -75,11 +70,11 @@ def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str])
         "DIG-CLI",
         "--as-of",
         "2027-01-20",
-        "--json",
-    ]
-    assert run_cli(db, *overdue) == 0
-    assert captured_json(capsys)["batch_code"] == "DIG-CLI"
-    ready = [
+    )
+    assert overdue["batch_code"] == "DIG-CLI"
+    ready = cli_json(
+        db,
+        capsys,
         "notification",
         "generate-certificates",
         "--actor",
@@ -88,7 +83,5 @@ def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str])
         "RDY-CLI",
         "--as-of",
         "2027-01-20",
-        "--json",
-    ]
-    assert run_cli(db, *ready) == 0
-    assert captured_json(capsys)["queued"] == 0
+    )
+    assert ready["queued"] == 0
