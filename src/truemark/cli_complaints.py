@@ -79,7 +79,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     cc.add_note(parser)
-    respond = cc.fields_handler(
+    parser = cc.add_transition_leaf(
+        group,
+        "respond",
+        "respond to a complaint",
         lambda store, args: wf.respond_complaint(
             store,
             actor=args.actor,
@@ -88,12 +91,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             response=args.response,
             root_cause=args.root_cause,
             corrective_action=args.corrective_action,
-        )
+        ),
     )
-    parser = cc.add_transition_leaf(group, "respond", "respond to a complaint", respond)
     cc.add_flags(parser, ("--response", "--root-cause"))
     parser.add_argument("--corrective-action")
-    close = cc.fields_handler(
+    parser = cc.add_transition_leaf(
+        group,
+        "close",
+        "close a responded complaint",
         lambda store, args: wf.close_complaint(
             store,
             actor=args.actor,
@@ -101,17 +106,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             on=args.on,
             corrective_action=args.corrective_action,
             satisfaction=args.satisfaction,
-        )
+        ),
     )
-    parser = cc.add_transition_leaf(group, "close", "close a responded complaint", close)
     parser.add_argument("--corrective-action")
     parser.add_argument("--satisfaction", type=int)
-    reject = cc.fields_handler(
+    parser = cc.add_transition_leaf(
+        group,
+        "reject",
+        "reject a complaint",
         lambda store, args: wf.reject_complaint(
             store, actor=args.actor, complaint_id=args.id, on=args.on, reason=args.reason
-        )
+        ),
     )
-    parser = cc.add_transition_leaf(group, "reject", "reject a complaint", reject)
     cc.add_flags(parser, ("--reason",))
     events = cc.table_handler(
         lambda store, args: wf.list_complaint_events(store, args.id),
