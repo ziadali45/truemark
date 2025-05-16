@@ -14,6 +14,7 @@ from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import get_job
 from truemark.store import Store
+from truemark.supplier_approval import require_supplier_approved
 from truemark.validation import require_choice, require_code, require_text
 
 
@@ -95,6 +96,7 @@ def send_job(
         subcontractor = get_subcontractor(store, subcontractor_id)
         if not subcontractor.active:
             raise BlockedError(f"subcontractor {subcontractor.code} is inactive")
+        require_supplier_approved(store, subcontractor_id, on=sent)
         open_order = store.query_one(
             "SELECT code FROM subcontract_orders WHERE job_id = ? AND status = 'sent'",
             (job_id,),

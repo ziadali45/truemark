@@ -12,9 +12,15 @@ from datetime import date
 from typing import NamedTuple
 
 from truemark import records
-from truemark.errors import BlockedError
+from truemark.errors import BlockedError, NotFoundError
 from truemark.store import Store
-from truemark.subcontract import get_subcontractor
+
+
+def _supplier_code(store: Store, subcontractor_id: int) -> str:
+    row = store.query_one("SELECT code FROM subcontractors WHERE id = ?", (subcontractor_id,))
+    if row is None:
+        raise NotFoundError(f"subcontractor not found: {subcontractor_id}")
+    return str(row["code"])
 
 
 class SupplierApproval(NamedTuple):
@@ -45,7 +51,7 @@ class SupplierStanding(NamedTuple):
 
 
 def get_approval(store: Store, subcontractor_id: int) -> SupplierApproval | None:
-    get_subcontractor(store, subcontractor_id)
+    _supplier_code(store, subcontractor_id)
     rows = records.list_records(
         store,
         SupplierApproval,
@@ -61,15 +67,11 @@ def require_supplier_approved(store: Store, subcontractor_id: int, *, on: date) 
     if approval is None:
         return
     if approval.status in ("suspended", "rejected"):
-        supplier = get_subcontractor(store, subcontractor_id)
-        raise BlockedError(
-            f"subcontractor {supplier.code} is {approval.status} after supplier evaluation"
-        )
+        code = _supplier_code(store, subcontractor_id)
+        raise BlockedError(f"subcontractor {code} is {approval.status} after supplier evaluation")
     if approval.approved_until is not None and on > approval.approved_until:
-        supplier = get_subcontractor(store, subcontractor_id)
-        raise BlockedError(
-            f"subcontractor {supplier.code} approval expired on {approval.approved_until}"
-        )
+        code = _supplier_code(store, subcontractor_id)
+        raise BlockedError(f"subcontractor {code} approval expired on {approval.approved_until}")
 
 
 def supplier_standing(store: Store, *, as_of: date) -> list[SupplierStanding]:
