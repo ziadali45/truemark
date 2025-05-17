@@ -303,6 +303,12 @@ def create_contract_cli(db: Path, *, code: str = "CON-1") -> int:
     return run_cli(db, *argv)
 
 
+def create_lab_cli(db: Path, capsys: pytest.CaptureFixture[str], code: str = "EXT-CLI") -> Any:
+    argv = ["subcontract", "add-lab", "--actor", "alice", "--code", code]
+    argv += ["--name", "External CLI Lab"]
+    return cli_json(db, capsys, *argv)
+
+
 def create_procedure_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     return run_cli(
         db,
