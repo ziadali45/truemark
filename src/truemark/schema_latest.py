@@ -285,4 +285,44 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX complaint_events_idx ON complaint_events (complaint_id, occurred_on);
         """,
     ),
+    (
+        49,
+        "supplier evaluations for subcontractors",
+        """
+        CREATE TABLE supplier_evaluations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            subcontractor_id INTEGER NOT NULL REFERENCES subcontractors(id),
+            evaluated_on TEXT NOT NULL,
+            evaluated_by TEXT NOT NULL,
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            quality_score INTEGER NOT NULL CHECK (quality_score BETWEEN 1 AND 5),
+            turnaround_score INTEGER NOT NULL CHECK (turnaround_score BETWEEN 1 AND 5),
+            communication_score INTEGER NOT NULL
+                CHECK (communication_score BETWEEN 1 AND 5),
+            price_score INTEGER NOT NULL CHECK (price_score BETWEEN 1 AND 5),
+            overall_score TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('approved', 'conditional', 'suspended', 'rejected')),
+            orders_considered INTEGER NOT NULL DEFAULT 0,
+            late_orders INTEGER NOT NULL DEFAULT 0,
+            failed_orders INTEGER NOT NULL DEFAULT 0,
+            findings TEXT NOT NULL DEFAULT '',
+            next_evaluation_on TEXT
+        );
+        CREATE INDEX supplier_evaluations_sub_idx
+            ON supplier_evaluations (subcontractor_id, evaluated_on);
+        CREATE TABLE supplier_approvals (
+            id INTEGER PRIMARY KEY,
+            subcontractor_id INTEGER NOT NULL UNIQUE REFERENCES subcontractors(id),
+            status TEXT NOT NULL DEFAULT 'approved'
+                CHECK (status IN ('approved', 'conditional', 'suspended', 'rejected')),
+            approved_until TEXT,
+            conditions TEXT NOT NULL DEFAULT '',
+            updated_on TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        );
+        """,
+    ),
 )

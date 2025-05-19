@@ -53,7 +53,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Portal | `portal pack`, `instrument timeline/gaps` |
 | Commercial | `quotation create/accept`, `contract create/suspend`, `tax set/list`, `standard-order create/receive` |
 | People | `competency grant/list`, `health` |
-| Subcontracting | `subcontract add-lab/labs/send/return/list/overdue` |
+| Subcontracting | `subcontract add-lab/labs/send/return/list/overdue/evaluate/evaluations/standing/evaluations-due` |
 | SLA | `sla summary/technicians/branches/forecast/terms/assess-credit/list/settle-credit/credit-balance` |
 | Retention | `retention report` |
 | Activity | `activity actors/actions/entity/days` |

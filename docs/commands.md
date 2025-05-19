@@ -305,6 +305,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark snapshot show`
 - `truemark standard-order cancel`
 - `truemark subcontract add-lab`
+- `truemark subcontract evaluate`
+- `truemark subcontract evaluations`
+- `truemark subcontract evaluations-due`
+- `truemark subcontract standing`
 - `truemark subcontract labs`
 - `truemark subcontract list`
 - `truemark subcontract overdue`
