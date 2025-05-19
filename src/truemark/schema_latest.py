@@ -325,4 +325,52 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         """,
     ),
+    (
+        50,
+        "retention policies and legal holds",
+        """
+        CREATE TABLE retention_policies (
+            id INTEGER PRIMARY KEY,
+            record_type TEXT NOT NULL UNIQUE,
+            retention_years INTEGER NOT NULL CHECK (retention_years BETWEEN 1 AND 50),
+            basis TEXT NOT NULL DEFAULT '',
+            updated_on TEXT NOT NULL,
+            updated_by TEXT NOT NULL
+        );
+        CREATE TABLE legal_holds (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            record_type TEXT NOT NULL,
+            record_id INTEGER,
+            customer_id INTEGER REFERENCES customers(id),
+            reason TEXT NOT NULL,
+            placed_on TEXT NOT NULL,
+            placed_by TEXT NOT NULL,
+            released_on TEXT,
+            released_by TEXT NOT NULL DEFAULT '',
+            release_reason TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'released'))
+        );
+        CREATE INDEX legal_holds_record_idx
+            ON legal_holds (record_type, record_id, status);
+        CREATE INDEX legal_holds_customer_idx ON legal_holds (customer_id, status);
+        CREATE TABLE archive_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            record_type TEXT NOT NULL,
+            as_of TEXT NOT NULL,
+            retention_years INTEGER NOT NULL,
+            eligible INTEGER NOT NULL DEFAULT 0,
+            held INTEGER NOT NULL DEFAULT 0,
+            archived INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'assessed'
+                CHECK (status IN ('assessed', 'approved', 'completed', 'rejected')),
+            assessed_by TEXT NOT NULL,
+            approved_by TEXT NOT NULL DEFAULT '',
+            completed_on TEXT,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        """,
+    ),
 )

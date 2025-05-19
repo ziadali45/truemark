@@ -81,6 +81,9 @@ _TABLES = frozenset(
         "complaint_events",
         "supplier_evaluations",
         "supplier_approvals",
+        "retention_policies",
+        "legal_holds",
+        "archive_batches",
     }
 )
 
