@@ -2,18 +2,19 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_customer_cli, run_cli
+from helpers import cli_json, create_customer_cli, drain, run_cli
+from test_cli_billing import cli_json_error
 
 
 def test_customer_list_pagination(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run_cli(db, "init") == 0
-    capsys.readouterr()
+    drain(capsys)
     for index in range(3):
         assert create_customer_cli(db, code=f"C{index}", name=f"Customer {index}") == 0
-    capsys.readouterr()
-    assert run_cli(db, "customer", "list", "--limit", "2", "--json") == 0
-    assert [row["code"] for row in captured_json(capsys)] == ["C0", "C1"]
-    assert run_cli(db, "customer", "list", "--limit", "2", "--offset", "2", "--json") == 0
-    assert [row["code"] for row in captured_json(capsys)] == ["C2"]
+    drain(capsys)
+    first = cli_json(db, capsys, "customer", "list", "--limit", "2")
+    assert [row["code"] for row in first] == ["C0", "C1"]
+    second = cli_json(db, capsys, "customer", "list", "--limit", "2", "--offset", "2")
+    assert [row["code"] for row in second] == ["C2"]
     assert run_cli(db, "customer", "list", "--limit", "0", "--json") == 2
-    assert captured_json(capsys)["error"] == "validation_error"
+    assert cli_json_error(capsys) == "validation_error"
