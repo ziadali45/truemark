@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_procedure_cli, run_cli
+from helpers import cli_json, create_procedure_cli, drain, run_cli
 
 
 def seed_procedure(db: Path) -> None:
@@ -37,12 +37,10 @@ def test_budget_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seed_procedure(db)
     assert add_component_cli(db, "repeatability", "0.03", "--degrees-of-freedom", "9") == 0
     assert add_component_cli(db, "reference", "0.04") == 0
-    capsys.readouterr()
-    assert run_cli(db, "procedure", "components", "--procedure", "1", "--json") == 0
-    components = captured_json(capsys)
+    drain(capsys)
+    components = cli_json(db, capsys, "procedure", "components", "--procedure", "1")
     assert [item["name"] for item in components] == ["reference", "repeatability"]
-    assert run_cli(db, "procedure", "budget", "--procedure", "1", "--json") == 0
-    budget = captured_json(capsys)
+    budget = cli_json(db, capsys, "procedure", "budget", "--procedure", "1")
     assert budget["combined_standard_uncertainty"] == "0.05"
     assert budget["expanded_uncertainty_reported"] == "0.1"
     shares = {item["name"]: item["variance_share_percent"] for item in budget["components"]}
@@ -53,24 +51,14 @@ def test_budget_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_budget_cli_refusals(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seed_procedure(db)
+    drain(capsys)
     assert run_cli(db, "procedure", "budget", "--procedure", "1") == 1
     assert "no uncertainty components" in capsys.readouterr().err
     assert add_component_cli(db, "repeatability", "0.03") == 0
-    capsys.readouterr()
-    assert (
-        run_cli(
-            db,
-            "procedure",
-            "budget",
-            "--procedure",
-            "1",
-            "--coverage-factor",
-            "0",
-        )
-        == 2
-    )
-    capsys.readouterr()
+    drain(capsys)
+    bad = run_cli(db, "procedure", "budget", "--procedure", "1", "--coverage-factor", "0")
+    assert bad == 2
+    drain(capsys)
     assert run_cli(db, "procedure", "remove-component", "1", "--actor", "alice") == 0
-    capsys.readouterr()
-    assert run_cli(db, "procedure", "components", "--procedure", "1", "--json") == 0
-    assert captured_json(capsys) == []
+    drain(capsys)
+    assert cli_json(db, capsys, "procedure", "components", "--procedure", "1") == []
