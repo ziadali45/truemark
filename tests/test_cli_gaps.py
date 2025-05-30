@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_job_cli
+from helpers import cli_json, create_job_cli, drain
 from helpers import run_cli as run
+from test_cli_billing import cli_json_error
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,49 +22,42 @@ def test_module_entry_point_version() -> None:
         env=env,
     )
     assert result.returncode == 0
-    assert result.stdout.strip() == "truemark 0.3.0"
+    assert result.stdout.strip() == "truemark 0.4.0"
 
 
 def test_job_assign_and_bad_status(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     create_job_cli(db, assigned=False)
-    capsys.readouterr()
-    assert (
-        run(
-            db,
-            "job",
-            "assign",
-            "1",
-            "--actor",
-            "alice",
-            "--technician",
-            "1",
-            "--standard",
-            "1",
-            "--json",
-        )
-        == 0
+    drain(capsys)
+    payload = cli_json(
+        db,
+        capsys,
+        "job",
+        "assign",
+        "1",
+        "--actor",
+        "alice",
+        "--technician",
+        "1",
+        "--standard",
+        "1",
     )
-    payload = captured_json(capsys)
     assert payload["technician_id"] == 1
     assert payload["standard_id"] == 1
     assert run(db, "job", "list", "--status", "bogus", "--json") == 2
-    assert captured_json(capsys)["error"] == "validation_error"
+    assert cli_json_error(capsys) == "validation_error"
     assert run(db, "job", "show", "1") == 0
     assert "code: JOB-1" in capsys.readouterr().out
 
 
 def test_show_commands(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    assert run(db, "technician", "show", "1") == 0
-    assert "code: T01" in capsys.readouterr().out
-    assert run(db, "standard", "show", "1") == 0
-    assert "code: STD-1" in capsys.readouterr().out
-    assert run(db, "instrument", "show", "1") == 0
-    assert "code: CAL-1" in capsys.readouterr().out
+    for group, code in (("technician", "T01"), ("standard", "STD-1"), ("instrument", "CAL-1")):
+        assert run(db, group, "show", "1") == 0
+        assert f"code: {code}" in capsys.readouterr().out
     assert run(db, "instrument", "retire", "1", "--actor", "alice") == 0
     assert "status: retired" in capsys.readouterr().out
     assert run(db, "customer", "deactivate", "1", "--actor", "alice") == 0
-    capsys.readouterr()
+    drain(capsys)
     assert run(db, "customer", "activate", "1", "--actor", "alice") == 0
     assert "active: yes" in capsys.readouterr().out
