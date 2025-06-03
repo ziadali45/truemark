@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, captured_json, make_completed_job, make_customer
+from helpers import ACTOR, cli_json, make_completed_job, make_customer
 from helpers import run_cli as run
+from test_cli_billing import cli_json_error
 from truemark import actors, actors_policy
 from truemark.certificates import issue_certificate
 from truemark.customers import create_customer
@@ -105,10 +106,23 @@ def test_audit_queries_filter_and_page(store: Store) -> None:
 
 def test_actor_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    register = ("actor", "register", "--actor", "alice", "--code", "alice", "--name", "Alice")
-    assert run(db, *register, "--role", "admin", "--json") == 0
-    assert captured_json(capsys)["role"] == "admin"
-    stranger = (
+    registered = cli_json(
+        db,
+        capsys,
+        "actor",
+        "register",
+        "--actor",
+        "alice",
+        "--code",
+        "alice",
+        "--name",
+        "Alice",
+        "--role",
+        "admin",
+    )
+    assert registered["role"] == "admin"
+    stranger = run(
+        db,
         "customer",
         "create",
         "--actor",
@@ -119,13 +133,12 @@ def test_actor_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
         "Mallory",
         "--json",
     )
-    assert run(db, *stranger) == 1
-    assert captured_json(capsys)["error"] == "blocked"
-    assert run(db, "actor", "segregation", "--actor", "alice", "--state", "on", "--json") == 0
-    assert captured_json(capsys)["segregation_of_duties"] is True
+    assert stranger == 1
+    assert cli_json_error(capsys) == "blocked"
+    segregation = cli_json(db, capsys, "actor", "segregation", "--actor", "alice", "--state", "on")
+    assert segregation["segregation_of_duties"] is True
     assert run(db, "actor", "list") == 0
     assert "alice" in capsys.readouterr().out
-    assert run(db, "audit", "--by", "alice", "--action", "settings.segregation", "--json") == 0
-    entries = captured_json(capsys)
+    entries = cli_json(db, capsys, "audit", "--by", "alice", "--action", "settings.segregation")
     assert len(entries) == 1
     assert entries[0]["actor"] == "alice"
