@@ -68,6 +68,7 @@ def _query_for(record_type: str) -> tuple[str, str]:
 def _counts(store: Store, record_type: str, cutoff: date) -> tuple[int, int]:
     """Eligible records past cutoff, and how many an active hold protects."""
     date_column, condition = _query_for(record_type)
+    condition = condition.replace("status", "t.status", 1)
     join = _CUSTOMER_LINK.get(record_type)
     customer_clause = ""
     if join is not None:
