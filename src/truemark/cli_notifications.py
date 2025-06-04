@@ -21,10 +21,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
     parser = cc.add_leaf(
-        group, "generate-due", "queue due-date reminders", cc.fields_handler(due), actor=True
+        group,
+        "generate-due",
+        "queue due-date reminders",
+        cc.fields_handler(due),
+        actor=True,
+        as_of=True,
     )
     cc.add_flags(parser, ("--code",))
-    cc.add_as_of(parser)
     cc.add_within_days(parser, default=30)
 
     def ready(store: Store, args: argparse.Namespace) -> object:
@@ -42,9 +46,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "queue certificate-ready notices",
         cc.fields_handler(ready),
         actor=True,
+        as_of=True,
     )
     cc.add_flags(parser, ("--code",))
-    cc.add_as_of(parser)
     parser.add_argument("--since-days", type=int, default=7)
 
     def overdue(store: Store, args: argparse.Namespace) -> object:
@@ -58,9 +62,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "queue overdue escalation digests",
         cc.fields_handler(overdue),
         actor=True,
+        as_of=True,
     )
     cc.add_flags(parser, ("--code",))
-    cc.add_as_of(parser)
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
@@ -90,10 +94,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         return {"batch_id": args.id, "format": args.format, "content": rendered}, rendered
 
     parser = cc.add_id_leaf(
-        group, "export", "export a batch and mark it exported", export, actor=True
+        group, "export", "export a batch and mark it exported", export, actor=True, as_of=True
     )
     parser.add_argument("--format", default="text", help="csv, json or text")
-    cc.add_as_of(parser)
     ack = cc.fields_handler(
         lambda store, args: notifications_admin.acknowledge_notice(
             store, actor=args.actor, notice_id=args.id, acknowledged_on=args.on
