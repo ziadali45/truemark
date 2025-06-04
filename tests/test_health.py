@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, run_cli
+from helpers import cli_json
 from truemark.health import check_health
 from truemark.schema import MIGRATIONS
 from truemark.store import Store
@@ -38,8 +38,7 @@ def test_health_flags_wide_permissions(tmp_path: Path) -> None:
 
 
 def test_health_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert run_cli(lab_db, "health", "--json") == 0
-    payload = captured_json(capsys)
+    payload = cli_json(lab_db, capsys, "health")
     assert payload["ok"] is True
     assert payload["integrity"] == "ok"
     assert payload["size_bytes"] > 0
