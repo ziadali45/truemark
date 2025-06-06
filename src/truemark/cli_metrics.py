@@ -29,10 +29,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         }
 
     show = cc.fields_handler(summary)
-    parser = cc.add_leaf(group, "show", "metrics snapshot summary", show)
-    cc.add_as_of(parser)
-    parser = cc.add_leaf(group, "prometheus", "Prometheus text exposition", _prometheus)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "show", "metrics snapshot summary", show, as_of=True)
+    cc.add_leaf(group, "prometheus", "Prometheus text exposition", _prometheus, as_of=True)
     series = cc.table_handler(
         lambda store, args: [
             {
@@ -44,5 +42,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
         cc.cols("name labels value"),
     )
-    parser = cc.add_leaf(group, "series", "labelled metric series", series)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "series", "labelled metric series", series, as_of=True)
