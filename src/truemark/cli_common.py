@@ -124,9 +124,11 @@ def add_list_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     help_text: str,
     handler: Handler,
+    *,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    parser = add_leaf(subparsers, "list", help_text, handler)
+    parser = add_leaf(subparsers, "list", help_text, handler, as_of=as_of)
     add_pagination(parser)
     return parser
 
@@ -259,9 +261,11 @@ def add_table_leaf(
     help_text: str,
     produce: Callable[[Store, argparse.Namespace], Any],
     columns: list[str],
+    *,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """Named table-report leaf (not the paginated ``list`` verb)."""
-    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns))
+    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
 
 
 def add_id_table_leaf(
