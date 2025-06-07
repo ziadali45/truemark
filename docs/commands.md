@@ -271,6 +271,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report uncertainty`
 - `truemark report understated-uncertainty`
 - `truemark restore`
+- `truemark retention archive-approve`
+- `truemark retention archive-assess`
+- `truemark retention archive-batches`
+- `truemark retention archive-complete`
+- `truemark retention archive-reject`
+- `truemark retention archive-summary`
+- `truemark retention hold`
+- `truemark retention holds`
+- `truemark retention policies`
+- `truemark retention policy`
+- `truemark retention release-hold`
 - `truemark retention report`
 - `truemark review pack`
 - `truemark risk create`
