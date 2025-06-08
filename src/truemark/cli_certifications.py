@@ -64,16 +64,15 @@ def _register_certifications(
             store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["kind", "code", "technician_code", "title", "expires_on", "days_left", "expired"],
+        as_of=True,
     )
-    cc.add_as_of(parser)
     cc.add_within_days(parser)
     coverage = cc.fields_handler(
         lambda store, args: certifications_report.credential_coverage(
             store, as_of=cc.as_of_text(args)
         )
     )
-    parser = cc.add_leaf(group, "coverage", "current versus lapsed credentials", coverage)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "coverage", "current versus lapsed credentials", coverage, as_of=True)
 
 
 def _register_training(
