@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, captured_json, make_customer, make_instrument, make_technician, run_cli
+from helpers import ACTOR, cli_json, drain, make_customer, make_instrument, make_technician, run_cli
 from test_competencies import assess
 from test_procedures import make_procedure
 from truemark.capacity import set_estimated_minutes, set_weekly_capacity
@@ -66,9 +66,7 @@ def test_capacity_setters_and_errors(store: Store) -> None:
 def test_tax_rate_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     assert run_cli(db, "init") == 0
-    capsys.readouterr()
-    assert run_cli(db, "tax", "rate", "--actor", ACTOR, "--json") == 0
-    assert captured_json(capsys)["tax_rate_pct"] == "0"
-    args = ("tax", "rate", "--actor", ACTOR, "--rate", "14", "--json")
-    assert run_cli(db, *args) == 0
-    assert captured_json(capsys)["tax_rate_pct"] == "14"
+    drain(capsys)
+    assert cli_json(db, capsys, "tax", "rate", "--actor", ACTOR)["tax_rate_pct"] == "0"
+    updated = cli_json(db, capsys, "tax", "rate", "--actor", ACTOR, "--rate", "14")
+    assert updated["tax_rate_pct"] == "14"

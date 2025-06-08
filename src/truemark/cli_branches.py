@@ -87,14 +87,12 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
             store, args.id, as_of=cc.as_of_text(args)
         )
     )
-    parser = cc.add_id_leaf(group, "summary", "branch operating summary", summary)
-    cc.add_as_of(parser)
+    cc.add_id_leaf(group, "summary", "branch operating summary", summary, as_of=True)
     consolidation = cc.table_handler(
         lambda store, args: branches_report.consolidation(store, as_of=cc.as_of_text(args)),
         columns,
     )
-    parser = cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation, as_of=True)
     overdue = cc.table_handler(
         lambda store, args: branches_report.overdue_transfers(
             store, as_of=cc.as_of_text(args), min_days=args.min_days
@@ -104,8 +102,9 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
             "dispatched_on days_in_transit"
         ),
     )
-    parser = cc.add_leaf(group, "overdue-transfers", "transfers long in transit", overdue)
-    cc.add_as_of(parser)
+    parser = cc.add_leaf(
+        group, "overdue-transfers", "transfers long in transit", overdue, as_of=True
+    )
     parser.add_argument("--min-days", type=int, default=3)
 
 

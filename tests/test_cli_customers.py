@@ -2,8 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, cli_json, drain
+from helpers import cli_json, drain
 from helpers import run_cli as run
+from test_cli_billing import cli_json_error
 
 
 def test_init_then_customer_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -50,13 +51,13 @@ def test_duplicate_customer_exit_1_with_error_code(
         db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Again", "--json"
     )
     assert code == 1
-    assert captured_json(capsys)["error"] == "conflict"
+    assert cli_json_error(capsys) == "conflict"
 
 
 def test_missing_database_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "nope.db"
     assert run(db, "customer", "list", "--json") == 2
-    assert captured_json(capsys)["error"] == "database_error"
+    assert cli_json_error(capsys) == "database_error"
 
 
 def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

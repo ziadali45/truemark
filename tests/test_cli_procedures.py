@@ -2,16 +2,16 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_job_cli, create_procedure_cli, run_cli
+from helpers import cli_json, create_job_cli, create_procedure_cli, drain, run_cli
 
 
 def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     assert create_job_cli(db) == 0
-    capsys.readouterr()
-    created = create_procedure_cli(db, extra=("--json",))
-    assert created == 0
-    assert captured_json(capsys)["required_competency"] == 3
+    drain(capsys)
+    assert create_procedure_cli(db) == 0
+    drain(capsys)
+    assert cli_json(db, capsys, "procedure", "list")[0]["required_competency"] == 3
     added = run_cli(
         db,
         "procedure",
@@ -34,19 +34,17 @@ def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
         "0.1",
     )
     assert added == 0
-    capsys.readouterr()
+    drain(capsys)
     assert run_cli(db, "procedure", "points", "--procedure", "1") == 0
     assert "P1" in capsys.readouterr().out
-    assert run_cli(db, "procedure", "list", "--type", "caliper", "--json") == 0
-    assert captured_json(capsys)[0]["code"] == "PROC-CAL"
-    assert run_cli(db, "procedure", "show", "1", "--json") == 0
-    shown = captured_json(capsys)
+    listed = cli_json(db, capsys, "procedure", "list", "--type", "caliper")
+    assert listed[0]["code"] == "PROC-CAL"
+    shown = cli_json(db, capsys, "procedure", "show", "1")
     assert shown["points"][0]["label"] == "P1"
-    applied = run_cli(
-        db, "job", "apply-procedure", "1", "--actor", "alice", "--procedure", "1", "--json"
+    applied = cli_json(
+        db, capsys, "job", "apply-procedure", "1", "--actor", "alice", "--procedure", "1"
     )
-    assert applied == 0
-    assert captured_json(capsys)["procedure_id"] == 1
+    assert applied["procedure_id"] == 1
     assert run_cli(db, "measurement", "list", "--job", "1") == 0
     assert "P1" in capsys.readouterr().out
     assert run_cli(db, "procedure", "deactivate", "1", "--actor", "alice") == 0

@@ -94,8 +94,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
         ["contract_code", "instrument_code", "next_due_on", "days_overdue", "price_cents"],
     )
-    parser = cc.add_leaf(group, "due", "contract items due for a visit", due)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "due", "contract items due for a visit", due, as_of=True)
     generate = cc.fields_handler(
         lambda store, args: {
             "created": generate_due_jobs(
@@ -107,8 +106,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
         }
     )
-    parser = cc.add_leaf(group, "generate", "create jobs for due items", generate, actor=True)
-    cc.add_as_of(parser)
+    parser = cc.add_leaf(
+        group, "generate", "create jobs for due items", generate, actor=True, as_of=True
+    )
     parser.add_argument("--technician", type=int)
     parser.add_argument("--standard", type=int)
     expire = cc.fields_handler(
@@ -116,5 +116,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
         }
     )
-    parser = cc.add_leaf(group, "expire", "expire contracts past their end", expire, actor=True)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "expire", "expire contracts past their end", expire, actor=True, as_of=True)

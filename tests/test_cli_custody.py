@@ -4,70 +4,59 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, run_cli, seed_lab_cli
+from helpers import cli_json, drain, run_cli, seeded_cli
 
 
 def test_custody_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seed_lab_cli(db)
-    capsys.readouterr()
-    assert (
-        run_cli(
-            db,
-            "instrument",
-            "check-in",
-            "1",
-            "--actor",
-            "alice",
-            "--on",
-            "2026-12-10",
-            "--condition",
-            "worn",
-            "--expected-return",
-            "2026-12-17",
-            "--json",
-        )
-        == 0
+    seeded_cli(db, capsys)
+    checked = cli_json(
+        db,
+        capsys,
+        "instrument",
+        "check-in",
+        "1",
+        "--actor",
+        "alice",
+        "--on",
+        "2026-12-10",
+        "--condition",
+        "worn",
+        "--expected-return",
+        "2026-12-17",
     )
-    assert captured_json(capsys)["location"] == "lab"
-    assert run_cli(db, "instrument", "custody", "1", "--json") == 0
-    assert captured_json(capsys)["event_type"] == "check_in"
-    assert run_cli(db, "instrument", "overdue", "--as-of", "2026-12-20", "--json") == 0
-    overdue = captured_json(capsys)
+    assert checked["location"] == "lab"
+    assert cli_json(db, capsys, "instrument", "custody", "1")["event_type"] == "check_in"
+    overdue = cli_json(db, capsys, "instrument", "overdue", "--as-of", "2026-12-20")
     assert overdue[0]["days_overdue"] == 3
-    assert (
-        run_cli(
-            db,
-            "instrument",
-            "transfer",
-            "1",
-            "--actor",
-            "alice",
-            "--on",
-            "2026-12-12",
-            "--location",
-            "bench-2",
-        )
-        == 0
+    transferred = run_cli(
+        db,
+        "instrument",
+        "transfer",
+        "1",
+        "--actor",
+        "alice",
+        "--on",
+        "2026-12-12",
+        "--location",
+        "bench-2",
     )
-    capsys.readouterr()
-    assert run_cli(db, "instrument", "history", "1", "--json") == 0
-    assert [event["event_type"] for event in captured_json(capsys)] == ["check_in", "transfer"]
-    assert run_cli(db, "instrument", "label", "1", "--json") == 0
-    label = captured_json(capsys)
+    assert transferred == 0
+    drain(capsys)
+    history = cli_json(db, capsys, "instrument", "history", "1")
+    assert [event["event_type"] for event in history] == ["check_in", "transfer"]
+    label = cli_json(db, capsys, "instrument", "label", "1")
     assert label["instrument_code"] == "CAL-1"
     assert label["customer_code"] == "ACME"
     assert (
         run_cli(db, "instrument", "check-out", "1", "--actor", "alice", "--on", "2026-12-16") == 0
     )
-    capsys.readouterr()
-    assert run_cli(db, "instrument", "overdue", "--as-of", "2026-12-20", "--json") == 0
-    assert captured_json(capsys) == []
+    drain(capsys)
+    assert cli_json(db, capsys, "instrument", "overdue", "--as-of", "2026-12-20") == []
     assert run_cli(db, "instrument", "labels", "--as-of", "2026-12-20", "--csv") == 0
     assert capsys.readouterr().out.startswith("customer_code,customer_name")
 
 
 def test_custody_without_events_is_not_found(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seed_lab_cli(db)
-    capsys.readouterr()
+    seeded_cli(db, capsys)
     assert run_cli(db, "instrument", "custody", "1") == 2
     assert "no custody events" in capsys.readouterr().err

@@ -71,8 +71,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: subcontract.overdue_orders(store, as_of=cc.as_of_text(args)),
         ["id", "code", "job_id", "sent_on", "promised_on", "status"],
     )
-    parser = cc.add_leaf(group, "overdue", "subcontract orders past promise", overdue)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "overdue", "subcontract orders past promise", overdue, as_of=True)
     evaluate = cc.fields_handler(
         lambda store, args: evaluate_supplier(
             store,
@@ -118,14 +117,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "last_outcome last_evaluated_on conditions"
         ),
     )
-    parser = cc.add_leaf(group, "standing", "supplier approval standing", standing)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "standing", "supplier approval standing", standing, as_of=True)
     due = cc.table_handler(
         lambda store, args: evaluations_due(
             store, as_of=cc.as_of_date(args), within_days=args.within_days
         ),
         cc.cols("subcontractor_code status approved_until expired evaluations last_outcome"),
     )
-    parser = cc.add_leaf(group, "evaluations-due", "supplier evaluations due soon", due)
-    cc.add_as_of(parser)
+    parser = cc.add_leaf(group, "evaluations-due", "supplier evaluations due soon", due, as_of=True)
     cc.add_within_days(parser, default=60)

@@ -2,42 +2,23 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json
+from helpers import cli_json, create_instrument_cli, drain
 from helpers import run_cli as run
+from test_cli_billing import cli_json_error
 
 
 def test_instrument_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     run(db, "init")
     run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
-    capsys.readouterr()
-    assert (
-        run(
-            db,
-            "instrument",
-            "create",
-            "--actor",
-            "alice",
-            "--customer",
-            "1",
-            "--code",
-            "CAL-1",
-            "--description",
-            "Digital caliper",
-            "--serial",
-            "SN-1",
-            "--interval-months",
-            "12",
-            "--last-calibrated-on",
-            "2026-01-31",
-            "--json",
-        )
-        == 0
-    )
-    payload = captured_json(capsys)
+    drain(capsys)
+    created = create_instrument_cli(db, extra=("--last-calibrated-on", "2026-01-31"))
+    assert created == 0
+    drain(capsys)
+    payload = cli_json(db, capsys, "instrument", "show", "1")
     assert payload["next_due_on"] == "2027-01-31"
     assert payload["status"] == "active"
     assert run(db, "instrument", "list", "--customer", "1") == 0
     assert "CAL-1" in capsys.readouterr().out
     assert run(db, "instrument", "show", "99", "--json") == 2
-    assert captured_json(capsys)["error"] == "not_found"
+    assert cli_json_error(capsys) == "not_found"

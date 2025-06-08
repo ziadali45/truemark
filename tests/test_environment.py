@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, captured_json
+from helpers import ACTOR, cli_json, drain
 from helpers import run_cli as run
 from test_apply_procedure import make_typed_job
 from test_procedure_points import add_point
@@ -113,7 +113,8 @@ def test_completion_blocked_outside_limits(store: Store) -> None:
 
 def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    create = (
+    created = run(
+        db,
         "procedure",
         "create",
         "--actor",
@@ -127,9 +128,11 @@ def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "--required-level",
         "3",
     )
-    assert run(db, *create) == 0
-    capsys.readouterr()
-    limits = (
+    assert created == 0
+    drain(capsys)
+    limits = cli_json(
+        db,
+        capsys,
         "procedure",
         "env-limits",
         "1",
@@ -139,11 +142,11 @@ def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "24",
         "--policy",
         "block",
-        "--json",
     )
-    assert run(db, *limits) == 0
-    assert captured_json(capsys)["env_policy"] == "block"
-    record_cmd = (
+    assert limits["env_policy"] == "block"
+    recorded = cli_json(
+        db,
+        capsys,
         "environment",
         "record",
         "--actor",
@@ -156,17 +159,12 @@ def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "45",
         "--on",
         "2026-12-10",
-        "--json",
     )
-    assert run(db, *record_cmd) == 0
-    assert captured_json(capsys)["temperature_c"] == "26"
-    check = ("environment", "check", "--procedure", "1", "--on", "2026-12-11", "--json")
-    assert run(db, *check) == 0
-    payload = captured_json(capsys)
+    assert recorded["temperature_c"] == "26"
+    payload = cli_json(db, capsys, "environment", "check", "--procedure", "1", "--on", "2026-12-11")
     assert payload["ok"] is False
     assert payload["violations"] == ["temperature_c 26 above maximum 24"]
-    assert run(db, "environment", "latest", "--json") == 0
-    assert captured_json(capsys)["location"] == "lab-a"
+    assert cli_json(db, capsys, "environment", "latest")["location"] == "lab-a"
     assert run(db, "environment", "list") == 0
     assert "lab-a" in capsys.readouterr().out
 

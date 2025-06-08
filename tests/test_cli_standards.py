@@ -2,22 +2,20 @@ from pathlib import Path
 
 import pytest
 
-from helpers import captured_json, create_standard_cli
+from helpers import cli_json, create_standard_cli, drain
 from helpers import run_cli as run
+from test_cli_billing import cli_json_error
 
 
 def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run(db, "init")
-    capsys.readouterr()
+    drain(capsys)
     created = create_standard_cli(
-        db,
-        name="Gauge block set",
-        serial="GB-100",
-        traceability="NMI-2026-441",
-        extra=("--json",),
+        db, name="Gauge block set", serial="GB-100", traceability="NMI-2026-441"
     )
     assert created == 0
-    payload = captured_json(capsys)
+    drain(capsys)
+    payload = cli_json(db, capsys, "standard", "show", "1")
     assert payload["traceability_ref"] == "NMI-2026-441"
     assert payload["expires_on"] == "2027-06-30"
     assert payload["uncertainty"] == "0.002"
@@ -29,7 +27,7 @@ def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_standard_bad_dates_exit_2(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run(db, "init")
-    capsys.readouterr()
+    drain(capsys)
     code = create_standard_cli(
         db,
         name="X",
@@ -41,4 +39,4 @@ def test_standard_bad_dates_exit_2(db: Path, capsys: pytest.CaptureFixture[str])
         extra=("--json",),
     )
     assert code == 2
-    assert captured_json(capsys)["error"] == "validation_error"
+    assert cli_json_error(capsys) == "validation_error"

@@ -22,7 +22,7 @@ class RetentionBucket(NamedTuple):
     oldest_on: date | None
 
 
-_QUERIES: tuple[tuple[str, str, str], ...] = (
+QUERIES: tuple[tuple[str, str, str], ...] = (
     ("calibration_jobs", "completed_on", "status = 'completed'"),
     ("certificates", "issued_on", "status != 'void'"),
     ("invoices", "issued_on", "status IN ('issued', 'paid')"),
@@ -31,6 +31,8 @@ _QUERIES: tuple[tuple[str, str, str], ...] = (
     ("notification_batches", "created_on", "status = 'exported'"),
     ("subcontract_orders", "returned_on", "status = 'returned'"),
 )
+
+RECORD_TYPES = tuple(table for table, _, _ in QUERIES)
 
 
 def retention_report(
@@ -41,7 +43,7 @@ def retention_report(
     day = parse_date("as_of", as_of)
     cutoff = _cutoff(day, retention_years)
     buckets: list[RetentionBucket] = []
-    for table, date_column, condition in _QUERIES:
+    for table, date_column, condition in QUERIES:
         row = store.query_one(
             f"SELECT COUNT(*) AS total,"
             f" SUM(CASE WHEN {date_column} < ? THEN 1 ELSE 0 END) AS eligible,"

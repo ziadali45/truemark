@@ -44,17 +44,19 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         }
 
     parser = cc.add_leaf(
-        group, "convert", "convert an amount between currencies", cc.fields_handler(convert)
+        group,
+        "convert",
+        "convert an amount between currencies",
+        cc.fields_handler(convert),
+        as_of=True,
     )
     parser.add_argument("--amount-cents", type=int, required=True)
     cc.add_flags(parser, ("--from-currency", "--to-currency"))
-    cc.add_as_of(parser)
     outstanding = cc.table_handler(
         lambda store, args: currency.outstanding_by_currency(
             store, base_currency=args.base, as_of=cc.as_of_text(args)
         ),
         ["currency", "invoices", "total_cents", "base_currency", "converted_cents"],
     )
-    parser = cc.add_leaf(group, "outstanding", "issued totals by currency", outstanding)
+    parser = cc.add_leaf(group, "outstanding", "issued totals by currency", outstanding, as_of=True)
     parser.add_argument("--base", default="EGP")
-    cc.add_as_of(parser)

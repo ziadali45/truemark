@@ -26,12 +26,15 @@ def add_leaf(
     handler: Handler | None,
     *,
     actor: bool = False,
+    as_of: bool = False,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
     if actor:
         parser.add_argument("--actor", required=True, help="who is making this change")
+    if as_of:
+        parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -78,9 +81,10 @@ def add_id_leaf(
     handler: Handler,
     *,
     actor: bool = False,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
-    parser = add_leaf(subparsers, name, help_text, handler, actor=actor)
+    parser = add_leaf(subparsers, name, help_text, handler, actor=actor, as_of=as_of)
     parser.add_argument("id", type=int)
     return parser
 
@@ -120,9 +124,11 @@ def add_list_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     help_text: str,
     handler: Handler,
+    *,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    parser = add_leaf(subparsers, "list", help_text, handler)
+    parser = add_leaf(subparsers, "list", help_text, handler, as_of=as_of)
     add_pagination(parser)
     return parser
 
@@ -255,9 +261,11 @@ def add_table_leaf(
     help_text: str,
     produce: Callable[[Store, argparse.Namespace], Any],
     columns: list[str],
+    *,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """Named table-report leaf (not the paginated ``list`` verb)."""
-    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns))
+    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
 
 
 def add_id_table_leaf(

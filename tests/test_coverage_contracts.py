@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, captured_json, make_customer, make_instrument, run_cli
+from helpers import ACTOR, cli_json, drain, make_customer, make_instrument, run_cli
 from test_procedures import make_procedure
 from truemark.contracts import (
     ContractStatus,
@@ -99,15 +99,13 @@ def test_contract_create_guards(store: Store) -> None:
 def test_contract_cli_show(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     assert run_cli(db, "init") == 0
-    capsys.readouterr()
-    assert (
-        run_cli(
-            db, "customer", "create", "--actor", ACTOR, "--code", "C1", "--name", "Acme", "--json"
-        )
-        == 0
-    )
-    capsys.readouterr()
-    args = (
+    drain(capsys)
+    customer = run_cli(db, "customer", "create", "--actor", ACTOR, "--code", "C1", "--name", "Acme")
+    assert customer == 0
+    drain(capsys)
+    created = cli_json(
+        db,
+        capsys,
         "contract",
         "create",
         "--actor",
@@ -122,12 +120,9 @@ def test_contract_cli_show(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
         "2026-01-01",
         "--ends-on",
         "2026-12-31",
-        "--json",
     )
-    assert run_cli(db, *args) == 0
-    assert captured_json(capsys)["code"] == "CON-CLI"
-    assert run_cli(db, "contract", "show", "1", "--json") == 0
-    payload = captured_json(capsys)
+    assert created["code"] == "CON-CLI"
+    payload = cli_json(db, capsys, "contract", "show", "1")
     assert payload["customer_code"] == "C1"
     assert payload["item_count"] == 0
     assert payload["annual_value_cents"] == 0
