@@ -373,4 +373,36 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         """,
     ),
+    (
+        51,
+        "certificate verification codes",
+        """
+        CREATE TABLE verification_codes (
+            id INTEGER PRIMARY KEY,
+            certificate_id INTEGER NOT NULL REFERENCES certificates(id),
+            code TEXT NOT NULL UNIQUE,
+            check_digits TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            issued_by TEXT NOT NULL,
+            revoked_on TEXT,
+            revoked_by TEXT NOT NULL DEFAULT '',
+            revoke_reason TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'revoked'))
+        );
+        CREATE INDEX verification_codes_certificate_idx
+            ON verification_codes (certificate_id, status);
+        CREATE TABLE verification_checks (
+            id INTEGER PRIMARY KEY,
+            verification_code_id INTEGER REFERENCES verification_codes(id),
+            presented_code TEXT NOT NULL,
+            checked_on TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('valid', 'revoked', 'superseded', 'void', 'unknown')),
+            channel TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX verification_checks_code_idx
+            ON verification_checks (verification_code_id, checked_on);
+        """,
+    ),
 )
