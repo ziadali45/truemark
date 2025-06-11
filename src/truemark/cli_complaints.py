@@ -130,8 +130,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "complaint_code severity status received_on response_due_on age_days days_overdue owner"
         ),
     )
-    parser = cc.add_leaf(group, "ageing", "open complaints by overdue days", ageing)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "ageing", "open complaints by overdue days", ageing, as_of=True)
     summary = cc.fields_handler(
         lambda store, args: complaint_summary(
             store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
