@@ -54,9 +54,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             on=cc.as_of_date(args),
         )
     )
-    parser = cc.add_leaf(group, "check", "check a claim against scope and CMC", check)
+    parser = cc.add_leaf(group, "check", "check a claim against scope and CMC", check, as_of=True)
     cc.add_flags(parser, ("--parameter", "--value", "--unit", "--uncertainty"))
-    cc.add_as_of(parser)
     parser = cc.add_transition_leaf(
         group,
         "status",

@@ -86,5 +86,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     register_leaf = cc.fields_handler(
         lambda store, args: asset_register(store, as_of=cc.as_of_date(args))
     )
-    parser = cc.add_leaf(group, "register", "asset register totals", register_leaf)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "register", "asset register totals", register_leaf, as_of=True)
