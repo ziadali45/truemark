@@ -93,6 +93,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, as_of=cc.as_of_text(args), within_days=args.within_days
         ),
         ["document_code", "title", "revision", "next_review_on", "days_until_review", "overdue"],
+        as_of=True,
     )
-    cc.add_as_of(parser)
     cc.add_within_days(parser)
