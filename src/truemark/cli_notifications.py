@@ -102,5 +102,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, notice_id=args.id, acknowledged_on=args.on
         )
     )
-    parser = cc.add_id_leaf(group, "acknowledge", "acknowledge one notice", ack, actor=True)
-    cc.add_on(parser)
+    cc.add_id_leaf(group, "acknowledge", "acknowledge one notice", ack, actor=True, on=True)

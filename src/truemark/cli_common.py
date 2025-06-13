@@ -27,6 +27,7 @@ def add_leaf(
     *,
     actor: bool = False,
     as_of: bool = False,
+    on: bool = False,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -35,6 +36,8 @@ def add_leaf(
         parser.add_argument("--actor", required=True, help="who is making this change")
     if as_of:
         parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
+    if on:
+        parser.add_argument("--on", required=True, help="YYYY-MM-DD")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -82,9 +85,10 @@ def add_id_leaf(
     *,
     actor: bool = False,
     as_of: bool = False,
+    on: bool = False,
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
-    parser = add_leaf(subparsers, name, help_text, handler, actor=actor, as_of=as_of)
+    parser = add_leaf(subparsers, name, help_text, handler, actor=actor, as_of=as_of, on=on)
     parser.add_argument("id", type=int)
     return parser
 

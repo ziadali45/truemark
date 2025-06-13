@@ -78,8 +78,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             next_assessment_on=args.next_on,
         )
     )
-    parser = cc.add_id_leaf(group, "assess", "record a scope assessment", assess, actor=True)
-    cc.add_on(parser)
+    parser = cc.add_id_leaf(
+        group, "assess", "record a scope assessment", assess, actor=True, on=True
+    )
     cc.add_flags(parser, ("--assessor", "--outcome"), ("--next-on",))
     cc.add_note(parser)
     assessments = cc.table_handler(

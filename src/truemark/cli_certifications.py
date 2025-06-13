@@ -53,8 +53,7 @@ def _register_certifications(
             reason=args.reason,
         )
     )
-    parser = cc.add_id_leaf(group, "revoke", "revoke a certification", revoke, actor=True)
-    cc.add_on(parser)
+    parser = cc.add_id_leaf(group, "revoke", "revoke a certification", revoke, actor=True, on=True)
     parser.add_argument("--reason", required=True)
     parser = cc.add_table_leaf(
         group,
