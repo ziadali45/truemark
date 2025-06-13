@@ -152,11 +152,6 @@ def as_of_text(args: argparse.Namespace) -> str:
     return as_of_date(args).isoformat()
 
 
-def add_as_of(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
-    parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
-    return parser
-
-
 def add_date_range(parser: argparse.ArgumentParser) -> None:
     """Required ``--from``/``--to`` pair for period reports."""
     parser.add_argument("--from", dest="start", required=True, help="YYYY-MM-DD")
