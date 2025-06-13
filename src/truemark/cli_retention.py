@@ -31,11 +31,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
     parser = cc.add_leaf(
-        group, "policy", "set retention policy", cc.fields_handler(policy), actor=True
+        group, "policy", "set retention policy", cc.fields_handler(policy), actor=True, on=True
     )
     cc.add_flags(parser, ("--record-type",), ("--basis",))
     parser.add_argument("--years", type=int, required=True)
-    cc.add_on(parser)
     policies = cc.table_handler(
         lambda store, args: retention_policy.list_policies(store),
         cc.cols("record_type retention_years basis updated_on updated_by"),
@@ -54,11 +53,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             customer_id=args.customer,
         )
 
-    parser = cc.add_leaf(group, "hold", "place a legal hold", cc.fields_handler(hold), actor=True)
+    parser = cc.add_leaf(
+        group, "hold", "place a legal hold", cc.fields_handler(hold), actor=True, on=True
+    )
     cc.add_flags(parser, ("--code", "--record-type", "--reason"))
     parser.add_argument("--record", type=int)
     parser.add_argument("--customer", type=int)
-    cc.add_on(parser)
     holds = cc.table_handler(
         lambda store, args: legal_holds.list_holds(
             store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
@@ -76,10 +76,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
     parser = cc.add_id_leaf(
-        group, "release-hold", "release a legal hold", cc.fields_handler(release), actor=True
+        group,
+        "release-hold",
+        "release a legal hold",
+        cc.fields_handler(release),
+        actor=True,
+        on=True,
     )
     cc.add_flags(parser, ("--reason",))
-    cc.add_on(parser)
 
     def assess(store: Store, args: argparse.Namespace) -> object:
         return assess_archive(
@@ -131,8 +135,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "complete an archive batch",
         cc.fields_handler(complete),
         actor=True,
+        on=True,
     )
     parser.add_argument("--archived", type=int, required=True)
-    cc.add_on(parser)
     summary = cc.fields_handler(lambda store, args: approval.archive_summary(store))
     cc.add_leaf(group, "archive-summary", "archive batch and hold totals", summary)
