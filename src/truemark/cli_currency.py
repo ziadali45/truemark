@@ -19,9 +19,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             effective_on=args.on,
         )
     )
-    parser = cc.add_leaf(group, "set-rate", "record an exchange rate", record, actor=True)
+    parser = cc.add_leaf(group, "set-rate", "record an exchange rate", record, actor=True, on=True)
     cc.add_flags(parser, ("--from-currency", "--to-currency", "--rate"))
-    cc.add_on(parser)
     parser = cc.add_listing_leaf(
         group,
         "list exchange rates",

@@ -18,10 +18,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             reviewed_on=args.on,
         )
     )
-    parser = cc.add_leaf(group, "review", "freeze interval advice as a review", review, actor=True)
+    parser = cc.add_leaf(
+        group, "review", "freeze interval advice as a review", review, actor=True, on=True
+    )
     cc.add_flags(parser, ("--code",))
     cc.add_id_arg(parser, "--instrument", required=True)
-    cc.add_on(parser)
     listing = cc.table_handler(
         lambda store, args: list_reviews(
             store,
