@@ -68,5 +68,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "overdue CAPA actions",
         lambda store, args: audit_report.overdue_capa(store, as_of=cc.as_of_text(args)),
         ["code", "kind", "owner", "due_on", "days_overdue", "finding_code", "status"],
+        as_of=True,
     )
-    cc.add_as_of(parser)

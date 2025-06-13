@@ -57,6 +57,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate issue`
 - `truemark certificate list`
 - `truemark certificate show`
+- `truemark certificate verification-code`
+- `truemark certificate verification-codes`
+- `truemark certificate verification-qr`
+- `truemark certificate verification-revoke`
+- `truemark certificate verification-summary`
+- `truemark certificate verify`
 - `truemark certificate void`
 - `truemark certification coverage`
 - `truemark certification expiring`

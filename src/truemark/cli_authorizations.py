@@ -50,8 +50,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, as_of=cc.as_of_text(args)
         ),
         ["procedure_code", "technician_code", "status", "expires_on", "current"],
+        as_of=True,
     )
-    cc.add_as_of(parser)
     gaps = cc.fields_handler(
         lambda store, args: {
             "procedures": authorizations_report.unauthorized_procedures(
@@ -59,5 +59,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
         }
     )
-    parser = cc.add_leaf(group, "gaps", "procedures with nobody authorized", gaps)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "gaps", "procedures with nobody authorized", gaps, as_of=True)

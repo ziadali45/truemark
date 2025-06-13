@@ -54,9 +54,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             on=cc.as_of_date(args),
         )
     )
-    parser = cc.add_leaf(group, "check", "check a claim against scope and CMC", check)
+    parser = cc.add_leaf(group, "check", "check a claim against scope and CMC", check, as_of=True)
     cc.add_flags(parser, ("--parameter", "--value", "--unit", "--uncertainty"))
-    cc.add_as_of(parser)
     parser = cc.add_transition_leaf(
         group,
         "status",
@@ -79,8 +78,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             next_assessment_on=args.next_on,
         )
     )
-    parser = cc.add_id_leaf(group, "assess", "record a scope assessment", assess, actor=True)
-    cc.add_on(parser)
+    parser = cc.add_id_leaf(
+        group, "assess", "record a scope assessment", assess, actor=True, on=True
+    )
     cc.add_flags(parser, ("--assessor", "--outcome"), ("--next-on",))
     cc.add_note(parser)
     assessments = cc.table_handler(

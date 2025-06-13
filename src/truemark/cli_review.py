@@ -14,5 +14,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         data = review.management_review(store, as_of=cc.as_of_text(args))
         return data, review.render_review_markdown(data)
 
-    parser = cc.add_leaf(group, "pack", "management review pack", pack)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "pack", "management review pack", pack, as_of=True)

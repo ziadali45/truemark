@@ -21,11 +21,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         return {**snap._asdict(), "payload": snapshots.snapshot_payload(snap)}
 
     parser = cc.add_leaf(
-        group, "capture", "capture a report snapshot", cc.fields_handler(capture), actor=True
+        group,
+        "capture",
+        "capture a report snapshot",
+        cc.fields_handler(capture),
+        actor=True,
+        as_of=True,
     )
     cc.add_flags(parser, ("--code",))
     parser.add_argument("--kind", required=True, help="lab_summary, operations or quality")
-    cc.add_as_of(parser)
     parser = cc.add_listing_leaf(
         group,
         "list report snapshots",

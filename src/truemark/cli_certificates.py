@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark import certificates, certificates_amend
+from truemark import certificates, certificates_amend, verification, verification_check
 from truemark import cli_common as cc
 from truemark.dates import parse_date
 from truemark.jobs import get_job
@@ -100,3 +100,63 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "number", "issued_on", "status", "amendment_reason"],
     )
     cc.add_id_leaf(group, "chain", "amendment chain for a certificate", chain)
+    _register_verification(group)
+
+
+def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    def issue_code(store: Store, args: argparse.Namespace) -> object:
+        return verification.issue_code(
+            store, actor=args.actor, certificate_id=args.id, issued_on=args.on
+        )
+
+    parser = cc.add_id_leaf(
+        group,
+        "verification-code",
+        "issue a verification code",
+        cc.fields_handler(issue_code),
+        actor=True,
+    )
+    cc.add_on(parser)
+    codes = cc.table_handler(
+        lambda store, args: verification_check.list_codes(
+            store, certificate_id=args.certificate, status=args.status, **cc.page_kwargs(args)
+        ),
+        cc.cols("id certificate_id code check_digits issued_on status"),
+    )
+    parser = cc.add_leaf(group, "verification-codes", "list verification codes", codes)
+    parser.add_argument("--certificate", type=int)
+    cc.add_status_filter(parser)
+    cc.add_pagination(parser)
+    qr = cc.fields_handler(lambda store, args: verification_check.qr_payload(store, args.id))
+    cc.add_id_leaf(group, "verification-qr", "QR payload for a verification code", qr)
+
+    def verify(store: Store, args: argparse.Namespace) -> object:
+        return verification_check.verify_code(
+            store, presented=args.code, checked_on=cc.as_of_text(args), channel=args.channel or ""
+        )
+
+    parser = cc.add_leaf(
+        group,
+        "verify",
+        "check a presented verification code",
+        cc.fields_handler(verify),
+        as_of=True,
+    )
+    cc.add_flags(parser, ("--code",), ("--channel",))
+
+    def revoke(store: Store, args: argparse.Namespace) -> object:
+        return verification.revoke_code(
+            store, actor=args.actor, code_id=args.id, revoked_on=args.on, reason=args.reason
+        )
+
+    parser = cc.add_id_leaf(
+        group,
+        "verification-revoke",
+        "revoke a verification code",
+        cc.fields_handler(revoke),
+        actor=True,
+    )
+    cc.add_flags(parser, ("--reason",))
+    cc.add_on(parser)
+    summary = cc.fields_handler(lambda store, args: verification_check.verification_summary(store))
+    cc.add_leaf(group, "verification-summary", "verification code and check totals", summary)

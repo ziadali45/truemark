@@ -84,6 +84,8 @@ _TABLES = frozenset(
         "retention_policies",
         "legal_holds",
         "archive_batches",
+        "verification_codes",
+        "verification_checks",
     }
 )
 

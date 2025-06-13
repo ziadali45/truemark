@@ -36,8 +36,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: sla.breach_forecast(store, as_of=cc.as_of_text(args)),
         ["job_code", "promised_on", "days_remaining", "status", "risk"],
     )
-    parser = cc.add_leaf(group, "forecast", "open jobs by breach risk", forecast)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "forecast", "open jobs by breach risk", forecast, as_of=True)
     terms = cc.fields_handler(
         lambda store, args: set_terms(
             store,

@@ -55,15 +55,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, round_id=args.id, opened_on=args.on
         )
     )
-    parser = cc.add_id_leaf(group, "open", "open a PT round", opening, actor=True)
-    cc.add_on(parser)
+    cc.add_id_leaf(group, "open", "open a PT round", opening, actor=True, on=True)
     closing = cc.fields_handler(
         lambda store, args: proficiency.close_round(
             store, actor=args.actor, round_id=args.id, closed_on=args.on
         )
     )
-    parser = cc.add_id_leaf(group, "close", "close a PT round", closing, actor=True)
-    cc.add_on(parser)
+    cc.add_id_leaf(group, "close", "close a PT round", closing, actor=True, on=True)
     summary = cc.fields_handler(
         lambda store, args: proficiency_report.round_summary(store, args.id)
     )
@@ -122,11 +120,15 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         )
 
     parser = cc.add_id_leaf(
-        group, "raise-nc", "raise NC from a PT result", cc.fields_handler(raise_nc), actor=True
+        group,
+        "raise-nc",
+        "raise NC from a PT result",
+        cc.fields_handler(raise_nc),
+        actor=True,
+        on=True,
     )
     parser.add_argument("--job", type=int, required=True)
     cc.add_flags(parser, ("--code",))
-    cc.add_on(parser)
     parser.add_argument("--severity", default="major")
     history_columns = cc.cols("round_code measurand unit value z_score en_number verdict outlier")
     history = cc.table_handler(

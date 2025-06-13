@@ -3,7 +3,6 @@
 import argparse
 
 from truemark import reports
-from truemark.cli_common import add_as_of as _add_as_of
 from truemark.cli_common import (
     add_group,
     add_leaf,
@@ -51,9 +50,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["instrument_id", "code", "description", "next_due_on", "days_until_due", "overdue"],
     )
-    parser = _add_as_of(add_leaf(subparsers, "due", "instruments due for calibration", due))
+    parser = add_leaf(subparsers, "due", "instruments due for calibration", due, as_of=True)
     parser.add_argument("--within-days", type=int, default=30)
-    _add_as_of(add_leaf(subparsers, "summary", "laboratory summary", _summary))
+    add_leaf(subparsers, "summary", "laboratory summary", _summary, as_of=True)
     parser = add_leaf(subparsers, "audit", "audit trail", _audit)
     parser.add_argument("--entity-type")
     parser.add_argument("--entity-id", type=int)
@@ -68,7 +67,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: promised_risk(store, as_of=_as_of(args), within_days=args.within_days),
         cols("code status customer_code technician_code promised_on days_until_promised overdue"),
     )
-    parser = _add_as_of(add_leaf(schedule, "risk", "jobs at promised-date risk", risk))
+    parser = add_leaf(schedule, "risk", "jobs at promised-date risk", risk, as_of=True)
     parser.add_argument("--within-days", type=int, default=7)
     workload = table_handler(
         lambda store, args: technician_workload(
@@ -76,7 +75,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cols("code name active open_jobs overdue_jobs unpromised_jobs next_promised_on"),
     )
-    parser = _add_as_of(add_leaf(schedule, "workload", "technician workload", workload))
+    parser = add_leaf(schedule, "workload", "technician workload", workload, as_of=True)
     parser.add_argument("--active-only", action="store_true")
     impact = table_handler(
         lambda store, args: expiring_standard_impact(
@@ -84,22 +83,22 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["code", "expires_on", "days_until_expiry", "expired", "open_jobs", "earliest_promised_on"],
     )
-    parser = _add_as_of(
-        add_leaf(schedule, "standard-impact", "expiring standards affecting open jobs", impact)
+    parser = add_leaf(
+        schedule, "standard-impact", "expiring standards affecting open jobs", impact, as_of=True
     )
     parser.add_argument("--within-days", type=int, default=30)
     escalation = table_handler(
         lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
         cols("code status customer_code technician_code promised_on days_overdue level"),
     )
-    _add_as_of(add_leaf(schedule, "escalation", "overdue job escalations", escalation))
+    add_leaf(schedule, "escalation", "overdue job escalations", escalation, as_of=True)
     forecast = table_handler(
         lambda store, args: workload_forecast(
             store, as_of=_as_of(args).isoformat(), weeks=args.weeks
         ),
         ["week_start", "instruments_due", "customers", "overdue_carried"],
     )
-    parser = _add_as_of(add_leaf(schedule, "forecast", "forward workload by week", forecast))
+    parser = add_leaf(schedule, "forecast", "forward workload by week", forecast, as_of=True)
     parser.add_argument("--weeks", type=int, default=8)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)

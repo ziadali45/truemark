@@ -54,7 +54,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: risks.overdue_reviews(store, as_of=cc.as_of_text(args)),
         cc.cols("id code title owner review_on status"),
     )
-    parser = cc.add_leaf(group, "overdue-reviews", "risks past review date", overdue)
-    cc.add_as_of(parser)
+    cc.add_leaf(group, "overdue-reviews", "risks past review date", overdue, as_of=True)
     summary = cc.fields_handler(lambda store, args: risks.risk_summary(store))
     cc.add_leaf(group, "summary", "risk counts by status and band", summary)
