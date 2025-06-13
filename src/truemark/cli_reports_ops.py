@@ -10,7 +10,6 @@ from typing import Any
 
 from truemark import analytics, capacity, credit, drift_watchlist, dunning, reports, tax
 from truemark.cli_common import (
-    add_as_of,
     add_date_range,
     add_leaf,
     as_of_date,
@@ -73,23 +72,23 @@ def register_operational(
             "completed_jobs certificates outstanding_cents"
         ),
     )
-    add_as_of(add_leaf(report, "customers", "customer activity", customers))
+    add_leaf(report, "customers", "customer activity", customers, as_of=True)
     aging = table_handler(
         lambda store, args: reports.invoice_aging(store, as_of=as_of_date(args)),
         ["bucket", "invoices", "outstanding_cents"],
     )
-    add_as_of(add_leaf(report, "invoice-aging", "outstanding invoice aging", aging))
+    add_leaf(report, "invoice-aging", "outstanding invoice aging", aging, as_of=True)
     nc_aging = table_handler(
         lambda store, args: reports.nonconformance_aging(store, as_of=as_of_date(args)),
         ["code", "job_code", "severity", "opened_on", "age_days", "level"],
     )
-    add_as_of(add_leaf(report, "nonconformance-aging", "open nonconformance aging", nc_aging))
+    add_leaf(report, "nonconformance-aging", "open nonconformance aging", nc_aging, as_of=True)
     forecast = table_handler(
         lambda store, args: reports.due_forecast(store, as_of=as_of_date(args), months=args.months),
         ["period", "instruments", "customers", "overdue"],
     )
-    parser = add_as_of(
-        add_leaf(report, "due-forecast", "instruments coming due by month", forecast)
+    parser = add_leaf(
+        report, "due-forecast", "instruments coming due by month", forecast, as_of=True
     )
     parser.add_argument("--months", type=int, default=12, help="forecast horizon, 1-36")
     history = table_handler(
@@ -133,7 +132,7 @@ def register_registers(
         ),
         cols("number status issued_on customer_code lines jobs total_cents age_days"),
     )
-    parser = add_as_of(add_leaf(report, "invoices", "invoice register", invoices))
+    parser = add_leaf(report, "invoices", "invoice register", invoices, as_of=True)
     parser.add_argument("--status", help="draft, issued, paid or void")
     promised = table_handler(
         lambda store, args: reports.promised_forecast(
@@ -141,7 +140,7 @@ def register_registers(
         ),
         ["period", "jobs", "customers", "technicians", "value_cents"],
     )
-    parser = add_as_of(add_leaf(report, "promised-forecast", "promised jobs by week", promised))
+    parser = add_leaf(report, "promised-forecast", "promised jobs by week", promised, as_of=True)
     parser.add_argument("--weeks", type=int, default=8, help="forecast horizon, 1-26")
     budgets = table_handler(
         lambda store, args: reports.budget_register(store),
@@ -197,7 +196,7 @@ def register_analytics(
         ),
         ["number", "customer_code", "issued_on", "age_days", "balance_cents", "level"],
     )
-    parser = add_as_of(add_leaf(report, "overdue-invoices", "dunning list", overdue))
+    parser = add_leaf(report, "overdue-invoices", "dunning list", overdue, as_of=True)
     parser.add_argument("--min-age-days", type=int, default=31)
     drift_columns = cols(
         "instrument_code label readings last_deviation "
