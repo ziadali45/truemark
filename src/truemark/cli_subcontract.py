@@ -39,11 +39,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             promised_on=args.promised_on,
         )
     )
-    parser = cc.add_leaf(group, "send", "send a job to a subcontractor", send, actor=True)
+    parser = cc.add_leaf(group, "send", "send a job to a subcontractor", send, actor=True, on=True)
     cc.add_flags(parser, ("--code",))
     cc.add_id_arg(parser, "--job", required=True)
     cc.add_id_arg(parser, "--lab", required=True)
-    cc.add_on(parser)
     parser.add_argument("--promised-on")
     returned = cc.fields_handler(
         lambda store, args: subcontract.return_order(
@@ -55,8 +54,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             certificate_ref=args.certificate_ref,
         )
     )
-    parser = cc.add_id_leaf(group, "return", "record a subcontract return", returned, actor=True)
-    cc.add_on(parser)
+    parser = cc.add_id_leaf(
+        group, "return", "record a subcontract return", returned, actor=True, on=True
+    )
     cc.add_flags(parser, ("--result", "--certificate-ref"))
     parser = cc.add_listing_leaf(
         group,
@@ -89,14 +89,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             conditions=args.conditions,
         )
     )
-    parser = cc.add_leaf(group, "evaluate", "evaluate a subcontractor", evaluate, actor=True)
+    parser = cc.add_leaf(
+        group, "evaluate", "evaluate a subcontractor", evaluate, actor=True, on=True
+    )
     cc.add_flags(parser, ("--code", "--period-start", "--period-end"))
     cc.add_id_arg(parser, "--lab", required=True)
     for flag in ("--quality", "--turnaround", "--communication", "--price"):
         parser.add_argument(flag, type=int, required=True)
     parser.add_argument("--findings")
     parser.add_argument("--conditions")
-    cc.add_on(parser)
     evaluations = cc.table_handler(
         lambda store, args: list_evaluations(
             store, subcontractor_id=args.lab, outcome=args.status, **cc.page_kwargs(args)

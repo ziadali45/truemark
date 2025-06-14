@@ -49,12 +49,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             agreed_on=args.on,
         )
     )
-    parser = cc.add_leaf(group, "terms", "set contract SLA credit terms", terms, actor=True)
+    parser = cc.add_leaf(
+        group, "terms", "set contract SLA credit terms", terms, actor=True, on=True
+    )
     cc.add_id_arg(parser, "--contract", required=True)
     parser.add_argument("--turnaround-days", type=int, required=True)
     cc.add_flags(parser, ("--per-day-pct", "--cap-pct"))
     parser.add_argument("--grace-days", type=int, default=0)
-    cc.add_on(parser)
     assess = cc.fields_handler(
         lambda store, args: assess_credit(
             store,
@@ -67,11 +68,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             assessed_on=args.on,
         )
     )
-    parser = cc.add_leaf(group, "assess-credit", "assess a period SLA credit", assess, actor=True)
+    parser = cc.add_leaf(
+        group, "assess-credit", "assess a period SLA credit", assess, actor=True, on=True
+    )
     cc.add_flags(parser, ("--code", "--period-value"))
     cc.add_id_arg(parser, "--contract", required=True)
     _range(parser)
-    cc.add_on(parser)
     credits = cc.table_handler(
         lambda store, args: list_credits(
             store, contract_id=args.contract, status=args.status, **cc.page_kwargs(args)
