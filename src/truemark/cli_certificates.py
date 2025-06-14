@@ -109,14 +109,14 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
             store, actor=args.actor, certificate_id=args.id, issued_on=args.on
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "verification-code",
         "issue a verification code",
         cc.fields_handler(issue_code),
         actor=True,
+        on=True,
     )
-    cc.add_on(parser)
     codes = cc.table_handler(
         lambda store, args: verification_check.list_codes(
             store, certificate_id=args.certificate, status=args.status, **cc.page_kwargs(args)
@@ -155,8 +155,8 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
         "revoke a verification code",
         cc.fields_handler(revoke),
         actor=True,
+        on=True,
     )
     cc.add_flags(parser, ("--reason",))
-    cc.add_on(parser)
     summary = cc.fields_handler(lambda store, args: verification_check.verification_summary(store))
     cc.add_leaf(group, "verification-summary", "verification code and check totals", summary)

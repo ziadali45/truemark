@@ -103,12 +103,16 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
         )
 
     parser = cc.add_leaf(
-        group, "raise-finding", "raise an audit finding", cc.fields_handler(raise_), actor=True
+        group,
+        "raise-finding",
+        "raise an audit finding",
+        cc.fields_handler(raise_),
+        actor=True,
+        on=True,
     )
     cc.add_id_arg(parser, "--audit", required=True)
     parser.add_argument("--severity", required=True, help="observation, minor or major")
     cc.add_flags(parser, ("--code", "--description"), ("--clause", "--evidence"))
-    cc.add_on(parser)
     findings = cc.table_handler(
         lambda store, args: audit_findings.list_findings(
             store, audit_id=args.audit, status=args.status, **cc.page_kwargs(args)
