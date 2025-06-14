@@ -86,6 +86,8 @@ _TABLES = frozenset(
         "archive_batches",
         "verification_codes",
         "verification_checks",
+        "job_batches",
+        "job_batch_items",
     }
 )
 
