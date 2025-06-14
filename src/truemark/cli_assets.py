@@ -26,14 +26,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             salvage_cents=parse_cents("salvage", args.salvage) if args.salvage else 0,
         )
     )
-    parser = cc.add_leaf(group, "acquire", "acquire an equipment asset", acquire, actor=True)
+    parser = cc.add_leaf(
+        group, "acquire", "acquire an equipment asset", acquire, actor=True, on=True
+    )
     cc.add_flags(
         parser,
         ("--code", "--name", "--category", "--cost"),
         ("--serial", "--supplier", "--salvage"),
     )
     parser.add_argument("--life-months", type=int, required=True)
-    cc.add_on(parser)
     listing = cc.table_handler(
         lambda store, args: list_assets(
             store, status=args.status, category=args.category, **cc.page_kwargs(args)

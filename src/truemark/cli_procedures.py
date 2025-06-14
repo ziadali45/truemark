@@ -227,10 +227,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, revision_id=args.id, effective_on=args.on
         )
     )
-    parser = cc.add_id_leaf(
-        group, "approve-revision", "approve a draft revision", approve, actor=True
+    cc.add_id_leaf(
+        group, "approve-revision", "approve a draft revision", approve, actor=True, on=True
     )
-    cc.add_on(parser)
     revisions = cc.table_handler(
         lambda store, args: procedure_revisions.list_revisions(store, args.id),
         ["id", "revision_no", "summary", "effective_on", "approved_by", "status"],

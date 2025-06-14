@@ -43,14 +43,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             owner=args.owner,
         )
     )
-    parser = cc.add_leaf(group, "receive", "record a customer complaint", receive, actor=True)
+    parser = cc.add_leaf(
+        group, "receive", "record a customer complaint", receive, actor=True, on=True
+    )
     cc.add_flags(parser, ("--code", "--channel", "--category", "--description"))
     cc.add_id_arg(parser, "--customer", required=True)
     cc.add_id_arg(parser, "--job")
     cc.add_id_arg(parser, "--certificate")
     parser.add_argument("--severity", default="minor")
     parser.add_argument("--owner")
-    cc.add_on(parser)
     listing = cc.table_handler(
         lambda store, args: wf.list_complaints(
             store, status=args.status, customer_id=args.customer, **cc.page_kwargs(args)
