@@ -166,11 +166,6 @@ def date_range(args: argparse.Namespace) -> tuple[date, date]:
     return parse_date("from", args.start), parse_date("to", args.end)
 
 
-def add_on(parser: argparse.ArgumentParser) -> None:
-    """Required ``--on`` date argument for lifecycle transitions."""
-    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
-
-
 def add_note(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
     parser.add_argument("--note", required=required)
 
@@ -186,9 +181,7 @@ def add_transition_leaf(
     note_required: bool = False,
 ) -> argparse.ArgumentParser:
     """Id + actor + optional --on/--note leaf for lifecycle transitions."""
-    parser = add_id_leaf(subparsers, verb, help_text, fields_handler(produce), actor=True)
-    if on:
-        add_on(parser)
+    parser = add_id_leaf(subparsers, verb, help_text, fields_handler(produce), actor=True, on=on)
     if note or note_required:
         add_note(parser, required=note_required)
     return parser
