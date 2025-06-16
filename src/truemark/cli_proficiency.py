@@ -47,8 +47,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "code", "title", "measurand", "unit", "status", "assigned_value", "sigma_pt"],
     )
-    parser = cc.add_list_leaf(group, "list PT rounds", listing)
-    cc.add_status_filter(parser)
+    cc.add_list_leaf(group, "list PT rounds", listing, status=True)
     cc.add_show_leaf(group, "show one PT round", proficiency.get_round)
     opening = cc.fields_handler(
         lambda store, args: proficiency.open_round(

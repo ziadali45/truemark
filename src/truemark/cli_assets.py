@@ -41,8 +41,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code name category status acquired_on cost_cents"),
     )
-    parser = cc.add_list_leaf(group, "list equipment assets", listing)
-    cc.add_status_filter(parser)
+    parser = cc.add_list_leaf(group, "list equipment assets", listing, status=True)
     parser.add_argument("--category")
     cc.add_show_leaf(group, "show one asset", get_asset)
     parser = cc.add_transition_leaf(

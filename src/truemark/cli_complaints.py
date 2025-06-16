@@ -58,9 +58,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code customer_id received_on category severity status response_due_on owner"),
     )
-    parser = cc.add_list_leaf(group, "list complaints", listing)
+    parser = cc.add_list_leaf(group, "list complaints", listing, status=True)
     cc.add_id_arg(parser, "--customer")
-    cc.add_status_filter(parser)
     cc.add_show_leaf(group, "show one complaint", get_complaint)
     parser = cc.add_transition_leaf(
         group,

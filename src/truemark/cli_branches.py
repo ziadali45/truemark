@@ -167,7 +167,6 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
             "dispatched_on expected_on received_on"
         ),
     )
-    parser = cc.add_list_leaf(group, "list transfers", listing)
-    cc.add_status_filter(parser)
+    parser = cc.add_list_leaf(group, "list transfers", listing, status=True)
     parser.add_argument("--branch", type=int)
     cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)

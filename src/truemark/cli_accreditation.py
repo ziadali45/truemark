@@ -40,9 +40,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code parameter range_low range_high unit cmc_value cmc_kind status"),
     )
-    parser = cc.add_list_leaf(group, "list scope entries", listing)
+    parser = cc.add_list_leaf(group, "list scope entries", listing, status=True)
     parser.add_argument("--parameter")
-    cc.add_status_filter(parser)
     cc.add_show_leaf(group, "show one scope entry", get_scope)
     check = cc.fields_handler(
         lambda store, args: check_claim(
