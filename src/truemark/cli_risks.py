@@ -35,8 +35,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
         cc.cols("id code title category likelihood impact score band owner status review_on"),
     )
-    parser = cc.add_leaf(group, "list", "risks by score", listing)
-    cc.add_status_filter(parser)
+    parser = cc.add_leaf(group, "list", "risks by score", listing, status=True)
     parser.add_argument("--category")
     status = cc.fields_handler(
         lambda store, args: risks.set_risk_status(

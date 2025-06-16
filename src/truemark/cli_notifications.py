@@ -78,8 +78,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: notifications.list_notices(store, args.id, status=args.status),
         ["id", "recipient", "subject", "entity_type", "entity_id", "status"],
     )
-    parser = cc.add_id_leaf(group, "notices", "list notices in a batch", notices)
-    cc.add_status_filter(parser)
+    cc.add_id_leaf(group, "notices", "list notices in a batch", notices, status=True)
     counts = cc.fields_handler(lambda store, args: notifications_admin.batch_counts(store, args.id))
     cc.add_id_leaf(group, "counts", "notice counts by status", counts)
 

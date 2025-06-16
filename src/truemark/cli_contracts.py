@@ -80,9 +80,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: list_contracts(store, customer_id=args.customer, status=args.status),
         ["id", "code", "customer_id", "title", "starts_on", "ends_on", "status"],
     )
-    parser = cc.add_leaf(group, "list", "list contracts", listing)
+    parser = cc.add_leaf(group, "list", "list contracts", listing, status=True)
     parser.add_argument("--customer", type=int)
-    cc.add_status_filter(parser)
     cc.add_id_leaf(group, "show", "show a contract with items", cc.fields_handler(_show))
     for name, target in (
         ("activate", ContractStatus.ACTIVE),

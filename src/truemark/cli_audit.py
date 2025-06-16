@@ -119,10 +119,9 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
         ),
         ["id", "code", "severity", "clause", "status", "raised_on", "description"],
     )
-    parser = cc.add_leaf(group, "findings", "list audit findings", findings)
+    parser = cc.add_leaf(group, "findings", "list audit findings", findings, status=True)
     cc.add_pagination(parser)
     cc.add_id_arg(parser, "--audit")
-    cc.add_status_filter(parser)
     cc.add_transition_leaf(
         group,
         "close-finding",
