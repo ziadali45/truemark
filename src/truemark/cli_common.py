@@ -206,10 +206,6 @@ def add_active_only(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
 
 
-def add_status_filter(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--status", help="only rows in this status")
-
-
 def add_procedure_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--procedure", type=int, required=True, help="procedure id")
 
