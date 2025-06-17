@@ -80,9 +80,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code contract_id period_start period_end late_jobs credit_cents status"),
     )
-    parser = cc.add_list_leaf(group, "list SLA credits", credits)
+    parser = cc.add_list_leaf(group, "list SLA credits", credits, status=True)
     cc.add_id_arg(parser, "--contract")
-    cc.add_status_filter(parser)
     parser = cc.add_transition_leaf(
         group,
         "settle-credit",

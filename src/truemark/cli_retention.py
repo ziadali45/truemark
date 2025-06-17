@@ -65,8 +65,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code record_type record_id customer_id reason placed_on status"),
     )
-    parser = cc.add_leaf(group, "holds", "list legal holds", holds)
-    cc.add_status_filter(parser)
+    parser = cc.add_leaf(group, "holds", "list legal holds", holds, status=True)
     parser.add_argument("--record-type")
     cc.add_pagination(parser)
 
@@ -112,8 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code record_type as_of retention_years eligible held archived status"),
     )
-    parser = cc.add_leaf(group, "archive-batches", "list archive batches", batches)
-    cc.add_status_filter(parser)
+    parser = cc.add_leaf(group, "archive-batches", "list archive batches", batches, status=True)
     cc.add_pagination(parser)
     approve = cc.fields_handler(
         lambda store, args: approval.approve_batch(store, actor=args.actor, batch_id=args.id)
