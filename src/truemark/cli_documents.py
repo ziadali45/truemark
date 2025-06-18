@@ -85,7 +85,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         on=False,
     )
-    parser = cc.add_table_leaf(
+    cc.add_table_leaf(
         group,
         "review-due",
         "documents due for review",
@@ -94,5 +94,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["document_code", "title", "revision", "next_review_on", "days_until_review", "overdue"],
         as_of=True,
+        within_days=90,
     )
-    cc.add_within_days(parser)

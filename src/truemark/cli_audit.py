@@ -61,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: audit_report.audit_summary(store, args.id, as_of=cc.as_of_text(args))
     )
     cc.add_id_leaf(group, "summary", "audit summary", summary, as_of=True)
-    parser = cc.add_table_leaf(
+    cc.add_table_leaf(
         group,
         "upcoming",
         "planned audits coming up",
@@ -70,8 +70,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["code", "title", "lead_auditor", "planned_on", "days_until"],
         as_of=True,
+        within_days=90,
     )
-    cc.add_within_days(parser)
     programme = cc.fields_handler(
         lambda store, args: audit_programme.programme_completion(store, year=args.year)
     )

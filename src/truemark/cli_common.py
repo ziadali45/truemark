@@ -31,6 +31,7 @@ def add_leaf(
     status: bool = False,
     paged: bool = False,
     note: bool = False,
+    within_days: int | None = None,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -48,6 +49,10 @@ def add_leaf(
         parser.add_argument("--offset", type=int, default=0, help="rows to skip")
     if note:
         parser.add_argument("--note")
+    if within_days is not None:
+        parser.add_argument(
+            "--within-days", type=int, default=within_days, help="look-ahead window"
+        )
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -204,10 +209,6 @@ def add_transition_leaf(
     return parser
 
 
-def add_within_days(parser: argparse.ArgumentParser, default: int = 90) -> None:
-    parser.add_argument("--within-days", type=int, default=default, help="look-ahead window")
-
-
 def add_id_arg(parser: argparse.ArgumentParser, flag: str, *, required: bool = False) -> None:
     parser.add_argument(flag, type=int, required=required, help=f"{flag[2:]} id")
 
@@ -268,9 +269,17 @@ def add_table_leaf(
     columns: list[str],
     *,
     as_of: bool = False,
+    within_days: int | None = None,
 ) -> argparse.ArgumentParser:
     """Named table-report leaf (not the paginated ``list`` verb)."""
-    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
+    return add_leaf(
+        subparsers,
+        verb,
+        help_text,
+        table_handler(produce, columns),
+        as_of=as_of,
+        within_days=within_days,
+    )
 
 
 def add_id_table_leaf(

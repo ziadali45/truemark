@@ -55,7 +55,7 @@ def _register_certifications(
     )
     parser = cc.add_id_leaf(group, "revoke", "revoke a certification", revoke, actor=True, on=True)
     parser.add_argument("--reason", required=True)
-    parser = cc.add_table_leaf(
+    cc.add_table_leaf(
         group,
         "expiring",
         "credentials expiring soon",
@@ -64,8 +64,8 @@ def _register_certifications(
         ),
         ["kind", "code", "technician_code", "title", "expires_on", "days_left", "expired"],
         as_of=True,
+        within_days=90,
     )
-    cc.add_within_days(parser)
     coverage = cc.fields_handler(
         lambda store, args: certifications_report.credential_coverage(
             store, as_of=cc.as_of_text(args)

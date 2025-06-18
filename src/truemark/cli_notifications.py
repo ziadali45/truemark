@@ -27,9 +27,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(due),
         actor=True,
         as_of=True,
+        within_days=30,
     )
     cc.add_flags(parser, ("--code",))
-    cc.add_within_days(parser, default=30)
 
     def ready(store: Store, args: argparse.Namespace) -> object:
         return generate.generate_certificate_ready(

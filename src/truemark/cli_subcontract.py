@@ -125,5 +125,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("subcontractor_code status approved_until expired evaluations last_outcome"),
     )
-    parser = cc.add_leaf(group, "evaluations-due", "supplier evaluations due soon", due, as_of=True)
-    cc.add_within_days(parser, default=60)
+    cc.add_leaf(
+        group, "evaluations-due", "supplier evaluations due soon", due, as_of=True, within_days=60
+    )
