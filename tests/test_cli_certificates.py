@@ -4,6 +4,7 @@ import pytest
 
 from helpers import (
     add_point_cli,
+    cli_exit,
     cli_json,
     create_job_cli,
     drain,
@@ -65,5 +66,4 @@ def test_show_certificate_with_snapshot_fields(
     assert payload["certificate"]["decision_rule"] == "guard_band"
     assert payload["certificate"]["combined_uncertainty"] is None
     assert payload["budget_components"] == []
-    assert run(db, "certificate", "show", "999") == 2
-    drain(capsys)
+    assert cli_exit(db, capsys, "certificate", "show", "999") == 2
