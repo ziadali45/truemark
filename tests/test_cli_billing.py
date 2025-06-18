@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_invoice_cli, drain
+from helpers import cli_exit, cli_json, create_invoice_cli, drain
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -10,10 +10,19 @@ from test_cli_certificates import complete_job
 def issued_invoice(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     complete_job(db)
     create_invoice_cli(db)
-    run(
-        db, "invoice", "transition", "1", "--actor", "alice", "--to", "issued", "--on", "2026-12-12"
+    cli_exit(
+        db,
+        capsys,
+        "invoice",
+        "transition",
+        "1",
+        "--actor",
+        "alice",
+        "--to",
+        "issued",
+        "--on",
+        "2026-12-12",
     )
-    drain(capsys)
 
 
 def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:

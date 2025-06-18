@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain
+from helpers import cli_exit, cli_json, drain
 from helpers import run_cli as run
 
 
@@ -14,12 +14,12 @@ def test_backup_verify_restore_flow(tmp_path: Path, capsys: pytest.CaptureFixtur
     drain(capsys)
     assert run(db, "backup", "create", "--actor", "alice", "--output", str(backup)) == 0
     assert "backup written" in capsys.readouterr().out
-    assert run(db, "backup", "create", "--actor", "alice", "--output", str(backup)) == 1
-    drain(capsys)
+    assert (
+        cli_exit(db, capsys, "backup", "create", "--actor", "alice", "--output", str(backup)) == 1
+    )
     assert cli_json(db, capsys, "backup", "verify", "--file", str(backup))["customers"] == 1
     # Restore over the live database needs --force, then succeeds.
-    assert run(db, "restore", "--actor", "alice", "--from", str(backup)) == 1
-    drain(capsys)
+    assert cli_exit(db, capsys, "restore", "--actor", "alice", "--from", str(backup)) == 1
     assert run(db, "restore", "--actor", "alice", "--from", str(backup), "--force") == 0
     assert "database restored" in capsys.readouterr().out
     assert run(db, "customer", "list") == 0
@@ -35,8 +35,7 @@ def test_restore_onto_missing_database_and_garbage_refusal(
     run(source, "backup", "create", "--actor", "alice", "--output", str(backup))
     target = tmp_path / "fresh.db"
     drain(capsys)
-    assert run(target, "restore", "--actor", "alice", "--from", str(backup)) == 0
-    drain(capsys)
+    assert cli_exit(target, capsys, "restore", "--actor", "alice", "--from", str(backup)) == 0
     garbage = tmp_path / "garbage.db"
     garbage.write_bytes(b"junk")
     assert run(target, "restore", "--actor", "alice", "--from", str(garbage), "--force") == 2
