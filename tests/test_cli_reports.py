@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_invoice_cli, drain, issue_certificate_cli
+from helpers import cli_exit, cli_json, create_invoice_cli, drain, issue_certificate_cli
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -31,11 +31,20 @@ def test_revenue_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     complete_job(db)
     assert create_invoice_cli(db) == 0
     drain(capsys)
-    issued = run(
-        db, "invoice", "transition", "1", "--actor", "alice", "--to", "issued", "--on", "2026-12-12"
+    issued = cli_exit(
+        db,
+        capsys,
+        "invoice",
+        "transition",
+        "1",
+        "--actor",
+        "alice",
+        "--to",
+        "issued",
+        "--on",
+        "2026-12-12",
     )
     assert issued == 0
-    drain(capsys)
     rows = cli_json(
         db, capsys, "report", "revenue-customer", "--from", "2026-12-01", "--to", "2026-12-31"
     )
@@ -76,20 +85,17 @@ def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
         cli_json(db, capsys, "report", "due-forecast", "--as-of", "2027-01-01", "--months", "12")
         == []
     )
-    assert run(db, "report", "due-forecast", "--months", "0", "--json") == 2
-    drain(capsys)
+    assert cli_exit(db, capsys, "report", "due-forecast", "--months", "0", "--json") == 2
     history = cli_json(db, capsys, "report", "instrument-history", "--instrument", "1")
     assert history[0]["job_code"] == "JOB-1"
     timeline = cli_json(db, capsys, "report", "job-timeline", "--job", "1")
     assert timeline[0]["action"] == "job.create"
-    assert run(db, "report", "job-timeline", "--job", "999", "--json") == 2
-    drain(capsys)
+    assert cli_exit(db, capsys, "report", "job-timeline", "--job", "999", "--json") == 2
     register = cli_json(
         db, capsys, "report", "certificates", "--from", "2026-12-01", "--to", "2026-12-31"
     )
     assert register == []
     assert cli_json(db, capsys, "report", "invoices", "--as-of", "2026-12-20") == []
-    assert run(db, "report", "invoices", "--status", "bogus", "--json") == 2
-    drain(capsys)
+    assert cli_exit(db, capsys, "report", "invoices", "--status", "bogus", "--json") == 2
     assert cli_json(db, capsys, "report", "promised-forecast", "--as-of", "2026-12-01") == []
     assert run(db, "report", "promised-forecast", "--weeks", "0", "--json") == 2
