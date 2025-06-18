@@ -30,6 +30,7 @@ def add_leaf(
     on: bool = False,
     status: bool = False,
     paged: bool = False,
+    note: bool = False,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -45,6 +46,8 @@ def add_leaf(
     if paged:
         parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
         parser.add_argument("--offset", type=int, default=0, help="rows to skip")
+    if note:
+        parser.add_argument("--note")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -94,10 +97,19 @@ def add_id_leaf(
     as_of: bool = False,
     on: bool = False,
     status: bool = False,
+    note: bool = False,
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
     parser = add_leaf(
-        subparsers, name, help_text, handler, actor=actor, as_of=as_of, on=on, status=status
+        subparsers,
+        name,
+        help_text,
+        handler,
+        actor=actor,
+        as_of=as_of,
+        on=on,
+        status=status,
+        note=note,
     )
     parser.add_argument("id", type=int)
     return parser
@@ -184,9 +196,11 @@ def add_transition_leaf(
     note_required: bool = False,
 ) -> argparse.ArgumentParser:
     """Id + actor + optional --on/--note leaf for lifecycle transitions."""
-    parser = add_id_leaf(subparsers, verb, help_text, fields_handler(produce), actor=True, on=on)
-    if note or note_required:
-        add_note(parser, required=note_required)
+    parser = add_id_leaf(
+        subparsers, verb, help_text, fields_handler(produce), actor=True, on=on, note=note
+    )
+    if note_required:
+        add_note(parser, required=True)
     return parser
 
 

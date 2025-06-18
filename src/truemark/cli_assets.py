@@ -57,9 +57,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             note=args.note,
             cost_cents=parse_cents("cost", args.cost) if args.cost else 0,
         ),
+        note=True,
     )
     parser.add_argument("--target", required=True, help="maintenance, in_service or retired")
-    cc.add_note(parser)
     parser.add_argument("--cost", help="maintenance cost, e.g. 500.00")
     parser = cc.add_transition_leaf(
         group,
@@ -74,10 +74,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             proceeds_cents=parse_cents("proceeds", args.proceeds) if args.proceeds else 0,
             note=args.note,
         ),
+        note=True,
     )
     parser.add_argument("--method", required=True, help="sold, scrapped, donated or returned")
     parser.add_argument("--proceeds")
-    cc.add_note(parser)
     events = cc.table_handler(
         lambda store, args: list_asset_events(store, args.id),
         cc.cols("id kind occurred_on recorded_by cost_cents note"),

@@ -70,15 +70,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     parser.add_argument("--owner")
-    parser = cc.add_transition_leaf(
+    cc.add_transition_leaf(
         group,
         "investigate",
         "start investigating a complaint",
         lambda store, args: wf.investigate_complaint(
             store, actor=args.actor, complaint_id=args.id, on=args.on, note=args.note
         ),
+        note=True,
     )
-    cc.add_note(parser)
     parser = cc.add_transition_leaf(
         group,
         "respond",

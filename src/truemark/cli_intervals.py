@@ -50,8 +50,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             decided_on=args.on,
             note=args.note,
         ),
+        note=True,
     )
     parser.add_argument("--decision", required=True, help="applied or rejected")
-    cc.add_note(parser)
     history = cc.fields_handler(lambda store, args: history_summary(store, args.id))
     cc.add_id_leaf(group, "history", "interval change history for an instrument", history)
