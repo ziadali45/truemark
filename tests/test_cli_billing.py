@@ -6,23 +6,13 @@ from helpers import cli_exit, cli_json, create_invoice_cli, drain
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
+ISSUE = ("invoice", "transition", "1", "--actor", "alice", "--to", "issued", "--on", "2026-12-12")
+
 
 def issued_invoice(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     complete_job(db)
     create_invoice_cli(db)
-    cli_exit(
-        db,
-        capsys,
-        "invoice",
-        "transition",
-        "1",
-        "--actor",
-        "alice",
-        "--to",
-        "issued",
-        "--on",
-        "2026-12-12",
-    )
+    cli_exit(db, capsys, *ISSUE)
 
 
 def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -48,19 +38,7 @@ def test_invoice_transition_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
     drain(capsys)
     assert run(db, "invoice", "transition", "1", "--actor", "alice", "--to", "paid", "--json") == 1
     assert cli_json_error(capsys) == "invalid_transition"
-    issued = cli_json(
-        db,
-        capsys,
-        "invoice",
-        "transition",
-        "1",
-        "--actor",
-        "alice",
-        "--to",
-        "issued",
-        "--on",
-        "2026-12-12",
-    )
+    issued = cli_json(db, capsys, *ISSUE)
     assert issued["status"] == "issued"
     paid = cli_json(db, capsys, "invoice", "transition", "1", "--actor", "alice", "--to", "paid")
     assert paid["status"] == "paid"
