@@ -194,6 +194,13 @@ def cli_json(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> Any:
     return captured_json(capsys)
 
 
+def cli_exit(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> int:
+    """Run one CLI command, discard its output, and return its exit code."""
+    code = run_cli(db, *argv)
+    drain(capsys)
+    return code
+
+
 def seeded_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Seed the standard lab fixture and discard its output."""
     seed_lab_cli(db)

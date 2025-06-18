@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, seeded_cli
 
 
 def dispatch_args(to_branch: str) -> list[str]:
@@ -45,9 +45,12 @@ def test_branch_create_list_show_and_summary(db: Path, capsys: pytest.CaptureFix
 
 def test_transfer_dispatch_receive_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seeded_cli(db, capsys)
-    run_cli(db, "branch", "create", "--actor", "alice", "--code", "CAI-1", "--name", "Cairo")
-    run_cli(db, "branch", "create", "--actor", "alice", "--code", "ALX-1", "--name", "Alex")
-    drain(capsys)
+    cli_exit(
+        db, capsys, "branch", "create", "--actor", "alice", "--code", "CAI-1", "--name", "Cairo"
+    )
+    cli_exit(
+        db, capsys, "branch", "create", "--actor", "alice", "--code", "ALX-1", "--name", "Alex"
+    )
     assert cli_json(db, capsys, *dispatch_args("2"))["status"] == "in_transit"
     listed = cli_json(db, capsys, "transfer", "list", "--status", "in_transit")
     assert [t["code"] for t in listed] == ["TR-1"]
@@ -58,17 +61,17 @@ def test_transfer_dispatch_receive_via_cli(db: Path, capsys: pytest.CaptureFixtu
     )
     assert received["status"] == "received"
     # Receiving again is a negative answer: exit 1.
-    again = run_cli(db, "transfer", "receive", "1", "--actor", "bob", "--received-on", "2026-12-28")
+    again = cli_exit(
+        db, capsys, "transfer", "receive", "1", "--actor", "bob", "--received-on", "2026-12-28"
+    )
     assert again == 1
-    drain(capsys)
 
 
 def test_branch_cli_errors(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seeded_cli(db, capsys)
-    assert run_cli(db, "branch", "show", "99") == 2
-    drain(capsys)
-    bad = run_cli(db, "branch", "create", "--actor", "alice", "--code", "bad code", "--name", "Bad")
+    assert cli_exit(db, capsys, "branch", "show", "99") == 2
+    bad = cli_exit(
+        db, capsys, "branch", "create", "--actor", "alice", "--code", "bad code", "--name", "Bad"
+    )
     assert bad == 2
-    drain(capsys)
-    assert run_cli(db, *dispatch_args("1")) == 2
-    drain(capsys)
+    assert cli_exit(db, capsys, *dispatch_args("1")) == 2

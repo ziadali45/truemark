@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_procedure_cli, drain, run_cli
+from helpers import cli_exit, cli_json, create_procedure_cli, drain, run_cli
 
 
 def seed_procedure(db: Path) -> None:
@@ -56,9 +56,7 @@ def test_budget_cli_refusals(db: Path, capsys: pytest.CaptureFixture[str]) -> No
     assert "no uncertainty components" in capsys.readouterr().err
     assert add_component_cli(db, "repeatability", "0.03") == 0
     drain(capsys)
-    bad = run_cli(db, "procedure", "budget", "--procedure", "1", "--coverage-factor", "0")
+    bad = cli_exit(db, capsys, "procedure", "budget", "--procedure", "1", "--coverage-factor", "0")
     assert bad == 2
-    drain(capsys)
-    assert run_cli(db, "procedure", "remove-component", "1", "--actor", "alice") == 0
-    drain(capsys)
+    assert cli_exit(db, capsys, "procedure", "remove-component", "1", "--actor", "alice") == 0
     assert cli_json(db, capsys, "procedure", "components", "--procedure", "1") == []
