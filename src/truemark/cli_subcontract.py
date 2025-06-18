@@ -108,10 +108,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     parser = cc.add_leaf(
-        group, "evaluations", "list supplier evaluations", evaluations, status=True
+        group, "evaluations", "list supplier evaluations", evaluations, status=True, paged=True
     )
     cc.add_id_arg(parser, "--lab")
-    cc.add_pagination(parser)
     standing = cc.table_handler(
         lambda store, args: supplier_standing(store, as_of=cc.as_of_date(args)),
         cc.cols(

@@ -29,6 +29,7 @@ def add_leaf(
     as_of: bool = False,
     on: bool = False,
     status: bool = False,
+    paged: bool = False,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -41,6 +42,9 @@ def add_leaf(
         parser.add_argument("--on", required=True, help="YYYY-MM-DD")
     if status:
         parser.add_argument("--status", help="only rows in this status")
+    if paged:
+        parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
+        parser.add_argument("--offset", type=int, default=0, help="rows to skip")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -120,12 +124,6 @@ def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
     }
 
 
-def add_pagination(parser: argparse.ArgumentParser) -> None:
-    """Page arguments for list commands; default page size 50."""
-    parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
-    parser.add_argument("--offset", type=int, default=0, help="rows to skip")
-
-
 def page_kwargs(args: argparse.Namespace) -> dict[str, int]:
     return {"limit": args.limit, "offset": args.offset}
 
@@ -139,9 +137,7 @@ def add_list_leaf(
     status: bool = False,
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    parser = add_leaf(subparsers, "list", help_text, handler, as_of=as_of, status=status)
-    add_pagination(parser)
-    return parser
+    return add_leaf(subparsers, "list", help_text, handler, as_of=as_of, status=status, paged=True)
 
 
 def add_group(

@@ -123,9 +123,10 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
         ),
         cc.cols("id certificate_id code check_digits issued_on status"),
     )
-    parser = cc.add_leaf(group, "verification-codes", "list verification codes", codes, status=True)
+    parser = cc.add_leaf(
+        group, "verification-codes", "list verification codes", codes, status=True, paged=True
+    )
     parser.add_argument("--certificate", type=int)
-    cc.add_pagination(parser)
     qr = cc.fields_handler(lambda store, args: verification_check.qr_payload(store, args.id))
     cc.add_id_leaf(group, "verification-qr", "QR payload for a verification code", qr)
 
