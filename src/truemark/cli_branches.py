@@ -30,8 +30,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "code", "name", "city", "timezone", "active", "opened_on"],
     )
-    parser = cc.add_list_leaf(group, "list branches", listing)
-    cc.add_active_only(parser)
+    cc.add_list_leaf(group, "list branches", listing, active_only=True)
     cc.add_show_leaf(group, "show one branch", branches.get_branch)
 
     def activation(flag: bool) -> cc.Handler:

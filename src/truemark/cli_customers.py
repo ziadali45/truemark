@@ -5,7 +5,6 @@ import argparse
 from truemark.capacity import set_weekly_capacity
 from truemark.cli_common import (
     Handler,
-    add_active_only,
     add_flags,
     add_group,
     add_id_leaf,
@@ -61,8 +60,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "code", "name", "email", "active"],
     )
-    parser = add_list_leaf(customers, "list customers", listing)
-    add_active_only(parser)
+    add_list_leaf(customers, "list customers", listing, active_only=True)
     add_show_leaf(customers, "show one customer", get_customer)
     add_id_leaf(
         customers, "deactivate", "deactivate a customer", _customer_set_active(False), actor=True
@@ -108,8 +106,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "code", "name", "competency_level", "active"],
     )
-    parser = add_list_leaf(technicians, "list technicians", tech_listing)
-    add_active_only(parser)
+    add_list_leaf(technicians, "list technicians", tech_listing, active_only=True)
     add_show_leaf(technicians, "show one technician", get_technician)
     deactivate = fields_handler(
         lambda store, args: set_technician_active(

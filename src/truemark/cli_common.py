@@ -32,6 +32,8 @@ def add_leaf(
     paged: bool = False,
     note: bool = False,
     within_days: int | None = None,
+    procedure: bool = False,
+    active_only: bool = False,
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -53,6 +55,10 @@ def add_leaf(
         parser.add_argument(
             "--within-days", type=int, default=within_days, help="look-ahead window"
         )
+    if procedure:
+        parser.add_argument("--procedure", type=int, required=True, help="procedure id")
+    if active_only:
+        parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -152,9 +158,19 @@ def add_list_leaf(
     *,
     as_of: bool = False,
     status: bool = False,
+    active_only: bool = False,
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    return add_leaf(subparsers, "list", help_text, handler, as_of=as_of, status=status, paged=True)
+    return add_leaf(
+        subparsers,
+        "list",
+        help_text,
+        handler,
+        as_of=as_of,
+        status=status,
+        paged=True,
+        active_only=active_only,
+    )
 
 
 def add_group(
@@ -211,14 +227,6 @@ def add_transition_leaf(
 
 def add_id_arg(parser: argparse.ArgumentParser, flag: str, *, required: bool = False) -> None:
     parser.add_argument(flag, type=int, required=required, help=f"{flag[2:]} id")
-
-
-def add_active_only(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
-
-
-def add_procedure_arg(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--procedure", type=int, required=True, help="procedure id")
 
 
 def add_flags(
