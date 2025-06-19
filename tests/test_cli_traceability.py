@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_standard_cli, drain, run_cli
+from helpers import cli_exit, cli_json, create_standard_cli, drain, run_cli
 
 
 def test_chain_and_finding_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -35,8 +35,10 @@ def test_chain_and_finding_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]
         "--unit",
         "mm",
     )
-    assert run_cli(db, "standard", "set-parent", "2", "--actor", "alice", "--parent", "1") == 0
-    drain(capsys)
+    assert (
+        cli_exit(db, capsys, "standard", "set-parent", "2", "--actor", "alice", "--parent", "1")
+        == 0
+    )
     links = cli_json(db, capsys, "standard", "chain", "2")
     assert [link["code"] for link in links] == ["STD-2", "STD-1"]
     assert links[-1]["is_root"] is True
@@ -80,6 +82,5 @@ def test_chain_and_finding_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]
     )
     assert closed == 0
     drain(capsys)
-    assert run_cli(db, "standard", "set-parent", "2", "--actor", "alice", "--clear") == 0
-    drain(capsys)
+    assert cli_exit(db, capsys, "standard", "set-parent", "2", "--actor", "alice", "--clear") == 0
     assert len(cli_json(db, capsys, "standard", "chain", "2")) == 1
