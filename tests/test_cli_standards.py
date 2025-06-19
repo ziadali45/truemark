@@ -2,14 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_standard_cli, drain
+from helpers import cli_exit, cli_json, create_standard_cli, drain
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
 
 def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    run(db, "init")
-    drain(capsys)
+    cli_exit(db, capsys, "init")
     created = create_standard_cli(
         db, name="Gauge block set", serial="GB-100", traceability="NMI-2026-441"
     )
@@ -26,8 +25,7 @@ def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_standard_bad_dates_exit_2(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    run(db, "init")
-    drain(capsys)
+    cli_exit(db, capsys, "init")
     code = create_standard_cli(
         db,
         name="X",
