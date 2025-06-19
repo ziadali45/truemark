@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain
+from helpers import cli_exit, cli_json
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -43,10 +43,10 @@ def test_duplicate_customer_exit_1_with_error_code(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "lab.db"
-    run(db, "init")
-    drain(capsys)
-    run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
-    drain(capsys)
+    cli_exit(db, capsys, "init")
+    cli_exit(
+        db, capsys, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme"
+    )
     code = run(
         db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Again", "--json"
     )
@@ -62,8 +62,7 @@ def test_missing_database_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[s
 
 def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
-    run(db, "init")
-    drain(capsys)
+    cli_exit(db, capsys, "init")
     payload = cli_json(
         db,
         capsys,
