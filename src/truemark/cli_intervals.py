@@ -19,10 +19,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_leaf(
-        group, "review", "freeze interval advice as a review", review, actor=True, on=True
+        group,
+        "review",
+        "freeze interval advice as a review",
+        review,
+        actor=True,
+        on=True,
+        required_ids=("--instrument",),
     )
     cc.add_flags(parser, ("--code",))
-    cc.add_id_arg(parser, "--instrument", required=True)
     listing = cc.table_handler(
         lambda store, args: list_reviews(
             store,
@@ -35,8 +40,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "action worst_ratio decision"
         ),
     )
-    parser = cc.add_list_leaf(group, "list interval reviews", listing)
-    cc.add_id_arg(parser, "--instrument")
+    parser = cc.add_list_leaf(group, "list interval reviews", listing, ids=("--instrument",))
     parser.add_argument("--decision")
     parser = cc.add_transition_leaf(
         group,

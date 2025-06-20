@@ -44,12 +44,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_leaf(
-        group, "receive", "record a customer complaint", receive, actor=True, on=True
+        group,
+        "receive",
+        "record a customer complaint",
+        receive,
+        actor=True,
+        on=True,
+        required_ids=("--customer",),
+        ids=("--job", "--certificate"),
     )
     cc.add_flags(parser, ("--code", "--channel", "--category", "--description"))
-    cc.add_id_arg(parser, "--customer", required=True)
-    cc.add_id_arg(parser, "--job")
-    cc.add_id_arg(parser, "--certificate")
     parser.add_argument("--severity", default="minor")
     parser.add_argument("--owner")
     listing = cc.table_handler(
@@ -58,8 +62,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code customer_id received_on category severity status response_due_on owner"),
     )
-    parser = cc.add_list_leaf(group, "list complaints", listing, status=True)
-    cc.add_id_arg(parser, "--customer")
+    cc.add_list_leaf(group, "list complaints", listing, status=True, ids=("--customer",))
     cc.add_show_leaf(group, "show one complaint", get_complaint)
     parser = cc.add_transition_leaf(
         group,

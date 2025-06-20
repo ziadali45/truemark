@@ -20,8 +20,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             job_id=args.job,
         )
     )
-    parser = cc.add_leaf(group, "record", "record customer feedback", record, actor=True, on=True)
-    cc.add_id_arg(parser, "--customer", required=True)
+    parser = cc.add_leaf(
+        group,
+        "record",
+        "record customer feedback",
+        record,
+        actor=True,
+        on=True,
+        required_ids=("--customer",),
+    )
     cc.add_flags(parser, ("--channel",))
     parser.add_argument("--score", type=int)
     parser.add_argument("--comment")
