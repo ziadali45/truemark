@@ -2,16 +2,17 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_instrument_cli, drain
+from helpers import cli_exit, cli_json, create_instrument_cli, drain
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
 
 def test_instrument_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
-    run(db, "init")
-    run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
-    drain(capsys)
+    cli_exit(db, capsys, "init")
+    cli_exit(
+        db, capsys, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme"
+    )
     created = create_instrument_cli(db, extra=("--last-calibrated-on", "2026-01-31"))
     assert created == 0
     drain(capsys)

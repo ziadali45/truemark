@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_job_cli, drain
+from helpers import cli_exit, cli_json, create_job_cli, drain
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -57,7 +57,6 @@ def test_show_commands(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None
         assert f"code: {code}" in capsys.readouterr().out
     assert run(db, "instrument", "retire", "1", "--actor", "alice") == 0
     assert "status: retired" in capsys.readouterr().out
-    assert run(db, "customer", "deactivate", "1", "--actor", "alice") == 0
-    drain(capsys)
+    assert cli_exit(db, capsys, "customer", "deactivate", "1", "--actor", "alice") == 0
     assert run(db, "customer", "activate", "1", "--actor", "alice") == 0
     assert "active: yes" in capsys.readouterr().out
