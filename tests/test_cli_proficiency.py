@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, seeded_cli
 
 RECORD = [
     "pt",
@@ -74,5 +74,4 @@ def test_pt_round_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
     closed = cli_json(db, capsys, "pt", "close", "1", "--actor", "alice", "--on", "2026-12-01")
     assert closed["status"] == "closed"
     # Recording into a closed round is refused with exit 1.
-    assert run_cli(db, *RECORD) == 1
-    drain(capsys)
+    assert cli_exit(db, capsys, *RECORD) == 1
