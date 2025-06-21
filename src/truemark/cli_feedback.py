@@ -28,8 +28,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         actor=True,
         on=True,
         required_ids=("--customer",),
+        flags=("--channel",),
     )
-    cc.add_flags(parser, ("--channel",))
     parser.add_argument("--score", type=int)
     parser.add_argument("--comment")
     parser.add_argument("--job", type=int)
@@ -51,11 +51,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             follow_up=args.follow_up or "",
         )
     )
-    parser = cc.add_id_leaf(group, "status", "set feedback status", status, actor=True)
-    cc.add_flags(parser, ("--status",))
+    parser = cc.add_id_leaf(
+        group, "status", "set feedback status", status, actor=True, flags=("--status",)
+    )
     parser.add_argument("--follow-up")
     summary = cc.fields_handler(
         lambda store, args: feedback.feedback_summary(store, since=args.since, until=args.until)
     )
-    parser = cc.add_leaf(group, "summary", "feedback summary for a period", summary)
-    cc.add_flags(parser, ("--since", "--until"))
+    cc.add_leaf(
+        group, "summary", "feedback summary for a period", summary, flags=("--since", "--until")
+    )

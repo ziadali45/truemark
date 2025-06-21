@@ -26,8 +26,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         actor=True,
         on=True,
         required_ids=("--instrument",),
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     listing = cc.table_handler(
         lambda store, args: list_reviews(
             store,
