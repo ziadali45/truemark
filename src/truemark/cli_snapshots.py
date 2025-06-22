@@ -27,8 +27,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(capture),
         actor=True,
         as_of=True,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     parser.add_argument("--kind", required=True, help="lab_summary, operations or quality")
     parser = cc.add_listing_leaf(
         group,

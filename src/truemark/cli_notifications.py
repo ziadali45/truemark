@@ -20,7 +20,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             within_days=args.within_days,
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "generate-due",
         "queue due-date reminders",
@@ -28,8 +28,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         actor=True,
         as_of=True,
         within_days=30,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
 
     def ready(store: Store, args: argparse.Namespace) -> object:
         return generate.generate_certificate_ready(
@@ -47,8 +47,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(ready),
         actor=True,
         as_of=True,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     parser.add_argument("--since-days", type=int, default=7)
 
     def overdue(store: Store, args: argparse.Namespace) -> object:
@@ -56,15 +56,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, code=args.code, as_of=cc.as_of_text(args)
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "generate-overdue",
         "queue overdue escalation digests",
         cc.fields_handler(overdue),
         actor=True,
         as_of=True,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
