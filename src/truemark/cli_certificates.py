@@ -135,28 +135,29 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
             store, presented=args.code, checked_on=cc.as_of_text(args), channel=args.channel or ""
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "verify",
         "check a presented verification code",
         cc.fields_handler(verify),
         as_of=True,
+        flags=("--code",),
+        optional_flags=("--channel",),
     )
-    cc.add_flags(parser, ("--code",), ("--channel",))
 
     def revoke(store: Store, args: argparse.Namespace) -> object:
         return verification.revoke_code(
             store, actor=args.actor, code_id=args.id, revoked_on=args.on, reason=args.reason
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "verification-revoke",
         "revoke a verification code",
         cc.fields_handler(revoke),
         actor=True,
         on=True,
+        flags=("--reason",),
     )
-    cc.add_flags(parser, ("--reason",))
     summary = cc.fields_handler(lambda store, args: verification_check.verification_summary(store))
     cc.add_leaf(group, "verification-summary", "verification code and check totals", summary)

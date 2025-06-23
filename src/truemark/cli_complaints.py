@@ -52,8 +52,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         on=True,
         required_ids=("--customer",),
         ids=("--job", "--certificate"),
+        flags=("--code", "--channel", "--category", "--description"),
     )
-    cc.add_flags(parser, ("--code", "--channel", "--category", "--description"))
     parser.add_argument("--severity", default="minor")
     parser.add_argument("--owner")
     listing = cc.table_handler(

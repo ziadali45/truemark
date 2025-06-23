@@ -29,11 +29,16 @@ def _register_certifications(
             issuer=args.issuer or "",
         )
 
-    parser = cc.add_leaf(
-        group, "record", "record a certification", cc.fields_handler(record), actor=True
+    cc.add_leaf(
+        group,
+        "record",
+        "record a certification",
+        cc.fields_handler(record),
+        actor=True,
+        flags=("--code", "--title", "--issued-on", "--expires-on"),
+        optional_flags=("--issuer",),
+        required_ids=("--technician",),
     )
-    cc.add_flags(parser, ("--code", "--title", "--issued-on", "--expires-on"), ("--issuer",))
-    cc.add_id_arg(parser, "--technician", required=True)
     parser = cc.add_listing_leaf(
         group,
         "list certifications",
@@ -93,10 +98,15 @@ def _register_training(
         )
 
     parser = cc.add_leaf(
-        group, "record", "record completed training", cc.fields_handler(record), actor=True
+        group,
+        "record",
+        "record completed training",
+        cc.fields_handler(record),
+        actor=True,
+        flags=("--course", "--completed-on"),
+        optional_flags=("--provider", "--certificate-ref"),
+        required_ids=("--technician",),
     )
-    cc.add_flags(parser, ("--course", "--completed-on"), ("--provider", "--certificate-ref"))
-    cc.add_id_arg(parser, "--technician", required=True)
     parser.add_argument("--hours", type=float, default=0.0)
     parser.add_argument("--outcome", default="attended", help="pass, fail or attended")
     listing = cc.table_handler(
