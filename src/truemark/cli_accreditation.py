@@ -27,11 +27,22 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             accrediting_body=args.body,
         )
     )
-    parser = cc.add_leaf(group, "create", "add a scope entry", create, actor=True)
-    cc.add_flags(
-        parser,
-        ("--code", "--parameter", "--range-low", "--range-high", "--unit", "--cmc", "--valid-from"),
-        ("--valid-to", "--instrument-type", "--body"),
+    parser = cc.add_leaf(
+        group,
+        "create",
+        "add a scope entry",
+        create,
+        actor=True,
+        flags=(
+            "--code",
+            "--parameter",
+            "--range-low",
+            "--range-high",
+            "--unit",
+            "--cmc",
+            "--valid-from",
+        ),
+        optional_flags=("--valid-to", "--instrument-type", "--body"),
     )
     parser.add_argument("--cmc-kind", default="absolute", help="absolute or relative_ppm")
     listing = cc.table_handler(
@@ -53,8 +64,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             on=cc.as_of_date(args),
         )
     )
-    parser = cc.add_leaf(group, "check", "check a claim against scope and CMC", check, as_of=True)
-    cc.add_flags(parser, ("--parameter", "--value", "--unit", "--uncertainty"))
+    cc.add_leaf(
+        group,
+        "check",
+        "check a claim against scope and CMC",
+        check,
+        as_of=True,
+        flags=("--parameter", "--value", "--unit", "--uncertainty"),
+    )
     parser = cc.add_transition_leaf(
         group,
         "status",
@@ -77,10 +94,17 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             next_assessment_on=args.next_on,
         )
     )
-    parser = cc.add_id_leaf(
-        group, "assess", "record a scope assessment", assess, actor=True, on=True, note=True
+    cc.add_id_leaf(
+        group,
+        "assess",
+        "record a scope assessment",
+        assess,
+        actor=True,
+        on=True,
+        note=True,
+        flags=("--assessor", "--outcome"),
+        optional_flags=("--next-on",),
     )
-    cc.add_flags(parser, ("--assessor", "--outcome"), ("--next-on",))
     assessments = cc.table_handler(
         lambda store, args: list_assessments(store, args.id),
         cc.cols("id assessed_on assessor outcome next_assessment_on"),

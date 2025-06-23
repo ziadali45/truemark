@@ -27,9 +27,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(grant),
         actor=True,
         procedure=True,
+        flags=("--authorized-on", "--expires-on"),
+        required_ids=("--technician",),
     )
-    cc.add_flags(parser, ("--authorized-on", "--expires-on"))
-    cc.add_id_arg(parser, "--technician", required=True)
     status = cc.fields_handler(
         lambda store, args: authorizations.set_authorization_status(
             store,

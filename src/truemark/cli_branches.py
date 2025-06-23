@@ -22,8 +22,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             opened_on=args.opened_on,
         )
     )
-    parser = cc.add_leaf(group, "create", "create a branch", create, actor=True)
-    cc.add_flags(parser, ("--code", "--name"), ("--city", "--timezone", "--opened-on"))
+    cc.add_leaf(
+        group,
+        "create",
+        "create a branch",
+        create,
+        actor=True,
+        flags=("--code", "--name"),
+        optional_flags=("--city", "--timezone", "--opened-on"),
+    )
     listing = cc.table_handler(
         lambda store, args: branches.list_branches(
             store, active_only=args.active_only, **cc.page_kwargs(args)
