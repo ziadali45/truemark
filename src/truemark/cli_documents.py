@@ -47,8 +47,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             created_on=args.created_on,
         )
     )
-    parser = cc.add_id_leaf(group, "revise", "add a draft revision", revision, actor=True)
-    cc.add_flags(parser, ("--summary", "--created-on"))
+    cc.add_id_leaf(
+        group,
+        "revise",
+        "add a draft revision",
+        revision,
+        actor=True,
+        flags=("--summary", "--created-on"),
+    )
     revisions = cc.table_handler(
         lambda store, args: documents_approve.list_revisions(store, args.id),
         ["id", "revision", "status", "author", "approved_by", "effective_on", "next_review_on"],
