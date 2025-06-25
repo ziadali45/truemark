@@ -34,7 +34,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
 | Instruments | `instrument create/list/show/retire` |
-| Jobs | `job create/list/show/assign/transition/apply-procedure` |
+| Jobs | `job create/list/show/assign/transition/apply-procedure/batch-create/batch-list/batch-show/batch-items/batch-run/batch-summary` |
 | Procedures | `procedure create/list/show/deactivate/add-point/points` |
 | Measurements | `measurement add/list/record` |
 | Nonconformances | `nonconformance open/list/close` |

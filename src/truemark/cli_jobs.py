@@ -7,6 +7,8 @@ from truemark import cli_common as cc
 from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
+from truemark.job_batch_run import batch_summary, list_items, run_batch
+from truemark.job_batches import create_batch, get_batch, list_batches
 from truemark.jobs import apply_procedure, assign_job, create_job, get_job, list_jobs
 from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.money import parse_cents
@@ -122,3 +124,65 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_id_leaf(jobs, "decision-rule", "set the job decision rule", rule, actor=True)
     parser.add_argument("--rule", required=True, help="guard_band or simple")
+    _register_batches(jobs)
+
+
+def _job_ids(raw: str) -> list[int]:
+    try:
+        return [int(part) for part in raw.split(",") if part.strip()]
+    except ValueError:
+        raise ValidationError(f"jobs must be comma-separated ids; got {raw!r}") from None
+
+
+def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    def create(store: Store, args: argparse.Namespace) -> object:
+        return create_batch(
+            store,
+            actor=args.actor,
+            code=args.code,
+            operation=args.operation,
+            job_ids=_job_ids(args.jobs),
+            created_on=args.on,
+            target_status=args.target_status,
+            technician_id=args.technician,
+            promised_on=args.promised_on,
+            note=args.note,
+        )
+
+    parser = cc.add_leaf(
+        jobs,
+        "batch-create",
+        "create a batch job operation",
+        cc.fields_handler(create),
+        actor=True,
+        on=True,
+        flags=("--code", "--operation", "--jobs"),
+        note=True,
+    )
+    parser.add_argument("--target-status")
+    parser.add_argument("--technician", type=int)
+    parser.add_argument("--promised-on")
+    listing = cc.table_handler(
+        lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
+        cc.cols(
+            "id code operation target_status technician_id promised_on status succeeded failed"
+        ),
+    )
+    cc.add_leaf(jobs, "batch-list", "list job batches", listing, status=True, paged=True)
+    cc.add_id_leaf(
+        jobs,
+        "batch-show",
+        "show one job batch",
+        cc.fields_handler(lambda store, args: get_batch(store, args.id)),
+    )
+    items = cc.table_handler(
+        lambda store, args: list_items(store, args.id),
+        cc.cols("id batch_id job_id position outcome error_code error_detail"),
+    )
+    cc.add_id_leaf(jobs, "batch-items", "per-job batch outcomes", items)
+    run = cc.fields_handler(
+        lambda store, args: run_batch(store, actor=args.actor, batch_id=args.id, run_on=args.on)
+    )
+    cc.add_id_leaf(jobs, "batch-run", "run a draft job batch", run, actor=True, on=True)
+    summary = cc.fields_handler(lambda store, args: batch_summary(store, args.id))
+    cc.add_id_leaf(jobs, "batch-summary", "batch outcome totals", summary)

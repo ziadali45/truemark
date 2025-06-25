@@ -187,6 +187,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark invoice transition`
 - `truemark job apply-procedure`
 - `truemark job assign`
+- `truemark job batch-create`
+- `truemark job batch-items`
+- `truemark job batch-list`
+- `truemark job batch-run`
+- `truemark job batch-show`
+- `truemark job batch-summary`
 - `truemark job suggest-assignment`
 - `truemark job create`
 - `truemark job decision-rule`
