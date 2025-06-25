@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain
+from helpers import cli_exit, cli_json, drain
 from helpers import run_cli as run
 
 
@@ -34,15 +34,16 @@ def test_import_clean_exits_0_and_export_round_trip(
 ) -> None:
     source = tmp_path / "customers.json"
     source.write_text('[{"code": "ACME", "name": "Acme"}]', encoding="utf-8")
-    assert run(db, "import", "customers", "--actor", "alice", "--file", str(source)) == 0
-    drain(capsys)
+    assert (
+        cli_exit(db, capsys, "import", "customers", "--actor", "alice", "--file", str(source)) == 0
+    )
     assert run(db, "export", "jobs") == 0
     assert capsys.readouterr().out.startswith("code,customer_code")
     output = tmp_path / "due.csv"
     assert run(db, "export", "due", "--output", str(output)) == 0
     assert "exported 0 due" in capsys.readouterr().out
-    assert run(db, "export", "due", "--output", str(output)) == 1  # exists, no --force
-    drain(capsys)
+    # exists, no --force
+    assert cli_exit(db, capsys, "export", "due", "--output", str(output)) == 1
     assert cli_json(db, capsys, "export", "certificates", "--format", "json") == []
 
 

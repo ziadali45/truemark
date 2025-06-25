@@ -19,8 +19,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             effective_on=args.on,
         )
     )
-    parser = cc.add_leaf(group, "set-rate", "record an exchange rate", record, actor=True, on=True)
-    cc.add_flags(parser, ("--from-currency", "--to-currency", "--rate"))
+    cc.add_leaf(
+        group,
+        "set-rate",
+        "record an exchange rate",
+        record,
+        actor=True,
+        on=True,
+        flags=("--from-currency", "--to-currency", "--rate"),
+    )
     parser = cc.add_listing_leaf(
         group,
         "list exchange rates",
@@ -48,9 +55,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "convert an amount between currencies",
         cc.fields_handler(convert),
         as_of=True,
+        flags=("--from-currency", "--to-currency"),
     )
     parser.add_argument("--amount-cents", type=int, required=True)
-    cc.add_flags(parser, ("--from-currency", "--to-currency"))
     outstanding = cc.table_handler(
         lambda store, args: currency.outstanding_by_currency(
             store, base_currency=args.base, as_of=cc.as_of_text(args)

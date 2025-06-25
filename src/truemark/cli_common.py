@@ -28,6 +28,16 @@ def add_leaf(
     actor: bool = False,
     as_of: bool = False,
     on: bool = False,
+    status: bool = False,
+    paged: bool = False,
+    note: bool = False,
+    within_days: int | None = None,
+    procedure: bool = False,
+    active_only: bool = False,
+    ids: tuple[str, ...] = (),
+    required_ids: tuple[str, ...] = (),
+    flags: tuple[str, ...] = (),
+    optional_flags: tuple[str, ...] = (),
     raw_handler: RawHandler | None = None,
 ) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(name, help=help_text)
@@ -38,6 +48,29 @@ def add_leaf(
         parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     if on:
         parser.add_argument("--on", required=True, help="YYYY-MM-DD")
+    if status:
+        parser.add_argument("--status", help="only rows in this status")
+    if paged:
+        parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
+        parser.add_argument("--offset", type=int, default=0, help="rows to skip")
+    if note:
+        parser.add_argument("--note")
+    if within_days is not None:
+        parser.add_argument(
+            "--within-days", type=int, default=within_days, help="look-ahead window"
+        )
+    if procedure:
+        parser.add_argument("--procedure", type=int, required=True, help="procedure id")
+    if active_only:
+        parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
+    for flag in required_ids:
+        parser.add_argument(flag, type=int, required=True, help=f"{flag[2:]} id")
+    for flag in ids:
+        parser.add_argument(flag, type=int, help=f"{flag[2:]} id")
+    for flag in flags:
+        parser.add_argument(flag, required=True)
+    for flag in optional_flags:
+        parser.add_argument(flag)
     parser.set_defaults(handler=handler, raw_handler=raw_handler)
     return parser
 
@@ -86,9 +119,25 @@ def add_id_leaf(
     actor: bool = False,
     as_of: bool = False,
     on: bool = False,
+    status: bool = False,
+    note: bool = False,
+    flags: tuple[str, ...] = (),
+    optional_flags: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
-    parser = add_leaf(subparsers, name, help_text, handler, actor=actor, as_of=as_of, on=on)
+    parser = add_leaf(
+        subparsers,
+        name,
+        help_text,
+        handler,
+        actor=actor,
+        as_of=as_of,
+        on=on,
+        status=status,
+        note=note,
+        flags=flags,
+        optional_flags=optional_flags,
+    )
     parser.add_argument("id", type=int)
     return parser
 
@@ -114,12 +163,6 @@ def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
     }
 
 
-def add_pagination(parser: argparse.ArgumentParser) -> None:
-    """Page arguments for list commands; default page size 50."""
-    parser.add_argument("--limit", type=int, default=50, help="page size (1-500)")
-    parser.add_argument("--offset", type=int, default=0, help="rows to skip")
-
-
 def page_kwargs(args: argparse.Namespace) -> dict[str, int]:
     return {"limit": args.limit, "offset": args.offset}
 
@@ -130,11 +173,22 @@ def add_list_leaf(
     handler: Handler,
     *,
     as_of: bool = False,
+    status: bool = False,
+    active_only: bool = False,
+    ids: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    parser = add_leaf(subparsers, "list", help_text, handler, as_of=as_of)
-    add_pagination(parser)
-    return parser
+    return add_leaf(
+        subparsers,
+        "list",
+        help_text,
+        handler,
+        as_of=as_of,
+        status=status,
+        paged=True,
+        active_only=active_only,
+        ids=ids,
+    )
 
 
 def add_group(
@@ -166,11 +220,6 @@ def date_range(args: argparse.Namespace) -> tuple[date, date]:
     return parse_date("from", args.start), parse_date("to", args.end)
 
 
-def add_on(parser: argparse.ArgumentParser) -> None:
-    """Required ``--on`` date argument for lifecycle transitions."""
-    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
-
-
 def add_note(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
     parser.add_argument("--note", required=required)
 
@@ -186,32 +235,16 @@ def add_transition_leaf(
     note_required: bool = False,
 ) -> argparse.ArgumentParser:
     """Id + actor + optional --on/--note leaf for lifecycle transitions."""
-    parser = add_id_leaf(subparsers, verb, help_text, fields_handler(produce), actor=True)
-    if on:
-        add_on(parser)
-    if note or note_required:
-        add_note(parser, required=note_required)
+    parser = add_id_leaf(
+        subparsers, verb, help_text, fields_handler(produce), actor=True, on=on, note=note
+    )
+    if note_required:
+        add_note(parser, required=True)
     return parser
-
-
-def add_within_days(parser: argparse.ArgumentParser, default: int = 90) -> None:
-    parser.add_argument("--within-days", type=int, default=default, help="look-ahead window")
 
 
 def add_id_arg(parser: argparse.ArgumentParser, flag: str, *, required: bool = False) -> None:
     parser.add_argument(flag, type=int, required=required, help=f"{flag[2:]} id")
-
-
-def add_active_only(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--active-only", action="store_true", help="hide inactive rows")
-
-
-def add_status_filter(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--status", help="only rows in this status")
-
-
-def add_procedure_arg(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--procedure", type=int, required=True, help="procedure id")
 
 
 def add_flags(
@@ -262,9 +295,17 @@ def add_table_leaf(
     columns: list[str],
     *,
     as_of: bool = False,
+    within_days: int | None = None,
 ) -> argparse.ArgumentParser:
     """Named table-report leaf (not the paginated ``list`` verb)."""
-    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
+    return add_leaf(
+        subparsers,
+        verb,
+        help_text,
+        table_handler(produce, columns),
+        as_of=as_of,
+        within_days=within_days,
+    )
 
 
 def add_id_table_leaf(

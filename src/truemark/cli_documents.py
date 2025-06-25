@@ -47,8 +47,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             created_on=args.created_on,
         )
     )
-    parser = cc.add_id_leaf(group, "revise", "add a draft revision", revision, actor=True)
-    cc.add_flags(parser, ("--summary", "--created-on"))
+    cc.add_id_leaf(
+        group,
+        "revise",
+        "add a draft revision",
+        revision,
+        actor=True,
+        flags=("--summary", "--created-on"),
+    )
     revisions = cc.table_handler(
         lambda store, args: documents_approve.list_revisions(store, args.id),
         ["id", "revision", "status", "author", "approved_by", "effective_on", "next_review_on"],
@@ -85,7 +91,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         on=False,
     )
-    parser = cc.add_table_leaf(
+    cc.add_table_leaf(
         group,
         "review-due",
         "documents due for review",
@@ -94,5 +100,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["document_code", "title", "revision", "next_review_on", "days_until_review", "overdue"],
         as_of=True,
+        within_days=90,
     )
-    cc.add_within_days(parser)

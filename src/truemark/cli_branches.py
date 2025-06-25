@@ -22,16 +22,22 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             opened_on=args.opened_on,
         )
     )
-    parser = cc.add_leaf(group, "create", "create a branch", create, actor=True)
-    cc.add_flags(parser, ("--code", "--name"), ("--city", "--timezone", "--opened-on"))
+    cc.add_leaf(
+        group,
+        "create",
+        "create a branch",
+        create,
+        actor=True,
+        flags=("--code", "--name"),
+        optional_flags=("--city", "--timezone", "--opened-on"),
+    )
     listing = cc.table_handler(
         lambda store, args: branches.list_branches(
             store, active_only=args.active_only, **cc.page_kwargs(args)
         ),
         ["id", "code", "name", "city", "timezone", "active", "opened_on"],
     )
-    parser = cc.add_list_leaf(group, "list branches", listing)
-    cc.add_active_only(parser)
+    cc.add_list_leaf(group, "list branches", listing, active_only=True)
     cc.add_show_leaf(group, "show one branch", branches.get_branch)
 
     def activation(flag: bool) -> cc.Handler:
@@ -167,7 +173,6 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
             "dispatched_on expected_on received_on"
         ),
     )
-    parser = cc.add_list_leaf(group, "list transfers", listing)
-    cc.add_status_filter(parser)
+    parser = cc.add_list_leaf(group, "list transfers", listing, status=True)
     parser.add_argument("--branch", type=int)
     cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)

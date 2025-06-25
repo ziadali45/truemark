@@ -109,24 +109,24 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
             store, actor=args.actor, certificate_id=args.id, issued_on=args.on
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "verification-code",
         "issue a verification code",
         cc.fields_handler(issue_code),
         actor=True,
+        on=True,
     )
-    cc.add_on(parser)
     codes = cc.table_handler(
         lambda store, args: verification_check.list_codes(
             store, certificate_id=args.certificate, status=args.status, **cc.page_kwargs(args)
         ),
         cc.cols("id certificate_id code check_digits issued_on status"),
     )
-    parser = cc.add_leaf(group, "verification-codes", "list verification codes", codes)
+    parser = cc.add_leaf(
+        group, "verification-codes", "list verification codes", codes, status=True, paged=True
+    )
     parser.add_argument("--certificate", type=int)
-    cc.add_status_filter(parser)
-    cc.add_pagination(parser)
     qr = cc.fields_handler(lambda store, args: verification_check.qr_payload(store, args.id))
     cc.add_id_leaf(group, "verification-qr", "QR payload for a verification code", qr)
 
@@ -135,28 +135,29 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
             store, presented=args.code, checked_on=cc.as_of_text(args), channel=args.channel or ""
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "verify",
         "check a presented verification code",
         cc.fields_handler(verify),
         as_of=True,
+        flags=("--code",),
+        optional_flags=("--channel",),
     )
-    cc.add_flags(parser, ("--code",), ("--channel",))
 
     def revoke(store: Store, args: argparse.Namespace) -> object:
         return verification.revoke_code(
             store, actor=args.actor, code_id=args.id, revoked_on=args.on, reason=args.reason
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "verification-revoke",
         "revoke a verification code",
         cc.fields_handler(revoke),
         actor=True,
+        on=True,
+        flags=("--reason",),
     )
-    cc.add_flags(parser, ("--reason",))
-    cc.add_on(parser)
     summary = cc.fields_handler(lambda store, args: verification_check.verification_summary(store))
     cc.add_leaf(group, "verification-summary", "verification code and check totals", summary)

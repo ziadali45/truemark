@@ -2,13 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_customer_cli, drain, run_cli
+from helpers import cli_exit, cli_json, create_customer_cli, drain, run_cli
 from test_cli_billing import cli_json_error
 
 
 def test_customer_list_pagination(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert run_cli(db, "init") == 0
-    drain(capsys)
+    assert cli_exit(db, capsys, "init") == 0
     for index in range(3):
         assert create_customer_cli(db, code=f"C{index}", name=f"Customer {index}") == 0
     drain(capsys)

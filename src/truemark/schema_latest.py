@@ -405,4 +405,40 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON verification_checks (verification_code_id, checked_on);
         """,
     ),
+    (
+        52,
+        "batch job operations",
+        """
+        CREATE TABLE job_batches (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            operation TEXT NOT NULL
+                CHECK (operation IN ('transition', 'assign', 'promise')),
+            target_status TEXT NOT NULL DEFAULT '',
+            technician_id INTEGER REFERENCES technicians(id),
+            promised_on TEXT,
+            created_on TEXT NOT NULL,
+            created_by TEXT NOT NULL,
+            run_on TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'completed', 'partial', 'failed')),
+            succeeded INTEGER NOT NULL DEFAULT 0,
+            failed INTEGER NOT NULL DEFAULT 0,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE job_batch_items (
+            id INTEGER PRIMARY KEY,
+            batch_id INTEGER NOT NULL REFERENCES job_batches(id),
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            position INTEGER NOT NULL,
+            outcome TEXT NOT NULL DEFAULT 'pending'
+                CHECK (outcome IN ('pending', 'succeeded', 'failed', 'skipped')),
+            error_code TEXT NOT NULL DEFAULT '',
+            error_detail TEXT NOT NULL DEFAULT '',
+            UNIQUE (batch_id, job_id)
+        );
+        CREATE INDEX job_batch_items_batch_idx
+            ON job_batch_items (batch_id, position);
+        """,
+    ),
 )

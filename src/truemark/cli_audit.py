@@ -61,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: audit_report.audit_summary(store, args.id, as_of=cc.as_of_text(args))
     )
     cc.add_id_leaf(group, "summary", "audit summary", summary, as_of=True)
-    parser = cc.add_table_leaf(
+    cc.add_table_leaf(
         group,
         "upcoming",
         "planned audits coming up",
@@ -70,8 +70,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["code", "title", "lead_auditor", "planned_on", "days_until"],
         as_of=True,
+        within_days=90,
     )
-    cc.add_within_days(parser)
     programme = cc.fields_handler(
         lambda store, args: audit_programme.programme_completion(store, year=args.year)
     )
@@ -103,22 +103,26 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
         )
 
     parser = cc.add_leaf(
-        group, "raise-finding", "raise an audit finding", cc.fields_handler(raise_), actor=True
+        group,
+        "raise-finding",
+        "raise an audit finding",
+        cc.fields_handler(raise_),
+        actor=True,
+        on=True,
     )
     cc.add_id_arg(parser, "--audit", required=True)
     parser.add_argument("--severity", required=True, help="observation, minor or major")
     cc.add_flags(parser, ("--code", "--description"), ("--clause", "--evidence"))
-    cc.add_on(parser)
     findings = cc.table_handler(
         lambda store, args: audit_findings.list_findings(
             store, audit_id=args.audit, status=args.status, **cc.page_kwargs(args)
         ),
         ["id", "code", "severity", "clause", "status", "raised_on", "description"],
     )
-    parser = cc.add_leaf(group, "findings", "list audit findings", findings)
-    cc.add_pagination(parser)
+    parser = cc.add_leaf(
+        group, "findings", "list audit findings", findings, status=True, paged=True
+    )
     cc.add_id_arg(parser, "--audit")
-    cc.add_status_filter(parser)
     cc.add_transition_leaf(
         group,
         "close-finding",

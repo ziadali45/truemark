@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, seeded_cli
 
 
 def test_analytics_commands_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -27,8 +27,7 @@ def test_analytics_commands_via_cli(db: Path, capsys: pytest.CaptureFixture[str]
         "--standard",
         "1",
     )
-    assert run_cli(db, *job) == 0
-    drain(capsys)
+    assert cli_exit(db, capsys, *job) == 0
     period = ("--since", "2026-12-01", "--until", "2026-12-31")
     assert cli_json(db, capsys, "sla", "summary", *period)["completed_jobs"] == 0
     assert cli_json(db, capsys, "sla", "technicians", *period) == []

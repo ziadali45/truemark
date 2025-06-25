@@ -115,9 +115,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "code", "name", "instrument_type", "required_competency", "price_cents", "active"],
     )
-    parser = cc.add_list_leaf(group, "list procedure templates", listing)
+    parser = cc.add_list_leaf(group, "list procedure templates", listing, active_only=True)
     parser.add_argument("--type", help="only this instrument type")
-    cc.add_active_only(parser)
     cc.add_id_leaf(group, "show", "show a procedure and its points", _show)
     deactivate = cc.fields_handler(
         lambda store, args: set_procedure_active(
@@ -151,24 +150,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             **cc.point_kwargs(args),
         )
     )
-    parser = cc.add_leaf(group, "add-point", "add a template point", add_point, actor=True)
-    cc.add_procedure_arg(parser)
+    parser = cc.add_leaf(
+        group, "add-point", "add a template point", add_point, actor=True, procedure=True
+    )
     cc.add_point_arguments(parser)
     parser.add_argument("--sort-order", type=int, default=0)
     points = cc.table_handler(
         lambda store, args: list_procedure_points(store, args.procedure),
         ["id", "label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty"],
     )
-    parser = cc.add_leaf(group, "points", "list template points", points)
-    cc.add_procedure_arg(parser)
+    cc.add_leaf(group, "points", "list template points", points, procedure=True)
     parser = cc.add_leaf(
         group,
         "add-component",
         "add an uncertainty budget component",
         cc.fields_handler(_add_component),
         actor=True,
+        procedure=True,
     )
-    cc.add_procedure_arg(parser)
     parser.add_argument("--name", required=True)
     parser.add_argument("--kind", required=True, help="type_a or type_b")
     parser.add_argument(
@@ -184,16 +183,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
         ["id", "name", "kind", "distribution", "estimate", "standard_uncertainty", "contribution"],
     )
-    parser = cc.add_leaf(group, "components", "list uncertainty budget components", components)
-    cc.add_procedure_arg(parser)
+    cc.add_leaf(
+        group, "components", "list uncertainty budget components", components, procedure=True
+    )
     remove = cc.fields_handler(
         lambda store, args: _component_payload(
             budgets.remove_component(store, actor=args.actor, component_id=args.id)
         )
     )
     cc.add_id_leaf(group, "remove-component", "remove an uncertainty component", remove, actor=True)
-    parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget)
-    cc.add_procedure_arg(parser)
+    parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget, procedure=True)
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
     env_limits = cc.fields_handler(
         lambda store, args: set_limits(
@@ -227,10 +226,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, revision_id=args.id, effective_on=args.on
         )
     )
-    parser = cc.add_id_leaf(
-        group, "approve-revision", "approve a draft revision", approve, actor=True
+    cc.add_id_leaf(
+        group, "approve-revision", "approve a draft revision", approve, actor=True, on=True
     )
-    cc.add_on(parser)
     revisions = cc.table_handler(
         lambda store, args: procedure_revisions.list_revisions(store, args.id),
         ["id", "revision_no", "summary", "effective_on", "approved_by", "status"],

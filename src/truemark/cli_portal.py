@@ -16,5 +16,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
         return data, portal.render_pack_markdown(data)
 
-    parser = cc.add_leaf(group, "pack", "export one customer's summary pack", pack, as_of=True)
-    cc.add_id_arg(parser, "--customer", required=True)
+    cc.add_leaf(
+        group,
+        "pack",
+        "export one customer's summary pack",
+        pack,
+        as_of=True,
+        required_ids=("--customer",),
+    )

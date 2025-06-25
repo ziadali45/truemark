@@ -22,8 +22,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             review_on=args.review_on,
         )
     )
-    parser = cc.add_leaf(group, "create", "record a risk", create, actor=True)
-    cc.add_flags(parser, ("--code", "--title", "--category", "--owner"))
+    parser = cc.add_leaf(
+        group,
+        "create",
+        "record a risk",
+        create,
+        actor=True,
+        flags=("--code", "--title", "--category", "--owner"),
+    )
     parser.add_argument("--likelihood", type=int, required=True)
     parser.add_argument("--impact", type=int, required=True)
     parser.add_argument("--mitigation")
@@ -35,8 +41,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
         cc.cols("id code title category likelihood impact score band owner status review_on"),
     )
-    parser = cc.add_leaf(group, "list", "risks by score", listing)
-    cc.add_status_filter(parser)
+    parser = cc.add_leaf(group, "list", "risks by score", listing, status=True)
     parser.add_argument("--category")
     status = cc.fields_handler(
         lambda store, args: risks.set_risk_status(
@@ -47,8 +52,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             review_on=args.review_on,
         )
     )
-    parser = cc.add_id_leaf(group, "status", "set risk status", status, actor=True)
-    cc.add_flags(parser, ("--status",))
+    parser = cc.add_id_leaf(
+        group, "status", "set risk status", status, actor=True, flags=("--status",)
+    )
     parser.add_argument("--review-on")
     overdue = cc.table_handler(
         lambda store, args: risks.overdue_reviews(store, as_of=cc.as_of_text(args)),

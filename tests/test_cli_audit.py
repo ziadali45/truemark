@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, seeded_cli
 
 
 def test_audit_capa_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -71,11 +71,11 @@ def test_audit_capa_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -
         "--finding",
         "1",
     )
-    assert run_cli(db, "capa", "complete", "1", "--actor", "sam", "--on", "2026-12-15") == 0
-    drain(capsys)
+    assert (
+        cli_exit(db, capsys, "capa", "complete", "1", "--actor", "sam", "--on", "2026-12-15") == 0
+    )
     # Self-verification by the owner is a negative answer.
-    assert run_cli(db, "capa", "verify", "1", "--actor", "sam", "--on", "2026-12-16") == 1
-    drain(capsys)
+    assert cli_exit(db, capsys, "capa", "verify", "1", "--actor", "sam", "--on", "2026-12-16") == 1
     verified = cli_json(db, capsys, "capa", "verify", "1", "--actor", "qm", "--on", "2026-12-16")
     assert verified["status"] == "verified"
     summary = cli_json(db, capsys, "internal-audit", "summary", "1", "--as-of", "2026-12-25")

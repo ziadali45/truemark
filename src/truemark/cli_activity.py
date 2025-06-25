@@ -24,8 +24,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         ["id", "actor", "action", "detail", "created_at"],
     )
-    parser = cc.add_id_leaf(group, "entity", "audit story of one entity", timeline)
-    cc.add_flags(parser, ("--entity-type",))
+    cc.add_id_leaf(group, "entity", "audit story of one entity", timeline, flags=("--entity-type",))
     days = cc.table_handler(
         lambda store, args: activity.busiest_days(store, limit=args.limit),
         ["day", "actions", "actors"],

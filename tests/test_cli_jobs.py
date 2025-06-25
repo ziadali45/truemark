@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_job_cli, drain
+from helpers import cli_exit, cli_json, create_job_cli, drain
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -74,5 +74,7 @@ def test_job_decision_rule_cli(lab_db: Path, capsys: pytest.CaptureFixture[str])
         db, capsys, "job", "decision-rule", "1", "--actor", "alice", "--rule", "simple"
     )
     assert changed["decision_rule"] == "simple"
-    assert run(db, "job", "decision-rule", "1", "--actor", "alice", "--rule", "strict") == 2
-    drain(capsys)
+    assert (
+        cli_exit(db, capsys, "job", "decision-rule", "1", "--actor", "alice", "--rule", "strict")
+        == 2
+    )

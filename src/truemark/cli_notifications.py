@@ -20,16 +20,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             within_days=args.within_days,
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "generate-due",
         "queue due-date reminders",
         cc.fields_handler(due),
         actor=True,
         as_of=True,
+        within_days=30,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
-    cc.add_within_days(parser, default=30)
 
     def ready(store: Store, args: argparse.Namespace) -> object:
         return generate.generate_certificate_ready(
@@ -47,8 +47,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(ready),
         actor=True,
         as_of=True,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     parser.add_argument("--since-days", type=int, default=7)
 
     def overdue(store: Store, args: argparse.Namespace) -> object:
@@ -56,15 +56,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, code=args.code, as_of=cc.as_of_text(args)
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "generate-overdue",
         "queue overdue escalation digests",
         cc.fields_handler(overdue),
         actor=True,
         as_of=True,
+        flags=("--code",),
     )
-    cc.add_flags(parser, ("--code",))
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
@@ -78,8 +78,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: notifications.list_notices(store, args.id, status=args.status),
         ["id", "recipient", "subject", "entity_type", "entity_id", "status"],
     )
-    parser = cc.add_id_leaf(group, "notices", "list notices in a batch", notices)
-    cc.add_status_filter(parser)
+    cc.add_id_leaf(group, "notices", "list notices in a batch", notices, status=True)
     counts = cc.fields_handler(lambda store, args: notifications_admin.batch_counts(store, args.id))
     cc.add_id_leaf(group, "counts", "notice counts by status", counts)
 

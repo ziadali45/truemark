@@ -43,23 +43,26 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             owner=args.owner,
         )
     )
-    parser = cc.add_leaf(group, "receive", "record a customer complaint", receive, actor=True)
-    cc.add_flags(parser, ("--code", "--channel", "--category", "--description"))
-    cc.add_id_arg(parser, "--customer", required=True)
-    cc.add_id_arg(parser, "--job")
-    cc.add_id_arg(parser, "--certificate")
+    parser = cc.add_leaf(
+        group,
+        "receive",
+        "record a customer complaint",
+        receive,
+        actor=True,
+        on=True,
+        required_ids=("--customer",),
+        ids=("--job", "--certificate"),
+        flags=("--code", "--channel", "--category", "--description"),
+    )
     parser.add_argument("--severity", default="minor")
     parser.add_argument("--owner")
-    cc.add_on(parser)
     listing = cc.table_handler(
         lambda store, args: wf.list_complaints(
             store, status=args.status, customer_id=args.customer, **cc.page_kwargs(args)
         ),
         cc.cols("id code customer_id received_on category severity status response_due_on owner"),
     )
-    parser = cc.add_list_leaf(group, "list complaints", listing)
-    cc.add_id_arg(parser, "--customer")
-    cc.add_status_filter(parser)
+    cc.add_list_leaf(group, "list complaints", listing, status=True, ids=("--customer",))
     cc.add_show_leaf(group, "show one complaint", get_complaint)
     parser = cc.add_transition_leaf(
         group,
@@ -70,15 +73,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     parser.add_argument("--owner")
-    parser = cc.add_transition_leaf(
+    cc.add_transition_leaf(
         group,
         "investigate",
         "start investigating a complaint",
         lambda store, args: wf.investigate_complaint(
             store, actor=args.actor, complaint_id=args.id, on=args.on, note=args.note
         ),
+        note=True,
     )
-    cc.add_note(parser)
     parser = cc.add_transition_leaf(
         group,
         "respond",
