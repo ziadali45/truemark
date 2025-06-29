@@ -2,15 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_job_cli, create_procedure_cli, drain, run_cli
+from helpers import cli_exit, cli_json, create_job_cli, create_procedure_cli, quiet, run_cli
 
 
 def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    assert create_job_cli(db) == 0
-    drain(capsys)
-    assert create_procedure_cli(db) == 0
-    drain(capsys)
+    assert quiet(capsys, create_job_cli(db)) == 0
+    assert quiet(capsys, create_procedure_cli(db)) == 0
     assert cli_json(db, capsys, "procedure", "list")[0]["required_competency"] == 3
     added = cli_exit(
         db,

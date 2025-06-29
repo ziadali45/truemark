@@ -188,6 +188,12 @@ def drain(capsys: pytest.CaptureFixture[str]) -> None:
     capsys.readouterr()
 
 
+def quiet(capsys: pytest.CaptureFixture[str], code: int) -> int:
+    """Discard output from a setup call and return its exit code."""
+    drain(capsys)
+    return code
+
+
 def cli_json(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> Any:
     """Run one CLI command expecting success and parse its JSON output."""
     assert run_cli(db, *argv, "--json") == 0

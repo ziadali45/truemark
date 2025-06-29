@@ -88,6 +88,8 @@ _TABLES = frozenset(
         "verification_checks",
         "job_batches",
         "job_batch_items",
+        "demand_forecasts",
+        "demand_forecast_lines",
     }
 )
 

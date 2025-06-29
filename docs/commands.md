@@ -124,6 +124,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark feedback record`
 - `truemark feedback status`
 - `truemark feedback summary`
+- `truemark forecast approve`
+- `truemark forecast generate`
+- `truemark forecast lines`
+- `truemark forecast list`
+- `truemark forecast periods`
+- `truemark forecast show`
+- `truemark forecast summary`
 - `truemark export certificates`
 - `truemark export competencies`
 - `truemark export contracts`

@@ -35,6 +35,7 @@ from truemark import (
     cli_documents,
     cli_environment,
     cli_feedback,
+    cli_forecast,
     cli_instruments,
     cli_intervals,
     cli_jobs,
@@ -125,6 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_assets.register(subparsers)
     cli_accreditation.register(subparsers)
     cli_complaints.register(subparsers)
+    cli_forecast.register(subparsers)
     return parser
 
 

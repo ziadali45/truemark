@@ -441,4 +441,35 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON job_batch_items (batch_id, position);
         """,
     ),
+    (
+        53,
+        "demand forecasts by procedure",
+        """
+        CREATE TABLE demand_forecasts (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            generated_on TEXT NOT NULL,
+            generated_by TEXT NOT NULL,
+            horizon_months INTEGER NOT NULL CHECK (horizon_months BETWEEN 1 AND 24),
+            history_months INTEGER NOT NULL CHECK (history_months BETWEEN 1 AND 36),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'approved', 'superseded')),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE demand_forecast_lines (
+            id INTEGER PRIMARY KEY,
+            forecast_id INTEGER NOT NULL REFERENCES demand_forecasts(id),
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            period TEXT NOT NULL,
+            expected_jobs TEXT NOT NULL,
+            low_jobs TEXT NOT NULL,
+            high_jobs TEXT NOT NULL,
+            expected_minutes INTEGER NOT NULL DEFAULT 0,
+            basis_jobs INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (forecast_id, procedure_id, period)
+        );
+        CREATE INDEX demand_forecast_lines_forecast_idx
+            ON demand_forecast_lines (forecast_id, period, procedure_id);
+        """,
+    ),
 )
