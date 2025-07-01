@@ -65,7 +65,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
 | Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
-| Forecasting | `forecast generate/list/show/lines/approve/summary/periods` |
+| Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines` |
 
 ## Decision rule
 

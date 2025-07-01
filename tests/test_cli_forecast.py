@@ -40,3 +40,7 @@ def test_forecast_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None
     listed = cli_json(db, capsys, "forecast", "list", "--status", "approved")
     assert [row["code"] for row in listed] == ["FC-1"]
     assert cli_exit(db, capsys, "forecast", "approve", "1", "--actor", "bob") == 1
+    accuracy = cli_json(db, capsys, "forecast", "accuracy", "1", "--as-of", "2027-02-01")
+    assert accuracy["scored_lines"] == 1 and accuracy["pending_lines"] == 1
+    scored = cli_json(db, capsys, "forecast", "accuracy-lines", "1", "--as-of", "2027-02-01")
+    assert scored[0]["period"] == "2027-01" and scored[0]["actual_jobs"] == 0
