@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
+from truemark.demand_accuracy import accuracy_summary, line_accuracy
 from truemark.demand_forecast import generate_forecast, get_forecast
 from truemark.demand_report import (
     approve_forecast,
@@ -65,3 +66,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.cols("period expected_jobs low_jobs high_jobs expected_minutes"),
     )
     cc.add_id_leaf(group, "periods", "expected demand by period", periods)
+    accuracy = cc.fields_handler(
+        lambda store, args: accuracy_summary(store, args.id, as_of=cc.as_of_date(args))
+    )
+    cc.add_id_leaf(group, "accuracy", "forecast accuracy summary", accuracy, as_of=True)
+    scored = cc.table_handler(
+        lambda store, args: line_accuracy(store, args.id, as_of=cc.as_of_date(args)),
+        cc.cols("procedure_id period expected_jobs low_jobs high_jobs actual_jobs error"),
+    )
+    cc.add_id_leaf(group, "accuracy-lines", "scored forecast lines", scored, as_of=True)
