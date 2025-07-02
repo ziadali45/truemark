@@ -90,6 +90,8 @@ _TABLES = frozenset(
         "job_batch_items",
         "demand_forecasts",
         "demand_forecast_lines",
+        "lab_holidays",
+        "technician_leave",
     }
 )
 
