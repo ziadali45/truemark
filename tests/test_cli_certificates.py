@@ -14,14 +14,16 @@ from helpers import (
 from helpers import run_cli as run
 
 
-def complete_job(db: Path) -> None:
+def complete_job(db: Path) -> int:
     create_job_cli(db, price="150.00")
     add_point_cli(db)
     record_cli(db, "as_found", "10.9")
     record_cli(db, "as_left", "10.1")
     for target in ("scheduled", "in_progress", "awaiting_review"):
         run(db, "job", "transition", "1", "--actor", "alice", "--to", target)
-    run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", "2026-12-10")
+    return run(
+        db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", "2026-12-10"
+    )
 
 
 def test_issue_certificate_end_to_end(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:

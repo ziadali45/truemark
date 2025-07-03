@@ -4,16 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, issue_certificate_cli
+from helpers import cli_json, issue_certificate_cli, quiet
 from test_cli_certificates import complete_job
 
 
 def test_verification_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    complete_job(db)
-    drain(capsys)
-    assert issue_certificate_cli(db) == 0
-    drain(capsys)
+    quiet(capsys, complete_job(db))
+    assert quiet(capsys, issue_certificate_cli(db)) == 0
     code = cli_json(
         db,
         capsys,

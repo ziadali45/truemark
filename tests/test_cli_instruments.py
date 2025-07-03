@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_instrument_cli, drain
+from helpers import cli_exit, cli_json, create_instrument_cli, quiet
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -14,8 +14,7 @@ def test_instrument_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
         db, capsys, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme"
     )
     created = create_instrument_cli(db, extra=("--last-calibrated-on", "2026-01-31"))
-    assert created == 0
-    drain(capsys)
+    assert quiet(capsys, created) == 0
     payload = cli_json(db, capsys, "instrument", "show", "1")
     assert payload["next_due_on"] == "2027-01-31"
     assert payload["status"] == "active"
