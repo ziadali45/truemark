@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_invoice_cli, drain
+from helpers import cli_exit, cli_json, create_invoice_cli, quiet
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -17,10 +17,8 @@ def issued_invoice(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    complete_job(db)
-    drain(capsys)
-    assert create_invoice_cli(db) == 0
-    drain(capsys)
+    quiet(capsys, complete_job(db))
+    assert quiet(capsys, create_invoice_cli(db)) == 0
     payload = cli_json(db, capsys, "invoice", "show", "1")
     assert payload["total_cents"] == 15000
     assert payload["total"] == "150.00"
@@ -34,8 +32,7 @@ def test_invoice_create_and_list(lab_db: Path, capsys: pytest.CaptureFixture[str
 def test_invoice_transition_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     complete_job(db)
-    create_invoice_cli(db)
-    drain(capsys)
+    quiet(capsys, create_invoice_cli(db))
     assert run(db, "invoice", "transition", "1", "--actor", "alice", "--to", "paid", "--json") == 1
     assert cli_json_error(capsys) == "invalid_transition"
     issued = cli_json(db, capsys, *ISSUE)
