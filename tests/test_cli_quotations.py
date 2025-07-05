@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_json, quiet, run_cli, seeded_cli
 
 
 def test_quotation_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -42,8 +42,7 @@ def test_quotation_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
     )
     assert line["unit_price_cents"] == 12550
     assert cli_json(db, capsys, "quotation", "show", "1")["total_cents"] == 12550
-    assert run_cli(db, "quotation", "send", "1", "--actor", "alice") == 0
-    drain(capsys)
+    assert quiet(capsys, run_cli(db, "quotation", "send", "1", "--actor", "alice")) == 0
     accepted = cli_json(
         db,
         capsys,

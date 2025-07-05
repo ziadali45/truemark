@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_job_cli, drain
+from helpers import cli_exit, cli_json, create_job_cli, quiet
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -59,16 +59,14 @@ def test_job_fractional_cents_and_bad_transition(
     )
     assert bad == 2
     assert cli_json_error(capsys) == "validation_error"
-    create_job_cli(db, assigned=False)
-    drain(capsys)
+    quiet(capsys, create_job_cli(db, assigned=False))
     assert run(db, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--json") == 1
     assert cli_json_error(capsys) == "invalid_transition"
 
 
 def test_job_decision_rule_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    create_job_cli(db)
-    drain(capsys)
+    quiet(capsys, create_job_cli(db))
     assert cli_json(db, capsys, "job", "show", "1")["decision_rule"] == "guard_band"
     changed = cli_json(
         db, capsys, "job", "decision-rule", "1", "--actor", "alice", "--rule", "simple"
