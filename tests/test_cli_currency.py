@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, seeded_cli
+from helpers import cli_json, seeded_cli
 
 
 def test_currency_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -46,4 +46,3 @@ def test_currency_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
         db, capsys, "currency", "outstanding", "--base", "EGP", "--as-of", "2026-12-15"
     )
     assert outstanding == []
-    drain(capsys)
