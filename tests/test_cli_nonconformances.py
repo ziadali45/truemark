@@ -2,13 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_job_cli, drain
+from helpers import cli_json, create_job_cli, quiet
 from helpers import run_cli as run
 
 
 def open_nc(db: Path, capsys: pytest.CaptureFixture[str], severity: str, text: str) -> dict:
-    create_job_cli(db, assigned=False)
-    drain(capsys)
+    quiet(capsys, create_job_cli(db, assigned=False))
     return cli_json(
         db,
         capsys,
