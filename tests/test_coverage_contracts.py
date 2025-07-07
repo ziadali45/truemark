@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_json, drain, make_customer, make_instrument, run_cli
+from helpers import ACTOR, cli_json, make_customer, make_instrument, quiet, run_cli
 from test_procedures import make_procedure
 from truemark.contracts import (
     ContractStatus,
@@ -98,11 +98,9 @@ def test_contract_create_guards(store: Store) -> None:
 
 def test_contract_cli_show(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
-    assert run_cli(db, "init") == 0
-    drain(capsys)
+    assert quiet(capsys, run_cli(db, "init")) == 0
     customer = run_cli(db, "customer", "create", "--actor", ACTOR, "--code", "C1", "--name", "Acme")
-    assert customer == 0
-    drain(capsys)
+    assert quiet(capsys, customer) == 0
     created = cli_json(
         db,
         capsys,

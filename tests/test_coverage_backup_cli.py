@@ -4,17 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_json, drain, run_cli
+from helpers import ACTOR, cli_json, quiet, run_cli
 
 
 def test_backup_audit_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     backup = tmp_path / "backup.db"
-    assert run_cli(db, "init") == 0
-    drain(capsys)
+    assert quiet(capsys, run_cli(db, "init")) == 0
     created = run_cli(db, "backup", "create", "--actor", ACTOR, "--output", str(backup))
-    assert created == 0
-    drain(capsys)
+    assert quiet(capsys, created) == 0
     inventory = cli_json(db, capsys, "backup", "inventory", "--file", str(backup))
     assert any(row["table"] == "customers" for row in inventory)
     compared = cli_json(

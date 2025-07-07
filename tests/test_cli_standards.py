@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_standard_cli, drain
+from helpers import cli_exit, cli_json, create_standard_cli, quiet
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -12,8 +12,7 @@ def test_standard_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     created = create_standard_cli(
         db, name="Gauge block set", serial="GB-100", traceability="NMI-2026-441"
     )
-    assert created == 0
-    drain(capsys)
+    assert quiet(capsys, created) == 0
     payload = cli_json(db, capsys, "standard", "show", "1")
     assert payload["traceability_ref"] == "NMI-2026-441"
     assert payload["expires_on"] == "2027-06-30"
