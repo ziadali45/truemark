@@ -3,14 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from helpers import (
-    ACTOR,
-    make_customer,
-    make_instrument,
-    make_point,
-    make_standard,
-    make_technician,
-)
+from helpers import ACTOR, make_point, make_standard, make_technician, seeded_instrument
 from truemark.drift import point_history
 from truemark.drift_watchlist import drift_watchlist, instrument_drift
 from truemark.jobs import create_job
@@ -48,8 +41,7 @@ def completed_job(
 
 
 def test_drift_summary_and_watchlist(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     technician = make_technician(store)
     standard = make_standard(store)
     completed_job(

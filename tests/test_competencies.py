@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_technician
+from helpers import ACTOR, make_technician, seeded_instrument
 from truemark.competencies import current_competency, record_competency
 from truemark.competencies_report import competency_matrix, expiring_competencies
 from truemark.errors import CompetencyError
@@ -37,8 +37,7 @@ def make_job_for(store: Store, instrument_id: int, technician_id: int, code: str
 
 
 def test_assignment_gate_is_opt_in(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     technician = make_technician(store)
     assert make_job_for(store, instrument.id, technician.id, "JOB-1") == "JOB-1"
     assess(store, technician.id, instrument_type="micrometer")
