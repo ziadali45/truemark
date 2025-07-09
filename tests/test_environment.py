@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_json, drain
+from helpers import ACTOR, cli_json, quiet
 from helpers import run_cli as run
 from test_apply_procedure import make_typed_job
 from test_procedure_points import add_point
@@ -128,8 +128,7 @@ def test_environment_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "--required-level",
         "3",
     )
-    assert created == 0
-    drain(capsys)
+    assert quiet(capsys, created) == 0
     limits = cli_json(
         db,
         capsys,
