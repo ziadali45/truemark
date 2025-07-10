@@ -501,4 +501,31 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON technician_leave (technician_id, starts_on, ends_on);
         """,
     ),
+    (
+        55,
+        "versioned price lists",
+        """
+        CREATE TABLE price_lists (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            effective_from TEXT NOT NULL,
+            effective_to TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'retired')),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (effective_to IS NULL OR effective_to >= effective_from)
+        );
+        CREATE TABLE price_list_items (
+            id INTEGER PRIMARY KEY,
+            price_list_id INTEGER NOT NULL REFERENCES price_lists(id),
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            UNIQUE (price_list_id, procedure_id)
+        );
+        CREATE INDEX price_list_items_list_idx
+            ON price_list_items (price_list_id, procedure_id);
+        """,
+    ),
 )
