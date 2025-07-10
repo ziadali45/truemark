@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument
+from helpers import ACTOR, make_customer, make_instrument, seeded_instrument
 from truemark.customers import set_customer_active
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.instruments import (
@@ -18,8 +18,7 @@ from truemark.store import Store
 def test_due_date_derived_from_interval(store: Store) -> None:
     assert compute_next_due(date(2026, 1, 31), 1) == date(2026, 2, 28)
     assert compute_next_due(None, 12) is None
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     assert instrument.next_due_on == date(2027, 1, 31)
 
 
@@ -43,8 +42,7 @@ def test_inactive_customer_and_unknown_customer(store: Store) -> None:
 
 
 def test_record_calibration_advances_due_and_refuses_backwards(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     updated = record_calibration(
         store, actor=ACTOR, instrument_id=instrument.id, calibrated_on=date(2027, 2, 15)
     )
@@ -57,8 +55,7 @@ def test_record_calibration_advances_due_and_refuses_backwards(store: Store) -> 
 
 
 def test_retire_excludes_from_default_list(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     retired = retire_instrument(store, actor=ACTOR, instrument_id=instrument.id)
     assert retired.status is InstrumentStatus.RETIRED
     assert list_instruments(store) == []
