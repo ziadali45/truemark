@@ -1,6 +1,6 @@
 """Instrument service history timeline and calibration gaps."""
 
-from helpers import make_completed_job, make_customer, make_instrument, make_job
+from helpers import make_completed_job, make_job, seeded_instrument
 from truemark.history import calibration_gaps, instrument_history
 from truemark.store import Store
 
@@ -18,8 +18,7 @@ def test_history_merges_job_and_calibration_events(store: Store) -> None:
 
 
 def test_history_for_fresh_instrument_and_gaps(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     events = instrument_history(store, instrument.id)
     assert [event.kind for event in events] == ["last_calibration"]
     assert calibration_gaps(store, instrument.id) == []

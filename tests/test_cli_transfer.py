@@ -3,14 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, drain
+from helpers import cli_exit, cli_json, quiet
 from helpers import run_cli as run
 
 
 @pytest.fixture()
-def db(tmp_path: Path) -> Path:
+def db(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
     path = tmp_path / "lab.db"
-    assert run(path, "init") == 0
+    assert quiet(capsys, run(path, "init")) == 0
     return path
 
 
@@ -19,7 +19,6 @@ def test_import_partial_exits_1_with_report(
 ) -> None:
     source = tmp_path / "customers.csv"
     source.write_text("code,name\nACME,Acme\nACME,Duplicate\n", encoding="utf-8")
-    drain(capsys)
     code = run(db, "import", "customers", "--actor", "alice", "--file", str(source), "--json")
     captured = capsys.readouterr()
     assert code == 1
@@ -52,6 +51,5 @@ def test_import_unusable_file_exits_2(
 ) -> None:
     source = tmp_path / "bad.json"
     source.write_text("{nope", encoding="utf-8")
-    drain(capsys)
     assert run(db, "import", "standards", "--actor", "alice", "--file", str(source)) == 2
     assert "not valid JSON" in capsys.readouterr().err

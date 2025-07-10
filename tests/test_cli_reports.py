@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_invoice_cli, drain, issue_certificate_cli
+from helpers import cli_exit, cli_json, create_invoice_cli, issue_certificate_cli, quiet
 from helpers import run_cli as run
 from test_cli_certificates import complete_job
 
@@ -10,8 +10,7 @@ from test_cli_certificates import complete_job
 def test_due_summary_and_audit(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     complete_job(db)
-    issue_certificate_cli(db)
-    drain(capsys)
+    quiet(capsys, issue_certificate_cli(db))
     due = cli_json(db, capsys, "due", "--as-of", "2027-12-01", "--within-days", "30")
     assert due[0]["code"] == "CAL-1"
     assert due[0]["days_until_due"] == 9
@@ -28,9 +27,8 @@ def test_due_summary_and_audit(lab_db: Path, capsys: pytest.CaptureFixture[str])
 
 def test_revenue_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    complete_job(db)
-    assert create_invoice_cli(db) == 0
-    drain(capsys)
+    quiet(capsys, complete_job(db))
+    assert quiet(capsys, create_invoice_cli(db)) == 0
     issued = cli_exit(
         db,
         capsys,
@@ -62,8 +60,7 @@ def test_revenue_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
 
 def test_standard_usage_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    complete_job(db)
-    drain(capsys)
+    quiet(capsys, complete_job(db))
     rows = cli_json(db, capsys, "report", "standard-usage")
     assert rows[0]["code"] == "STD-1"
     assert rows[0]["completed_jobs"] == 1
@@ -73,8 +70,7 @@ def test_standard_usage_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
 
 def test_operations_report_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    complete_job(db)
-    drain(capsys)
+    quiet(capsys, complete_job(db))
     assert cli_json(db, capsys, "report", "technicians")[0]["completed_jobs"] == 1
     assert cli_json(db, capsys, "report", "customers", "--as-of", "2026-12-20")[0]["code"] == "ACME"
     aging = cli_json(db, capsys, "report", "invoice-aging", "--as-of", "2026-12-20")

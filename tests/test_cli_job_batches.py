@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_job_cli, drain
+from helpers import cli_exit, cli_json, create_job_cli, quiet
 
 
 def test_job_batch_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    create_job_cli(db)
-    drain(capsys)
+    quiet(capsys, create_job_cli(db))
     created = cli_json(
         db,
         capsys,

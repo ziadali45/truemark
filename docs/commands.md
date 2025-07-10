@@ -305,6 +305,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark retention release-hold`
 - `truemark retention report`
 - `truemark review pack`
+- `truemark roster availability`
+- `truemark roster available`
+- `truemark roster holiday`
+- `truemark roster holidays`
+- `truemark roster leave-decide`
+- `truemark roster leave-list`
+- `truemark roster leave-request`
+- `truemark roster minutes`
 - `truemark risk create`
 - `truemark risk list`
 - `truemark risk overdue-reviews`

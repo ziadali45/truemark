@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_standard_cli, drain, run_cli
+from helpers import cli_exit, cli_json, create_standard_cli, quiet, run_cli
 
 
 def test_chain_and_finding_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run_cli(db, "init")
-    create_standard_cli(db)
-    drain(capsys)
+    quiet(capsys, create_standard_cli(db))
     cli_json(
         db,
         capsys,
@@ -80,7 +79,6 @@ def test_chain_and_finding_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]
         "--closed-on",
         "2026-12-22",
     )
-    assert closed == 0
-    drain(capsys)
+    assert quiet(capsys, closed) == 0
     assert cli_exit(db, capsys, "standard", "set-parent", "2", "--actor", "alice", "--clear") == 0
     assert len(cli_json(db, capsys, "standard", "chain", "2")) == 1

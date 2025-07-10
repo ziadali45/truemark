@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_instrument_cli, drain, seeded_cli
+from helpers import cli_json, create_instrument_cli, quiet, seeded_cli
 
 
 def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -17,8 +17,7 @@ def test_notification_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str])
         instrument_type="micrometer",
         extra=("--last-calibrated-on", "2026-01-31"),
     )
-    assert created == 0
-    drain(capsys)
+    assert quiet(capsys, created) == 0
     result = cli_json(
         db,
         capsys,

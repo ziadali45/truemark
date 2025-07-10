@@ -4,12 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_contract_cli, drain
+from helpers import cli_json, create_contract_cli, quiet
 
 
 def test_sla_credit_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert create_contract_cli(lab_db) == 0
-    drain(capsys)
+    assert quiet(capsys, create_contract_cli(lab_db)) == 0
     terms = cli_json(
         lab_db,
         capsys,

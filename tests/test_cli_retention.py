@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, drain, run_cli, seeded_cli
+from helpers import cli_json, run_cli, seeded_cli
 
 
 def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -102,4 +102,3 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
     assert released["status"] == "released"
     assert run_cli(db, "retention", "report", "--as-of", "2040-01-01") == 0
     assert "invoices" in capsys.readouterr().out
-    drain(capsys)

@@ -472,4 +472,33 @@ LATEST_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON demand_forecast_lines (forecast_id, period, procedure_id);
         """,
     ),
+    (
+        54,
+        "technician roster and leave",
+        """
+        CREATE TABLE lab_holidays (
+            id INTEGER PRIMARY KEY,
+            holiday_on TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            recorded_by TEXT NOT NULL
+        );
+        CREATE TABLE technician_leave (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('annual', 'sick', 'training', 'other')),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'requested'
+                CHECK (status IN ('requested', 'approved', 'rejected', 'cancelled')),
+            requested_by TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (ends_on >= starts_on)
+        );
+        CREATE INDEX technician_leave_technician_idx
+            ON technician_leave (technician_id, starts_on, ends_on);
+        """,
+    ),
 )

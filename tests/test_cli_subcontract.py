@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_job_cli, create_lab_cli, drain, seeded_cli
+from helpers import cli_json, create_job_cli, create_lab_cli, quiet, seeded_cli
 
 
 def test_subcontract_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seeded_cli(db, capsys)
-    assert create_job_cli(db) == 0
-    drain(capsys)
+    assert quiet(capsys, create_job_cli(db)) == 0
     lab = create_lab_cli(db, capsys)
     assert lab["code"] == "EXT-CLI"
     assert len(cli_json(db, capsys, "subcontract", "labs")) == 1

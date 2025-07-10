@@ -80,6 +80,11 @@ def make_instrument(
     )
 
 
+def seeded_instrument(store: Store, code: str = "CAL-1") -> Instrument:
+    """One customer with one instrument, for tests needing only the latter."""
+    return make_instrument(store, make_customer(store).id, code=code)
+
+
 def make_contract(store: Store, customer_id: int, code: str = "CON-1") -> ServiceContract:
     return create_contract(
         store,

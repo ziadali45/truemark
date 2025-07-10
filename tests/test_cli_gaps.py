@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_job_cli, drain
+from helpers import cli_exit, cli_json, create_job_cli, quiet
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -27,8 +27,7 @@ def test_module_entry_point_version() -> None:
 
 def test_job_assign_and_bad_status(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    create_job_cli(db, assigned=False)
-    drain(capsys)
+    quiet(capsys, create_job_cli(db, assigned=False))
     payload = cli_json(
         db,
         capsys,

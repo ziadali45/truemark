@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, drain
+from helpers import cli_exit, cli_json, quiet
 from helpers import run_cli as run
 
 
@@ -10,8 +10,10 @@ def test_backup_verify_restore_flow(tmp_path: Path, capsys: pytest.CaptureFixtur
     db = tmp_path / "lab.db"
     backup = tmp_path / "backup.db"
     run(db, "init")
-    run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme")
-    drain(capsys)
+    quiet(
+        capsys,
+        run(db, "customer", "create", "--actor", "alice", "--code", "ACME", "--name", "Acme"),
+    )
     assert run(db, "backup", "create", "--actor", "alice", "--output", str(backup)) == 0
     assert "backup written" in capsys.readouterr().out
     assert (
@@ -32,9 +34,8 @@ def test_restore_onto_missing_database_and_garbage_refusal(
     source = tmp_path / "source.db"
     backup = tmp_path / "backup.db"
     run(source, "init")
-    run(source, "backup", "create", "--actor", "alice", "--output", str(backup))
+    quiet(capsys, run(source, "backup", "create", "--actor", "alice", "--output", str(backup)))
     target = tmp_path / "fresh.db"
-    drain(capsys)
     assert cli_exit(target, capsys, "restore", "--actor", "alice", "--from", str(backup)) == 0
     garbage = tmp_path / "garbage.db"
     garbage.write_bytes(b"junk")
