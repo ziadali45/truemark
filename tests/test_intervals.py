@@ -1,6 +1,6 @@
 """Interval adjustment advice from as-found drift."""
 
-from helpers import make_completed_job, make_customer, make_instrument
+from helpers import make_completed_job, seeded_instrument
 from truemark.intervals import fleet_interval_advice, interval_advice
 from truemark.store import Store
 
@@ -16,8 +16,7 @@ def test_out_of_tolerance_as_found_shortens_interval(store: Store) -> None:
 
 
 def test_no_history_keeps_interval_and_fleet_orders(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     advice = interval_advice(store, instrument.id)
     assert advice.action == "keep"
     assert advice.jobs_considered == 0

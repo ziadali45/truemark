@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import make_customer, make_instrument
+from helpers import seeded_instrument
 from truemark.errors import ValidationError
 from truemark.export_entities import export_due
 from truemark.store import Store
@@ -10,8 +10,7 @@ from truemark.store import Store
 
 def test_export_due_flags_overdue() -> None:
     with Store.open(":memory:") as store:
-        customer = make_customer(store)
-        make_instrument(store, customer.id)  # due 2027-01-31
+        seeded_instrument(store)  # due 2027-01-31
         result = export_due(store, as_of=date(2027, 2, 15), within_days=0)
         early = export_due(store, as_of=date(2026, 12, 1), within_days=30)
     lines = result.content.splitlines()
