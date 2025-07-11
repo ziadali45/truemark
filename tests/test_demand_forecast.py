@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument
+from helpers import ACTOR, seeded_instrument
 from truemark.demand_forecast import generate_forecast, get_forecast
 from truemark.demand_history import expected_for, monthly_history
 from truemark.demand_report import (
@@ -41,8 +41,7 @@ def seed_history(store: Store) -> int:
         tolerance_minus="0.5",
         uncertainty="0.1",
     )
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     # Oct: 1 job, Nov: 2 jobs, Dec is the incomplete current month.
     for index, received in enumerate(("2026-10-05", "2026-11-03", "2026-11-20")):
         job = create_job(

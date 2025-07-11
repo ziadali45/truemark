@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_job, make_technician
+from helpers import ACTOR, make_job, make_technician, seeded_instrument
 from truemark.authorizations import authorize, require_authorized, set_authorization_status
 from truemark.authorizations_report import authorization_matrix, unauthorized_procedures
 from truemark.errors import BlockedError, CompetencyError
@@ -37,8 +37,7 @@ def _procedure(store: Store, code: str = "SOP-CAL", level: int = 2) -> int:
 
 
 def test_authorization_blocks_assignment_when_expired(store: Store) -> None:
-    customer = make_customer(store)
-    make_instrument(store, customer.id)
+    seeded_instrument(store)
     tech = make_technician(store, level=3)
     other = make_technician(store, code="T02", level=3)
     procedure_id = _procedure(store)
