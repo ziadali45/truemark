@@ -12,9 +12,10 @@ from typing import NamedTuple
 from truemark import records
 from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.money import require_cents
 from truemark.procedures import get_procedure
 from truemark.store import Store
-from truemark.validation import optional_text, require_cents, require_code, require_text
+from truemark.validation import optional_text, require_code, require_text
 
 STATUSES = ("draft", "active", "retired")
 
