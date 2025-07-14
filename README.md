@@ -67,6 +67,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
 | Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines` |
 | Roster | `roster holiday/holidays/leave-request/leave-list/leave-decide/availability/available/minutes` |
+| Pricing | `price-list create/list/show/set-price/items/activate/retire/resolve/changes` |
 
 ## Decision rule
 

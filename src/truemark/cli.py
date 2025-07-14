@@ -44,6 +44,7 @@ from truemark import (
     cli_nonconformances,
     cli_notifications,
     cli_portal,
+    cli_pricing,
     cli_procedures,
     cli_proficiency,
     cli_quotations,
@@ -129,6 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_complaints.register(subparsers)
     cli_forecast.register(subparsers)
     cli_roster.register(subparsers)
+    cli_pricing.register(subparsers)
     return parser
 
 
