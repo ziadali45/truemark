@@ -17,14 +17,13 @@ ROW = {
 }
 
 
-def test_import_standards_json(tmp_path: Path) -> None:
+def test_import_standards_json(store: Store, tmp_path: Path) -> None:
     bad_dates = dict(ROW, code="STD-2", expires_on="2026-01-01")
     numeric = dict(ROW, code="STD-3", uncertainty=0.002)
     path = tmp_path / "standards.json"
     path.write_text(json.dumps([ROW, bad_dates, numeric]), encoding="utf-8")
-    with Store.open(":memory:") as store:
-        report = import_standards(store, actor="alice", path=path)
-        assert [s.code for s in list_standards(store)] == ["STD-1"]
+    report = import_standards(store, actor="alice", path=path)
+    assert [s.code for s in list_standards(store)] == ["STD-1"]
     assert report.imported == 1
     assert [error.row for error in report.errors] == [2, 3]
     assert "expires_on" in report.errors[0].message
