@@ -228,6 +228,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark notification list`
 - `truemark notification notices`
 - `truemark portal pack`
+- `truemark price-list activate`
+- `truemark price-list changes`
+- `truemark price-list create`
+- `truemark price-list items`
+- `truemark price-list list`
+- `truemark price-list resolve`
+- `truemark price-list retire`
+- `truemark price-list set-price`
+- `truemark price-list show`
 - `truemark procedure add-component`
 - `truemark procedure add-point`
 - `truemark procedure approve-revision`

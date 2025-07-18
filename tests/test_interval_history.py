@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_instrument
+from helpers import ACTOR, make_completed_job, seeded_instrument
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.instruments import get_instrument
 from truemark.interval_decisions import decide_review, history_summary
@@ -11,8 +11,7 @@ from truemark.store import Store
 
 
 def test_record_and_apply_keep_review(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     review = record_review(
         store,
         actor=ACTOR,
@@ -74,8 +73,7 @@ def test_apply_shortens_after_bad_as_found(store: Store) -> None:
 
 
 def test_reject_and_validation(store: Store) -> None:
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
+    instrument = seeded_instrument(store)
     review = record_review(
         store,
         actor=ACTOR,

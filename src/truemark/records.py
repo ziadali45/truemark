@@ -92,6 +92,8 @@ _TABLES = frozenset(
         "demand_forecast_lines",
         "lab_holidays",
         "technician_leave",
+        "price_lists",
+        "price_list_items",
     }
 )
 
