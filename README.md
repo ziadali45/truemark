@@ -81,8 +81,8 @@ issuing advances the instrument's next due date by its interval.
 See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
 `docs/backup-restore.md`, `docs/procedures.md`, `docs/scheduling.md`,
 `docs/reporting.md`, `docs/branches.md`, `docs/proficiency.md`,
-`docs/quality-system.md`, `docs/notifications.md` and
-`docs/operations.md`. The full leaf
+`docs/quality-system.md`, `docs/notifications.md`,
+`docs/planning.md` and `docs/operations.md`. The full leaf
 reference is `docs/commands.md`. List commands accept
 `--limit`/`--offset` pagination.
 

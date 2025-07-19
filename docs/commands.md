@@ -2,7 +2,7 @@
 
 Every leaf command accepts `--json`. Every mutation requires
 `--actor`. List commands accept `--limit`/`--offset` pagination
-(see `docs/reporting.md`). Exit codes: `0` answered, `1` negative or
+(see `docs/reporting.md` and `docs/planning.md`). Exit codes: `0` answered, `1` negative or
 partial answer, `2` unusable input or environment.
 
 The list below is pinned by a test against the actual parser surface:

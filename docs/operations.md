@@ -17,6 +17,10 @@
 - `sla summary`, `sla technicians`, `sla branches` measure
   on-time completion; `sla forecast` ranks open jobs by breach
   risk against their promised dates.
+- `sla terms` records contract credit terms; `sla assess-credit`
+  assesses a period, `sla list` lists credits, `sla settle-credit`
+  issues, applies or waives one, and `sla credit-balance`
+  totals the outstanding credit.
 
 ## Currency
 
@@ -31,11 +35,26 @@
   laboratories; `subcontract send` sends one open job out,
   `subcontract return` records the external certificate,
   `subcontract list` and `subcontract overdue` track orders.
+- `subcontract evaluate` scores a supplier from returned orders;
+  `subcontract evaluations` lists evaluations, `subcontract standing`
+  shows approval standing, and `subcontract evaluations-due`
+  lists suppliers due for re-evaluation. Suspended, rejected or
+  expired suppliers cannot receive new orders.
 
 ## Retention, activity and portal
 
 - `retention report` shows records eligible for archival under
   the retention window; it never deletes.
+- `retention policy` sets a record-type policy and
+  `retention policies` lists them. `retention hold` places a
+  legal hold, `retention holds` lists holds and
+  `retention release-hold` releases one.
+- `retention archive-assess` freezes eligible and held counts,
+  `retention archive-batches` lists batches,
+  `retention archive-approve` and `retention archive-reject`
+  decide them with separation of duties,
+  `retention archive-complete` records completion, and
+  `retention archive-summary` totals the programme.
 - `activity actors`, `activity actions`, `activity entity` and
   `activity days` summarise the audit trail.
 - `portal pack` exports one customer's summary;
