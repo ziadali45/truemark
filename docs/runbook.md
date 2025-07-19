@@ -119,3 +119,28 @@ docker compose run --rm truemark customer list
 - **Exchange rates:** record a rate (`currency set-rate`) whenever the
   bank rate moves; conversions use the latest rate on or before the
   date and refuse when none exists — never backfill silently.
+- **Demand and roster:** generate the monthly demand forecast
+  (`forecast generate`), approve it (`forecast approve`), and check
+  last month's accuracy (`forecast accuracy`) before promising
+  capacity. Record holidays (`roster holiday`) and decide leave
+  (`roster leave-decide`) before checking who is available
+  (`roster available`, `roster minutes`).
+- **Pricing:** draft next period's prices (`price-list create`,
+  `price-list set-price`), review the movement
+  (`price-list changes`), then activate (`price-list activate`);
+  activation retires overlapping lists and quotations already
+  issued keep their snapshotted prices.
+- **Quality cadence:** review complaint ageing
+  (`complaint ageing`) weekly, accreditation scope assessments
+  (`scope assessments`) before any claim check, interval reviews
+  (`interval list`) monthly, and supplier standing
+  (`subcontract standing`, `subcontract evaluations-due`)
+  before sending work out.
+- **Retention:** assess archive batches
+  (`retention archive-assess`) quarterly; a second person
+  approves (`retention archive-approve`), legal holds
+  (`retention holds`) block archival, and nothing is deleted
+  by the assessment itself.
+- **Metrics:** scrape `metrics prometheus` for command counters
+  and watch `health` for freelist growth; structured logs are
+  JSON lines with sensitive fields redacted.
