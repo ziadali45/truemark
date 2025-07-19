@@ -98,7 +98,7 @@ def restore_drill(path: Path) -> DrillResult:
         shutil.copyfile(path, target)
         try:
             store = Store.open(target)
-        except Exception as exc:  # drill reports, never raises
+        except (DatabaseError, OSError, sqlite3.Error) as exc:  # drill reports
             return DrillResult(
                 path=str(path),
                 schema_version=info.schema_version,

@@ -77,7 +77,14 @@ def sla_summary(store: Store, *, since: str, until: str) -> SlaSummary:
     )
 
 
-def _breakdown(store: Store, join: str, label: str, since: str, until: str) -> list[SlaBreakdown]:
+_DIMENSIONS = {
+    "technician": ("LEFT JOIN technicians t ON t.id = j.technician_id", "t.code"),
+    "branch": ("LEFT JOIN branches b ON b.id = j.branch_id", "b.code"),
+}
+
+
+def _breakdown(store: Store, dimension: str, since: str, until: str) -> list[SlaBreakdown]:
+    join, label = _DIMENSIONS[dimension]
     rows = store.query_all(
         f"SELECT {label} AS grp, j.promised_on, j.completed_on"
         f" FROM calibration_jobs j {join}"
@@ -107,25 +114,13 @@ def _breakdown(store: Store, join: str, label: str, since: str, until: str) -> l
 def sla_by_technician(store: Store, *, since: str, until: str) -> list[SlaBreakdown]:
     parse_date("since", since)
     parse_date("until", until)
-    return _breakdown(
-        store,
-        "LEFT JOIN technicians t ON t.id = j.technician_id",
-        "t.code",
-        since,
-        until,
-    )
+    return _breakdown(store, "technician", since, until)
 
 
 def sla_by_branch(store: Store, *, since: str, until: str) -> list[SlaBreakdown]:
     parse_date("since", since)
     parse_date("until", until)
-    return _breakdown(
-        store,
-        "LEFT JOIN branches b ON b.id = j.branch_id",
-        "b.code",
-        since,
-        until,
-    )
+    return _breakdown(store, "branch", since, until)
 
 
 def breach_forecast(store: Store, *, as_of: str) -> list[BreachForecast]:
