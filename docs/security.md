@@ -20,3 +20,9 @@
 - Invalid input fails loudly with a stable error code; nothing is silently
   clamped, defaulted or skipped. Exit codes: 0 answered, 1 negative or
   partial answer, 2 unusable input or environment.
+- Certificate verification codes are a deterministic integrity check
+  over the printed certificate fields, not a secret and not
+  authentication: anyone holding the certificate can recompute the
+  code. They detect transcription errors and mismatched reprints;
+  they do not prove who issued the certificate. Revoked,
+  superseded and void certificates report their status on verify.
