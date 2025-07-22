@@ -40,7 +40,6 @@ COLUMNS = (
     "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit, "
     "supersedes_id, amendment_reason, status"
 )
-_COLUMNS = COLUMNS
 
 
 class SnapshotComponent(NamedTuple):
@@ -178,7 +177,7 @@ def issue_certificate(
 
 
 def get_certificate(store: Store, certificate_id: int) -> Certificate:
-    row = store.query_one(f"SELECT {_COLUMNS} FROM certificates WHERE id = ?", (certificate_id,))
+    row = store.query_one(f"SELECT {COLUMNS} FROM certificates WHERE id = ?", (certificate_id,))
     if row is None:
         raise NotFoundError(f"certificate not found: {certificate_id}")
     return from_row(Certificate, row)
@@ -193,7 +192,7 @@ def list_certificates(
     return list_page(
         store,
         Certificate,
-        f"SELECT {_COLUMNS} FROM certificates{where} ORDER BY issued_on, number",
+        f"SELECT {COLUMNS} FROM certificates{where} ORDER BY issued_on, number",
         params,
         page=(limit, offset),
     )

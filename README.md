@@ -13,6 +13,22 @@ Truemark stores its data in a single SQLite database file created with
 `0600` permissions. Every mutation is recorded in an audit trail with a
 required actor.
 
+## Install
+
+Requires Python 3.10 or newer; there are no runtime dependencies.
+
+```sh
+pip install -e .
+truemark --db lab.db init
+```
+
+To run the test suite, install the pinned dev tools and run pytest:
+
+```sh
+pip install -r requirements-dev.lock
+python -m pytest -q
+```
+
 ## Quick start
 
 ```sh

@@ -49,3 +49,15 @@ jobs:
         run: |
           uv run --no-sync coverage run -m pytest
           uv run --no-sync coverage report
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container image
+        run: docker build -t truemark:ci .
+      - name: Smoke test container
+        run: |
+          docker run --rm truemark:ci --version
+          docker run --rm --entrypoint sh truemark:ci -c \
+            "truemark --db /tmp/lab.db init && truemark --db /tmp/lab.db health"
