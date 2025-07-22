@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from truemark.errors import ConflictError, DatabaseError
+from truemark.errors import BlockedError, ConflictError, DatabaseError
 from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.specs import AuditEntry
 from truemark.validation import page_clause, require_actor
@@ -158,11 +158,28 @@ class Store:
         mutation passes through.
         """
         cleaned = require_actor(actor)
-        from truemark.actors_policy import check_mutation_actor
-
-        check_mutation_actor(self, cleaned)
+        self._check_mutation_actor(cleaned)
         with self.transaction():
             yield cleaned
+
+    def _check_mutation_actor(self, code: str) -> None:
+        """Refuse unregistered actors once the registry is in use.
+
+        Queried here, at the persistence choke point, rather than
+        imported from the actor domain: the registry module builds
+        on this store, so importing it back would be circular.
+        An empty registry is the legacy single-operator mode.
+        """
+        row = self.query_one(
+            "SELECT active FROM actors WHERE code = ?"
+            " UNION ALL SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM actors)"
+            " LIMIT 1",
+            (code,),
+        )
+        if row is None:
+            raise BlockedError(f"actor {code!r} is not registered")
+        if row["active"] is not None and not int(row["active"]):
+            raise BlockedError(f"actor {code!r} is inactive")
 
     @contextmanager
     def savepoint(self) -> Iterator[None]:

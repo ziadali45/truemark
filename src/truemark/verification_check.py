@@ -9,7 +9,7 @@ from truemark import records
 from truemark.certificates import get_certificate
 from truemark.dates import parse_date
 from truemark.store import Store
-from truemark.verification import CODE_COLUMNS, VerificationCode, normalize_code
+from truemark.verification import CODE_COLUMNS, VerificationCode, get_code, normalize_code
 
 
 class VerificationResult(NamedTuple):
@@ -30,8 +30,6 @@ def qr_payload(store: Store, code_id: int) -> dict[str, object]:
     and the certificate number, so a scanner can present the code
     for checking without trusting anything else printed nearby.
     """
-    from truemark.verification import get_code
-
     code = get_code(store, code_id)
     certificate = get_certificate(store, code.certificate_id)
     payload = {
