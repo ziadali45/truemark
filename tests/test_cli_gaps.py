@@ -22,7 +22,7 @@ def test_module_entry_point_version() -> None:
         env=env,
     )
     assert result.returncode == 0
-    assert result.stdout.strip() == "truemark 0.4.0"
+    assert result.stdout.strip() == "truemark 0.5.0"
 
 
 def test_job_assign_and_bad_status(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:

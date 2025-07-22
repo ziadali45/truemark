@@ -5,6 +5,53 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.5.0] - 2024-12-25
+
+### Added
+
+- Structured logging with sensitive-field redaction, command
+  metrics with Prometheus rendering, and deeper health checks.
+- Calibration interval optimisation history: frozen advice,
+  apply/reject decisions and stale-review refusal.
+- Measurement equipment asset lifecycle with straight-line book
+  value, maintenance states and terminal disposal.
+- Accreditation scope and CMC management with claim checks and
+  assessment-driven suspension.
+- Customer contract SLA credits assessed from promised dates,
+  with issue/apply/waive settlement.
+- Complaints workflow with severity response deadlines,
+  corrective-action closure and satisfaction scoring.
+- Supplier evaluation for subcontractors with weighted scoring,
+  approval standing and a send gate for suspended suppliers.
+- Data retention policies, legal holds and archive batches with
+  separation-of-duties approval; assessment never deletes.
+- Certificate verification codes and QR payloads with a logged
+  check outcome for every presentation.
+- Batch job operations (transition, assign, promise) with
+  per-job savepoints and partial-failure reporting.
+- Demand forecasting by procedure from monthly job history,
+  with approval, period rollups and accuracy scoring.
+- Technician roster: lab holidays, leave requests and decisions,
+  derived availability and prorated available minutes.
+- Versioned price lists with effective dating, activation that
+  retires overlaps, and price resolution by date.
+- Planning guide and runbook cadence covering the new groups;
+  container image build and smoke test in CI.
+
+### Changed
+
+- Schema split into foundation, operations, extensions, quality
+  and latest migration modules; job lifecycle split from jobs.
+- CLI wiring compressed through shared leaf options and test
+  setup through shared helpers, with duplication ceilings
+  ratcheted down and coverage floor raised to 95.5.
+
+### Fixed
+
+- Release workflow version check reads the dynamic version
+  source instead of a static project version.
+- Older-schema backup test covers migrations through 55.
+
 ## [0.4.0] - 2024-12-25
 
 ### Added
