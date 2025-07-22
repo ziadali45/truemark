@@ -7,7 +7,7 @@ a closed allowlist (never caller input), values are always bound.
 
 import sqlite3
 import types
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from enum import Enum
@@ -256,7 +256,7 @@ def create_coded(
     label: str,
     entity_type: str,
     code: str,
-    fields: dict[str, object],
+    fields: Mapping[str, object],
     *,
     audit_action: str | None = None,
     audit_entity: tuple[str, int] | None = None,
