@@ -29,7 +29,16 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     with Store.open(old, create=True) as store:
         make_customer(store)
     conn = sqlite3.connect(str(old))
+    newer = (  # noqa: SIM905 - compact table list, order matters for FK drops
+        "price_list_items price_lists technician_leave lab_holidays "
+        "demand_forecast_lines demand_forecasts job_batch_items job_batches "
+        "verification_checks verification_codes archive_batches legal_holds "
+        "retention_policies supplier_approvals supplier_evaluations "
+        "complaint_events complaints sla_credits sla_terms scope_assessments "
+        "accreditation_scopes asset_events equipment_assets interval_reviews"
+    ).split()
     for table in (
+        *newer,
         "customer_feedback",
         "risks",
         "subcontract_orders",

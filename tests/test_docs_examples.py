@@ -12,8 +12,12 @@ ROOT = Path(__file__).resolve().parents[1]
 def readme_commands() -> list[list[str]]:
     commands: list[list[str]] = []
     in_block = False
+    in_quick_start = False
     for line in (ROOT / "README.md").read_text(encoding="utf-8").splitlines():
-        if line.startswith("```sh"):
+        if line.startswith("## "):
+            in_quick_start = line.strip() == "## Quick start"
+            continue
+        if in_quick_start and line.startswith("```sh"):
             in_block = True
             continue
         if in_block and line.startswith("```"):
