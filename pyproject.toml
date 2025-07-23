@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Ziad Yasser", email = "Yziad845@gmail.com" }]
-dependencies = []
+dependencies = ["structlog>=24"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.3", "mypy>=1.8", "coverage>=7.4"]

@@ -1,96 +1,113 @@
-"""Structured operational logging.
+"""Structured operational logging, built on structlog.
 
-One JSON object per line — timestamp, level, logger, message and any
-structured fields — to stderr by default, or to a file when
-configured. The default level is WARNING so normal command output is
-unchanged; operators raise it with ``--log-level`` or the
-``TRUEMARK_LOG_LEVEL`` / ``TRUEMARK_LOG_FILE`` environment variables.
-Logs are for operations, never a substitute for the audit trail in
-the database.
+One JSON object per line — timestamp, level, logger, message and
+any structured fields — to stderr by default, or to a file when
+configured. The default level is WARNING so normal command output
+is unchanged; operators raise it with ``--log-level`` or the
+``TRUEMARK_LOG_LEVEL`` / ``TRUEMARK_LOG_FILE`` environment
+variables. Logs are for operations, never a substitute for the
+audit trail in the database. Sensitive field values are redacted
+by a processor, whatever the caller passed.
 """
 
-import contextvars
-import json
 import logging
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, MutableMapping
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
+from typing import TextIO
+
+import structlog
+from structlog.typing import EventDict, FilteringBoundLogger, WrappedLogger
 
 from truemark.validation import require_choice
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
-_LOGGER_NAME = "truemark"
+_LEVEL_NUMBERS = {
+    "DEBUG": logging.DEBUG,
+    "INFO": logging.INFO,
+    "WARNING": logging.WARNING,
+    "ERROR": logging.ERROR,
+    "CRITICAL": logging.CRITICAL,
+}
 _SENSITIVE = ("password", "token", "secret", "api_key", "authorization")
-_CONTEXT: contextvars.ContextVar[dict[str, object] | None] = contextvars.ContextVar(
-    "truemark_log_context", default=None
-)
+_open_file: TextIO | None = None
 
 
 @contextmanager
 def log_context(**fields: object) -> Iterator[None]:
     """Attach fields to every log line emitted inside the block."""
-    token = _CONTEXT.set({**(_CONTEXT.get() or {}), **fields})
-    try:
+    with structlog.contextvars.bound_contextvars(**fields):
         yield
-    finally:
-        _CONTEXT.reset(token)
 
 
-def _redact(fields: dict[str, object]) -> dict[str, object]:
-    """Sensitive field values never reach a log line, whatever the caller did."""
-    return {
-        key: ("[redacted]" if any(word in key.lower() for word in _SENSITIVE) else value)
-        for key, value in fields.items()
-    }
+def _redact(
+    _logger: WrappedLogger, _method: str, event_dict: EventDict
+) -> MutableMapping[str, object]:
+    """Sensitive field values never reach a log line."""
+    for key in list(event_dict):
+        if any(word in key.lower() for word in _SENSITIVE):
+            event_dict[key] = "[redacted]"
+    return event_dict
 
 
-class JsonFormatter(logging.Formatter):
-    """Render each record as one JSON line with its structured fields."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        payload: dict[str, object] = {
-            "time": datetime.fromtimestamp(record.created, timezone.utc).isoformat(
-                timespec="seconds"
-            ),
-            "level": record.levelname,
-            "logger": record.name,
-            "message": record.getMessage(),
-        }
-        payload.update(_redact(dict(_CONTEXT.get() or {})))
-        fields = getattr(record, "fields", None)
-        if isinstance(fields, dict):
-            payload.update(_redact(fields))
-        if record.exc_info and record.exc_info[0] is not None:
-            payload["exception"] = record.exc_info[0].__name__
-        return json.dumps(payload, sort_keys=True, default=str)
+def _shape(
+    _logger: WrappedLogger, _method: str, event_dict: EventDict
+) -> MutableMapping[str, object]:
+    """Stable output shape: message/level/logger keys, upper level."""
+    event_dict["message"] = event_dict.pop("event", "")
+    event_dict["level"] = str(event_dict.get("level", "")).upper()
+    event_dict["logger"] = "truemark"
+    return event_dict
 
 
 def parse_level(value: str) -> str:
     return require_choice("log level", value.strip().upper(), LEVELS)
 
 
-def configure(level: str | None = None, log_file: str | None = None) -> logging.Logger:
-    """Configure the truemark logger from flags, then environment."""
+def configure(level: str | None = None, log_file: str | None = None) -> FilteringBoundLogger:
+    """Configure structlog from flags, then environment."""
+    global _open_file
     level_name = parse_level(level or os.environ.get("TRUEMARK_LOG_LEVEL", "WARNING"))
     destination = log_file or os.environ.get("TRUEMARK_LOG_FILE")
-    logger = logging.getLogger(_LOGGER_NAME)
-    logger.setLevel(level_name)
-    logger.propagate = False
-    for existing in list(logger.handlers):
-        logger.removeHandler(existing)
-        existing.close()
-    handler: logging.Handler
+    if _open_file is not None:
+        _open_file.close()
+        _open_file = None
+    stream: TextIO = sys.stderr
     if destination:
-        handler = logging.FileHandler(Path(destination), encoding="utf-8")
-    else:
-        handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(JsonFormatter())
-    logger.addHandler(handler)
+        # Handle lives until the next configure() closes it.
+        _open_file = Path(destination).open("a", encoding="utf-8")  # noqa: SIM115
+        stream = _open_file
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True, key="time"),
+            structlog.processors.format_exc_info,
+            _redact,
+            _shape,
+            structlog.processors.JSONRenderer(sort_keys=True, default=str),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(_LEVEL_NUMBERS[level_name]),
+        logger_factory=structlog.WriteLoggerFactory(file=stream),
+        cache_logger_on_first_use=False,
+    )
+    logger: FilteringBoundLogger = structlog.get_logger("truemark")
     return logger
 
 
-def log_event(logger: logging.Logger, level: int, message: str, **fields: object) -> None:
-    logger.log(level, message, extra={"fields": fields})
+def log_event(logger: FilteringBoundLogger, level: int, message: str, **fields: object) -> None:
+    """Emit one structured event at a stdlib logging level."""
+    if level >= logging.CRITICAL:
+        logger.critical(message, **fields)
+    elif level >= logging.ERROR:
+        logger.error(message, **fields)
+    elif level >= logging.WARNING:
+        logger.warning(message, **fields)
+    elif level >= logging.INFO:
+        logger.info(message, **fields)
+    else:
+        logger.debug(message, **fields)
+    if _open_file is not None:
+        _open_file.flush()

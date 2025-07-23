@@ -13,6 +13,8 @@ import sys
 import time
 from collections.abc import Sequence
 
+from structlog.typing import FilteringBoundLogger
+
 from truemark import (
     __version__,
     cli_accreditation,
@@ -160,7 +162,7 @@ def _command_label(args: argparse.Namespace) -> str:
 
 
 def _finish(
-    logger: logging.Logger,
+    logger: FilteringBoundLogger,
     label: str,
     started: float,
     *,

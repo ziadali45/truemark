@@ -49,8 +49,6 @@ def test_log_context_and_redaction(tmp_path: Path) -> None:
     with logsetup.log_context(command="job list", api_token="should-not-appear"):
         logsetup.log_event(logger, logging.INFO, "inside", password="also-secret", rows=3)
     logsetup.log_event(logger, logging.INFO, "outside")
-    for handler in logger.handlers:
-        handler.flush()
     entries = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
     assert entries[0]["command"] == "job list"
     assert entries[0]["api_token"] == "[redacted]"
