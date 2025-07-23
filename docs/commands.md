@@ -299,6 +299,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark report tax`
 - `truemark report technicians`
 - `truemark report uncertainty`
+- `truemark report unassessable-uncertainty`
 - `truemark report understated-uncertainty`
 - `truemark restore`
 - `truemark retention archive-approve`

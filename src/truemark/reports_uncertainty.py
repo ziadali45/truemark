@@ -1,5 +1,6 @@
 """Uncertainty reports: budget register and understated point uncertainty."""
 
+import sqlite3
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -18,6 +19,7 @@ class BudgetRegisterEntry(NamedTuple):
     combined_uncertainty: Decimal | None
     expanded_uncertainty: Decimal | None
     dominant_component: str
+    budget_error: str = ""
 
 
 def budget_register(store: Store) -> list[BudgetRegisterEntry]:
@@ -26,7 +28,8 @@ def budget_register(store: Store) -> list[BudgetRegisterEntry]:
     The dominant component is the largest variance share, which is
     where improvement effort pays off first. Procedures whose points
     use mixed units cannot have one budget and show their component
-    count with blank uncertainties rather than a wrong number.
+    count with blank uncertainties rather than a wrong number, and
+    ``budget_error`` states why — a blank row is never silent.
     """
     entries: list[BudgetRegisterEntry] = []
     for procedure in list_procedures(store):
@@ -45,8 +48,8 @@ def budget_register(store: Store) -> list[BudgetRegisterEntry]:
             continue
         try:
             budget = procedure_budget(store, procedure.id)
-        except BlockedError:
-            entries.append(blank)
+        except BlockedError as error:
+            entries.append(blank._replace(budget_error=error.message))
             continue
         result = budget.result
         dominant = max(result.components, key=lambda c: result.variance_share(c))
@@ -71,15 +74,16 @@ class UnderstatedPoint(NamedTuple):
     procedure_code: str
 
 
-def understated_points(store: Store) -> list[UnderstatedPoint]:
-    """Open-job points claiming less uncertainty than the budget supports.
+class UnassessablePoint(NamedTuple):
+    job_code: str
+    label: str
+    procedure_code: str
+    reason: str
 
-    A point uncertainty below the procedure budget's expanded
-    uncertainty means the decision on that point rests on an
-    understated interval. Completed and cancelled jobs are history
-    and excluded; their certificates carry the snapshot.
-    """
-    rows = store.query_all(
+
+def _open_point_rows(store: Store) -> list[sqlite3.Row]:
+    """Points on open jobs that follow a procedure, in report order."""
+    return store.query_all(
         """
         SELECT j.code AS job_code, j.status AS job_status, mp.label, mp.unit,
                mp.uncertainty AS point_uncertainty, p.code AS procedure_code,
@@ -91,21 +95,49 @@ def understated_points(store: Store) -> list[UnderstatedPoint]:
         ORDER BY j.code, mp.label
         """
     )
-    expanded_by_procedure: dict[int, Decimal | None] = {}
-    flagged: list[UnderstatedPoint] = []
+
+
+class _BudgetState(NamedTuple):
+    expanded: Decimal | None
+    reason: str
+
+
+def _budget_states(store: Store, rows: list[sqlite3.Row]) -> dict[int, _BudgetState]:
+    """Expanded uncertainty per procedure, or the refusal reason.
+
+    Computed once per procedure however many points reference it;
+    a procedure with no components and one whose budget is refused
+    both carry a reason, never a silent blank.
+    """
+    states: dict[int, _BudgetState] = {}
     for row in rows:
         procedure_id = row_int(row, "procedure_id")
-        if procedure_id not in expanded_by_procedure:
-            if list_components(store, procedure_id):
-                try:
-                    expanded_by_procedure[procedure_id] = procedure_budget(
-                        store, procedure_id
-                    ).result.expanded_reported
-                except BlockedError:
-                    expanded_by_procedure[procedure_id] = None
-            else:
-                expanded_by_procedure[procedure_id] = None
-        expanded = expanded_by_procedure[procedure_id]
+        if procedure_id in states:
+            continue
+        try:
+            budget = procedure_budget(store, procedure_id)
+        except BlockedError as error:
+            states[procedure_id] = _BudgetState(None, error.message)
+        else:
+            states[procedure_id] = _BudgetState(budget.result.expanded_reported, "")
+    return states
+
+
+def understated_points(store: Store) -> list[UnderstatedPoint]:
+    """Open-job points claiming less uncertainty than the budget supports.
+
+    A point uncertainty below the procedure budget's expanded
+    uncertainty means the decision on that point rests on an
+    understated interval. Completed and cancelled jobs are history
+    and excluded; their certificates carry the snapshot. Points
+    whose budget cannot be computed are reported separately by
+    ``unassessable_points`` rather than silently skipped here.
+    """
+    rows = _open_point_rows(store)
+    states = _budget_states(store, rows)
+    flagged: list[UnderstatedPoint] = []
+    for row in rows:
+        expanded = states[row_int(row, "procedure_id")].expanded
         point_uncertainty = Decimal(row_text(row, "point_uncertainty"))
         if expanded is not None and point_uncertainty < expanded:
             flagged.append(
@@ -120,3 +152,24 @@ def understated_points(store: Store) -> list[UnderstatedPoint]:
                 )
             )
     return flagged
+
+
+def unassessable_points(store: Store) -> list[UnassessablePoint]:
+    """Open-job points whose procedure budget cannot be computed.
+
+    ``understated_points`` can only judge points with a computable
+    budget; these are the rest, named with the refusal reason so a
+    mixed-unit or component-less procedure is fixed, not skipped.
+    """
+    rows = _open_point_rows(store)
+    states = _budget_states(store, rows)
+    return [
+        UnassessablePoint(
+            job_code=row_text(row, "job_code"),
+            label=row_text(row, "label"),
+            procedure_code=row_text(row, "procedure_code"),
+            reason=states[row_int(row, "procedure_id")].reason,
+        )
+        for row in rows
+        if states[row_int(row, "procedure_id")].reason
+    ]
