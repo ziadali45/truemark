@@ -1,5 +1,6 @@
 # Pinned development tools for the quality gate (Python 3.12, Linux).
-# Direct tools match the `dev` extra in pyproject.toml; transitive
+# Direct tools match the `dev` extra in pyproject.toml, plus the
+# structlog runtime dependency; transitive
 # entries are the exact versions resolved and verified with this set.
 # The cross-platform test matrix installs the `dev` extra ranges
 # instead, because some transitive wheels are platform-specific.
@@ -15,4 +16,5 @@ pluggy==1.7.0
 Pygments==2.21.1
 pytest==9.2.0
 ruff==0.17.8
+structlog==26.1.0
 typing_extensions==4.16.0

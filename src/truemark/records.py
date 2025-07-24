@@ -5,6 +5,7 @@ shape for every entity; they live here once. Table identifiers come from
 a closed allowlist (never caller input), values are always bound.
 """
 
+import re
 import sqlite3
 import types
 from collections.abc import Mapping, Sequence
@@ -15,86 +16,21 @@ from functools import cache
 from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, get_type_hints
 
 from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
+from truemark.schema import MIGRATIONS
 from truemark.store import Store
 from truemark.validation import page_clause
 
 RecordT = TypeVar("RecordT", bound=NamedTuple)
 
+# The identifier allowlist is derived from the migrations
+# themselves, so a new table is usable here the moment its
+# migration lands and the list can never drift from the schema.
+# Names still never come from caller input: _table() refuses
+# anything the schema does not create.
 _TABLES = frozenset(
-    {
-        "customers",
-        "technicians",
-        "reference_standards",
-        "instruments",
-        "calibration_jobs",
-        "procedures",
-        "quotations",
-        "measurement_points",
-        "nonconformances",
-        "certificates",
-        "uncertainty_components",
-        "standard_findings",
-        "procedure_points",
-        "actors",
-        "service_contracts",
-        "contract_items",
-        "standard_orders",
-        "technician_competencies",
-        "branches",
-        "branch_transfers",
-        "pt_rounds",
-        "pt_results",
-        "internal_audits",
-        "audit_findings",
-        "capa_actions",
-        "controlled_documents",
-        "document_revisions",
-        "quote_lines",
-        "invoices",
-        "technician_certifications",
-        "training_records",
-        "procedure_authorizations",
-        "notification_batches",
-        "notifications",
-        "report_snapshots",
-        "procedure_revisions",
-        "exchange_rates",
-        "custody_events",
-        "subcontractors",
-        "subcontract_orders",
-        "invoice_lines",
-        "payments",
-        "environment_readings",
-        "risks",
-        "customer_feedback",
-        "invoice_reminders",
-        "credit_notes",
-        "certificate_budget_components",
-        "interval_reviews",
-        "equipment_assets",
-        "asset_events",
-        "accreditation_scopes",
-        "scope_assessments",
-        "sla_terms",
-        "sla_credits",
-        "complaints",
-        "complaint_events",
-        "supplier_evaluations",
-        "supplier_approvals",
-        "retention_policies",
-        "legal_holds",
-        "archive_batches",
-        "verification_codes",
-        "verification_checks",
-        "job_batches",
-        "job_batch_items",
-        "demand_forecasts",
-        "demand_forecast_lines",
-        "lab_holidays",
-        "technician_leave",
-        "price_lists",
-        "price_list_items",
-    }
+    name
+    for _version, _label, sql in MIGRATIONS
+    for name in re.findall(r"CREATE TABLE (?:IF NOT EXISTS )?([a-z_]+)", sql)
 )
 
 

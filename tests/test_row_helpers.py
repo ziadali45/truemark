@@ -1,6 +1,16 @@
 from datetime import date
 
-from truemark.records import row_day, row_int, row_optional_day, row_optional_int, row_text
+import pytest
+
+from truemark.errors import ValidationError
+from truemark.records import (
+    _table,
+    row_day,
+    row_int,
+    row_optional_day,
+    row_optional_int,
+    row_text,
+)
 from truemark.store import Store
 
 
@@ -29,6 +39,17 @@ def test_row_helpers_preserve_zero_and_empty_text(store: Store) -> None:
     assert row_optional_day(row, "epochish") == date(2026, 1, 1)
     assert row_day(row, "epochish").month == 1
     assert row_day(row, "epochish").day == 1
+
+
+def test_table_allowlist_matches_live_schema(store: Store) -> None:
+    rows = store.query_all(
+        "SELECT name FROM sqlite_master WHERE type = 'table'"
+        " AND name NOT LIKE 'sqlite_%' AND name <> 'schema_migrations'"
+    )
+    for row in rows:
+        assert _table(str(row["name"])) == str(row["name"])
+    with pytest.raises(ValidationError, match="unknown table"):
+        _table("customers; DROP TABLE customers")
 
 
 def test_from_row_converts_each_field_type(store: Store) -> None:

@@ -10,7 +10,8 @@ uv sync --locked --extra dev
 `uv.lock` is the recognised lockfile: it pins the exact development
 tool versions (including transitive packages, per platform and
 Python version) and CI installs with `uv sync --locked --extra dev`
-on every matrix leg. Runtime dependencies are empty; the `dev`
+on every matrix leg. The one runtime dependency is structlog
+(structured logging); the `dev`
 extra in `pyproject.toml` declares the tool ranges the lock
 resolves. Regenerate the lock with `uv lock` after changing those
 ranges, and commit the result. `requirements-dev.lock` is kept as

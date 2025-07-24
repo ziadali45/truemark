@@ -1,5 +1,6 @@
-# Truemark has no runtime dependencies; the image is the package on a
-# slim Python, running as a non-root user with the database on a volume.
+# The image is the package (with its structlog runtime dependency,
+# resolved from pyproject.toml) on a slim Python, running as a
+# non-root user with the database on a volume.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -9,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir --no-deps . \
+RUN pip install --no-cache-dir . \
     && useradd --create-home --uid 10001 truemark \
     && mkdir -p /data \
     && chown truemark:truemark /data

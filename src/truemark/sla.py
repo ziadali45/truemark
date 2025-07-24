@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from truemark.dates import parse_date
+from truemark.records import require_row
 from truemark.store import Store
 
 
@@ -48,65 +49,83 @@ def _percent(part: int, whole: int) -> str:
 def sla_summary(store: Store, *, since: str, until: str) -> SlaSummary:
     start = parse_date("since", since)
     end = parse_date("until", until)
-    rows = store.query_all(
-        "SELECT promised_on, completed_on FROM calibration_jobs"
-        " WHERE status = 'completed' AND promised_on IS NOT NULL"
-        " AND completed_on BETWEEN ? AND ?",
+    # Aggregation stays in SQL: lateness is a julianday difference,
+    # so no completed-job row is loaded into Python to be counted.
+    row = require_row(
+        store,
+        """
+        SELECT COUNT(*) AS completed,
+               COALESCE(SUM(late > 0), 0) AS late_jobs,
+               COALESCE(SUM(CASE WHEN late > 0 THEN late END), 0) AS late_days,
+               COALESCE(MAX(late), 0) AS worst
+        FROM (
+            SELECT CAST(julianday(completed_on) - julianday(promised_on) AS INTEGER) AS late
+            FROM calibration_jobs
+            WHERE status = 'completed' AND promised_on IS NOT NULL
+              AND completed_on BETWEEN ? AND ?
+        )
+        """,
         (start.isoformat(), end.isoformat()),
+        "SLA summary query returned no row",
     )
-    late_days = [
-        (
-            date.fromisoformat(str(row["completed_on"]))
-            - date.fromisoformat(str(row["promised_on"]))
-        ).days
-        for row in rows
-    ]
-    late = [days for days in late_days if days > 0]
+    completed = int(row["completed"])
+    late_jobs = int(row["late_jobs"])
     average = (
-        format((Decimal(sum(late)) / Decimal(len(late))).quantize(Decimal("0.1")).normalize(), "f")
-        if late
+        format(
+            (Decimal(int(row["late_days"])) / Decimal(late_jobs))
+            .quantize(Decimal("0.1"))
+            .normalize(),
+            "f",
+        )
+        if late_jobs
         else "0"
     )
     return SlaSummary(
-        completed_jobs=len(rows),
-        on_time_jobs=len(rows) - len(late),
-        late_jobs=len(late),
-        on_time_percent=_percent(len(rows) - len(late), len(rows)),
+        completed_jobs=completed,
+        on_time_jobs=completed - late_jobs,
+        late_jobs=late_jobs,
+        on_time_percent=_percent(completed - late_jobs, completed),
         average_lateness_days=average,
-        worst_lateness_days=max(late, default=0),
+        worst_lateness_days=max(int(row["worst"]), 0),
     )
 
 
-_DIMENSIONS = {
-    "technician": ("LEFT JOIN technicians t ON t.id = j.technician_id", "t.code"),
-    "branch": ("LEFT JOIN branches b ON b.id = j.branch_id", "b.code"),
+# One literal query per dimension: identifiers are never assembled
+# into SQL text, and grouping/counting happens in the database.
+_BREAKDOWN_SQL = {
+    "technician": """
+        SELECT COALESCE(t.code, 'unassigned') AS grp, COUNT(*) AS completed,
+               SUM(julianday(j.completed_on) > julianday(j.promised_on)) AS late_jobs
+        FROM calibration_jobs j
+        LEFT JOIN technicians t ON t.id = j.technician_id
+        WHERE j.status = 'completed' AND j.promised_on IS NOT NULL
+          AND j.completed_on BETWEEN ? AND ?
+        GROUP BY grp
+        """,
+    "branch": """
+        SELECT COALESCE(b.code, 'unassigned') AS grp, COUNT(*) AS completed,
+               SUM(julianday(j.completed_on) > julianday(j.promised_on)) AS late_jobs
+        FROM calibration_jobs j
+        LEFT JOIN branches b ON b.id = j.branch_id
+        WHERE j.status = 'completed' AND j.promised_on IS NOT NULL
+          AND j.completed_on BETWEEN ? AND ?
+        GROUP BY grp
+        """,
 }
 
 
 def _breakdown(store: Store, dimension: str, since: str, until: str) -> list[SlaBreakdown]:
-    join, label = _DIMENSIONS[dimension]
-    rows = store.query_all(
-        f"SELECT {label} AS grp, j.promised_on, j.completed_on"
-        f" FROM calibration_jobs j {join}"
-        " WHERE j.status = 'completed' AND j.promised_on IS NOT NULL"
-        " AND j.completed_on BETWEEN ? AND ?",
-        (since, until),
-    )
-    groups: dict[str, list[int]] = {}
-    for row in rows:
-        lateness = (
-            date.fromisoformat(str(row["completed_on"]))
-            - date.fromisoformat(str(row["promised_on"]))
-        ).days
-        groups.setdefault(str(row["grp"] or "unassigned"), []).append(lateness)
+    rows = store.query_all(_BREAKDOWN_SQL[dimension], (since, until))
     breakdown = [
         SlaBreakdown(
-            group=name,
-            completed_jobs=len(values),
-            late_jobs=sum(1 for days in values if days > 0),
-            on_time_percent=_percent(sum(1 for days in values if days <= 0), len(values)),
+            group=str(row["grp"]),
+            completed_jobs=int(row["completed"]),
+            late_jobs=int(row["late_jobs"]),
+            on_time_percent=_percent(
+                int(row["completed"]) - int(row["late_jobs"]), int(row["completed"])
+            ),
         )
-        for name, values in groups.items()
+        for row in rows
     ]
     return sorted(breakdown, key=lambda item: (Decimal(item.on_time_percent), item.group))
 

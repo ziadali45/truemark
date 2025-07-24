@@ -11,8 +11,8 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark.actors import registry_active
-from truemark.actors_policy import require_role, segregation_enabled
+from truemark.actors import registry_active, require_role
+from truemark.actors_policy import segregation_enabled
 from truemark.budgets import list_components, procedure_budget
 from truemark.dates import add_months, parse_date
 from truemark.decisions import DecisionRule, overall_decision

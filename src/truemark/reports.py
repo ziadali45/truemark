@@ -45,4 +45,5 @@ from truemark.reports_summary import lab_summary as lab_summary
 from truemark.reports_uncertainty import BudgetRegisterEntry as BudgetRegisterEntry
 from truemark.reports_uncertainty import UnderstatedPoint as UnderstatedPoint
 from truemark.reports_uncertainty import budget_register as budget_register
+from truemark.reports_uncertainty import unassessable_points as unassessable_points
 from truemark.reports_uncertainty import understated_points as understated_points

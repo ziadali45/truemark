@@ -16,7 +16,7 @@ it, and the docs say so.
 from typing import NamedTuple
 
 from truemark import records
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 from truemark.validation import require_choice, require_code, require_text
 
@@ -48,9 +48,27 @@ def find_actor(store: Store, code: str) -> Actor | None:
     return rows[0] if rows else None
 
 
-def register_actor(store: Store, *, actor: str, code: str, name: str, role: str) -> Actor:
-    from truemark.actors_policy import require_role
+def require_registered(store: Store, code: str) -> Actor:
+    """The active registered actor for a mutation, or a refusal."""
+    actor = find_actor(store, code)
+    if actor is None:
+        raise BlockedError(f"actor {code!r} is not registered")
+    if not actor.active:
+        raise BlockedError(f"actor {code!r} is inactive")
+    return actor
 
+
+def require_role(store: Store, code: str, roles: tuple[str, ...], action: str) -> Actor:
+    actor = require_registered(store, code)
+    if actor.role not in roles:
+        raise BlockedError(
+            f"actor {code!r} with role {actor.role} cannot {action}; "
+            f"needs one of: {', '.join(roles)}"
+        )
+    return actor
+
+
+def register_actor(store: Store, *, actor: str, code: str, name: str, role: str) -> Actor:
     code = require_code("code", code)
     name = require_text("name", name, max_length=200)
     role = parse_role(role)
@@ -88,8 +106,6 @@ def list_actors(
 
 
 def set_actor_active(store: Store, *, actor: str, actor_id: int, active: bool) -> Actor:
-    from truemark.actors_policy import require_role
-
     with store.mutation(actor) as actor:
         require_role(store, actor, ("admin",), "administer actors")
         target = get_actor(store, actor_id)

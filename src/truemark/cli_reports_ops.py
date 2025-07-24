@@ -146,7 +146,7 @@ def register_registers(
         lambda store, args: reports.budget_register(store),
         cols(
             "procedure_code instrument_type components unit combined_uncertainty "
-            "expanded_uncertainty dominant_component"
+            "expanded_uncertainty dominant_component budget_error"
         ),
     )
     add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
@@ -158,6 +158,11 @@ def register_registers(
         ),
     )
     add_leaf(report, "understated-uncertainty", "points below budget uncertainty", understated)
+    unassessable = table_handler(
+        lambda store, args: reports.unassessable_points(store),
+        cols("job_code label procedure_code reason"),
+    )
+    add_leaf(report, "unassessable-uncertainty", "points with no computable budget", unassessable)
     environment = table_handler(
         lambda store, args: reports.environment_summary(store),
         cols(
