@@ -15,7 +15,8 @@ required actor.
 
 ## Install
 
-Requires Python 3.10 or newer; there are no runtime dependencies.
+Requires Python 3.10 or newer and structlog (structured logging),
+installed with the package.
 
 ```sh
 pip install -e .

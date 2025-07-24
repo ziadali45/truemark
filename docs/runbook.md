@@ -81,7 +81,7 @@ Configuration by environment: `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
 `TRUEMARK_LOG_FILE` (see `.env.example`); flags override environment.
 
 The Docker image runs as a non-root user with the database on the
-`/data` volume and has no runtime dependencies to install:
+`/data` volume; its structlog runtime dependency is baked in:
 
 ```sh
 docker compose run --rm truemark init
