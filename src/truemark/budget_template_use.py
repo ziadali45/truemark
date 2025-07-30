@@ -6,13 +6,13 @@ from typing import NamedTuple
 from truemark import records
 from truemark.budget_template_apply import APPLICATION_COLUMNS, TemplateApplication
 from truemark.budget_template_components import template_components
-from truemark.budget_templates import get_template, list_templates
+from truemark.budget_templates import COLUMNS, BudgetTemplate, get_template, list_templates
 from truemark.budgets import list_components
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError
 from truemark.procedures import get_procedure
 from truemark.store import Store
-from truemark.validation import decimal_text
+from truemark.validation import decimal_text, parse_decimal
 
 
 def apply_template(
@@ -103,6 +103,28 @@ def template_applications(
         [("procedure_id", procedure_id)],
         "applied_on DESC, id DESC",
     )
+
+
+def find_template_for(
+    store: Store, *, parameter: str, unit: str, value: str
+) -> list[BudgetTemplate]:
+    """Approved templates whose range covers one measured value.
+
+    Narrowest range first, so the most specific approved budget
+    for a reading is the first answer; an empty list means the
+    laboratory has no approved budget covering that value and
+    must not borrow one from a neighbouring range.
+    """
+    point = parse_decimal("value", value)
+    rows = store.query_all(
+        f"SELECT {COLUMNS} FROM budget_templates "
+        "WHERE status = 'approved' AND parameter = ? AND unit = ? "
+        "AND CAST(range_low AS REAL) <= CAST(? AS REAL) "
+        "AND CAST(range_high AS REAL) >= CAST(? AS REAL) "
+        "ORDER BY CAST(range_high AS REAL) - CAST(range_low AS REAL), code",
+        (parameter, unit, str(point), str(point)),
+    )
+    return [records.from_row(BudgetTemplate, row) for row in rows]
 
 
 class TemplateCoverage(NamedTuple):

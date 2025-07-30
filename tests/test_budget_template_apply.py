@@ -15,6 +15,7 @@ from truemark.budget_template_apply import (
 from truemark.budget_template_components import add_template_component
 from truemark.budget_template_use import (
     apply_template,
+    find_template_for,
     template_applications,
     template_coverage,
 )
@@ -107,6 +108,14 @@ def test_apply_template_copies_and_records(store: Store) -> None:
     coverage = template_coverage(store)
     assert coverage[0].parameter == "length"
     assert coverage[0].highest_range_high == Decimal("300")
+
+
+def test_find_template_for_value(store: Store) -> None:
+    approved_template(store)
+    found = find_template_for(store, parameter="length", unit="mm", value="250")
+    assert [template.code for template in found] == ["LEN-MM-300"]
+    assert find_template_for(store, parameter="length", unit="mm", value="301") == []
+    assert find_template_for(store, parameter="mass", unit="g", value="10") == []
 
 
 def test_apply_refuses_draft_template(store: Store) -> None:
