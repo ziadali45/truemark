@@ -47,11 +47,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark branch show`
 - `truemark branch summary`
 - `truemark budget-template add-component`
+- `truemark budget-template applications`
 - `truemark budget-template apply`
 - `truemark budget-template approve`
 - `truemark budget-template components`
+- `truemark budget-template coverage`
 - `truemark budget-template create`
 - `truemark budget-template evaluate`
+- `truemark budget-template for-value`
 - `truemark budget-template list`
 - `truemark budget-template retire`
 - `truemark budget-template show`

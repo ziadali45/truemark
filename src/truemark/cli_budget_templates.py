@@ -108,3 +108,32 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     apply.add_argument("--procedure", type=int, required=True)
     apply.add_argument("--replace", action="store_true", help="overwrite existing components")
+    cc.add_leaf(
+        group,
+        "applications",
+        "template applications",
+        cc.table_handler(
+            lambda store, args: template_use.template_applications(
+                store, procedure_id=args.procedure
+            ),
+            cc.cols("id template_id procedure_id applied_on applied_by components_copied"),
+        ),
+        ids=("--procedure",),
+    )
+    for_value = cc.add_table_leaf(
+        group,
+        "for-value",
+        "approved templates covering a value",
+        lambda store, args: template_use.find_template_for(
+            store, parameter=args.parameter, unit=args.unit, value=args.value
+        ),
+        cc.cols("id code parameter unit range_low range_high coverage_factor"),
+    )
+    cc.add_flags(for_value, ("--parameter", "--unit", "--value"))
+    cc.add_table_leaf(
+        group,
+        "coverage",
+        "approved template range coverage",
+        lambda store, args: template_use.template_coverage(store),
+        cc.cols("parameter unit approved_templates lowest_range_low highest_range_high"),
+    )

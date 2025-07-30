@@ -11,6 +11,7 @@ from truemark.budget_template_apply import (
     approve_template,
     evaluate_template,
     retire_template,
+    template_component_shares,
 )
 from truemark.budget_template_components import add_template_component
 from truemark.budget_template_use import (
@@ -73,6 +74,11 @@ def test_evaluate_template(store: Store) -> None:
     assert evaluation.combined_uncertainty == Decimal("0.05")
     assert evaluation.expanded_uncertainty == Decimal("0.1")
     assert evaluation.dominant_component == "reference"
+    shares = template_component_shares(store, template_id)
+    assert [(s.component_name, s.variance_share_pct) for s in shares] == [
+        ("reference", Decimal("64.0")),
+        ("repeatability", Decimal("36.0")),
+    ]
     empty = make_template(store, code="EMPTY-1")
     with pytest.raises(BlockedError, match="no components to evaluate"):
         evaluate_template(store, empty.id)

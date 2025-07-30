@@ -17,7 +17,7 @@ from truemark.budget_templates import BudgetTemplate, get_template
 from truemark.dates import parse_date
 from truemark.errors import BlockedError
 from truemark.store import Store
-from truemark.uncertainty import BudgetComponent, compute_budget
+from truemark.uncertainty import BudgetComponent, BudgetResult, compute_budget
 
 
 class TemplateEvaluation(NamedTuple):
@@ -78,12 +78,11 @@ def retire_template(store: Store, *, actor: str, template_id: int) -> BudgetTemp
     return _transition(store, actor=actor, template_id=template_id, target="retired", on=None)
 
 
-def evaluate_template(store: Store, template_id: int) -> TemplateEvaluation:
-    template = get_template(store, template_id)
-    stored = template_components(store, template_id)
+def _template_result(store: Store, template: BudgetTemplate) -> BudgetResult:
+    stored = template_components(store, template.id)
     if not stored:
         raise BlockedError(f"budget template {template.code} has no components to evaluate")
-    result = compute_budget(
+    return compute_budget(
         [
             BudgetComponent(
                 name=item.name,
@@ -97,6 +96,12 @@ def evaluate_template(store: Store, template_id: int) -> TemplateEvaluation:
         ],
         coverage_factor=template.coverage_factor,
     )
+
+
+def evaluate_template(store: Store, template_id: int) -> TemplateEvaluation:
+    template = get_template(store, template_id)
+    stored = template_components(store, template_id)
+    result = _template_result(store, template)
     dominant = max(result.components, key=lambda c: result.variance_share(c))
     return TemplateEvaluation(
         template_code=template.code,
@@ -108,3 +113,29 @@ def evaluate_template(store: Store, template_id: int) -> TemplateEvaluation:
         coverage_factor=template.coverage_factor,
         dominant_component=dominant.name,
     )
+
+
+class ComponentShare(NamedTuple):
+    component_name: str
+    standard_uncertainty: Decimal
+    variance_share_pct: Decimal
+
+
+def template_component_shares(store: Store, template_id: int) -> list[ComponentShare]:
+    """Each component's share of the combined variance, largest first.
+
+    This is where improvement effort pays: halving a component
+    with a 64% variance share cuts the combined uncertainty far
+    more than eliminating a 1% contributor entirely.
+    """
+    template = get_template(store, template_id)
+    result = _template_result(store, template)
+    shares = [
+        ComponentShare(
+            component_name=component.name,
+            standard_uncertainty=component.contribution,
+            variance_share_pct=(result.variance_share(component) * 100).quantize(Decimal("0.1")),
+        )
+        for component in result.components
+    ]
+    return sorted(shares, key=lambda share: (-share.variance_share_pct, share.component_name))
