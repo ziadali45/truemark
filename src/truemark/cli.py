@@ -26,6 +26,7 @@ from truemark import (
     cli_backup,
     cli_billing,
     cli_branches,
+    cli_budget_templates,
     cli_capa,
     cli_certificates,
     cli_certifications,
@@ -133,6 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_forecast.register(subparsers)
     cli_roster.register(subparsers)
     cli_pricing.register(subparsers)
+    cli_budget_templates.register(subparsers)
     return parser
 
 

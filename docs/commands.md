@@ -46,6 +46,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark branch overdue-transfers`
 - `truemark branch show`
 - `truemark branch summary`
+- `truemark budget-template add-component`
+- `truemark budget-template apply`
+- `truemark budget-template approve`
+- `truemark budget-template components`
+- `truemark budget-template create`
+- `truemark budget-template evaluate`
+- `truemark budget-template list`
+- `truemark budget-template retire`
+- `truemark budget-template show`
 - `truemark capa complete`
 - `truemark capa create`
 - `truemark capa list`
