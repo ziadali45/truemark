@@ -91,4 +91,32 @@ truemark --db lab.db report understated-uncertainty
 The register shows each procedure's budget and dominant component.
 The understated report flags open-job points claiming less
 uncertainty than their budget supports — fix the point or the budget
-before certifying.
+before certifying. Points whose budget cannot be computed at all
+(mixed units, no components) appear in
+`report unassessable-uncertainty` with the refusal reason, and the
+register's `budget_error` column states it per procedure.
+
+## Budget templates
+
+A budget template is the approved starting budget for one parameter
+over a stated range. Draft it, add components, and have a second
+person approve it — the creator cannot approve their own template:
+
+```sh
+truemark --db lab.db budget-template create --actor alice \
+  --code LEN-MM-300 --parameter length --unit mm \
+  --range-low 0 --range-high 300
+truemark --db lab.db budget-template add-component 1 --actor alice \
+  --name repeatability --kind type_a --distribution normal --estimate 0.03
+truemark --db lab.db budget-template approve 1 --actor bob --on 2026-12-20
+truemark --db lab.db budget-template evaluate 1
+truemark --db lab.db budget-template apply 1 --actor alice \
+  --procedure 1 --on 2026-12-21
+```
+
+Applying copies the components into the procedure's own budget
+(`--replace` overwrites an existing one) and records the
+application. `budget-template for-value --parameter length
+--unit mm --value 250` lists approved templates covering a value,
+narrowest range first; `budget-template coverage` shows the
+approved range span per parameter.

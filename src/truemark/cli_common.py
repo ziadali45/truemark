@@ -314,9 +314,11 @@ def add_id_table_leaf(
     help_text: str,
     produce: Callable[[Store, argparse.Namespace], Any],
     columns: list[str],
+    *,
+    as_of: bool = False,
 ) -> argparse.ArgumentParser:
     """Id-scoped table leaf, for child rows of one parent record."""
-    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns))
+    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
 
 
 def add_show_leaf(
