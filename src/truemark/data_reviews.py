@@ -17,7 +17,14 @@ from typing import NamedTuple
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, InvalidTransitionError
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, get_record, insert_fields
+from truemark.records import (
+    audit_change,
+    from_row,
+    get_record,
+    insert_fields,
+    list_filtered,
+    validate_status,
+)
 from truemark.specs import JobStatus
 from truemark.store import Store
 from truemark.validation import optional_text, require_actor
@@ -122,3 +129,25 @@ def latest_review(store: Store, job_id: int) -> DataReview | None:
         (job_id,),
     )
     return from_row(DataReview, row) if row is not None else None
+
+
+def list_reviews(
+    store: Store,
+    *,
+    status: str | None = None,
+    reviewer: str | None = None,
+    job_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[DataReview]:
+    """Reviews newest first, optionally narrowed by status/reviewer/job."""
+    validate_status("data review", status, REVIEW_STATUSES)
+    return list_filtered(
+        store,
+        DataReview,
+        "job_data_reviews",
+        _COLUMNS,
+        [("job_id", job_id), ("reviewer", reviewer), ("status", status)],
+        "submitted_on DESC, id DESC",
+        page=(limit, offset),
+    )
