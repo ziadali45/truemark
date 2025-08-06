@@ -110,6 +110,10 @@ def test_finding_guards(store: Store) -> None:
     with pytest.raises(ConflictError, match="precedes submission"):
         _finding(store, review_id, on="2026-12-09", category="points")
     minor_id = _finding(store, review_id)
+    with pytest.raises(ConflictError, match="precedes raised_on"):
+        resolve_finding(
+            store, actor="alice", finding_id=minor_id, resolution="early", on="2026-12-10"
+        )
     assert _approve(store, review_id) == "approved"
     with pytest.raises(InvalidTransitionError, match="findings are frozen"):
         resolve_finding(

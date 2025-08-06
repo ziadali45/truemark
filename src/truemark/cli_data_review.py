@@ -1,13 +1,14 @@
 """Data review CLI: second-person check of calibration readings."""
 
 import argparse
+from collections.abc import Callable
 
 from truemark import cli_common as cc
 from truemark.data_review_checklist import review_checklist as checklist
 from truemark.data_review_decide import approve_review, reject_review, request_changes
 from truemark.data_review_findings import add_finding, list_findings, resolve_finding
 from truemark.data_review_report import pending_queue, review_stats, reviewer_workload
-from truemark.data_reviews import get_review, list_reviews, submit_review
+from truemark.data_reviews import DataReview, get_review, list_reviews, submit_review
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -49,20 +50,26 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda s, a: approve_review(s, actor=a.actor, review_id=a.id, on=a.on, note=a.note),
         note=True,
     )
-    for verb, text, decide in (
-        ("reject", "reject the data; job returns to in_progress", reject_review),
-        ("request-changes", "request corrections; job returns to in_progress", request_changes),
-    ):
-        leaf = cc.add_transition_leaf(
-            group,
-            verb,
-            text,
-            lambda s, a, decide=decide: decide(
-                s, actor=a.actor, review_id=a.id, on=a.on, reason=a.reason
-            ),
-        )
-        cc.add_flags(leaf, ("--reason",))
+    _send_back_leaf(group, "reject", "reject the data; job returns to in_progress", reject_review)
+    _send_back_leaf(
+        group, "request-changes", "request corrections; job returns to in_progress", request_changes
+    )
     _findings_and_reports(group)
+
+
+def _send_back_leaf(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    verb: str,
+    text: str,
+    decide: Callable[..., DataReview],
+) -> None:
+    leaf = cc.add_transition_leaf(
+        group,
+        verb,
+        text,
+        lambda s, a: decide(s, actor=a.actor, review_id=a.id, on=a.on, reason=a.reason),
+    )
+    cc.add_flags(leaf, ("--reason",))
 
 
 def _findings_and_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
