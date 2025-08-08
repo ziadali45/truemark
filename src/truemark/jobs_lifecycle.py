@@ -7,6 +7,8 @@ states (with its completion gates) lives here.
 
 from datetime import date
 
+from truemark.data_review_checklist import review_checklist
+from truemark.data_reviews import latest_review
 from truemark.decisions import DecisionRule
 from truemark.environment_limits import assess
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
@@ -54,6 +56,7 @@ def transition_job(
             require_competency(store, job, job.technician_id)
             require_usable_standard(store, job.standard_id, on=completion_day)
             env_note = _environment_gate(store, job, completion_day)
+            env_note += _data_review_gate(store, job, completion_day)
             completed_on = completion_day.isoformat()
         store.execute(
             "UPDATE calibration_jobs SET status = ?,"
@@ -93,6 +96,33 @@ def _environment_gate(store: Store, job: CalibrationJob, completion_day: date) -
             f"for procedure {procedure.code}: {detail}"
         )
     return f" (environment warning: {detail})"
+
+
+def _data_review_gate(store: Store, job: CalibrationJob, completion_day: date) -> str:
+    """Second-person review binds completion once a job was submitted.
+
+    Jobs never submitted complete under the older gates alone, so
+    work already in flight is not stranded. A submitted job needs
+    its latest review approved, and the checklist is recomputed on
+    the completion day: readings edited after approval, or a
+    standard expiring since, reopen the question instead of riding
+    on a stale approval.
+    """
+    latest = latest_review(store, job.id)
+    if latest is None:
+        return ""
+    if latest.status != "approved":
+        raise BlockedError(
+            f"job {job.code} cannot complete: data review {latest.id} is "
+            f"{latest.status} (reviewer {latest.reviewer}); an approved review is required"
+        )
+    checklist = review_checklist(store, latest.id, on=completion_day)
+    if not checklist.ready:
+        raise BlockedError(
+            f"job {job.code} cannot complete: approved review {latest.id} no longer "
+            f"passes its checklist: {checklist.problems}"
+        )
+    return f" (data review {latest.id} approved by {latest.decided_by})"
 
 
 def set_decision_rule(

@@ -55,4 +55,46 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON budget_template_applications (procedure_id, applied_on);
         """,
     ),
+    (
+        57,
+        "job data review second-person check",
+        """
+        CREATE TABLE job_data_reviews (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            submitted_by TEXT NOT NULL,
+            submitted_on TEXT NOT NULL,
+            reviewer TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN
+                    ('pending', 'approved', 'rejected', 'changes_requested')),
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            decision_note TEXT NOT NULL DEFAULT '',
+            CHECK (reviewer <> submitted_by),
+            CHECK (decided_on IS NULL OR decided_on >= submitted_on)
+        );
+        CREATE INDEX job_data_reviews_job_idx
+            ON job_data_reviews (job_id, id);
+        CREATE INDEX job_data_reviews_queue_idx
+            ON job_data_reviews (status, reviewer, submitted_on);
+        CREATE TABLE data_review_findings (
+            id INTEGER PRIMARY KEY,
+            review_id INTEGER NOT NULL REFERENCES job_data_reviews(id),
+            category TEXT NOT NULL
+                CHECK (category IN
+                    ('points', 'uncertainty', 'standard', 'documentation', 'other')),
+            severity TEXT NOT NULL CHECK (severity IN ('minor', 'major')),
+            detail TEXT NOT NULL,
+            raised_by TEXT NOT NULL,
+            raised_on TEXT NOT NULL,
+            resolved_by TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX data_review_findings_review_idx
+            ON data_review_findings (review_id, severity, resolved_on);
+        """,
+    ),
 )

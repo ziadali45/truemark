@@ -100,6 +100,8 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   and expanded uncertainty and the dominant component per procedure.
 - `report understated-uncertainty` flags open-job points whose stated
   uncertainty is below their procedure budget's expanded uncertainty.
+- `report unassessable-uncertainty` lists points whose budget cannot
+  be computed at all, with the refusal reason per point.
 - `report environment` summarises condition readings per location:
   count, temperature and humidity minima, maxima and exact averages,
   and the last recorded day.
