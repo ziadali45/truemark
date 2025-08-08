@@ -97,4 +97,53 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON data_review_findings (review_id, severity, resolved_on);
         """,
     ),
+    (
+        58,
+        "out-of-tolerance impact cases",
+        """
+        CREATE TABLE oot_cases (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+            severity TEXT NOT NULL CHECK (severity IN ('marginal', 'major', 'critical')),
+            worst_ratio TEXT NOT NULL, failed_points INTEGER NOT NULL CHECK (failed_points >= 1),
+            window_start TEXT NOT NULL, opened_by TEXT NOT NULL, opened_on TEXT NOT NULL,
+            decision TEXT NOT NULL DEFAULT '' CHECK (decision IN
+                ('', 'no_impact', 'notify_customer', 'recall_certificates', 'repeat_calibration')),
+            decided_by TEXT NOT NULL DEFAULT '', decided_on TEXT,
+            decision_note TEXT NOT NULL DEFAULT '', notified_by TEXT NOT NULL DEFAULT '',
+            notified_on TEXT, notify_channel TEXT NOT NULL DEFAULT '' CHECK (notify_channel IN
+                ('', 'email', 'phone', 'letter', 'portal', 'in_person')),
+            nonconformance_id INTEGER REFERENCES nonconformances(id),
+            closed_by TEXT NOT NULL DEFAULT '', closed_on TEXT,
+            closure_note TEXT NOT NULL DEFAULT '',
+            CHECK (decided_on IS NULL OR decided_on >= opened_on),
+            CHECK (closed_on IS NULL OR closed_on >= opened_on)
+        );
+        CREATE INDEX oot_cases_job_idx ON oot_cases (job_id, status);
+        CREATE INDEX oot_cases_queue_idx ON oot_cases (status, severity, opened_on);
+        CREATE TABLE oot_assessments (
+            id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES oot_cases(id),
+            assessed_by TEXT NOT NULL, assessed_on TEXT NOT NULL,
+            window_start TEXT NOT NULL, window_end TEXT NOT NULL,
+            certificates_affected INTEGER NOT NULL CHECK (certificates_affected >= 0),
+            jobs_affected INTEGER NOT NULL CHECK (jobs_affected >= 0),
+            customers_affected INTEGER NOT NULL CHECK (customers_affected >= 0),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX oot_assessments_case_idx ON oot_assessments (case_id, id);
+        CREATE TABLE oot_actions (
+            id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES oot_cases(id),
+            title TEXT NOT NULL, owner TEXT NOT NULL, due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'cancelled')),
+            created_by TEXT NOT NULL, created_on TEXT NOT NULL,
+            completed_by TEXT NOT NULL DEFAULT '', completed_on TEXT,
+            completion_note TEXT NOT NULL DEFAULT '',
+            CHECK (completed_on IS NULL OR completed_on >= created_on)
+        );
+        CREATE INDEX oot_actions_case_idx ON oot_actions (case_id, status, due_on);
+        CREATE INDEX oot_actions_due_idx ON oot_actions (status, due_on, owner);
+        """,
+    ),
 )
