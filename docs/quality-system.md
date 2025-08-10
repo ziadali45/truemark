@@ -54,6 +54,36 @@ shows what is waiting and how long (fresh, ageing, overdue),
 turnaround; `data-review list` and `data-review show` browse
 the record.
 
+## Out-of-tolerance impact
+
+When an instrument arrives reading outside its tolerance band, the
+results issued since its previous calibration are suspect.
+`oot open --job ID --code CODE --opened-on DATE` opens a case from
+the job's failed as-found points — it refuses a job with none, and
+a second open case for the same job. Severity comes from the worst
+deviation ratio (deviation over the tolerance on the violated
+side): marginal to 1.25, major to 2, critical beyond. The impact
+window runs from the instrument's previous completed calibration
+to the opening day, or `--lookback-days` when that history is not
+the right bound. `oot points` shows the failed readings, `oot
+impact` lists the current certificates and completed jobs inside
+the window with their customers, and `oot assess` snapshots those
+counts so the decision can be audited against what was known.
+
+`oot decide` records the risk decision — `no_impact`,
+`notify_customer`, `recall_certificates` or `repeat_calibration`
+— and refuses to run before an assessment exists. Every decision
+except `no_impact` obliges telling the customer, recorded with
+`oot notify --channel email|phone|letter|portal|in_person`.
+Follow-up work is tracked as owned, dated actions (`oot
+add-action`, `oot complete-action`, `oot cancel-action`, `oot
+overdue`), and a nonconformance can be raised from the case
+(`oot raise-nc`) or linked from the job (`oot link-nc`). `oot
+close` refuses until the decision exists, the customer has been
+told when required, and no action is still open. `oot list`,
+`oot show`, `oot assessments`, `oot actions` and `oot summary`
+(severity, decision and open-case ageing) browse the record.
+
 ## Controlled documents
 
 `document create` registers a procedure, work instruction, form,
