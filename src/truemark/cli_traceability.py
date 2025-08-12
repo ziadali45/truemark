@@ -59,43 +59,47 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
         ["depth", "code", "traceability_ref", "calibrated_on", "expires_on", "active", "is_root"],
     )
     cc.add_id_leaf(standards, "chain", "show the traceability chain to the root", chain)
-    parser = cc.add_leaf(
+    cc.add_leaf(
         standards,
         "finding",
         "record an out-of-tolerance finding",
         cc.fields_handler(_finding),
         actor=True,
+        required_ids=("--standard",),
+        flags=("--code", "--found-on", "--deviation", "--description"),
     )
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--standard", type=int, required=True)
-    parser.add_argument("--found-on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--deviation", required=True, help="signed deviation, e.g. 0.021")
-    parser.add_argument("--description", required=True)
-    findings = cc.table_handler(
-        lambda store, args: recall.list_findings(
-            store, standard_id=args.standard, open_only=args.open_only
+    findings = cc.add_leaf(
+        standards,
+        "findings",
+        "list out-of-tolerance findings",
+        cc.table_handler(
+            lambda store, args: recall.list_findings(
+                store, standard_id=args.standard, open_only=args.open_only
+            ),
+            cc.cols("id code standard_id found_on deviation status"),
         ),
-        ["id", "code", "standard_id", "found_on", "deviation", "status"],
+        ids=("--standard",),
     )
-    parser = cc.add_leaf(standards, "findings", "list out-of-tolerance findings", findings)
-    parser.add_argument("--standard", type=int)
-    parser.add_argument("--open-only", action="store_true")
+    findings.add_argument("--open-only", action="store_true")
     cc.add_id_leaf(standards, "impact", "recall impact of a finding", _impact)
     parser = cc.add_id_leaf(
         standards, "raise-recall", "raise nonconformances for a finding", _raise, actor=True
     )
     parser.add_argument("--severity", default="major")
-    close = cc.fields_handler(
+    closing = cc.fields_handler(
         lambda store, args: recall.close_finding(
             store,
-            actor=args.actor,
-            finding_id=args.id,
-            resolution=args.resolution,
             closed_on=args.closed_on,
+            resolution=args.resolution,
+            finding_id=args.id,
+            actor=args.actor,
         )
     )
-    parser = cc.add_id_leaf(
-        standards, "close-finding", "close an out-of-tolerance finding", close, actor=True
+    cc.add_id_leaf(
+        standards,
+        "close-finding",
+        "close an out-of-tolerance finding",
+        closing,
+        actor=True,
+        flags=("--closed-on", "--resolution"),
     )
-    parser.add_argument("--resolution", required=True)
-    parser.add_argument("--closed-on", required=True, help="YYYY-MM-DD")

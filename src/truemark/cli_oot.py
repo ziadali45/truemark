@@ -85,6 +85,15 @@ def _close(store: Store, args: Args) -> Any:
     )
 
 
+def _finish(outcome: str) -> Any:
+    def handler(store: Store, args: Args) -> Any:
+        return oot_actions.finish_action(
+            store, actor=args.actor, action_id=args.id, outcome=outcome, on=args.on, note=args.note
+        )
+
+    return handler
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "oot", "out-of-tolerance impact cases")
     opening = cc.add_leaf(
@@ -183,14 +192,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             group,
             verb,
             f"mark an action {outcome}",
-            lambda store, args, outcome=outcome: oot_actions.finish_action(
-                store,
-                actor=args.actor,
-                action_id=args.id,
-                outcome=outcome,
-                on=args.on,
-                note=args.note,
-            ),
+            _finish(outcome),
             note=True,
         )
     cc.add_id_leaf(
