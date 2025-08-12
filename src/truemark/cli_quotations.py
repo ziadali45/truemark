@@ -1,6 +1,7 @@
 """Quotation CLI commands."""
 
 import argparse
+from typing import Any
 
 from truemark import cli_common as cc
 from truemark import quotations, quotations_accept, quotations_lines
@@ -55,6 +56,15 @@ def _expire(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return {"expired": expired}, f"expired {len(expired)}: {', '.join(expired) or 'none'}"
 
 
+def _transition(target: QuotationStatus) -> Any:
+    def handler(store: Store, args: argparse.Namespace) -> Any:
+        return quotations_accept.transition_quotation(
+            store, actor=args.actor, quotation_id=args.id, target=target
+        )
+
+    return handler
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "quotation", "priced quotations")
     cc.add_leaf(
@@ -100,9 +110,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             group,
             verb,
             f"{verb} a quotation",
-            lambda store, args, target=target: quotations_accept.transition_quotation(
-                store, actor=args.actor, quotation_id=args.id, target=target
-            ),
+            _transition(target),
             on=False,
         )
     cc.add_id_leaf(
