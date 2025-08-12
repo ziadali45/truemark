@@ -57,55 +57,71 @@ def _labels(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     if args.csv:
         return labels, shipping.labels_csv(labels).rstrip("\n")
     return cc.table_outcome(
-        labels, ["customer_code", "instrument_code", "serial", "job_code", "address"]
+        labels, cc.cols("customer_code instrument_code serial job_code address")
     )
 
 
 def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    parser = cc.add_id_leaf(
-        instruments, "check-in", "receive an instrument", cc.fields_handler(_check_in), actor=True
+    check_in = cc.add_id_leaf(
+        instruments,
+        "check-in",
+        "receive an instrument",
+        cc.fields_handler(_check_in),
+        actor=True,
+        on=True,
+        optional_flags=("--notes",),
     )
-    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--condition", default="good", help="good, worn, or damaged")
-    parser.add_argument("--location", default="lab")
-    parser.add_argument("--job", type=int)
-    parser.add_argument("--expected-return", help="promised return date YYYY-MM-DD")
-    parser.add_argument("--notes")
-    parser = cc.add_id_leaf(
+    check_in.add_argument("--condition", default="good", help="good, worn, or damaged")
+    check_in.add_argument("--location", default="lab")
+    check_in.add_argument("--job", type=int)
+    check_in.add_argument("--expected-return", help="promised return date YYYY-MM-DD")
+    check_out = cc.add_id_leaf(
         instruments,
         "check-out",
         "dispatch an instrument",
         cc.fields_handler(_check_out),
         actor=True,
+        on=True,
+        optional_flags=("--notes",),
     )
-    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--condition", default="good", help="good, worn, or damaged")
-    parser.add_argument("--location", default="customer")
-    parser.add_argument("--notes")
-    parser = cc.add_id_leaf(
-        instruments, "transfer", "move an instrument", cc.fields_handler(_transfer), actor=True
+    check_out.add_argument("--condition", default="good", help="good, worn, or damaged")
+    check_out.add_argument("--location", default="customer")
+    cc.add_id_leaf(
+        instruments,
+        "transfer",
+        "move an instrument",
+        cc.fields_handler(_transfer),
+        actor=True,
+        on=True,
+        flags=("--location",),
+        optional_flags=("--notes",),
     )
-    parser.add_argument("--on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--location", required=True)
-    parser.add_argument("--notes")
     cc.add_id_leaf(instruments, "custody", "current custody state", cc.fields_handler(_current))
-    history = cc.table_handler(
+    history = cc.add_id_table_leaf(
+        instruments,
+        "history",
+        "custody event history",
         lambda store, args: custody.custody_history(store, args.id, limit=args.limit),
-        ["occurred_on", "event_type", "location", "condition", "handled_by", "notes"],
+        cc.cols("occurred_on event_type location condition handled_by notes"),
     )
-    parser = cc.add_id_leaf(instruments, "history", "custody event history", history)
-    parser.add_argument("--limit", type=int, default=100)
-    overdue = cc.table_handler(
+    history.add_argument("--limit", type=int, default=100)
+    cc.add_table_leaf(
+        instruments,
+        "overdue",
+        "instruments past promised return",
         lambda store, args: custody_dispatch.overdue_returns(store, as_of=args.as_of),
-        ["instrument_code", "customer_code", "location", "expected_return_on", "days_overdue"],
+        cc.cols("instrument_code customer_code location expected_return_on days_overdue"),
+    ).add_argument("--as-of", required=True, help="YYYY-MM-DD")
+    label = cc.add_id_leaf(
+        instruments,
+        "label",
+        "shipping label data",
+        cc.fields_handler(
+            lambda store, args: shipping.label_for_instrument(store, args.id, job_id=args.job)
+        ),
     )
-    parser = cc.add_leaf(instruments, "overdue", "instruments past promised return", overdue)
-    parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
-    label = cc.fields_handler(
-        lambda store, args: shipping.label_for_instrument(store, args.id, job_id=args.job)
+    label.add_argument("--job", type=int)
+    labels = cc.add_leaf(
+        instruments, "labels", "labels for completed jobs in custody", _labels, flags=("--as-of",)
     )
-    parser = cc.add_id_leaf(instruments, "label", "shipping label data", label)
-    parser.add_argument("--job", type=int)
-    parser = cc.add_leaf(instruments, "labels", "labels for completed jobs in custody", _labels)
-    parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--csv", action="store_true", help="emit CSV instead of a table")
+    labels.add_argument("--csv", action="store_true", help="emit CSV instead of a table")

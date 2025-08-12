@@ -30,17 +30,19 @@ def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    since = parse_date("from", args.start).isoformat() if args.start else None
+    until = parse_date("to", args.end).isoformat() if args.end else None
     entries = store.list_audit(
         entity_type=args.entity_type,
         entity_id=args.entity_id,
         actor=args.by,
         action=args.action,
-        since=parse_date("from", args.start).isoformat() if args.start else None,
-        until=parse_date("to", args.end).isoformat() if args.end else None,
+        since=since,
+        until=until,
         limit=args.limit,
         offset=args.offset,
     )
-    return table_outcome(entries, ["id", "actor", "action", "entity_type", "entity_id", "detail"])
+    return table_outcome(entries, cols("id actor action entity_type entity_id detail"))
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -48,16 +50,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: due_instruments(
             store, as_of=_as_of(args), within_days=args.within_days
         ),
-        ["instrument_id", "code", "description", "next_due_on", "days_until_due", "overdue"],
+        cols("instrument_id code description next_due_on days_until_due overdue"),
     )
-    parser = add_leaf(subparsers, "due", "instruments due for calibration", due, as_of=True)
-    parser.add_argument("--within-days", type=int, default=30)
+    add_leaf(subparsers, "due", "instruments due for calibration", due, as_of=True, within_days=30)
     add_leaf(subparsers, "summary", "laboratory summary", _summary, as_of=True)
-    parser = add_leaf(subparsers, "audit", "audit trail", _audit)
-    parser.add_argument("--entity-type")
-    parser.add_argument("--entity-id", type=int)
-    parser.add_argument("--by", help="only this actor")
-    parser.add_argument("--action", help="only this action, e.g. job.completed")
+    parser = add_leaf(
+        subparsers,
+        "audit",
+        "audit trail",
+        _audit,
+        ids=("--entity-id",),
+        optional_flags=("--entity-type", "--by", "--action"),
+    )
     parser.add_argument("--from", dest="start", help="from date YYYY-MM-DD")
     parser.add_argument("--to", dest="end", help="to date YYYY-MM-DD")
     parser.add_argument("--limit", type=int, default=100)
@@ -67,26 +71,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: promised_risk(store, as_of=_as_of(args), within_days=args.within_days),
         cols("code status customer_code technician_code promised_on days_until_promised overdue"),
     )
-    parser = add_leaf(schedule, "risk", "jobs at promised-date risk", risk, as_of=True)
-    parser.add_argument("--within-days", type=int, default=7)
+    add_leaf(schedule, "risk", "jobs at promised-date risk", risk, as_of=True, within_days=7)
     workload = table_handler(
         lambda store, args: technician_workload(
             store, as_of=_as_of(args), active_only=args.active_only
         ),
         cols("code name active open_jobs overdue_jobs unpromised_jobs next_promised_on"),
     )
-    parser = add_leaf(schedule, "workload", "technician workload", workload, as_of=True)
-    parser.add_argument("--active-only", action="store_true")
+    add_leaf(schedule, "workload", "technician workload", workload, as_of=True, active_only=True)
     impact = table_handler(
         lambda store, args: expiring_standard_impact(
             store, as_of=_as_of(args), within_days=args.within_days
         ),
-        ["code", "expires_on", "days_until_expiry", "expired", "open_jobs", "earliest_promised_on"],
+        cols("code expires_on days_until_expiry expired open_jobs earliest_promised_on"),
     )
-    parser = add_leaf(
-        schedule, "standard-impact", "expiring standards affecting open jobs", impact, as_of=True
+    add_leaf(
+        schedule,
+        "standard-impact",
+        "expiring standards affecting open jobs",
+        impact,
+        as_of=True,
+        within_days=30,
     )
-    parser.add_argument("--within-days", type=int, default=30)
     escalation = table_handler(
         lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
         cols("code status customer_code technician_code promised_on days_overdue level"),
@@ -96,10 +102,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: workload_forecast(
             store, as_of=_as_of(args).isoformat(), weeks=args.weeks
         ),
-        ["week_start", "instruments_due", "customers", "overdue_carried"],
+        cols("week_start instruments_due customers overdue_carried"),
     )
-    parser = add_leaf(schedule, "forecast", "forward workload by week", forecast, as_of=True)
-    parser.add_argument("--weeks", type=int, default=8)
+    add_leaf(schedule, "forecast", "forward workload by week", forecast, as_of=True).add_argument(
+        "--weeks", type=int, default=8
+    )
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)

@@ -1,6 +1,7 @@
 """Quotation CLI commands."""
 
 import argparse
+from typing import Any
 
 from truemark import cli_common as cc
 from truemark import quotations, quotations_accept, quotations_lines
@@ -31,6 +32,7 @@ def _create(store: Store, args: argparse.Namespace) -> object:
 
 
 def _add_line(store: Store, args: argparse.Namespace) -> object:
+    cents = parse_cents("price", args.price) if args.price else None
     return quotations_lines.add_quote_line(
         store,
         actor=args.actor,
@@ -38,7 +40,7 @@ def _add_line(store: Store, args: argparse.Namespace) -> object:
         instrument_id=args.instrument,
         procedure_id=args.procedure,
         description=args.description,
-        unit_price_cents=parse_cents("price", args.price) if args.price else None,
+        unit_price_cents=cents,
     )
 
 
@@ -54,50 +56,66 @@ def _expire(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return {"expired": expired}, f"expired {len(expired)}: {', '.join(expired) or 'none'}"
 
 
+def _transition(target: QuotationStatus) -> Any:
+    def handler(store: Store, args: argparse.Namespace) -> Any:
+        return quotations_accept.transition_quotation(
+            store, actor=args.actor, quotation_id=args.id, target=target
+        )
+
+    return handler
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "quotation", "priced quotations")
-    parser = cc.add_leaf(
-        group, "create", "create a quotation", cc.fields_handler(_create), actor=True
+    cc.add_leaf(
+        group,
+        "create",
+        "create a quotation",
+        cc.fields_handler(_create),
+        actor=True,
+        required_ids=("--customer",),
+        flags=("--code", "--issued-on", "--valid-until"),
+        optional_flags=("--notes",),
     )
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--customer", type=int, required=True)
-    parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--valid-until", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--notes")
-    parser = cc.add_leaf(
-        group, "add-line", "add a priced line", cc.fields_handler(_add_line), actor=True
+    cc.add_leaf(
+        group,
+        "add-line",
+        "add a priced line",
+        cc.fields_handler(_add_line),
+        actor=True,
+        required_ids=("--quotation", "--instrument"),
+        ids=("--procedure",),
+        optional_flags=("--price", "--description"),
     )
-    parser.add_argument("--quotation", type=int, required=True)
-    parser.add_argument("--instrument", type=int, required=True)
-    parser.add_argument("--procedure", type=int)
-    parser.add_argument("--price", help="USD amount; defaults to procedure list price")
-    parser.add_argument("--description")
-    listing = cc.table_handler(
-        lambda store, args: quotations_accept.list_quotations(
-            store,
-            status=_parse_status(args.status) if args.status else None,
-            customer_id=args.customer,
-            **cc.page_kwargs(args),
+    cc.add_leaf(
+        group,
+        "list",
+        "list quotations",
+        cc.table_handler(
+            lambda store, args: quotations_accept.list_quotations(
+                store,
+                status=_parse_status(args.status) if args.status else None,
+                customer_id=args.customer,
+                **cc.page_kwargs(args),
+            ),
+            cc.cols("id code customer_id status issued_on valid_until total_cents"),
         ),
-        ["id", "code", "customer_id", "status", "issued_on", "valid_until", "total_cents"],
+        paged=True,
+        status=True,
+        ids=("--customer",),
     )
-    parser = cc.add_list_leaf(group, "list quotations", listing)
-    parser.add_argument("--status")
-    parser.add_argument("--customer", type=int)
     cc.add_show_leaf(group, "show a quotation with lines", quotations.get_quotation)
-    send = cc.fields_handler(
-        lambda store, args: quotations_accept.transition_quotation(
-            store, actor=args.actor, quotation_id=args.id, target=QuotationStatus.SENT
+    for verb, target in (("send", QuotationStatus.SENT), ("decline", QuotationStatus.DECLINED)):
+        cc.add_transition_leaf(
+            group,
+            verb,
+            f"{verb} a quotation",
+            _transition(target),
+            on=False,
         )
+    cc.add_id_leaf(
+        group, "accept", "accept into jobs", _accept, actor=True, flags=("--received-on",)
     )
-    cc.add_id_leaf(group, "send", "send a quotation", send, actor=True)
-    decline = cc.fields_handler(
-        lambda store, args: quotations_accept.transition_quotation(
-            store, actor=args.actor, quotation_id=args.id, target=QuotationStatus.DECLINED
-        )
+    cc.add_leaf(
+        group, "expire", "expire quotations past validity", _expire, actor=True, flags=("--as-of",)
     )
-    cc.add_id_leaf(group, "decline", "decline a quotation", decline, actor=True)
-    parser = cc.add_id_leaf(group, "accept", "accept into jobs", _accept, actor=True)
-    parser.add_argument("--received-on", required=True, help="YYYY-MM-DD")
-    parser = cc.add_leaf(group, "expire", "expire quotations past validity", _expire, actor=True)
-    parser.add_argument("--as-of", required=True, help="YYYY-MM-DD")
