@@ -1,4 +1,10 @@
-"""Environmental condition CLI commands."""
+"""Environmental condition CLI commands.
+
+Readings are recorded per location; ``check`` judges the latest
+reading against one procedure's stated limits without recording
+anything new. Alarm rules and events share this group because they
+consume the same readings (see cli_env_alarms).
+"""
 
 import argparse
 
@@ -43,24 +49,37 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             notes=args.notes,
         )
     )
-    parser = cc.add_leaf(group, "record", "record a condition reading", record, actor=True)
-    parser.add_argument("--location", required=True)
-    parser.add_argument("--temperature", required=True, help="degrees Celsius")
-    parser.add_argument("--humidity", required=True, help="relative humidity percent")
-    parser.add_argument("--on", required=True, help="recorded date YYYY-MM-DD")
-    parser.add_argument("--notes")
+    cc.add_leaf(
+        group,
+        "record",
+        "record a condition reading",
+        record,
+        actor=True,
+        on=True,
+        flags=("--location", "--temperature", "--humidity"),
+        optional_flags=("--notes",),
+    )
     listing = cc.table_handler(
         lambda store, args: list_readings(store, location=args.location, limit=args.limit),
-        ["id", "location", "temperature_c", "humidity_pct", "recorded_on", "recorded_by"],
+        cc.cols("id location temperature_c humidity_pct recorded_on recorded_by"),
     )
-    parser = cc.add_leaf(group, "list", "list condition readings", listing)
-    parser.add_argument("--location")
-    parser.add_argument("--limit", type=int, default=50)
-    parser = cc.add_leaf(group, "latest", "show the latest reading", cc.fields_handler(_latest))
-    parser.add_argument("--location")
     parser = cc.add_leaf(
-        group, "check", "check conditions against a procedure", cc.fields_handler(_check)
+        group, "list", "list condition readings", listing, optional_flags=("--location",)
     )
-    parser.add_argument("--procedure", type=int, required=True)
-    parser.add_argument("--on", required=True, help="judge as of YYYY-MM-DD")
-    parser.add_argument("--location")
+    parser.add_argument("--limit", type=int, default=50)
+    cc.add_leaf(
+        group,
+        "latest",
+        "show the latest reading",
+        cc.fields_handler(_latest),
+        optional_flags=("--location",),
+    )
+    cc.add_leaf(
+        group,
+        "check",
+        "check conditions against a procedure",
+        cc.fields_handler(_check),
+        on=True,
+        procedure=True,
+        optional_flags=("--location",),
+    )
