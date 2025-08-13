@@ -12,14 +12,14 @@ register in check_results, leaving the standard's own calibration
 interval and the asset's lifecycle status untouched.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
 from truemark.assets import get_asset
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
-from truemark.records import create_coded, get_record, list_filtered
+from truemark.records import create_coded, flip_active, get_record, list_filtered
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.validation import (
@@ -139,3 +139,42 @@ def list_plans(
     return list_filtered(
         store, CheckPlan, "check_plans", PLAN_COLUMNS, filters, "code", page=(limit, offset)
     )
+
+
+def set_plan_active(store: Store, *, actor: str, plan_id: int, active: bool) -> CheckPlan:
+    """Retire or revive a plan; history stays, due lists skip retired plans."""
+    with store.mutation(actor) as actor:
+        plan = get_plan(store, plan_id)
+        flip_active(
+            store,
+            actor=actor,
+            table="check_plans",
+            entity_type="check_plan",
+            entity_id=plan_id,
+            code=plan.code,
+            current=plan.active,
+            active=active,
+            action="check.plan_activate" if active else "check.plan_retire",
+            inactive_word="retired",
+            label="check plan",
+        )
+    return get_plan(store, plan_id)
+
+
+def target_label(store: Store, plan: CheckPlan) -> str:
+    """Human label for a plan's target, e.g. ``standard STD-1``."""
+    if plan.standard_id is not None:
+        return f"standard {get_standard(store, plan.standard_id).code}"
+    assert plan.asset_id is not None
+    return f"asset {get_asset(store, plan.asset_id).code}"
+
+
+def next_due(plan: CheckPlan, last_pass_on: date | None) -> date:
+    """Due date: one interval after the last pass, else after plan start.
+
+    A failed check does not push the due date out — only a pass
+    re-arms the interval, so an overdue plan stays overdue until
+    the equipment actually demonstrates it is back in tolerance.
+    """
+    anchor = last_pass_on if last_pass_on is not None else plan.starts_on
+    return anchor + timedelta(days=plan.interval_days)
