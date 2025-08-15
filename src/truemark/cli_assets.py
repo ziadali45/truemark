@@ -1,4 +1,11 @@
-"""Equipment asset CLI commands."""
+"""Equipment asset CLI commands.
+
+Assets are the laboratory's own measurement equipment: acquired,
+maintained, retired and disposed of, with every status change in
+the lifecycle event log. Intermediate-check plans may target an
+asset (see the ``check`` group); a quarantined asset cannot return
+to service until a second person's recheck releases it.
+"""
 
 import argparse
 
@@ -27,12 +34,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_leaf(
-        group, "acquire", "acquire an equipment asset", acquire, actor=True, on=True
-    )
-    cc.add_flags(
-        parser,
-        ("--code", "--name", "--category", "--cost"),
-        ("--serial", "--supplier", "--salvage"),
+        group,
+        "acquire",
+        "acquire an equipment asset",
+        acquire,
+        actor=True,
+        on=True,
+        flags=("--code", "--name", "--category", "--cost"),
+        optional_flags=("--serial", "--supplier", "--salvage"),
     )
     parser.add_argument("--life-months", type=int, required=True)
     listing = cc.table_handler(
@@ -41,10 +50,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         cc.cols("id code name category status acquired_on cost_cents"),
     )
-    parser = cc.add_list_leaf(group, "list equipment assets", listing, status=True)
-    parser.add_argument("--category")
+    listing_parser = cc.add_list_leaf(group, "list equipment assets", listing, status=True)
+    listing_parser.add_argument("--category", help="only assets in this category")
     cc.add_show_leaf(group, "show one asset", get_asset)
-    parser = cc.add_transition_leaf(
+    transition_parser = cc.add_transition_leaf(
         group,
         "transition",
         "maintenance, return to service, or retire",
@@ -59,9 +68,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         note=True,
     )
-    parser.add_argument("--target", required=True, help="maintenance, in_service or retired")
-    parser.add_argument("--cost", help="maintenance cost, e.g. 500.00")
-    parser = cc.add_transition_leaf(
+    transition_parser.add_argument("--target", required=True, help="maintenance/in_service/retired")
+    transition_parser.add_argument("--cost", help="maintenance cost, e.g. 500.00")
+    dispose_parser = cc.add_transition_leaf(
         group,
         "dispose",
         "dispose of an asset",
@@ -76,13 +85,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
         note=True,
     )
-    parser.add_argument("--method", required=True, help="sold, scrapped, donated or returned")
-    parser.add_argument("--proceeds")
-    events = cc.table_handler(
+    dispose_parser.add_argument("--method", required=True, help="sold/scrapped/donated/returned")
+    dispose_parser.add_argument("--proceeds", help="disposal proceeds, e.g. 250.00")
+    cc.add_id_table_leaf(
+        group,
+        "events",
+        "asset lifecycle events",
         lambda store, args: list_asset_events(store, args.id),
         cc.cols("id kind occurred_on recorded_by cost_cents note"),
     )
-    cc.add_id_leaf(group, "events", "asset lifecycle events", events)
     register_leaf = cc.fields_handler(
         lambda store, args: asset_register(store, as_of=cc.as_of_date(args))
     )
