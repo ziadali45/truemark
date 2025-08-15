@@ -52,7 +52,13 @@ def transition_asset(
     note: str | None = None,
     cost_cents: int = 0,
 ) -> EquipmentAsset:
-    """Move an asset to maintenance, back to service, or retirement."""
+    """Move an asset to maintenance, back to service, or retirement.
+
+    Returning to service is refused while an intermediate-check
+    quarantine is open against the asset, even from maintenance:
+    the register, not the workshop, decides when it is trusted.
+    Maintenance and retirement remain available while quarantined.
+    """
     if target not in _TRANSITIONS:
         raise ConflictError(f"asset cannot transition to {target!r} directly")
     expected, event_kind = _TRANSITIONS[target]
@@ -61,6 +67,16 @@ def transition_asset(
     with store.mutation(actor) as actor:
         asset = get_asset(store, asset_id)
         records.require_status("asset", asset.code, asset.status, expected)
+        if target == "in_service":
+            open_row = store.query_one(
+                "SELECT id FROM check_quarantines WHERE asset_id = ? AND status = 'open'",
+                (asset_id,),
+            )
+            if open_row is not None:
+                raise ConflictError(
+                    f"asset {asset.code} is quarantined after a failed intermediate "
+                    "check and cannot return to service until released"
+                )
         if day < asset.acquired_on:
             raise ConflictError(f"on {day} is before acquired_on {asset.acquired_on}")
         records.update_fields(store, "equipment_assets", asset_id, {"status": target})
