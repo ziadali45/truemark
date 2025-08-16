@@ -137,3 +137,45 @@ def trend_report(store: Store, *, plan_id: int | None = None) -> list[TrendRow]:
             )
         )
     return rows
+
+
+class ComplianceSummary(NamedTuple):
+    as_of: date
+    active_plans: int
+    retired_plans: int
+    results: int
+    passes: int
+    fails: int
+    compliance_pct: Decimal
+    open_quarantines: int
+    overdue_plans: int
+    due_soon_plans: int
+
+
+def compliance_summary(store: Store, *, as_of: date, within_days: int = 7) -> ComplianceSummary:
+    """Headline check compliance as of a day.
+
+    Compliance is passes over all recorded results; a plan with no
+    results yet does not drag the rate down, but it does show up
+    in the overdue count once its first interval has elapsed.
+    """
+    plans = list_plans(store)
+    trend = trend_report(store)
+    due = due_checks(store, as_of=as_of, within_days=within_days)
+    total = sum(row.results for row in trend)
+    passes = sum(row.passes for row in trend)
+    row = store.query_one(
+        "SELECT COUNT(*) AS open_count FROM check_quarantines WHERE status = 'open'", ()
+    )
+    return ComplianceSummary(
+        as_of=as_of,
+        active_plans=sum(1 for plan in plans if plan.active),
+        retired_plans=sum(1 for plan in plans if not plan.active),
+        results=total,
+        passes=passes,
+        fails=total - passes,
+        compliance_pct=_pct(passes, total),
+        open_quarantines=int(row["open_count"]) if row is not None else 0,
+        overdue_plans=sum(1 for item in due if item.state in ("overdue", "quarantined")),
+        due_soon_plans=sum(1 for item in due if item.state in ("due", "due_soon")),
+    )
