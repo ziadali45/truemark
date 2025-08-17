@@ -138,3 +138,44 @@ def resolve_event(store: Store, *, actor: str, event_id: int, on: str, note: str
         detail = f"{event.location}:{event.severity} alarm resolved manually"
         audit_change(store, actor, "environment.alarm_resolve", "env_alarm_event", event_id, detail)
     return get_event(store, event_id)
+
+
+class AlarmAgeing(NamedTuple):
+    dimension: str
+    bucket: str
+    events: int
+    oldest_opened_on: date | None
+
+
+def _age_bucket(event: AlarmEvent, as_of: date) -> str:
+    age = (as_of - event.opened_on).days
+    if age <= 0:
+        return "today"
+    if age <= 7:
+        return "1-7 days"
+    return "8-30 days" if age <= 30 else "over 30 days"
+
+
+def alarm_summary(store: Store, *, as_of: date) -> list[AlarmAgeing]:
+    """Live alarms by severity, location and age, plus resolved total.
+
+    Ageing is the point: a critical alarm open for a month is a
+    different problem from one opened this morning, and the
+    summary makes that visible without reading the whole history.
+    """
+    events = list_events(store)
+    live = [event for event in events if event.live]
+    rows: list[AlarmAgeing] = []
+
+    def add(dimension: str, bucket: str, group: list[AlarmEvent]) -> None:
+        oldest = min((event.opened_on for event in group), default=None)
+        rows.append(AlarmAgeing(dimension, bucket, len(group), oldest))
+
+    for severity in SEVERITIES:
+        add("severity", severity, [e for e in live if e.severity == severity])
+    for location in sorted({event.location for event in live}):
+        add("location", location, [e for e in live if e.location == location])
+    for bucket in ("today", "1-7 days", "8-30 days", "over 30 days"):
+        add("age", bucket, [e for e in live if _age_bucket(e, as_of) == bucket])
+    add("status", "resolved", [e for e in events if e.status == "resolved"])
+    return rows
