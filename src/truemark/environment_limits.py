@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark.environment import EnvironmentReading, bounded, latest_reading
+from truemark.environment import EnvironmentReading, bound_violations, bounded, latest_reading
 from truemark.errors import ValidationError
 from truemark.procedures import get_procedure
 from truemark.records import audit_change
@@ -103,13 +103,7 @@ def violations_for(procedure: Procedure, reading: EnvironmentReading) -> tuple[s
             procedure.humidity_max_pct,
         ),
     )
-    found: list[str] = []
-    for field, value, low, high in checks:
-        if low is not None and value < low:
-            found.append(f"{field} {value} below minimum {low}")
-        if high is not None and value > high:
-            found.append(f"{field} {value} above maximum {high}")
-    return tuple(found)
+    return bound_violations(checks)
 
 
 def assess(
