@@ -58,7 +58,10 @@ class CheckPlan(NamedTuple):
     @property
     def target_id(self) -> int:
         chosen = self.standard_id if self.standard_id is not None else self.asset_id
-        assert chosen is not None  # schema CHECK guarantees exactly one target
+        if chosen is None:
+            # Unreachable through the schema CHECK, but a hand-built
+            # plan must fail with a typed error, never an assert.
+            raise ValidationError(f"check plan {self.code} has no target")
         return chosen
 
 
@@ -165,7 +168,8 @@ def target_label(store: Store, plan: CheckPlan) -> str:
     """Human label for a plan's target, e.g. ``standard STD-1``."""
     if plan.standard_id is not None:
         return f"standard {get_standard(store, plan.standard_id).code}"
-    assert plan.asset_id is not None
+    if plan.asset_id is None:
+        raise ValidationError(f"check plan {plan.code} has no target to label")
     return f"asset {get_asset(store, plan.asset_id).code}"
 
 

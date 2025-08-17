@@ -8,6 +8,7 @@ import pytest
 from helpers import ACTOR, make_standard
 from truemark.assets import acquire_asset
 from truemark.check_plans import (
+    CheckPlan,
     create_plan,
     get_plan,
     list_plans,
@@ -98,3 +99,23 @@ def test_plan_retire_and_revive(store: Store) -> None:
     with pytest.raises(ConflictError, match="already retired"):
         set_plan_active(store, actor=ACTOR, plan_id=plan.id, active=False)  # type: ignore[attr-defined]
     assert set_plan_active(store, actor=ACTOR, plan_id=plan.id, active=True).active  # type: ignore[attr-defined]
+
+
+def test_targetless_plan_raises_typed_error(store: Store) -> None:
+    orphan = CheckPlan(
+        id=1,
+        code="CHK-ORPHAN",
+        standard_id=None,
+        asset_id=None,
+        interval_days=30,
+        acceptance_limit=Decimal("0.01"),
+        unit="mm",
+        method="hand-built",
+        starts_on=date(2026, 12, 1),
+        active=True,
+        created_by=ACTOR,
+    )
+    with pytest.raises(ValidationError, match="has no target"):
+        _ = orphan.target_id
+    with pytest.raises(ValidationError, match="no target to label"):
+        target_label(store, orphan)
