@@ -81,6 +81,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certification list`
 - `truemark certification record`
 - `truemark certification revoke`
+- `truemark check due`
+- `truemark check plan-activate`
+- `truemark check plan-create`
+- `truemark check plan-retire`
+- `truemark check plan-show`
+- `truemark check plans`
+- `truemark check quarantines`
+- `truemark check record`
+- `truemark check results`
+- `truemark check summary`
+- `truemark check trend`
 - `truemark complaint acknowledge`
 - `truemark complaint ageing`
 - `truemark complaint close`

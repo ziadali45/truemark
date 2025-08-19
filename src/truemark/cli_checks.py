@@ -139,3 +139,39 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         as_of=True,
         within_days=7,
     )
+    cc.add_leaf(
+        group,
+        "quarantines",
+        "the quarantine register",
+        cc.table_handler(
+            lambda store, args: check_results.list_quarantines(
+                store, status=args.status, **cc.page_kwargs(args)
+            ),
+            cc.cols("id plan_id standard_id asset_id status opened_on opened_by released_by"),
+        ),
+        paged=True,
+        status=True,
+    )
+    trend = cc.add_table_leaf(
+        group,
+        "trend",
+        "drift and compliance per plan",
+        lambda store, args: check_report.trend_report(store, plan_id=args.plan),
+        cc.cols(
+            "plan_id code target results passes fails compliance_pct drift "
+            "consecutive_fails quarantined"
+        ),
+    )
+    trend.add_argument("--plan", type=int, help="only this plan id")
+    cc.add_leaf(
+        group,
+        "summary",
+        "check compliance headline",
+        cc.fields_handler(
+            lambda store, args: check_report.compliance_summary(
+                store, as_of=cc.as_of_date(args), within_days=args.within_days
+            )
+        ),
+        as_of=True,
+        within_days=7,
+    )
