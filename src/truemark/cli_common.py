@@ -296,8 +296,16 @@ def add_table_leaf(
     *,
     as_of: bool = False,
     within_days: int | None = None,
+    paged: bool = False,
+    status: bool = False,
+    active_only: bool = False,
+    optional_flags: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
-    """Named table-report leaf (not the paginated ``list`` verb)."""
+    """Named table-report leaf (not the paginated ``list`` verb).
+
+    Paginated, status-filtered and active-only variants share this
+    shape with report leaves, so callers state only what differs.
+    """
     return add_leaf(
         subparsers,
         verb,
@@ -305,6 +313,10 @@ def add_table_leaf(
         table_handler(produce, columns),
         as_of=as_of,
         within_days=within_days,
+        paged=paged,
+        status=status,
+        active_only=active_only,
+        optional_flags=optional_flags,
     )
 
 
