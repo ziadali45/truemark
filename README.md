@@ -88,7 +88,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Budget templates | `budget-template create/list/show/add-component/components/approve/retire/evaluate/apply/applications/coverage` |
 | Data review | `data-review submit/list/show/checklist/approve/reject/request-changes/add-finding/findings/resolve-finding/queue/workload/stats` |
 | OOT impact | `oot open/list/show/points/impact/assess/assessments/decide/notify/link-nc/raise-nc/add-action/actions/complete-action/cancel-action/close/overdue/summary` |
-| Monitoring | `check plan-create/plans/plan-show/plan-retire/plan-activate/record/results/due/quarantines/trend/summary` |
+| Monitoring | `check plan-create/plans/plan-show/plan-retire/plan-activate/record/results/due/quarantines/trend/summary`, `environment alarm-rule-create/alarm-rules/alarm-rule-retire/alarm-evaluate/alarms/alarm-ack/alarm-resolve/alarm-summary` |
 
 ## Decision rule
 

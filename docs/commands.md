@@ -151,6 +151,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document revisions`
 - `truemark document withdraw`
 - `truemark due`
+- `truemark environment alarm-ack`
+- `truemark environment alarm-evaluate`
+- `truemark environment alarm-resolve`
+- `truemark environment alarm-rule-create`
+- `truemark environment alarm-rule-retire`
+- `truemark environment alarm-rules`
+- `truemark environment alarm-summary`
+- `truemark environment alarms`
 - `truemark environment check`
 - `truemark environment latest`
 - `truemark environment list`

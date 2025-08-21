@@ -9,6 +9,7 @@ consume the same readings (see cli_env_alarms).
 import argparse
 
 from truemark import cli_common as cc
+from truemark import cli_env_alarms
 from truemark.dates import parse_date
 from truemark.environment import latest_reading, list_readings, record_reading
 from truemark.environment_limits import assess
@@ -83,3 +84,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         procedure=True,
         optional_flags=("--location",),
     )
+    cli_env_alarms.register(group)
