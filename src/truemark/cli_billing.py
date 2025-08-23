@@ -1,4 +1,9 @@
-"""Invoice CLI commands."""
+"""Invoice CLI commands.
+
+Invoices are drafted from completed jobs, issued, paid and
+credited; reminders and balances hang off the same group so the
+money trail for one invoice is readable in one place.
+"""
 
 import argparse
 
@@ -37,15 +42,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 customer_id=args.customer,
                 number=args.number,
                 job_ids=args.jobs,
-                currency=args.currency,
+                currency=args.currency or "EGP",
             )
         )
     )
-    parser = cc.add_leaf(group, "create", "draft an invoice", create, actor=True)
-    parser.add_argument("--customer", type=int, required=True)
-    parser.add_argument("--number", required=True)
-    parser.add_argument("--jobs", type=int, nargs="+", required=True)
-    parser.add_argument("--currency", default="EGP")
+    parser = cc.add_leaf(
+        group,
+        "create",
+        "draft an invoice",
+        create,
+        actor=True,
+        required_ids=("--customer",),
+        flags=("--number",),
+        optional_flags=("--currency",),
+    )
+    parser.add_argument("--jobs", type=int, nargs="+", required=True, help="job ids to bill")
     listing = cc.table_handler(
         lambda store, args: [
             invoice_payload(invoice)
@@ -55,10 +66,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 **cc.page_kwargs(args),
             )
         ],
-        ["id", "number", "customer_id", "status", "total"],
+        cc.cols("id number customer_id status total"),
     )
-    parser = cc.add_list_leaf(group, "list invoices", listing)
-    parser.add_argument("--status")
+    cc.add_list_leaf(group, "list invoices", listing, status=True)
     cc.add_show_leaf(
         group,
         "show one invoice",
@@ -76,10 +86,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_id_leaf(
-        group, "transition", "move an invoice to a new status", transition, actor=True
+        group,
+        "transition",
+        "move an invoice to a new status",
+        transition,
+        actor=True,
+        optional_flags=("--on",),
     )
-    parser.add_argument("--to", dest="target", required=True)
-    parser.add_argument("--on", help="issue date YYYY-MM-DD")
+    parser.add_argument("--to", dest="target", required=True, help="target invoice status")
     pay = cc.fields_handler(
         lambda store, args: record_payment(
             store,
@@ -91,11 +105,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             reference=args.reference,
         )
     )
-    parser = cc.add_id_leaf(group, "pay", "record a payment", pay, actor=True)
-    parser.add_argument("--amount", required=True, help="decimal amount, e.g. 120.50")
-    parser.add_argument("--method", required=True, help="bank_transfer, card, cash, cheque, other")
-    parser.add_argument("--on", required=True, help="received date YYYY-MM-DD")
-    parser.add_argument("--reference", help="bank or cheque reference")
+    cc.add_id_leaf(
+        group,
+        "pay",
+        "record a payment",
+        pay,
+        actor=True,
+        on=True,
+        flags=("--amount", "--method"),
+        optional_flags=("--reference",),
+    )
     credit = cc.fields_handler(
         lambda store, args: issue_credit_note(
             store,
@@ -107,11 +126,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             issued_on=args.on,
         )
     )
-    parser = cc.add_id_leaf(group, "credit-note", "issue a credit note", credit, actor=True)
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--amount", required=True, help="decimal amount, e.g. 120.50")
-    parser.add_argument("--reason", required=True)
-    parser.add_argument("--on", required=True, help="issue date YYYY-MM-DD")
+    cc.add_id_leaf(
+        group,
+        "credit-note",
+        "issue a credit note",
+        credit,
+        actor=True,
+        on=True,
+        flags=("--code", "--amount", "--reason"),
+    )
     balance = cc.fields_handler(lambda store, args: invoice_balance(store, args.id))
     cc.add_id_leaf(group, "balance", "show invoice balance", balance)
     cc.add_id_table_leaf(
@@ -119,14 +142,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "payments",
         "list payments",
         lambda store, args: list_payments(store, args.id),
-        ["id", "amount_cents", "method", "reference", "received_on", "recorded_by"],
+        cc.cols("id amount_cents method reference received_on recorded_by"),
     )
     cc.add_id_table_leaf(
         group,
         "credit-notes",
         "list credit notes",
         lambda store, args: list_credit_notes(store, args.id),
-        ["id", "code", "amount_cents", "reason", "issued_on", "issued_by"],
+        cc.cols("id code amount_cents reason issued_on issued_by"),
     )
     remind = cc.fields_handler(
         lambda store, args: dunning.record_reminder(
@@ -135,19 +158,25 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             invoice_id=args.id,
             level=args.level,
             sent_on=args.on,
-            channel=args.channel,
-            note=args.note,
+            channel=args.channel or "email",
+            note=args.note or "",
         )
     )
-    parser = cc.add_id_leaf(group, "remind", "record a payment reminder", remind, actor=True)
+    parser = cc.add_id_leaf(
+        group,
+        "remind",
+        "record a payment reminder",
+        remind,
+        actor=True,
+        on=True,
+        note=True,
+        optional_flags=("--channel",),
+    )
     parser.add_argument("--level", type=int, required=True, help="1, 2 or 3")
-    parser.add_argument("--on", required=True, help="sent date YYYY-MM-DD")
-    parser.add_argument("--channel", default="email", help="email, phone, letter or other")
-    parser.add_argument("--note", default="")
     cc.add_id_table_leaf(
         group,
         "reminders",
         "list payment reminders",
         lambda store, args: dunning.list_reminders(store, args.id),
-        ["id", "level", "sent_on", "sent_by", "channel", "note"],
+        cc.cols("id level sent_on sent_by channel note"),
     )
