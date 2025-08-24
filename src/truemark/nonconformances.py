@@ -10,7 +10,7 @@ from truemark.jobs import get_job
 from truemark.records import audit_change, from_row, insert_fields, list_filtered
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
-from truemark.validation import require_code, require_text
+from truemark.validation import parse_enum, require_code, require_text
 
 _COLUMNS = (
     "id, job_id, code, severity, description, status, opened_by, opened_on, "
@@ -19,11 +19,7 @@ _COLUMNS = (
 
 
 def parse_severity(value: str) -> Severity:
-    try:
-        return Severity(value.strip().lower())
-    except ValueError:
-        names = ", ".join(severity.value for severity in Severity)
-        raise ValidationError(f"severity must be one of: {names}; got {value!r}") from None
+    return parse_enum("severity", Severity, value)
 
 
 def open_nonconformance(

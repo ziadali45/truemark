@@ -23,6 +23,7 @@ from truemark.uncertainty import (
 from truemark.validation import (
     decimal_text,
     optional_text,
+    parse_enum,
     parse_non_negative_decimal,
     require_text,
 )
@@ -56,19 +57,11 @@ class StoredComponent(NamedTuple):
 
 
 def parse_kind(value: str) -> ComponentKind:
-    try:
-        return ComponentKind(value.strip().lower())
-    except ValueError:
-        names = ", ".join(kind.value for kind in ComponentKind)
-        raise ValidationError(f"kind must be one of: {names}; got {value!r}") from None
+    return parse_enum("kind", ComponentKind, value)
 
 
 def parse_distribution(value: str) -> Distribution:
-    try:
-        return Distribution(value.strip().lower())
-    except ValueError:
-        names = ", ".join(item.value for item in Distribution)
-        raise ValidationError(f"distribution must be one of: {names}; got {value!r}") from None
+    return parse_enum("distribution", Distribution, value)
 
 
 def get_component(store: Store, component_id: int) -> StoredComponent:
