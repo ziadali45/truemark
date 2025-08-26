@@ -1,4 +1,10 @@
-"""Branch and inter-branch transfer CLI commands."""
+"""Branch and inter-branch transfer CLI commands.
+
+Branches scope technicians, standards and jobs to a site;
+transfers move standards and instruments between sites with a
+dispatch/receive trail. Unassigning is an assignment with no
+branch, so the history stays in one shape.
+"""
 
 import argparse
 from collections.abc import Callable
@@ -35,7 +41,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: branches.list_branches(
             store, active_only=args.active_only, **cc.page_kwargs(args)
         ),
-        ["id", "code", "name", "city", "timezone", "active", "opened_on"],
+        cc.cols("id code name city timezone active opened_on"),
     )
     cc.add_list_leaf(group, "list branches", listing, active_only=True)
     cc.add_show_leaf(group, "show one branch", branches.get_branch)
@@ -78,16 +84,10 @@ def _register_assign(group: "argparse._SubParsersAction[argparse.ArgumentParser]
 
 
 def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    columns = [
-        "branch_code",
-        "technicians",
-        "standards",
-        "open_jobs",
-        "completed_jobs",
-        "overdue_jobs",
-        "open_job_value_cents",
-        "transfers_in_transit",
-    ]
+    columns = cc.cols(
+        "branch_code technicians standards open_jobs completed_jobs "
+        "overdue_jobs open_job_value_cents transfers_in_transit"
+    )
     summary = cc.fields_handler(
         lambda store, args: branches_report.branch_summary(
             store, args.id, as_of=cc.as_of_text(args)
@@ -131,39 +131,49 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
             notes=args.notes or "",
         )
 
-    parser = cc.add_leaf(
+    cc.add_leaf(
         group,
         "dispatch",
         "dispatch a standard or instrument",
         cc.fields_handler(dispatch),
         actor=True,
+        required_ids=("--from-branch", "--to-branch"),
+        ids=("--standard", "--instrument"),
+        flags=("--code", "--dispatched-on"),
+        optional_flags=("--expected-on", "--notes"),
     )
-    cc.add_flags(parser, ("--code", "--dispatched-on"), ("--expected-on", "--notes"))
-    parser.add_argument("--standard", type=int)
-    parser.add_argument("--instrument", type=int)
-    parser.add_argument("--from-branch", type=int, required=True)
-    parser.add_argument("--to-branch", type=int, required=True)
     receive = cc.fields_handler(
         lambda store, args: branches_transfers.receive_transfer(
             store,
             actor=args.actor,
             transfer_id=args.id,
             received_on=args.received_on,
-            condition=args.condition,
+            condition=args.condition or "good",
             notes=args.notes or "",
         )
     )
-    parser = cc.add_id_leaf(group, "receive", "receive a transfer", receive, actor=True)
-    parser.add_argument("--received-on", required=True)
-    parser.add_argument("--condition", default="good")
-    parser.add_argument("--notes")
+    cc.add_id_leaf(
+        group,
+        "receive",
+        "receive a transfer",
+        receive,
+        actor=True,
+        flags=("--received-on",),
+        optional_flags=("--condition", "--notes"),
+    )
     cancel = cc.fields_handler(
         lambda store, args: branches_transfers.cancel_transfer(
             store, actor=args.actor, transfer_id=args.id, reason=args.reason or ""
         )
     )
-    parser = cc.add_id_leaf(group, "cancel", "cancel an in-transit transfer", cancel, actor=True)
-    parser.add_argument("--reason")
+    cc.add_id_leaf(
+        group,
+        "cancel",
+        "cancel an in-transit transfer",
+        cancel,
+        actor=True,
+        optional_flags=("--reason",),
+    )
     listing = cc.table_handler(
         lambda store, args: branches_transfers.list_transfers(
             store, status=args.status, branch_id=args.branch, **cc.page_kwargs(args)
@@ -173,6 +183,5 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
             "dispatched_on expected_on received_on"
         ),
     )
-    parser = cc.add_list_leaf(group, "list transfers", listing, status=True)
-    parser.add_argument("--branch", type=int)
+    cc.add_list_leaf(group, "list transfers", listing, status=True, ids=("--branch",))
     cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)
