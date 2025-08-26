@@ -10,26 +10,18 @@ import argparse
 from truemark import cli_common as cc
 from truemark import dunning
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
-from truemark.errors import ValidationError
 from truemark.money import format_cents, parse_cents
 from truemark.payments import invoice_balance, list_payments, record_payment
 from truemark.payments_credit import issue_credit_note, list_credit_notes
 from truemark.render import to_jsonable
 from truemark.specs import Invoice, InvoiceStatus
+from truemark.validation import parse_enum
 
 
 def invoice_payload(invoice: Invoice) -> dict[str, object]:
     payload: dict[str, object] = to_jsonable(invoice)
     payload["total"] = format_cents(invoice.total_cents)
     return payload
-
-
-def parse_invoice_status(value: str) -> InvoiceStatus:
-    try:
-        return InvoiceStatus(value.strip().lower())
-    except ValueError:
-        names = ", ".join(status.value for status in InvoiceStatus)
-        raise ValidationError(f"status must be one of: {names}; got {value!r}") from None
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -62,7 +54,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             invoice_payload(invoice)
             for invoice in list_invoices(
                 store,
-                status=parse_invoice_status(args.status) if args.status else None,
+                status=parse_enum("status", InvoiceStatus, args.status) if args.status else None,
                 **cc.page_kwargs(args),
             )
         ],
@@ -80,7 +72,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 store,
                 actor=args.actor,
                 invoice_id=args.id,
-                target=parse_invoice_status(args.target),
+                target=parse_enum("status", InvoiceStatus, args.target),
                 on=args.on,
             )
         )

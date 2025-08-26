@@ -20,14 +20,11 @@ from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
+from truemark.validation import parse_enum
 
 
 def parse_status(value: str) -> JobStatus:
-    try:
-        return JobStatus(value.strip().lower())
-    except ValueError:
-        names = ", ".join(status.value for status in JobStatus)
-        raise ValidationError(f"status must be one of: {names}; got {value!r}") from None
+    return parse_enum("status", JobStatus, value)
 
 
 def _create(store: Store, args: argparse.Namespace) -> object:
