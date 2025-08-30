@@ -1,4 +1,9 @@
-"""Service contract CLI commands."""
+"""Service contract CLI commands.
+
+Contracts cover instruments on a visit interval; due items can be
+turned into jobs in one generate run, and contracts past their
+end date expire explicitly rather than silently lapsing.
+"""
 
 import argparse
 from datetime import date
@@ -52,12 +57,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
         return dict(contract._asdict())
 
-    create_handler = cc.fields_handler(create)
-    parser = cc.add_leaf(group, "create", "create a draft contract", create_handler, actor=True)
-    for flag in ("--code", "--title", "--starts-on", "--ends-on"):
-        parser.add_argument(flag, required=True)
-    parser.add_argument("--customer", type=int, required=True)
-    parser.add_argument("--notes")
+    cc.add_leaf(
+        group,
+        "create",
+        "create a draft contract",
+        cc.fields_handler(create),
+        actor=True,
+        required_ids=("--customer",),
+        flags=("--code", "--title", "--starts-on", "--ends-on"),
+        optional_flags=("--notes",),
+    )
     add = cc.fields_handler(
         lambda store, args: add_item(
             store,
@@ -65,23 +74,27 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             contract_id=args.id,
             instrument_id=args.instrument,
             procedure_id=args.procedure,
-            interval_months=args.interval_months,
+            interval_months=args.interval_months or 12,
             price_cents=parse_cents("price", args.price) if args.price else None,
             next_due_on=args.next_due_on,
         )
     )
-    parser = cc.add_id_leaf(group, "add-item", "cover an instrument", add, actor=True)
-    parser.add_argument("--instrument", type=int, required=True)
-    for flag, default in (("--procedure", None), ("--interval-months", 12)):
-        parser.add_argument(flag, type=int, default=default)
-    parser.add_argument("--price", help="price per visit, e.g. 90.00")
-    parser.add_argument("--next-due-on")
+    parser = cc.add_id_leaf(
+        group,
+        "add-item",
+        "cover an instrument",
+        add,
+        actor=True,
+        optional_flags=("--price", "--next-due-on"),
+    )
+    cc.add_id_arg(parser, "--instrument", required=True)
+    cc.add_id_arg(parser, "--procedure")
+    parser.add_argument("--interval-months", type=int, help="visit interval, default 12")
     listing = cc.table_handler(
         lambda store, args: list_contracts(store, customer_id=args.customer, status=args.status),
-        ["id", "code", "customer_id", "title", "starts_on", "ends_on", "status"],
+        cc.cols("id code customer_id title starts_on ends_on status"),
     )
-    parser = cc.add_leaf(group, "list", "list contracts", listing, status=True)
-    parser.add_argument("--customer", type=int)
+    cc.add_leaf(group, "list", "list contracts", listing, status=True, ids=("--customer",))
     cc.add_id_leaf(group, "show", "show a contract with items", cc.fields_handler(_show))
     for name, target in (
         ("activate", ContractStatus.ACTIVE),
@@ -91,7 +104,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.add_id_leaf(group, name, f"{name} a contract", _transition(target), actor=True)
     due = cc.table_handler(
         lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
-        ["contract_code", "instrument_code", "next_due_on", "days_overdue", "price_cents"],
+        cc.cols("contract_code instrument_code next_due_on days_overdue price_cents"),
     )
     cc.add_leaf(group, "due", "contract items due for a visit", due, as_of=True)
     generate = cc.fields_handler(
@@ -105,11 +118,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
         }
     )
-    parser = cc.add_leaf(
-        group, "generate", "create jobs for due items", generate, actor=True, as_of=True
+    cc.add_leaf(
+        group,
+        "generate",
+        "create jobs for due items",
+        generate,
+        actor=True,
+        as_of=True,
+        ids=("--technician", "--standard"),
     )
-    parser.add_argument("--technician", type=int)
-    parser.add_argument("--standard", type=int)
     expire = cc.fields_handler(
         lambda store, args: {
             "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
