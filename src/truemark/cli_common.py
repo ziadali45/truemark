@@ -304,6 +304,9 @@ def add_table_leaf(
     status: bool = False,
     active_only: bool = False,
     optional_flags: tuple[str, ...] = (),
+    flags: tuple[str, ...] = (),
+    ids: tuple[str, ...] = (),
+    required_ids: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
     """Named table-report leaf (not the paginated ``list`` verb).
 
@@ -321,6 +324,9 @@ def add_table_leaf(
         status=status,
         active_only=active_only,
         optional_flags=optional_flags,
+        flags=flags,
+        ids=ids,
+        required_ids=required_ids,
     )
 
 
