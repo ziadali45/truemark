@@ -1,4 +1,9 @@
-"""Proficiency testing CLI commands."""
+"""Proficiency testing CLI commands.
+
+Rounds score participant results with z-scores and En numbers;
+the lab's own history and corrective actions for poor scores
+are tracked alongside the round register.
+"""
 
 import argparse
 
@@ -27,25 +32,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
     parser = cc.add_leaf(
-        group, "create", "create a PT round", cc.fields_handler(create), actor=True
+        group,
+        "create",
+        "create a PT round",
+        cc.fields_handler(create),
+        actor=True,
+        flags=(
+            "--code",
+            "--title",
+            "--measurand",
+            "--unit",
+            "--assigned-value",
+            "--assigned-uncertainty",
+            "--sigma-pt",
+        ),
+        optional_flags=("--provider",),
     )
-    for flag in (
-        "--code",
-        "--title",
-        "--measurand",
-        "--unit",
-        "--assigned-value",
-        "--assigned-uncertainty",
-        "--sigma-pt",
-    ):
-        parser.add_argument(flag, required=True)
-    parser.add_argument("--provider")
     cc.add_id_arg(parser, "--branch")
     listing = cc.table_handler(
         lambda store, args: proficiency.list_rounds(
             store, status=args.status, **cc.page_kwargs(args)
         ),
-        ["id", "code", "title", "measurand", "unit", "status", "assigned_value", "sigma_pt"],
+        cc.cols("id code title measurand unit status assigned_value sigma_pt"),
     )
     cc.add_list_leaf(group, "list PT rounds", listing, status=True)
     cc.add_show_leaf(group, "show one PT round", proficiency.get_round)
@@ -83,13 +91,14 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         )
 
     parser = cc.add_leaf(
-        group, "record", "record a participant result", cc.fields_handler(record), actor=True
-    )
-    parser.add_argument("--round", type=int, required=True)
-    cc.add_flags(
-        parser,
-        ("--participant", "--value", "--uncertainty", "--reported-on"),
-        ("--name",),
+        group,
+        "record",
+        "record a participant result",
+        cc.fields_handler(record),
+        actor=True,
+        required_ids=("--round",),
+        flags=("--participant", "--value", "--uncertainty", "--reported-on"),
+        optional_flags=("--name",),
     )
     parser.add_argument("--own-lab", action="store_true")
     scored = cc.table_handler(
@@ -104,8 +113,9 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
             store, actor=args.actor, result_id=args.id, action=args.action
         )
     )
-    parser = cc.add_id_leaf(group, "corrective", "set corrective action", corrective, actor=True)
-    parser.add_argument("--action", required=True)
+    cc.add_id_leaf(
+        group, "corrective", "set corrective action", corrective, actor=True, flags=("--action",)
+    )
 
     def raise_nc(store: Store, args: argparse.Namespace) -> object:
         return proficiency_results.raise_nonconformance(
@@ -115,27 +125,28 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
             job_id=args.job,
             code=args.code,
             opened_on=args.on,
-            severity=parse_severity(args.severity),
+            severity=parse_severity(args.severity or "major"),
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "raise-nc",
         "raise NC from a PT result",
         cc.fields_handler(raise_nc),
         actor=True,
         on=True,
+        required_ids=("--job",),
+        flags=("--code",),
+        optional_flags=("--severity",),
     )
-    parser.add_argument("--job", type=int, required=True)
-    cc.add_flags(parser, ("--code",))
-    parser.add_argument("--severity", default="major")
     history_columns = cc.cols("round_code measurand unit value z_score en_number verdict outlier")
     history = cc.table_handler(
         lambda store, args: proficiency_report.participant_history(store, args.participant),
         history_columns,
     )
-    parser = cc.add_leaf(group, "history", "participant history across rounds", history)
-    parser.add_argument("--participant", required=True)
+    cc.add_leaf(
+        group, "history", "participant history across rounds", history, flags=("--participant",)
+    )
     own = cc.table_handler(
         lambda store, args: proficiency_report.own_lab_history(store),
         history_columns,
