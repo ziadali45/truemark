@@ -30,6 +30,7 @@ from truemark import (
     cli_capa,
     cli_certificates,
     cli_certifications,
+    cli_checks,
     cli_competencies,
     cli_complaints,
     cli_contracts,
@@ -121,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_documents.register(subparsers)
     cli_notifications.register(subparsers)
     cli_oot.register(subparsers)
+    cli_checks.register(subparsers)
     cli_portal.register(subparsers)
     cli_retention.register(subparsers)
     cli_review.register(subparsers)

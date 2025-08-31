@@ -114,3 +114,24 @@ def list_readings(
         " WHERE (? IS NULL OR location = ?) ORDER BY recorded_on DESC, id DESC LIMIT ?",
         (location, location, limit),
     )
+
+
+def bound_violations(
+    checks: tuple[tuple[str, Decimal, Decimal | None, Decimal | None], ...],
+    *,
+    label: str = "",
+) -> tuple[str, ...]:
+    """Each bound a value breaks, named with both values.
+
+    Shared by procedure limits and alarm rules so the two can never
+    disagree about what counts as outside a bound; ``label``
+    distinguishes the wording ("alarm minimum" versus "minimum").
+    An unset bound is not checked.
+    """
+    found: list[str] = []
+    for field, value, low, high in checks:
+        if low is not None and value < low:
+            found.append(f"{field} {value} below {label}minimum {low}")
+        if high is not None and value > high:
+            found.append(f"{field} {value} above {label}maximum {high}")
+    return tuple(found)

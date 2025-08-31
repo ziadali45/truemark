@@ -1,4 +1,9 @@
-"""Custody and shipping CLI commands (under ``instrument``)."""
+"""Custody and shipping CLI commands (under ``instrument``).
+
+Check-in, check-out and transfer record where an instrument
+physically is and in what condition; labels are produced for
+completed jobs still in the lab's custody.
+"""
 
 import argparse
 
@@ -14,8 +19,8 @@ def _check_in(store: Store, args: argparse.Namespace) -> object:
         actor=args.actor,
         instrument_id=args.id,
         occurred_on=args.on,
-        condition=args.condition,
-        location=args.location,
+        condition=args.condition or "good",
+        location=args.location or "lab",
         job_id=args.job,
         expected_return_on=args.expected_return,
         notes=args.notes or "",
@@ -28,8 +33,8 @@ def _check_out(store: Store, args: argparse.Namespace) -> object:
         actor=args.actor,
         instrument_id=args.id,
         occurred_on=args.on,
-        condition=args.condition,
-        location=args.location,
+        condition=args.condition or "good",
+        location=args.location or "customer",
         notes=args.notes or "",
     )
 
@@ -69,23 +74,18 @@ def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.fields_handler(_check_in),
         actor=True,
         on=True,
-        optional_flags=("--notes",),
+        optional_flags=("--notes", "--condition", "--location", "--expected-return"),
     )
-    check_in.add_argument("--condition", default="good", help="good, worn, or damaged")
-    check_in.add_argument("--location", default="lab")
-    check_in.add_argument("--job", type=int)
-    check_in.add_argument("--expected-return", help="promised return date YYYY-MM-DD")
-    check_out = cc.add_id_leaf(
+    cc.add_id_arg(check_in, "--job")
+    cc.add_id_leaf(
         instruments,
         "check-out",
         "dispatch an instrument",
         cc.fields_handler(_check_out),
         actor=True,
         on=True,
-        optional_flags=("--notes",),
+        optional_flags=("--notes", "--condition", "--location"),
     )
-    check_out.add_argument("--condition", default="good", help="good, worn, or damaged")
-    check_out.add_argument("--location", default="customer")
     cc.add_id_leaf(
         instruments,
         "transfer",
@@ -120,7 +120,7 @@ def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]")
             lambda store, args: shipping.label_for_instrument(store, args.id, job_id=args.job)
         ),
     )
-    label.add_argument("--job", type=int)
+    cc.add_id_arg(label, "--job")
     labels = cc.add_leaf(
         instruments, "labels", "labels for completed jobs in custody", _labels, flags=("--as-of",)
     )

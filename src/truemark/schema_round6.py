@@ -146,4 +146,79 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX oot_actions_due_idx ON oot_actions (status, due_on, owner);
         """,
     ),
+    (
+        59,
+        "intermediate checks and environmental alarms",
+        """
+        CREATE TABLE check_plans (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            standard_id INTEGER REFERENCES reference_standards(id),
+            asset_id INTEGER REFERENCES equipment_assets(id),
+            interval_days INTEGER NOT NULL CHECK (interval_days >= 1),
+            acceptance_limit TEXT NOT NULL CHECK (CAST(acceptance_limit AS REAL) > 0),
+            unit TEXT NOT NULL, method TEXT NOT NULL, starts_on TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            CHECK ((standard_id IS NULL) <> (asset_id IS NULL))
+        );
+        CREATE INDEX check_plans_target_idx ON check_plans (standard_id, asset_id, active);
+        CREATE TABLE check_results (
+            id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL REFERENCES check_plans(id),
+            performed_on TEXT NOT NULL, performed_by TEXT NOT NULL,
+            measured TEXT NOT NULL, expected TEXT NOT NULL, deviation TEXT NOT NULL,
+            outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'fail')),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX check_results_plan_idx ON check_results (plan_id, performed_on, id);
+        CREATE TABLE check_quarantines (
+            id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL REFERENCES check_plans(id),
+            result_id INTEGER NOT NULL REFERENCES check_results(id),
+            standard_id INTEGER REFERENCES reference_standards(id),
+            asset_id INTEGER REFERENCES equipment_assets(id),
+            status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'released')),
+            opened_on TEXT NOT NULL, opened_by TEXT NOT NULL,
+            released_on TEXT, released_by TEXT NOT NULL DEFAULT '',
+            release_result_id INTEGER REFERENCES check_results(id),
+            note TEXT NOT NULL DEFAULT '',
+            CHECK ((standard_id IS NULL) <> (asset_id IS NULL)),
+            CHECK (released_on IS NULL OR released_on >= opened_on)
+        );
+        CREATE INDEX check_quarantines_open_idx
+            ON check_quarantines (status, standard_id, asset_id);
+        CREATE TABLE env_alarm_rules (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, location TEXT NOT NULL,
+            temp_min_c TEXT, temp_max_c TEXT, humidity_min_pct TEXT, humidity_max_pct TEXT,
+            severity TEXT NOT NULL DEFAULT 'warning'
+                CHECK (severity IN ('warning', 'critical')),
+            sustained_count INTEGER NOT NULL DEFAULT 1 CHECK (sustained_count >= 1),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            CHECK (temp_min_c IS NOT NULL OR temp_max_c IS NOT NULL
+                OR humidity_min_pct IS NOT NULL OR humidity_max_pct IS NOT NULL),
+            CHECK (temp_min_c IS NULL OR temp_max_c IS NULL
+                OR CAST(temp_min_c AS REAL) <= CAST(temp_max_c AS REAL)),
+            CHECK (humidity_min_pct IS NULL OR humidity_max_pct IS NULL
+                OR CAST(humidity_min_pct AS REAL) <= CAST(humidity_max_pct AS REAL))
+        );
+        CREATE INDEX env_alarm_rules_location_idx ON env_alarm_rules (location, active);
+        CREATE TABLE env_alarm_events (
+            id INTEGER PRIMARY KEY, rule_id INTEGER NOT NULL REFERENCES env_alarm_rules(id),
+            location TEXT NOT NULL, severity TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            opened_on TEXT NOT NULL,
+            opened_reading_id INTEGER NOT NULL REFERENCES environment_readings(id),
+            breach_count INTEGER NOT NULL CHECK (breach_count >= 1),
+            detail TEXT NOT NULL DEFAULT '',
+            acknowledged_by TEXT NOT NULL DEFAULT '', acknowledged_on TEXT,
+            resolved_by TEXT NOT NULL DEFAULT '', resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '' CHECK (resolution IN ('', 'auto', 'manual')),
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX env_alarm_events_live_idx
+            ON env_alarm_events (rule_id, location) WHERE status IN ('open', 'acknowledged');
+        CREATE INDEX env_alarm_events_queue_idx ON env_alarm_events (status, severity, opened_on);
+        """,
+    ),
 )

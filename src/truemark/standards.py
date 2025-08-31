@@ -112,10 +112,24 @@ def list_standards(
 
 
 def require_usable_standard(store: Store, standard_id: int, *, on: date) -> ReferenceStandard:
-    """Fetch a standard and refuse expired or retired ones for work on ``on``."""
+    """Fetch a standard and refuse unusable ones for work on ``on``.
+
+    Retired, expired, not-yet-calibrated and quarantined standards
+    are all refused here, so job creation, assignment, completion
+    and certificate issue share the one definition of usable.
+    """
     standard = get_standard(store, standard_id)
     if not standard.active:
         raise ExpiredStandardError(f"reference standard {standard.code} is retired")
+    quarantined = store.query_one(
+        "SELECT id FROM check_quarantines WHERE standard_id = ? AND status = 'open'",
+        (standard_id,),
+    )
+    if quarantined is not None:
+        raise BlockedError(
+            f"reference standard {standard.code} is quarantined after a failed "
+            "intermediate check; a second-person passing recheck must release it"
+        )
     if standard.is_expired_on(on):
         raise ExpiredStandardError(
             f"reference standard {standard.code} expired on {standard.expires_on}, "

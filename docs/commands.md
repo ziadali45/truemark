@@ -81,6 +81,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certification list`
 - `truemark certification record`
 - `truemark certification revoke`
+- `truemark check due`
+- `truemark check plan-activate`
+- `truemark check plan-create`
+- `truemark check plan-retire`
+- `truemark check plan-show`
+- `truemark check plans`
+- `truemark check quarantines`
+- `truemark check record`
+- `truemark check results`
+- `truemark check summary`
+- `truemark check trend`
 - `truemark complaint acknowledge`
 - `truemark complaint ageing`
 - `truemark complaint close`
@@ -140,6 +151,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document revisions`
 - `truemark document withdraw`
 - `truemark due`
+- `truemark environment alarm-ack`
+- `truemark environment alarm-evaluate`
+- `truemark environment alarm-resolve`
+- `truemark environment alarm-rule-create`
+- `truemark environment alarm-rule-retire`
+- `truemark environment alarm-rules`
+- `truemark environment alarm-summary`
+- `truemark environment alarms`
 - `truemark environment check`
 - `truemark environment latest`
 - `truemark environment list`

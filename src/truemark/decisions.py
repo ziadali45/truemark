@@ -19,6 +19,7 @@ from typing import NamedTuple
 
 from truemark.errors import ValidationError
 from truemark.specs import Decision, MeasurementPoint
+from truemark.validation import parse_enum
 
 
 class DecisionRule(str, Enum):
@@ -27,11 +28,7 @@ class DecisionRule(str, Enum):
 
 
 def parse_decision_rule(value: str) -> DecisionRule:
-    try:
-        return DecisionRule(value.strip().lower())
-    except ValueError:
-        names = ", ".join(rule.value for rule in DecisionRule)
-        raise ValidationError(f"decision rule must be one of: {names}; got {value!r}") from None
+    return parse_enum("decision rule", DecisionRule, value)
 
 
 class PointDecision(NamedTuple):

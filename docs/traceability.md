@@ -61,3 +61,30 @@ truemark --db lab.db standard close-finding 1 --actor alice \
   --resolution "Certificates reviewed; two recalibrated, none recalled" \
   --closed-on 2026-12-22
 ```
+
+## Intermediate checks and quarantine
+
+Between calibrations, a standard or an equipment asset is checked
+against a known value on a fixed interval. A check plan names the
+target, interval, method and acceptance limit; recording a result
+computes the deviation and pass/fail — neither is typed in:
+
+```sh
+truemark --db lab.db check plan-create --actor alice --code CHK-GB \
+  --standard 1 --interval-days 30 --limit 0.01 --unit mm \
+  --method "25 mm gauge block" --starts-on 2026-12-01
+truemark --db lab.db check record --actor alice --plan 1 \
+  --on 2026-12-02 --measured 25.004 --expected 25
+truemark --db lab.db check due --as-of 2026-12-20 --within-days 14
+truemark --db lab.db check trend --plan 1
+```
+
+The due date is one interval after the last pass (or the plan
+start); a failure does not push it out. A failed check quarantines
+the target in a register: job creation, assignment and completion
+refuse a quarantined standard, and a quarantined asset cannot
+return to service. Only a passing recheck by a second person
+releases the quarantine — the person whose check failed cannot
+clear their own finding. `check quarantines` is the register,
+`check trend` shows drift, consecutive failures and compliance per
+plan, and `check summary` is the headline compliance rate.

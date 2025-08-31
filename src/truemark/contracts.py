@@ -13,7 +13,7 @@ from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
-from truemark.validation import require_code, require_text
+from truemark.validation import parse_enum, require_code, require_text
 
 
 class ContractStatus(str, Enum):
@@ -67,11 +67,7 @@ _COLUMNS = "id, code, customer_id, title, starts_on, ends_on, status, notes"
 
 
 def parse_status(value: str) -> ContractStatus:
-    try:
-        return ContractStatus(value.strip().lower())
-    except ValueError:
-        choices = ", ".join(status.value for status in ContractStatus)
-        raise ValidationError(f"status must be one of {choices}, got {value!r}") from None
+    return parse_enum("status", ContractStatus, value)
 
 
 def create_contract(

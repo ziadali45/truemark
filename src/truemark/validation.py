@@ -6,10 +6,12 @@ Nothing here silently clamps, defaults or skips: invalid input raises
 
 import re
 from decimal import Decimal, InvalidOperation
-from typing import NamedTuple
+from enum import Enum
+from typing import NamedTuple, TypeVar
 
 from truemark.errors import ValidationError
 
+EnumT = TypeVar("EnumT", bound=Enum)
 MAX_PAGE_SIZE = 500
 
 
@@ -75,6 +77,20 @@ def require_choice(field: str, value: str, allowed: tuple[str, ...]) -> str:
     if value not in allowed:
         raise ValidationError(f"{field} must be one of: {', '.join(allowed)}; got {value!r}")
     return value
+
+
+def parse_enum(field: str, enum_type: type[EnumT], value: str) -> EnumT:
+    """Parse a string-valued enum member, naming the choices on refusal.
+
+    Every status/severity/rule parser in the codebase shares this
+    shape; keeping it here means the error wording cannot drift
+    between modules. Matching ignores surrounding space and case.
+    """
+    try:
+        return enum_type(value.strip().lower())
+    except ValueError:
+        names = ", ".join(str(member.value) for member in enum_type)
+        raise ValidationError(f"{field} must be one of: {names}; got {value!r}") from None
 
 
 def optional_choice(field: str, value: str | None, allowed: tuple[str, ...]) -> str | None:

@@ -1,4 +1,10 @@
-"""Calibration job CLI commands."""
+"""Calibration job CLI commands.
+
+Jobs are opened against an instrument, optionally assigned a
+technician and a reference standard, moved through their lifecycle
+and batched for bulk operations. A quarantined standard is refused
+at creation and assignment by the domain, not by this layer.
+"""
 
 import argparse
 
@@ -14,14 +20,11 @@ from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
+from truemark.validation import parse_enum
 
 
 def parse_status(value: str) -> JobStatus:
-    try:
-        return JobStatus(value.strip().lower())
-    except ValueError:
-        names = ", ".join(status.value for status in JobStatus)
-        raise ValidationError(f"status must be one of: {names}; got {value!r}") from None
+    return parse_enum("status", JobStatus, value)
 
 
 def _create(store: Store, args: argparse.Namespace) -> object:
@@ -36,25 +39,22 @@ def _create(store: Store, args: argparse.Namespace) -> object:
         promised_on=args.promised_on,
         price_cents=parse_cents("price", args.price) if args.price else 0,
         notes=args.notes,
-        decision_rule=parse_decision_rule(args.decision_rule),
+        decision_rule=parse_decision_rule(args.decision_rule or "guard_band"),
     )
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     jobs = cc.add_group(subparsers, "job", "calibration jobs")
-    parser = cc.add_leaf(
-        jobs, "create", "open a calibration job", cc.fields_handler(_create), actor=True
-    )
-    parser.add_argument("--code", required=True)
-    parser.add_argument("--instrument", type=int, required=True)
-    parser.add_argument("--received-on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--technician", type=int)
-    parser.add_argument("--standard", type=int)
-    parser.add_argument("--promised-on", help="YYYY-MM-DD")
-    parser.add_argument("--price", help="USD amount, e.g. 150.00")
-    parser.add_argument("--notes")
-    parser.add_argument(
-        "--decision-rule", default="guard_band", help="guard_band (default) or simple"
+    cc.add_leaf(
+        jobs,
+        "create",
+        "open a calibration job",
+        cc.fields_handler(_create),
+        actor=True,
+        required_ids=("--instrument",),
+        ids=("--technician", "--standard"),
+        flags=("--code", "--received-on"),
+        optional_flags=("--promised-on", "--price", "--notes", "--decision-rule"),
     )
     listing = cc.table_handler(
         lambda store, args: list_jobs(
@@ -63,11 +63,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             instrument_id=args.instrument,
             **cc.page_kwargs(args),
         ),
-        ["id", "code", "instrument_id", "status", "received_on", "promised_on"],
+        cc.cols("id code instrument_id status received_on promised_on"),
     )
-    parser = cc.add_list_leaf(jobs, "list calibration jobs", listing)
-    parser.add_argument("--status")
-    parser.add_argument("--instrument", type=int)
+    cc.add_list_leaf(jobs, "list calibration jobs", listing, status=True, ids=("--instrument",))
     cc.add_show_leaf(jobs, "show one job", get_job)
     assign = cc.fields_handler(
         lambda store, args: assign_job(
@@ -79,14 +77,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
     )
     parser = cc.add_id_leaf(jobs, "assign", "assign technician/standard", assign, actor=True)
-    parser.add_argument("--technician", type=int)
-    parser.add_argument("--standard", type=int)
+    parser.add_argument("--technician", type=int, help="technician id to assign")
+    parser.add_argument("--standard", type=int, help="reference standard id to assign")
     suggest = cc.table_handler(
         lambda store, args: capacity.suggest_assignment(store, args.id, week_of=args.week_of),
-        ["technician_code", "headroom_minutes", "fits", "competent"],
+        cc.cols("technician_code headroom_minutes fits competent"),
     )
-    parser = cc.add_id_leaf(jobs, "suggest-assignment", "rank technicians for a job", suggest)
-    parser.add_argument("--week-of", required=True, help="any date in the target week")
+    cc.add_id_leaf(
+        jobs, "suggest-assignment", "rank technicians for a job", suggest, flags=("--week-of",)
+    )
     margins = cc.table_handler(
         lambda store, args: decision_detail.job_margins(store, args.id),
         cc.cols("label phase decision measured error margin margin_pct tur risk"),
@@ -116,14 +115,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_id_leaf(
         jobs, "apply-procedure", "apply a procedure template to this job", apply, actor=True
     )
-    parser.add_argument("--procedure", type=int, required=True)
+    cc.add_id_arg(parser, "--procedure", required=True)
     rule = cc.fields_handler(
         lambda store, args: set_decision_rule(
             store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
         )
     )
-    parser = cc.add_id_leaf(jobs, "decision-rule", "set the job decision rule", rule, actor=True)
-    parser.add_argument("--rule", required=True, help="guard_band or simple")
+    cc.add_id_leaf(
+        jobs, "decision-rule", "set the job decision rule", rule, actor=True, flags=("--rule",)
+    )
     _register_batches(jobs)
 
 
@@ -157,11 +157,10 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
         actor=True,
         on=True,
         flags=("--code", "--operation", "--jobs"),
+        optional_flags=("--target-status", "--promised-on"),
         note=True,
     )
-    parser.add_argument("--target-status")
-    parser.add_argument("--technician", type=int)
-    parser.add_argument("--promised-on")
+    parser.add_argument("--technician", type=int, help="technician id for assign batches")
     listing = cc.table_handler(
         lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
         cc.cols(

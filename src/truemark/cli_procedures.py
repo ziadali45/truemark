@@ -1,4 +1,11 @@
-"""Procedure template CLI commands, including uncertainty budgets."""
+"""Procedure template CLI commands, including uncertainty budgets.
+
+A procedure states its points, price, estimated duration,
+environmental limits and uncertainty components; revisions are
+drafted and approved here so a template change is never silent.
+Environmental limits stated here are what the environment alarm
+rules and completion policies are judged against in practice.
+"""
 
 import argparse
 from decimal import Decimal
@@ -21,9 +28,10 @@ from truemark.validation import parse_decimal
 
 
 def _create(store: Store, args: argparse.Namespace) -> object:
+    who = args.actor
     return create_procedure(
         store,
-        actor=args.actor,
+        actor=who,
         code=args.code,
         name=args.name,
         instrument_type=args.type,
@@ -33,6 +41,12 @@ def _create(store: Store, args: argparse.Namespace) -> object:
 
 
 def _show(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    """Procedure fields as text, procedure plus points as JSON.
+
+    The points ride along in the payload because a template without
+    its measurement points is not enough to judge whether it fits
+    the instrument on the bench.
+    """
     procedure = get_procedure(store, args.id)
     payload = {"procedure": procedure, "points": list_procedure_points(store, args.id)}
     return payload, cc.fields_outcome(procedure)[1]
@@ -64,7 +78,7 @@ def _add_component(store: Store, args: argparse.Namespace) -> dict[str, object]:
         kind=budgets.parse_kind(args.kind),
         distribution=budgets.parse_distribution(args.distribution),
         estimate=args.estimate,
-        sensitivity=args.sensitivity,
+        sensitivity=args.sensitivity or "1",
         degrees_of_freedom=args.degrees_of_freedom,
         source=args.source,
     )
@@ -72,6 +86,11 @@ def _add_component(store: Store, args: argparse.Namespace) -> dict[str, object]:
 
 
 def _budget(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    """Combined and expanded uncertainty with per-component shares.
+
+    Text output is the one-line summary an operator quotes; JSON
+    carries every component's variance share for budget review.
+    """
     factor = parse_decimal("coverage_factor", args.coverage_factor)
     budget = budgets.procedure_budget(store, args.procedure, coverage_factor=factor)
     result = budget.result
@@ -103,17 +122,20 @@ def _budget(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "procedure", "calibration procedure templates")
     parser = cc.add_leaf(
-        group, "create", "create a procedure template", cc.fields_handler(_create), actor=True
+        group,
+        "create",
+        "create a procedure template",
+        cc.fields_handler(_create),
+        actor=True,
+        flags=("--code", "--name", "--type"),
+        optional_flags=("--price",),
     )
-    cc.add_flags(parser, ("--code", "--name"))
-    parser.add_argument("--type", required=True, help="instrument type, e.g. caliper")
     parser.add_argument("--required-level", type=int, required=True, help="competency 1-5")
-    parser.add_argument("--price", help="list price USD amount, e.g. 125.00")
     listing = cc.table_handler(
         lambda store, args: list_procedures(
             store, instrument_type=args.type, active_only=args.active_only, **cc.page_kwargs(args)
         ),
-        ["id", "code", "name", "instrument_type", "required_competency", "price_cents", "active"],
+        cc.cols("id code name instrument_type required_competency price_cents active"),
     )
     parser = cc.add_list_leaf(group, "list procedure templates", listing, active_only=True)
     parser.add_argument("--type", help="only this instrument type")
@@ -132,8 +154,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             price_cents=parse_cents("price", args.price),
         )
     )
-    parser = cc.add_id_leaf(group, "price", "set the procedure list price", price, actor=True)
-    parser.add_argument("--price", required=True, help="USD amount, e.g. 125.00")
+    cc.add_id_leaf(
+        group, "price", "set the procedure list price", price, actor=True, flags=("--price",)
+    )
     estimate = cc.fields_handler(
         lambda store, args: capacity.set_estimated_minutes(
             store, actor=args.actor, procedure_id=args.id, estimated_minutes=args.minutes
@@ -157,7 +180,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--sort-order", type=int, default=0)
     points = cc.table_handler(
         lambda store, args: list_procedure_points(store, args.procedure),
-        ["id", "label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty"],
+        cc.cols("id label nominal unit tolerance_plus tolerance_minus uncertainty"),
     )
     cc.add_leaf(group, "points", "list template points", points, procedure=True)
     parser = cc.add_leaf(
@@ -167,21 +190,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(_add_component),
         actor=True,
         procedure=True,
+        flags=("--name", "--kind", "--distribution", "--estimate"),
+        optional_flags=("--sensitivity", "--source"),
     )
-    parser.add_argument("--name", required=True)
-    parser.add_argument("--kind", required=True, help="type_a or type_b")
-    parser.add_argument(
-        "--distribution", required=True, help="normal, rectangular, triangular or u_shaped"
-    )
-    parser.add_argument("--estimate", required=True, help="half-width or standard deviation")
-    parser.add_argument("--sensitivity", default="1")
     parser.add_argument("--degrees-of-freedom", type=int)
-    parser.add_argument("--source", help="where the estimate came from")
     components = cc.table_handler(
         lambda store, args: [
             _component_payload(item) for item in budgets.list_components(store, args.procedure)
         ],
-        ["id", "name", "kind", "distribution", "estimate", "standard_uncertainty", "contribution"],
+        cc.cols("id name kind distribution estimate standard_uncertainty contribution"),
     )
     cc.add_leaf(
         group, "components", "list uncertainty budget components", components, procedure=True
@@ -203,24 +220,25 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             temp_max_c=args.temp_max,
             humidity_min_pct=args.humidity_min,
             humidity_max_pct=args.humidity_max,
-            policy=args.policy,
+            policy=args.policy or "warn",
         )
     )
-    parser = cc.add_id_leaf(
-        group, "env-limits", "set environmental limits and policy", env_limits, actor=True
+    cc.add_id_leaf(
+        group,
+        "env-limits",
+        "set environmental limits and policy",
+        env_limits,
+        actor=True,
+        optional_flags=("--temp-min", "--temp-max", "--humidity-min", "--humidity-max", "--policy"),
     )
-    parser.add_argument("--temp-min", help="minimum temperature Celsius")
-    parser.add_argument("--temp-max", help="maximum temperature Celsius")
-    parser.add_argument("--humidity-min", help="minimum humidity percent")
-    parser.add_argument("--humidity-max", help="maximum humidity percent")
-    parser.add_argument("--policy", default="warn", help="off, warn or block")
     draft = cc.fields_handler(
         lambda store, args: procedure_revisions.draft_revision(
             store, actor=args.actor, procedure_id=args.id, summary=args.summary
         )
     )
-    parser = cc.add_id_leaf(group, "revise", "draft a procedure revision", draft, actor=True)
-    parser.add_argument("--summary", required=True)
+    cc.add_id_leaf(
+        group, "revise", "draft a procedure revision", draft, actor=True, flags=("--summary",)
+    )
     approve = cc.fields_handler(
         lambda store, args: procedure_revisions.approve_revision(
             store, actor=args.actor, revision_id=args.id, effective_on=args.on
@@ -229,8 +247,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_id_leaf(
         group, "approve-revision", "approve a draft revision", approve, actor=True, on=True
     )
-    revisions = cc.table_handler(
+    cc.add_id_table_leaf(
+        group,
+        "revisions",
+        "list procedure revisions",
         lambda store, args: procedure_revisions.list_revisions(store, args.id),
-        ["id", "revision_no", "summary", "effective_on", "approved_by", "status"],
+        cc.cols("id revision_no summary effective_on approved_by status"),
     )
-    cc.add_id_leaf(group, "revisions", "list procedure revisions", revisions)

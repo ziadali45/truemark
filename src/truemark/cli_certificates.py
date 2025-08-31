@@ -1,4 +1,9 @@
-"""Certificate CLI commands."""
+"""Certificate CLI commands.
+
+Issuing snapshots the uncertainty budget and traceability chain;
+amendments supersede rather than edit, and verification codes let
+a customer check a presented certificate against the register.
+"""
 
 import argparse
 
@@ -17,7 +22,7 @@ def _issue(store: Store, args: argparse.Namespace) -> object:
         job_id=args.job,
         number=args.number,
         issued_on=args.issued_on,
-        coverage_factor=parse_decimal("coverage_factor", args.coverage_factor),
+        coverage_factor=parse_decimal("coverage_factor", args.coverage_factor or "2"),
     )
 
 
@@ -49,25 +54,32 @@ def _check(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "certificate", "calibration certificates")
-    parser = cc.add_leaf(
-        group, "issue", "issue a certificate", cc.fields_handler(_issue), actor=True
+    cc.add_leaf(
+        group,
+        "issue",
+        "issue a certificate",
+        cc.fields_handler(_issue),
+        actor=True,
+        required_ids=("--job",),
+        flags=("--number", "--issued-on"),
+        optional_flags=("--coverage-factor",),
     )
-    parser.add_argument("--job", type=int, required=True)
-    parser.add_argument("--number", required=True)
-    parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
-    parser.add_argument("--coverage-factor", default="2", help="k for expanded uncertainty")
     listing = cc.table_handler(
         lambda store, args: certificates.list_certificates(
             store, status=args.status, **cc.page_kwargs(args)
         ),
-        ["id", "job_id", "number", "issued_on", "result", "next_due_on", "status"],
+        cc.cols("id job_id number issued_on result next_due_on status"),
     )
-    parser = cc.add_list_leaf(group, "list certificates", listing)
-    parser.add_argument("--status", choices=("current", "superseded", "void"))
+    cc.add_list_leaf(group, "list certificates", listing, status=True)
     cc.add_id_leaf(group, "show", "show a certificate and its budget snapshot", _show)
-    parser = cc.add_leaf(group, "check", "check whether a job can be certified", _check)
-    parser.add_argument("--job", type=int, required=True)
-    parser.add_argument("--issued-on", required=True, help="YYYY-MM-DD")
+    cc.add_leaf(
+        group,
+        "check",
+        "check whether a job can be certified",
+        _check,
+        required_ids=("--job",),
+        flags=("--issued-on",),
+    )
 
     def amend(store: Store, args: argparse.Namespace) -> object:
         return certificates_amend.amend_certificate(
@@ -79,27 +91,27 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             reason=args.reason,
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "amend",
         "supersede with a corrected certificate",
         cc.fields_handler(amend),
         actor=True,
+        flags=("--number", "--issued-on", "--reason"),
     )
-    for flag in ("--number", "--issued-on", "--reason"):
-        parser.add_argument(flag, required=True)
     void = cc.fields_handler(
         lambda store, args: certificates_amend.void_certificate(
             store, actor=args.actor, certificate_id=args.id, reason=args.reason
         )
     )
-    parser = cc.add_id_leaf(group, "void", "void a certificate", void, actor=True)
-    parser.add_argument("--reason", required=True)
-    chain = cc.table_handler(
+    cc.add_id_leaf(group, "void", "void a certificate", void, actor=True, flags=("--reason",))
+    cc.add_id_table_leaf(
+        group,
+        "chain",
+        "amendment chain for a certificate",
         lambda store, args: certificates_amend.certificate_chain(store, args.id),
-        ["id", "number", "issued_on", "status", "amendment_reason"],
+        cc.cols("id number issued_on status amendment_reason"),
     )
-    cc.add_id_leaf(group, "chain", "amendment chain for a certificate", chain)
     _register_verification(group)
 
 
@@ -123,10 +135,15 @@ def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentP
         ),
         cc.cols("id certificate_id code check_digits issued_on status"),
     )
-    parser = cc.add_leaf(
-        group, "verification-codes", "list verification codes", codes, status=True, paged=True
+    cc.add_leaf(
+        group,
+        "verification-codes",
+        "list verification codes",
+        codes,
+        status=True,
+        paged=True,
+        ids=("--certificate",),
     )
-    parser.add_argument("--certificate", type=int)
     qr = cc.fields_handler(lambda store, args: verification_check.qr_payload(store, args.id))
     cc.add_id_leaf(group, "verification-qr", "QR payload for a verification code", qr)
 

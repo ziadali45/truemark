@@ -5,18 +5,14 @@ from typing import Any
 
 from truemark import cli_common as cc
 from truemark import quotations, quotations_accept, quotations_lines
-from truemark.errors import ValidationError
 from truemark.money import parse_cents
 from truemark.quotations import QuotationStatus
 from truemark.store import Store
+from truemark.validation import parse_enum
 
 
 def _parse_status(value: str) -> QuotationStatus:
-    try:
-        return QuotationStatus(value.strip().lower())
-    except ValueError:
-        names = ", ".join(status.value for status in QuotationStatus)
-        raise ValidationError(f"status must be one of: {names}; got {value!r}") from None
+    return parse_enum("status", QuotationStatus, value)
 
 
 def _create(store: Store, args: argparse.Namespace) -> object:

@@ -123,6 +123,8 @@ def add_id_leaf(
     note: bool = False,
     flags: tuple[str, ...] = (),
     optional_flags: tuple[str, ...] = (),
+    ids: tuple[str, ...] = (),
+    required_ids: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
     parser = add_leaf(
@@ -137,6 +139,8 @@ def add_id_leaf(
         note=note,
         flags=flags,
         optional_flags=optional_flags,
+        ids=ids,
+        required_ids=required_ids,
     )
     parser.add_argument("id", type=int)
     return parser
@@ -296,8 +300,19 @@ def add_table_leaf(
     *,
     as_of: bool = False,
     within_days: int | None = None,
+    paged: bool = False,
+    status: bool = False,
+    active_only: bool = False,
+    optional_flags: tuple[str, ...] = (),
+    flags: tuple[str, ...] = (),
+    ids: tuple[str, ...] = (),
+    required_ids: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
-    """Named table-report leaf (not the paginated ``list`` verb)."""
+    """Named table-report leaf (not the paginated ``list`` verb).
+
+    Paginated, status-filtered and active-only variants share this
+    shape with report leaves, so callers state only what differs.
+    """
     return add_leaf(
         subparsers,
         verb,
@@ -305,6 +320,13 @@ def add_table_leaf(
         table_handler(produce, columns),
         as_of=as_of,
         within_days=within_days,
+        paged=paged,
+        status=status,
+        active_only=active_only,
+        optional_flags=optional_flags,
+        flags=flags,
+        ids=ids,
+        required_ids=required_ids,
     )
 
 

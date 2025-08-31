@@ -1,4 +1,10 @@
-"""Traceability chain and recall CLI commands (under ``standard``)."""
+"""Traceability chain and recall CLI commands (under ``standard``).
+
+Chain links, out-of-tolerance findings and recall impact share
+the standard group because they all start from one reference
+standard. Intermediate-check quarantine is separate: it lives
+under ``check`` and blocks use before a finding is ever needed.
+"""
 
 import argparse
 
@@ -33,8 +39,9 @@ def _impact(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def _raise(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    severity = parse_severity(args.severity or "major")
     result = recall_impact.raise_nonconformances(
-        store, actor=args.actor, finding_id=args.id, severity=parse_severity(args.severity)
+        store, actor=args.actor, finding_id=args.id, severity=severity
     )
     text = f"created {len(result.created)}, skipped {len(result.skipped_existing)} existing"
     return result, text
@@ -56,7 +63,7 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
     parser.add_argument("--clear", action="store_true", help="make this standard a chain root")
     chain = cc.table_handler(
         lambda store, args: traceability.chain(store, args.id),
-        ["depth", "code", "traceability_ref", "calibrated_on", "expires_on", "active", "is_root"],
+        cc.cols("depth code traceability_ref calibrated_on expires_on active is_root"),
     )
     cc.add_id_leaf(standards, "chain", "show the traceability chain to the root", chain)
     cc.add_leaf(
@@ -68,24 +75,25 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
         required_ids=("--standard",),
         flags=("--code", "--found-on", "--deviation", "--description"),
     )
-    findings = cc.add_leaf(
-        standards,
-        "findings",
-        "list out-of-tolerance findings",
-        cc.table_handler(
-            lambda store, args: recall.list_findings(
-                store, standard_id=args.standard, open_only=args.open_only
-            ),
-            cc.cols("id code standard_id found_on deviation status"),
+    findings = cc.table_handler(
+        lambda store, args: recall.list_findings(
+            store, standard_id=args.standard, open_only=args.open_only
         ),
-        ids=("--standard",),
+        cc.cols("id code standard_id found_on deviation status"),
     )
-    findings.add_argument("--open-only", action="store_true")
+    parser = cc.add_leaf(
+        standards, "findings", "list out-of-tolerance findings", findings, ids=("--standard",)
+    )
+    parser.add_argument("--open-only", action="store_true", help="hide closed findings")
     cc.add_id_leaf(standards, "impact", "recall impact of a finding", _impact)
-    parser = cc.add_id_leaf(
-        standards, "raise-recall", "raise nonconformances for a finding", _raise, actor=True
+    cc.add_id_leaf(
+        standards,
+        "raise-recall",
+        "raise nonconformances for a finding",
+        _raise,
+        actor=True,
+        optional_flags=("--severity",),
     )
-    parser.add_argument("--severity", default="major")
     closing = cc.fields_handler(
         lambda store, args: recall.close_finding(
             store,
