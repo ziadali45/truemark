@@ -1,4 +1,9 @@
-"""Record retention, legal hold and archive batch CLI commands."""
+"""Record retention, legal hold and archive batch CLI commands.
+
+Retention policies set how long each record type is kept; legal
+holds block archiving for named records, and archive batches are
+assessed, approved and completed as separate steps.
+"""
 
 import argparse
 
@@ -13,12 +18,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     group = cc.add_group(subparsers, "retention", "record retention and legal holds")
     report = cc.table_handler(
         lambda store, args: retention.retention_report(
-            store, as_of=cc.as_of_text(args), retention_years=args.years
+            store, as_of=cc.as_of_text(args), retention_years=args.years or 7
         ),
         cc.cols("record_type total within_retention eligible_for_archive oldest_on"),
     )
     parser = cc.add_leaf(group, "report", "archival eligibility by record type", report, as_of=True)
-    parser.add_argument("--years", type=int, default=7)
+    parser.add_argument("--years", type=int, help="retention years, default 7")
 
     def policy(store: Store, args: argparse.Namespace) -> object:
         return retention_policy.set_policy(
@@ -31,9 +36,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         )
 
     parser = cc.add_leaf(
-        group, "policy", "set retention policy", cc.fields_handler(policy), actor=True, on=True
+        group,
+        "policy",
+        "set retention policy",
+        cc.fields_handler(policy),
+        actor=True,
+        on=True,
+        flags=("--record-type",),
+        optional_flags=("--basis",),
     )
-    cc.add_flags(parser, ("--record-type",), ("--basis",))
     parser.add_argument("--years", type=int, required=True)
     policies = cc.table_handler(
         lambda store, args: retention_policy.list_policies(store),
@@ -53,35 +64,46 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             customer_id=args.customer,
         )
 
-    parser = cc.add_leaf(
-        group, "hold", "place a legal hold", cc.fields_handler(hold), actor=True, on=True
+    cc.add_leaf(
+        group,
+        "hold",
+        "place a legal hold",
+        cc.fields_handler(hold),
+        actor=True,
+        on=True,
+        flags=("--code", "--record-type", "--reason"),
+        ids=("--record", "--customer"),
     )
-    cc.add_flags(parser, ("--code", "--record-type", "--reason"))
-    parser.add_argument("--record", type=int)
-    parser.add_argument("--customer", type=int)
     holds = cc.table_handler(
         lambda store, args: legal_holds.list_holds(
             store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
         ),
         cc.cols("id code record_type record_id customer_id reason placed_on status"),
     )
-    parser = cc.add_leaf(group, "holds", "list legal holds", holds, status=True, paged=True)
-    parser.add_argument("--record-type")
+    cc.add_leaf(
+        group,
+        "holds",
+        "list legal holds",
+        holds,
+        status=True,
+        paged=True,
+        optional_flags=("--record-type",),
+    )
 
     def release(store: Store, args: argparse.Namespace) -> object:
         return legal_holds.release_hold(
             store, actor=args.actor, hold_id=args.id, released_on=args.on, reason=args.reason
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "release-hold",
         "release a legal hold",
         cc.fields_handler(release),
         actor=True,
         on=True,
+        flags=("--reason",),
     )
-    cc.add_flags(parser, ("--reason",))
 
     def assess(store: Store, args: argparse.Namespace) -> object:
         return assess_archive(
@@ -101,8 +123,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(assess),
         actor=True,
         as_of=True,
+        flags=("--code", "--record-type"),
+        optional_flags=("--note",),
     )
-    cc.add_flags(parser, ("--code", "--record-type"), ("--note",))
     parser.add_argument("--years", type=int)
     batches = cc.table_handler(
         lambda store, args: approval.list_batches(
@@ -125,14 +148,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, batch_id=args.id, completed_on=args.on, archived=args.archived
         )
 
-    parser = cc.add_id_leaf(
+    cc.add_id_leaf(
         group,
         "archive-complete",
         "complete an archive batch",
         cc.fields_handler(complete),
         actor=True,
         on=True,
+        required_ids=("--archived",),
     )
-    parser.add_argument("--archived", type=int, required=True)
     summary = cc.fields_handler(lambda store, args: approval.archive_summary(store))
     cc.add_leaf(group, "archive-summary", "archive batch and hold totals", summary)

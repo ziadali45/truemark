@@ -1,9 +1,15 @@
-"""Backup, verify and restore CLI commands."""
+"""Backup, verify and restore CLI commands.
+
+Backups are consistent snapshots that can be verified, inventoried
+and compared table by table; a restore drill proves a backup
+opens cleanly before it is ever needed for real.
+"""
 
 import argparse
 from pathlib import Path
 
 from truemark import backup_audit
+from truemark import cli_common as cc
 from truemark.backup import BackupInfo, create_backup, restore_backup, verify_backup
 from truemark.cli_common import add_group, add_leaf, fields_outcome, table_outcome
 from truemark.store import Store
@@ -24,12 +30,12 @@ def _verify(args: argparse.Namespace) -> tuple[object, str]:
 
 def _inventory(args: argparse.Namespace) -> tuple[object, str]:
     rows = backup_audit.table_inventory(Path(args.file))
-    return table_outcome(rows, ["table", "rows"])
+    return table_outcome(rows, cc.cols("table rows"))
 
 
 def _compare(args: argparse.Namespace) -> tuple[object, str]:
     rows = backup_audit.compare_backups(Path(args.before), Path(args.after))
-    return table_outcome(rows, ["table", "before_rows", "after_rows", "delta"])
+    return table_outcome(rows, cc.cols("table before_rows after_rows delta"))
 
 
 def _drill(args: argparse.Namespace) -> tuple[object, str]:
@@ -43,20 +49,26 @@ def _restore(args: argparse.Namespace) -> tuple[object, str]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     backups = add_group(subparsers, "backup", "database backup")
-    parser = add_leaf(backups, "create", "write a consistent backup", _create, actor=True)
-    parser.add_argument("--output", required=True, help="backup file to write")
+    parser = add_leaf(
+        backups, "create", "write a consistent backup", _create, actor=True, flags=("--output",)
+    )
     parser.add_argument("--force", action="store_true", help="overwrite --output if it exists")
-    parser = add_leaf(backups, "verify", "verify a backup file", None, raw_handler=_verify)
-    parser.add_argument("--file", required=True, help="backup file to verify")
+    add_leaf(
+        backups, "verify", "verify a backup file", None, raw_handler=_verify, flags=("--file",)
+    )
     for name, help_text, handler in (
         ("inventory", "row counts per table in a backup", _inventory),
         ("drill", "restore a backup into scratch and verify", _drill),
     ):
-        parser = add_leaf(backups, name, help_text, None, raw_handler=handler)
-        parser.add_argument("--file", required=True, help="backup file")
-    parser = add_leaf(backups, "compare", "diff two backups", None, raw_handler=_compare)
-    parser.add_argument("--before", required=True, help="earlier backup file")
-    parser.add_argument("--after", required=True, help="later backup file")
+        add_leaf(backups, name, help_text, None, raw_handler=handler, flags=("--file",))
+    add_leaf(
+        backups,
+        "compare",
+        "diff two backups",
+        None,
+        raw_handler=_compare,
+        flags=("--before", "--after"),
+    )
     parser = add_leaf(
         subparsers,
         "restore",

@@ -123,6 +123,8 @@ def add_id_leaf(
     note: bool = False,
     flags: tuple[str, ...] = (),
     optional_flags: tuple[str, ...] = (),
+    ids: tuple[str, ...] = (),
+    required_ids: tuple[str, ...] = (),
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
     parser = add_leaf(
@@ -137,6 +139,8 @@ def add_id_leaf(
         note=note,
         flags=flags,
         optional_flags=optional_flags,
+        ids=ids,
+        required_ids=required_ids,
     )
     parser.add_argument("id", type=int)
     return parser
