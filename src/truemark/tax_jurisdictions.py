@@ -256,3 +256,111 @@ def resolve_tax(
     )
     head = (customer_id, on, jur.code, kind, "jurisdiction", rate, expired)
     return TaxDetermination(*head, reason, subtotal_cents, compute_tax_cents(subtotal_cents, rate))
+
+
+def set_jurisdiction_active(
+    store: Store, *, actor: str, jurisdiction_id: int, active: bool
+) -> TaxJurisdiction:
+    """Retire or revive a jurisdiction; existing profiles keep resolving."""
+    with store.mutation(actor) as actor:
+        jur = get_jurisdiction(store, jurisdiction_id)
+        verb = "activate" if active else "deactivate"
+        records.flip_active(
+            store,
+            actor=actor,
+            table="tax_jurisdictions",
+            entity_type="tax_jurisdiction",
+            entity_id=jurisdiction_id,
+            code=jur.code,
+            current=jur.active,
+            active=active,
+            action=f"tax_jurisdiction.{verb}",
+        )
+    return get_jurisdiction(store, jurisdiction_id)
+
+
+def record_invoice_determination(
+    store: Store, *, invoice_id: int, customer_id: int, on: _date, subtotal_cents: int
+) -> TaxDetermination:
+    """Resolve and snapshot the determination inside the issuing transaction.
+
+    The caller (invoice issue) owns the transaction, so a blocked
+    determination rolls the whole issue back instead of leaving an
+    issued invoice with an unexplained tax figure.
+    """
+    found = resolve_tax(store, customer_id, on=on, subtotal_cents=subtotal_cents)
+    profile = customer_tax_profile(store, customer_id)
+    fields: dict[str, object] = {"invoice_id": invoice_id, "customer_id": customer_id}
+    fields["jurisdiction_id"] = profile.jurisdiction_id if profile else None
+    fields.update(jurisdiction_code=found.jurisdiction_code, kind=found.kind, source=found.source)
+    fields["rate_pct"] = validation.decimal_text(found.rate_pct)
+    fields.update(subtotal_cents=subtotal_cents, tax_cents=found.tax_cents, reason=found.reason)
+    fields["determined_on"] = on.isoformat()
+    fields["exemption_expired"] = 1 if found.exemption_expired else 0
+    records.insert_fields(store, "invoice_tax_determinations", fields)
+    return found
+
+
+def invoice_determination(store: Store, invoice_id: int) -> TaxDetermination | None:
+    row = store.query_one(
+        "SELECT customer_id, determined_on, jurisdiction_code, kind, source, rate_pct,"
+        " exemption_expired, reason, subtotal_cents, tax_cents"
+        " FROM invoice_tax_determinations WHERE invoice_id = ?",
+        (invoice_id,),
+    )
+    if row is None:
+        return None
+    head = (int(row["customer_id"]), _date.fromisoformat(str(row["determined_on"])))
+    middle = (str(row["jurisdiction_code"]), str(row["kind"]), str(row["source"]))
+    tail = (Decimal(str(row["rate_pct"])), bool(row["exemption_expired"]), str(row["reason"]))
+    amounts = (int(row["subtotal_cents"]), int(row["tax_cents"]))
+    return TaxDetermination(*head, *middle, *tail, *amounts)
+
+
+class JurisdictionTaxPeriod(NamedTuple):
+    jurisdiction_code: str
+    period: str
+    invoices: int
+    subtotal_cents: int
+    tax_cents: int
+    exempt_invoices: int
+    expired_certificates: int
+
+
+def tax_report_by_jurisdiction(
+    store: Store, *, start: str, end: str
+) -> list[JurisdictionTaxPeriod]:
+    """Issued/paid tax grouped by jurisdiction and issue month.
+
+    Invoices issued before determinations existed group under an
+    empty jurisdiction code with their snapshotted tax, so the
+    report still reconciles to the lab-wide tax report.
+    """
+    first, last = parse_date("from", start), parse_date("to", end)
+    if last < first:
+        raise ValidationError("to must not be before from")
+    rows = store.query_all(
+        "SELECT COALESCE(d.jurisdiction_code, '') AS code,"
+        " substr(i.issued_on, 1, 7) AS period, COUNT(*) AS invoices,"
+        " COALESCE(SUM((SELECT SUM(l.amount_cents) FROM invoice_lines l"
+        "  WHERE l.invoice_id = i.id)), 0) AS subtotal_cents,"
+        " COALESCE(SUM(i.tax_cents), 0) AS tax_cents,"
+        " COALESCE(SUM(CASE WHEN d.source = 'exemption' THEN 1 ELSE 0 END), 0) AS exempt,"
+        " COALESCE(SUM(d.exemption_expired), 0) AS expired"
+        " FROM invoices i LEFT JOIN invoice_tax_determinations d ON d.invoice_id = i.id"
+        " WHERE i.status IN ('issued', 'paid') AND i.issued_on BETWEEN ? AND ?"
+        " GROUP BY code, period ORDER BY code, period",
+        (first.isoformat(), last.isoformat()),
+    )
+    return [
+        JurisdictionTaxPeriod(
+            str(row["code"]),
+            str(row["period"]),
+            int(row["invoices"]),
+            int(row["subtotal_cents"]),
+            int(row["tax_cents"]),
+            int(row["exempt"]),
+            int(row["expired"]),
+        )
+        for row in rows
+    ]
