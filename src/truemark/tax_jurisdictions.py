@@ -280,7 +280,7 @@ def set_jurisdiction_active(
 
 
 def record_invoice_determination(
-    store: Store, *, invoice_id: int, customer_id: int, on: _date, subtotal_cents: int
+    store: Store, invoice_id: int, customer_id: int, on: _date, subtotal_cents: int
 ) -> TaxDetermination:
     """Resolve and snapshot the determination inside the issuing transaction.
 
