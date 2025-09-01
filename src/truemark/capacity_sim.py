@@ -12,16 +12,20 @@ next week as backlog; there is no randomness anywhere, so the
 same scenario over the same data always reproduces its run.
 """
 
+import calendar
 from datetime import date as _date
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import NamedTuple
 
 from truemark import records, validation
+from truemark.capacity import OPEN_STATUSES
 from truemark.dates import parse_date
 from truemark.demand_forecast import get_forecast
 from truemark.errors import ValidationError
+from truemark.roster_availability import available_minutes
 from truemark.store import Store
+from truemark.technicians import list_technicians
 
 DEMAND_SOURCES = ("forecast", "open_jobs")
 _SCENARIO = (
@@ -142,3 +146,148 @@ def list_scenarios(
     return records.list_filtered(
         store, CapacityScenario, "capacity_scenarios", _SCENARIO, [], "code", (limit, offset)
     )
+
+
+class SimulatedWeek(NamedTuple):
+    week_start: _date
+    demand_minutes: int
+    available_minutes: int
+    backlog_minutes: int
+    utilisation_pct: Decimal | None
+    breach: bool
+
+
+def _round_minutes(value: Decimal) -> int:
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def _forecast_weekly_demand(store: Store, scenario: CapacityScenario) -> list[int]:
+    rows = store.query_all(
+        "SELECT period, SUM(expected_minutes) AS minutes FROM demand_forecast_lines"
+        " WHERE forecast_id = ? GROUP BY period",
+        (scenario.forecast_id,),
+    )
+    monthly = {str(row["period"]): int(row["minutes"]) for row in rows}
+    demand: list[int] = []
+    for offset in range(scenario.horizon_weeks):
+        monday = scenario.starts_on + timedelta(weeks=offset)
+        period = f"{monday.year:04d}-{monday.month:02d}"
+        days_in_month = calendar.monthrange(monday.year, monday.month)[1]
+        share = Decimal(monthly.get(period, 0)) * 7 / Decimal(days_in_month)
+        demand.append(_round_minutes(share))
+    return demand
+
+
+def _open_job_minutes(store: Store) -> int:
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        "SELECT p.estimated_minutes AS proc_minutes,"
+        " (SELECT COUNT(*) FROM measurement_points mp WHERE mp.job_id = j.id) AS points"
+        f" FROM calibration_jobs j LEFT JOIN procedures p ON p.id = j.procedure_id"
+        f" WHERE j.status IN ({placeholders})",
+        OPEN_STATUSES,
+    )
+    total = 0
+    for row in rows:
+        proc = row["proc_minutes"]
+        total += int(proc) if proc is not None else max(30, 15 * int(row["points"]))
+    return total
+
+
+def _weekly_inputs(store: Store, scenario: CapacityScenario) -> list[tuple[_date, int, int]]:
+    """(week_start, base demand, available) before the multiplier."""
+    if scenario.demand_source == "forecast":
+        demand = _forecast_weekly_demand(store, scenario)
+    else:
+        demand = [_open_job_minutes(store)] + [0] * (scenario.horizon_weeks - 1)
+    technicians = list_technicians(store, active_only=True)
+    inputs: list[tuple[_date, int, int]] = []
+    for offset in range(scenario.horizon_weeks):
+        monday = scenario.starts_on + timedelta(weeks=offset)
+        rostered = sum(
+            available_minutes(store, tech.id, starts_on=monday, ends_on=monday + timedelta(days=6))
+            for tech in technicians
+        )
+        overtime = _round_minutes(Decimal(rostered) * scenario.overtime_pct / Decimal(100))
+        extra = scenario.extra_technicians * scenario.extra_minutes_per_week
+        inputs.append((monday, demand[offset], rostered + overtime + extra))
+    return inputs
+
+
+def simulate_weeks(
+    inputs: list[tuple[_date, int, int]], multiplier: Decimal
+) -> list[SimulatedWeek]:
+    """Carry unserved demand forward; breach when backlog remains."""
+    backlog, weeks = 0, []
+    for monday, base_demand, available in inputs:
+        demand = _round_minutes(Decimal(base_demand) * multiplier)
+        due = backlog + demand
+        backlog = max(0, due - available)
+        utilisation = None
+        if available:
+            raw = Decimal(due) * 100 / Decimal(available)
+            utilisation = raw.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        weeks.append(SimulatedWeek(monday, demand, available, backlog, utilisation, backlog > 0))
+    return weeks
+
+
+def _summarise(
+    scenario: CapacityScenario, weeks: list[SimulatedWeek]
+) -> tuple[int, int, int, int, Decimal, Decimal]:
+    total_demand = sum(week.demand_minutes for week in weeks)
+    total_available = sum(week.available_minutes for week in weeks)
+    final_backlog = weeks[-1].backlog_minutes if weeks else 0
+    breach_weeks = sum(1 for week in weeks if week.breach)
+    peak = max((week.utilisation_pct or Decimal(0) for week in weeks), default=Decimal(0))
+    standard_week = Decimal(scenario.extra_minutes_per_week or 2400)
+    weekly_shortfall = Decimal(final_backlog) / Decimal(max(1, scenario.horizon_weeks))
+    required_fte = (weekly_shortfall / standard_week).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+    return total_demand, total_available, final_backlog, breach_weeks, peak, required_fte
+
+
+def run_scenario(
+    store: Store,
+    *,
+    actor: str,
+    scenario_id: int,
+    run_on: str | None = None,
+    multiplier: str | None = None,
+) -> CapacityRun:
+    """Run a scenario deterministically and save the run with its weeks."""
+    scenario = get_scenario(store, scenario_id)
+    day = parse_date("run_on", run_on) if run_on else _date.today()
+    effective = (
+        validation.parse_decimal("multiplier", multiplier)
+        if multiplier is not None
+        else scenario.demand_multiplier
+    )
+    if not 0 < effective <= 10:
+        raise ValidationError("multiplier must be above 0 and at most 10")
+    weeks = simulate_weeks(_weekly_inputs(store, scenario), effective)
+    demand, available, backlog, breaches, peak, fte = _summarise(scenario, weeks)
+    fields: dict[str, object] = {"scenario_id": scenario_id, "run_on": day.isoformat()}
+    fields.update(run_by=actor, demand_multiplier=validation.decimal_text(effective))
+    fields.update(total_demand_minutes=demand, total_available_minutes=available)
+    fields.update(final_backlog_minutes=backlog, breach_weeks=breaches)
+    fields["peak_utilisation_pct"] = validation.decimal_text(peak)
+    fields["required_extra_fte"] = validation.decimal_text(fte)
+    with store.mutation(actor) as actor:
+        run_id = records.insert_fields(store, "capacity_runs", fields)
+        for week in weeks:
+            row: dict[str, object] = {"run_id": run_id, "week_start": week.week_start.isoformat()}
+            row.update(demand_minutes=week.demand_minutes, available_minutes=week.available_minutes)
+            row["backlog_minutes"] = week.backlog_minutes
+            pct = week.utilisation_pct
+            row["utilisation_pct"] = validation.decimal_text(pct) if pct is not None else None
+            row["breach"] = 1 if week.breach else 0
+            records.insert_fields(store, "capacity_run_weeks", row)
+        detail = f"{scenario.code} x{effective} backlog {backlog} breach {breaches}w"
+        audit = (store, actor, "capacity_run.create", "capacity_scenario", scenario_id, detail)
+        records.audit_change(*audit)
+    return get_run(store, run_id)
+
+
+def get_run(store: Store, run_id: int) -> CapacityRun:
+    return records.get_record(store, CapacityRun, "capacity_runs", _RUN, run_id, "capacity run")
