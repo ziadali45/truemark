@@ -291,3 +291,82 @@ def run_scenario(
 
 def get_run(store: Store, run_id: int) -> CapacityRun:
     return records.get_record(store, CapacityRun, "capacity_runs", _RUN, run_id, "capacity run")
+
+
+def list_runs(store: Store, scenario_id: int) -> list[CapacityRun]:
+    get_scenario(store, scenario_id)
+    filters = [("scenario_id", scenario_id)]
+    return records.list_filtered(store, CapacityRun, "capacity_runs", _RUN, filters, "id")
+
+
+def run_weeks(store: Store, run_id: int) -> list[CapacityRunWeek]:
+    get_run(store, run_id)
+    filters = [("run_id", run_id)]
+    return records.list_filtered(
+        store, CapacityRunWeek, "capacity_run_weeks", _WEEK, filters, "week_start"
+    )
+
+
+class RunComparison(NamedTuple):
+    left_run_id: int
+    right_run_id: int
+    demand_delta_minutes: int
+    available_delta_minutes: int
+    backlog_delta_minutes: int
+    breach_weeks_delta: int
+    peak_utilisation_delta_pct: Decimal
+    required_fte_delta: Decimal
+    verdict: str
+
+
+def compare_runs(store: Store, left_run_id: int, right_run_id: int) -> RunComparison:
+    """Right minus left, with a plain verdict on which plan copes."""
+    if left_run_id == right_run_id:
+        raise ValidationError("compare needs two different runs")
+    left, right = get_run(store, left_run_id), get_run(store, right_run_id)
+    if right.final_backlog_minutes < left.final_backlog_minutes:
+        verdict = f"run {right.id} ends with less backlog than run {left.id}"
+    elif right.final_backlog_minutes > left.final_backlog_minutes:
+        verdict = f"run {right.id} ends with more backlog than run {left.id}"
+    elif right.breach_weeks != left.breach_weeks:
+        fewer = right.id if right.breach_weeks < left.breach_weeks else left.id
+        verdict = f"equal final backlog; run {fewer} breaches in fewer weeks"
+    else:
+        verdict = "runs finish identically on backlog and breach weeks"
+    deltas = (
+        right.total_demand_minutes - left.total_demand_minutes,
+        right.total_available_minutes - left.total_available_minutes,
+        right.final_backlog_minutes - left.final_backlog_minutes,
+        right.breach_weeks - left.breach_weeks,
+    )
+    peaks = right.peak_utilisation_pct - left.peak_utilisation_pct
+    ftes = right.required_extra_fte - left.required_extra_fte
+    return RunComparison(left.id, right.id, *deltas, peaks, ftes, verdict)
+
+
+class SensitivityRow(NamedTuple):
+    multiplier: Decimal
+    total_demand_minutes: int
+    final_backlog_minutes: int
+    breach_weeks: int
+    peak_utilisation_pct: Decimal
+    required_extra_fte: Decimal
+
+
+def sensitivity(store: Store, scenario_id: int, multipliers: list[str]) -> list[SensitivityRow]:
+    """Re-simulate in memory at each multiplier; nothing is saved."""
+    if not multipliers:
+        raise ValidationError("sensitivity needs at least one multiplier")
+    if len(multipliers) > 20:
+        raise ValidationError("sensitivity accepts at most 20 multipliers")
+    scenario = get_scenario(store, scenario_id)
+    inputs = _weekly_inputs(store, scenario)
+    rows: list[SensitivityRow] = []
+    for text in multipliers:
+        multiplier = validation.parse_decimal("multiplier", text)
+        if not 0 < multiplier <= 10:
+            raise ValidationError(f"multiplier {text!r} must be above 0 and at most 10")
+        weeks = simulate_weeks(inputs, multiplier)
+        demand, _available, backlog, breaches, peak, fte = _summarise(scenario, weeks)
+        rows.append(SensitivityRow(multiplier, demand, backlog, breaches, peak, fte))
+    return rows
