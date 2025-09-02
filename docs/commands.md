@@ -448,7 +448,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark technician create`
 - `truemark technician deactivate`
 - `truemark technician list`
+- `truemark tax jurisdiction-activate`
+- `truemark tax jurisdiction-create`
+- `truemark tax jurisdiction-deactivate`
+- `truemark tax jurisdictions`
+- `truemark tax preview`
+- `truemark tax profile`
+- `truemark tax profile-set`
 - `truemark tax rate`
+- `truemark tax rate-add`
+- `truemark tax rates`
+- `truemark tax report`
 - `truemark technician show`
 - `truemark training list`
 - `truemark training record`

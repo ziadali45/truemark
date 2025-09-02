@@ -68,7 +68,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Snapshots | `snapshot capture/list/show/compare` |
 | Currency | `currency set-rate/list/convert/outstanding` |
 | Portal | `portal pack`, `instrument timeline/gaps` |
-| Commercial | `quotation create/accept`, `contract create/suspend`, `tax set/list`, `standard-order create/receive` |
+| Commercial | `quotation create/accept`, `contract create/suspend`, `tax rate/jurisdiction-create/jurisdictions/rate-add/rates/profile-set/profile/preview/report`, `standard-order create/receive` |
 | People | `competency grant/list`, `health` |
 | Subcontracting | `subcontract add-lab/labs/send/return/list/overdue/evaluate/evaluations/standing/evaluations-due` |
 | SLA | `sla summary/technicians/branches/forecast/terms/assess-credit/list/settle-credit/credit-balance` |

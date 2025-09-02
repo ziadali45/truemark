@@ -314,7 +314,7 @@ def invoice_determination(store: Store, invoice_id: int) -> TaxDetermination | N
     middle = (str(row["jurisdiction_code"]), str(row["kind"]), str(row["source"]))
     tail = (Decimal(str(row["rate_pct"])), bool(row["exemption_expired"]), str(row["reason"]))
     amounts = (int(row["subtotal_cents"]), int(row["tax_cents"]))
-    return TaxDetermination(*head, *middle, *tail, *amounts)
+    return TaxDetermination._make(head + middle + tail + amounts)
 
 
 class JurisdictionTaxPeriod(NamedTuple):
