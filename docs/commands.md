@@ -175,7 +175,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark forecast lines`
 - `truemark forecast list`
 - `truemark forecast periods`
+- `truemark forecast compare-runs`
+- `truemark forecast run-weeks`
+- `truemark forecast runs`
+- `truemark forecast scenario`
+- `truemark forecast scenario-create`
+- `truemark forecast scenarios`
+- `truemark forecast sensitivity`
 - `truemark forecast show`
+- `truemark forecast simulate`
 - `truemark forecast summary`
 - `truemark export certificates`
 - `truemark export competencies`
