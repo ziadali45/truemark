@@ -397,3 +397,21 @@ def register_tables(
             parser = add_table_leaf(subparsers, verb, help_text, produce, cols(columns), **opts)
         parsers[verb] = parser
     return parsers
+
+
+def leaf(
+    verb: str, help_text: str, produce: Callable[[Store, argparse.Namespace], Any], **opts: Any
+) -> LeafSpec:
+    """One fields-leaf spec for register_leaves."""
+    return verb, help_text, produce, opts
+
+
+def table(
+    verb: str,
+    help_text: str,
+    produce: Callable[[Store, argparse.Namespace], Any],
+    columns: str,
+    **opts: Any,
+) -> TableSpec:
+    """One table-leaf spec for register_tables."""
+    return verb, help_text, produce, columns, opts
