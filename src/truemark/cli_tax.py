@@ -64,60 +64,48 @@ def _report(store: Store, args: Args) -> Any:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "tax", "sales tax settings and jurisdictions")
-    leaves: list[tuple[str, str, Any, dict[str, Any]]] = []
-    leaves.append(("rate", "show or set the lab default tax rate", _rate, {"actor": True}))
+    leaves = [cc.leaf("rate", "show or set lab default tax rate", _rate, actor=True)]
     opts: dict[str, Any] = {"actor": True, "note": True, "flags": ("--code", "--name")}
-    leaves.append(("jurisdiction-create", "create a tax jurisdiction", _create, opts))
+    leaves.append(cc.leaf("jurisdiction-create", "create a jurisdiction", _create, **opts))
     opts = {"actor": True, "note": True, "required_ids": ("--jurisdiction",)}
     opts["flags"] = ("--kind", "--rate")
-    leaves.append(("rate-add", "add a dated jurisdiction rate period", _rate_add, opts))
+    leaves.append(cc.leaf("rate-add", "add a dated rate period", _rate_add, **opts))
     opts = {"actor": True, "note": True, "required_ids": ("--customer", "--jurisdiction")}
     opts["optional_flags"] = ("--kind", "--exemption-ref", "--exemption-expires")
-    leaves.append(("profile-set", "assign a customer to a jurisdiction", _profile_set, opts))
-    cust_opts: dict[str, Any] = {"required_ids": ("--customer",)}
-    leaves.append(("profile", "show a customer tax profile", _profile, cust_opts))
-    leaves.append(("preview", "preview tax determination", _preview, cust_opts))
-    parsers = {}
-    for verb, help_text, produce, leaf_opts in leaves:
-        parsers[verb] = cc.add_leaf(group, verb, help_text, cc.fields_handler(produce), **leaf_opts)
+    leaves.append(cc.leaf("profile-set", "assign customer to jurisdiction", _profile_set, **opts))
+    leaves.append(
+        cc.leaf("profile", "show customer tax profile", _profile, required_ids=("--customer",))
+    )
+    leaves.append(
+        cc.leaf("preview", "preview tax determination", _preview, required_ids=("--customer",))
+    )
+    parsers = cc.register_leaves(group, leaves)
     parsers["rate"].add_argument("--rate", help="percent, e.g. 14 or 7.5; omit to show")
     parsers["rate-add"].add_argument("--from", dest="from_date", required=True, help="YYYY-MM-DD")
     parsers["rate-add"].add_argument("--to", dest="to_date", help="YYYY-MM-DD; omit if open-ended")
     parsers["preview"].add_argument("--on", help="YYYY-MM-DD (default today)")
     parsers["preview"].add_argument("--subtotal-cents", type=int, default=0)
-    tables: list[tuple[str, str, Any, str, dict[str, Any]]] = []
     cols = "id code name active created_by"
-    tables.append(
-        (
-            "jurisdictions",
-            "list tax jurisdictions",
-            _jurisdictions,
-            cols,
-            {"paged": True, "active_only": True},
-        )
-    )
+    opts = {"paged": True, "active_only": True}
+    tables = [cc.table("jurisdictions", "list jurisdictions", _jurisdictions, cols, **opts)]
     cols = "id kind rate_pct effective_from effective_to created_by"
-    tables.append(
-        (
-            "rates",
-            "rate periods for a jurisdiction",
-            _rates,
-            cols,
-            {"required_ids": ("--jurisdiction",), "optional_flags": ("--kind",)},
-        )
-    )
+    opts = {"required_ids": ("--jurisdiction",), "optional_flags": ("--kind",)}
+    tables.append(cc.table("rates", "rate periods", _rates, cols, **opts))
     cols = (
         "jurisdiction_code period invoices subtotal_cents tax_cents"
         " exempt_invoices expired_certificates"
     )
-    tables.append(("report", "tax by jurisdiction and month", _report, cols, {}))
-    for verb, help_text, produce, columns, table_opts in tables:
-        parser = cc.add_table_leaf(group, verb, help_text, produce, cc.cols(columns), **table_opts)
-        if verb == "report":
-            cc.add_date_range(parser)
-    for verb, active in (("jurisdiction-activate", True), ("jurisdiction-deactivate", False)):
-        produce = lambda store, args, active=active: tj.set_jurisdiction_active(  # noqa: E731
-            store, actor=args.actor, jurisdiction_id=args.id, active=active
-        )
-        help_text = f"{verb.rsplit('-', 1)[1]} a jurisdiction"
-        cc.add_transition_leaf(group, verb, help_text, produce, on=False)
+    tables.append(cc.table("report", "tax by jurisdiction and month", _report, cols))
+    parsers = cc.register_tables(group, tables)
+    cc.add_date_range(parsers["report"])
+    activate = lambda store, args: tj.set_jurisdiction_active(  # noqa: E731
+        store, actor=args.actor, jurisdiction_id=args.id, active=True
+    )
+    deactivate = lambda store, args: tj.set_jurisdiction_active(  # noqa: E731
+        store, actor=args.actor, jurisdiction_id=args.id, active=False
+    )
+    leaves = [cc.leaf("jurisdiction-activate", "activate a jurisdiction", activate, actor=True)]
+    leaves.append(
+        cc.leaf("jurisdiction-deactivate", "deactivate a jurisdiction", deactivate, actor=True)
+    )
+    cc.register_leaves(group, leaves, id_scoped=True)
