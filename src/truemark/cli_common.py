@@ -352,3 +352,48 @@ def add_show_leaf(
     return add_id_leaf(
         subparsers, "show", help_text, fields_handler(lambda store, args: getter(store, args.id))
     )
+
+
+# Table-driven registration: a group declares its leaves as data
+# (verb, help, producer, options) instead of repeating the
+# add_leaf/add_table_leaf call shape per verb. Producers are the
+# same callables the single-leaf helpers wrap, and options are
+# exactly add_leaf's keyword arguments, so behaviour is unchanged.
+LeafSpec = tuple[str, str, Callable[[Store, argparse.Namespace], Any], dict[str, Any]]
+TableSpec = tuple[str, str, Callable[[Store, argparse.Namespace], Any], str, dict[str, Any]]
+
+
+def register_leaves(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    specs: list[LeafSpec],
+    *,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Register fields leaves from specs; returns parsers by verb."""
+    parsers: dict[str, argparse.ArgumentParser] = {}
+    for verb, help_text, produce, opts in specs:
+        handler = fields_handler(produce)
+        if id_scoped:
+            parsers[verb] = add_id_leaf(subparsers, verb, help_text, handler, **opts)
+        else:
+            parsers[verb] = add_leaf(subparsers, verb, help_text, handler, **opts)
+    return parsers
+
+
+def register_tables(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    specs: list[TableSpec],
+    *,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Register table leaves from specs; returns parsers by verb."""
+    parsers: dict[str, argparse.ArgumentParser] = {}
+    for verb, help_text, produce, columns, opts in specs:
+        if id_scoped:
+            parser = add_id_leaf(
+                subparsers, verb, help_text, table_handler(produce, cols(columns)), **opts
+            )
+        else:
+            parser = add_table_leaf(subparsers, verb, help_text, produce, cols(columns), **opts)
+        parsers[verb] = parser
+    return parsers
