@@ -118,7 +118,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     transition: dict[str, Any] = {"actor": True, "on": True, "note": True}
     leaves = [cc.leaf("impact", "certificates and jobs in window", impact)]
     leaves.append(cc.leaf("assess", "snapshot impact counts", _assess, **transition))
-    flags = ("--decision", "--decided-on", "--note")
+    flags: tuple[str, ...] = ("--decision", "--decided-on", "--note")
     leaves.append(cc.leaf("decide", "record risk decision", _decide, actor=True, flags=flags))
     flags = ("--channel", "--notified-on")
     leaves.append(cc.leaf("notify", "record notification", _notify, actor=True, flags=flags))

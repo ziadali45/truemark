@@ -65,3 +65,11 @@ def test_capacity_simulation_cli_flow(db: Path, capsys: Capsys) -> None:
     assert [row["multiplier"] for row in rows] == ["0.5", "1", "1.5"]
     argv = ["forecast", "simulate", "99", "--actor", "a", "--on", "2027-01-02"]
     assert cli_exit(db, capsys, *argv) != 0
+
+
+def test_lab_default_rate_cli(db: Path, capsys: Capsys) -> None:
+    seeded_cli(db, capsys)
+    shown = cli_json(db, capsys, "tax", "rate", "--actor", "alice")
+    assert shown["tax_rate_pct"] == "0"
+    set_rate = cli_json(db, capsys, "tax", "rate", "--actor", "alice", "--rate", "14")
+    assert set_rate["tax_rate_pct"] == "14"

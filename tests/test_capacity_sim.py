@@ -122,3 +122,20 @@ def test_scenario_validation(store: Store) -> None:
         _scenario(store, forecast_id=1)
     with pytest.raises(ValidationError, match="demand_source"):
         _scenario(store, demand_source="guesswork")
+
+
+def test_compare_verdicts_and_remaining_validation(store: Store) -> None:
+    job = make_job(store, code="JOB-CMP")
+    fields = {"actor": ACTOR, "technician_id": job.technician_id, "weekly_capacity_minutes": 10}
+    set_weekly_capacity(store, **fields)
+    scenario = _scenario(store, horizon_weeks=2)
+    light = run_scenario(store, actor=ACTOR, scenario_id=scenario.id, multiplier="1")
+    heavy = run_scenario(store, actor=ACTOR, scenario_id=scenario.id, multiplier="4")
+    assert "more backlog" in compare_runs(store, light.id, heavy.id).verdict
+    assert "less backlog" in compare_runs(store, heavy.id, light.id).verdict
+    with pytest.raises(ValidationError, match="must not be negative"):
+        _scenario(store, code="SIM-NEG", extra_technicians=-1)
+    with pytest.raises(ValidationError, match="multiplier must"):
+        run_scenario(store, actor=ACTOR, scenario_id=scenario.id, multiplier="0")
+    with pytest.raises(ValidationError, match="at most 20"):
+        sensitivity(store, scenario.id, ["1"] * 21)
