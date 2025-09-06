@@ -9,6 +9,7 @@ import csv
 import io
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -51,6 +52,64 @@ def serialize(rows: list[dict[str, Scalar]], columns: tuple[str, ...], file_form
     return buffer.getvalue()
 
 
+def temp_sibling(directory: Path, prefix: str) -> Path:
+    """A ``0600`` scratch file beside its destination, for atomic placement."""
+    fd, name = tempfile.mkstemp(prefix=prefix, dir=directory)
+    os.close(fd)
+    os.chmod(name, 0o600)
+    return Path(name)
+
+
+def place_temp(temp: Path, destination: Path, *, force: bool) -> None:
+    """Move a finished temp file onto its destination, never half-written.
+
+    Without ``force`` an existing destination is refused (hard link, so the
+    check and the placement are one step; exclusive-create copy where hard
+    links are unavailable). With ``force`` the rename replaces atomically,
+    so a reader sees the old file or the new one, never a partial write.
+    """
+    try:
+        if force:
+            os.replace(temp, destination)
+        else:
+            try:
+                os.link(temp, destination)
+            except FileExistsError:
+                raise
+            except OSError:
+                fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                try:
+                    with os.fdopen(fd, "wb") as out, temp.open("rb") as source:
+                        while chunk := source.read(1024 * 1024):
+                            out.write(chunk)
+                except BaseException:
+                    destination.unlink(missing_ok=True)
+                    raise
+            temp.unlink()
+    except FileExistsError:
+        temp.unlink(missing_ok=True)
+        raise ConflictError(
+            f"file already exists: {destination} (pass --force to overwrite)"
+        ) from None
+    os.chmod(destination, 0o600)
+
+
+def write_text_atomic(destination: Path, content: str, *, force: bool = False) -> None:
+    """Write text via a temp sibling + rename; failure leaves no partial file."""
+    if not destination.parent.exists():
+        raise ValidationError(f"cannot write {destination}: directory does not exist")
+    temp = temp_sibling(destination.parent, ".truemark-export-")
+    try:
+        with temp.open("w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        place_temp(temp, destination, force=force)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+
+
 def write_export(
     *,
     entity: str,
@@ -64,16 +123,10 @@ def write_export(
     data = tuple(dict(row) for row in rows)
     if output is None:
         return ExportResult(entity, file_format, len(rows), None, content, data)
-    flags = os.O_CREAT | os.O_WRONLY | os.O_TRUNC
-    if not force:
-        flags |= os.O_EXCL
     try:
-        fd = os.open(output, flags, 0o600)
-    except FileExistsError:
+        write_text_atomic(output, content, force=force)
+    except ConflictError:
         raise ConflictError(f"export file already exists: {output} (pass --force)") from None
     except OSError as exc:
         raise ValidationError(f"cannot write export {output}: {exc.strerror or exc}") from exc
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(content)
-    os.chmod(output, 0o600)
     return ExportResult(entity, file_format, len(rows), str(output), content, data)
