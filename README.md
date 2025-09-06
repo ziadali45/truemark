@@ -68,7 +68,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Snapshots | `snapshot capture/list/show/compare` |
 | Currency | `currency set-rate/list/convert/outstanding` |
 | Portal | `portal pack`, `instrument timeline/gaps` |
-| Commercial | `quotation create/accept`, `contract create/suspend`, `tax set/list`, `standard-order create/receive` |
+| Commercial | `quotation create/accept`, `contract create/suspend`, `tax rate/jurisdiction-create/jurisdictions/rate-add/rates/profile-set/profile/preview/report`, `standard-order create/receive` |
 | People | `competency grant/list`, `health` |
 | Subcontracting | `subcontract add-lab/labs/send/return/list/overdue/evaluate/evaluations/standing/evaluations-due` |
 | SLA | `sla summary/technicians/branches/forecast/terms/assess-credit/list/settle-credit/credit-balance` |
@@ -82,7 +82,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
 | Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
-| Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines` |
+| Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines/scenario-create/scenarios/scenario/simulate/runs/run-weeks/compare-runs/sensitivity` |
 | Roster | `roster holiday/holidays/leave-request/leave-list/leave-decide/availability/available/minutes` |
 | Pricing | `price-list create/list/show/set-price/items/activate/retire/resolve/changes` |
 | Budget templates | `budget-template create/list/show/add-component/components/approve/retire/evaluate/apply/applications/coverage` |

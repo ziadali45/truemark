@@ -60,118 +60,61 @@ def _set_active(active: bool) -> Any:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "check", "intermediate checks and quarantine")
-    parser = cc.add_leaf(
-        group,
-        "plan-create",
-        "create a check plan for a standard or asset",
-        cc.fields_handler(_create_plan),
-        actor=True,
-        ids=("--standard", "--asset"),
-        flags=("--code", "--limit", "--unit", "--method", "--starts-on"),
-        optional_flags=("--note",),
+    opts: dict[str, Any] = {"actor": True, "ids": ("--standard", "--asset")}
+    opts.update(flags=("--code", "--limit", "--unit", "--method", "--starts-on"))
+    opts["optional_flags"] = ("--note",)
+    leaves = [cc.leaf("plan-create", "create a check plan", _create_plan, **opts)]
+    opts = {"actor": True, "on": True, "required_ids": ("--plan",)}
+    opts.update(flags=("--measured", "--expected"), optional_flags=("--note",))
+    leaves.append(cc.leaf("record", "record a check result", _record, **opts))
+    summary = lambda store, args: check_report.compliance_summary(  # noqa: E731
+        store, as_of=cc.as_of_date(args), within_days=args.within_days
     )
-    parser.add_argument("--interval-days", type=int, required=True)
-    cc.add_leaf(
-        group,
-        "plans",
-        "list check plans",
-        cc.table_handler(
-            lambda store, args: check_plans.list_plans(
-                store,
-                standard_id=args.standard,
-                asset_id=args.asset,
-                active_only=args.active_only,
-                **cc.page_kwargs(args),
-            ),
-            cc.cols("id code standard_id asset_id interval_days acceptance_limit unit active"),
-        ),
-        paged=True,
-        active_only=True,
-        ids=("--standard", "--asset"),
+    leaves.append(
+        cc.leaf("summary", "check compliance headline", summary, as_of=True, within_days=7)
     )
-    cc.add_id_leaf(
-        group,
-        "plan-show",
-        "show one check plan",
-        cc.fields_handler(lambda store, args: check_plans.get_plan(store, args.id)),
+    parsers = cc.register_leaves(group, leaves)
+    parsers["plan-create"].add_argument("--interval-days", type=int, required=True)
+    plans = lambda store, args: check_plans.list_plans(  # noqa: E731
+        store,
+        standard_id=args.standard,
+        asset_id=args.asset,
+        active_only=args.active_only,
+        **cc.page_kwargs(args),
     )
-    cc.add_id_leaf(
-        group,
-        "plan-retire",
-        "retire a check plan",
-        cc.fields_handler(_set_active(False)),
-        actor=True,
+    cols = "id code standard_id asset_id interval_days acceptance_limit unit active"
+    opts = {"paged": True, "active_only": True, "ids": ("--standard", "--asset")}
+    tables = [cc.table("plans", "list check plans", plans, cols, **opts)]
+    due = lambda store, args: check_report.due_checks(  # noqa: E731
+        store, as_of=cc.as_of_date(args), within_days=args.within_days
     )
-    cc.add_id_leaf(
-        group,
-        "plan-activate",
-        "revive a retired check plan",
-        cc.fields_handler(_set_active(True)),
-        actor=True,
+    cols = "plan_id code target last_pass_on due_on days_overdue state"
+    tables.append(cc.table("due", "plans due or overdue", due, cols, as_of=True, within_days=7))
+    quarantines = lambda store, args: check_results.list_quarantines(  # noqa: E731
+        store, status=args.status, **cc.page_kwargs(args)
     )
-    cc.add_leaf(
-        group,
-        "record",
-        "record a check result (outcome computed)",
-        cc.fields_handler(_record),
-        actor=True,
-        on=True,
-        required_ids=("--plan",),
-        flags=("--measured", "--expected"),
-        optional_flags=("--note",),
+    cols = "id plan_id standard_id asset_id status opened_on opened_by released_by"
+    tables.append(
+        cc.table("quarantines", "quarantine register", quarantines, cols, paged=True, status=True)
     )
-    results = cc.add_id_table_leaf(
-        group,
-        "results",
-        "results for a plan, oldest first",
-        lambda store, args: check_results.list_results(store, args.id, outcome=args.outcome),
-        cc.cols("id performed_on performed_by measured expected deviation outcome"),
+    trend = lambda store, args: check_report.trend_report(store, plan_id=args.plan)  # noqa: E731
+    cols = (
+        "plan_id code target results passes fails compliance_pct drift"
+        " consecutive_fails quarantined"
     )
-    results.add_argument("--outcome", help="only pass or fail rows")
-    cc.add_table_leaf(
-        group,
-        "due",
-        "plans due or overdue, quarantined first by date",
-        lambda store, args: check_report.due_checks(
-            store, as_of=cc.as_of_date(args), within_days=args.within_days
-        ),
-        cc.cols("plan_id code target last_pass_on due_on days_overdue state"),
-        as_of=True,
-        within_days=7,
+    tables.append(cc.table("trend", "drift and compliance per plan", trend, cols))
+    parsers = cc.register_tables(group, tables)
+    parsers["trend"].add_argument("--plan", type=int, help="only this plan id")
+    show = lambda store, args: check_plans.get_plan(store, args.id)  # noqa: E731
+    id_leaves = [cc.leaf("plan-show", "show one check plan", show)]
+    id_leaves.append(cc.leaf("plan-retire", "retire a check plan", _set_active(False), actor=True))
+    id_leaves.append(cc.leaf("plan-activate", "revive a check plan", _set_active(True), actor=True))
+    cc.register_leaves(group, id_leaves, id_scoped=True)
+    results = lambda store, args: check_results.list_results(  # noqa: E731
+        store, args.id, outcome=args.outcome
     )
-    cc.add_leaf(
-        group,
-        "quarantines",
-        "the quarantine register",
-        cc.table_handler(
-            lambda store, args: check_results.list_quarantines(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
-            cc.cols("id plan_id standard_id asset_id status opened_on opened_by released_by"),
-        ),
-        paged=True,
-        status=True,
+    cols = "id performed_on performed_by measured expected deviation outcome"
+    parsers = cc.register_tables(
+        group, [cc.table("results", "results for a plan", results, cols)], id_scoped=True
     )
-    trend = cc.add_table_leaf(
-        group,
-        "trend",
-        "drift and compliance per plan",
-        lambda store, args: check_report.trend_report(store, plan_id=args.plan),
-        cc.cols(
-            "plan_id code target results passes fails compliance_pct drift "
-            "consecutive_fails quarantined"
-        ),
-    )
-    trend.add_argument("--plan", type=int, help="only this plan id")
-    cc.add_leaf(
-        group,
-        "summary",
-        "check compliance headline",
-        cc.fields_handler(
-            lambda store, args: check_report.compliance_summary(
-                store, as_of=cc.as_of_date(args), within_days=args.within_days
-            )
-        ),
-        as_of=True,
-        within_days=7,
-    )
+    parsers["results"].add_argument("--outcome", help="only pass or fail rows")

@@ -32,7 +32,7 @@ from truemark.records import (
 )
 from truemark.specs import Invoice, InvoiceLine, InvoiceStatus, JobStatus
 from truemark.store import Store
-from truemark.tax import compute_tax_cents, tax_rate
+from truemark.tax_jurisdictions import record_invoice_determination
 from truemark.validation import decimal_text, require_code
 
 
@@ -156,8 +156,9 @@ def transition_invoice(
             if on is None:
                 raise ValidationError("issuing an invoice requires an issued_on date")
             issued_on = parse_date("issued_on", on)
-            rate = tax_rate(store)
-            tax_cents = compute_tax_cents(invoice.subtotal_cents, rate)
+            args = (store, invoice_id, invoice.customer_id, issued_on, invoice.subtotal_cents)
+            found = record_invoice_determination(*args)
+            rate, tax_cents = found.rate_pct, found.tax_cents
             check_credit(store, invoice.customer_id, invoice.subtotal_cents + tax_cents)
             customer = get_customer(store, invoice.customer_id)
             due_on = issued_on + timedelta(days=customer.payment_terms_days)

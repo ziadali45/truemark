@@ -96,126 +96,51 @@ def _finish(outcome: str) -> Any:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "oot", "out-of-tolerance impact cases")
-    opening = cc.add_leaf(
-        group,
-        "open",
-        "open a case from failed as-found points",
-        cc.fields_handler(_open),
-        actor=True,
-        required_ids=("--job",),
-        flags=("--code", "--opened-on"),
-    )
-    opening.add_argument(
-        "--lookback-days", type=int, help="impact window in days (default: previous calibration)"
-    )
-    cols = cc.cols("id code job_id status severity worst_ratio failed_points opened_on")
-    cc.add_leaf(
-        group,
-        "list",
-        "list OOT cases",
-        cc.table_handler(_list, cols),
-        paged=True,
-        status=True,
-        ids=("--job",),
-        optional_flags=("--severity",),
-    )
+    opts: dict[str, Any] = {"actor": True, "required_ids": ("--job",)}
+    opts["flags"] = ("--code", "--opened-on")
+    parsers = cc.register_leaves(group, [cc.leaf("open", "open a case", _open, **opts)])
+    parsers["open"].add_argument("--lookback-days", type=int, help="impact window in days")
+    cols = "id code job_id status severity worst_ratio failed_points opened_on"
+    opts = {"paged": True, "status": True, "ids": ("--job",), "optional_flags": ("--severity",)}
+    cc.register_tables(group, [cc.table("list", "list OOT cases", _list, cols, **opts)])
     cc.add_show_leaf(group, "show one OOT case", get_case)
-    cc.add_id_table_leaf(
-        group,
-        "points",
-        "failed as-found points, worst first",
-        _points,
-        cc.cols("label nominal as_found deviation tolerance ratio excess unit"),
+    assessments = lambda store, args: oot_impact.list_assessments(store, args.id)  # noqa: E731
+    actions = lambda store, args: oot_actions.list_actions(store, args.id, status=args.status)  # noqa: E731
+    cols = "label nominal as_found deviation tolerance ratio excess unit"
+    tables = [cc.table("points", "failed points, worst first", _points, cols)]
+    cols = "id assessed_by assessed_on certificates_affected jobs_affected customers_affected note"
+    tables.append(cc.table("assessments", "assessment snapshots", assessments, cols))
+    cols = "id title owner due_on status completed_on"
+    tables.append(cc.table("actions", "follow-up actions", actions, cols))
+    parsers = cc.register_tables(group, tables, id_scoped=True)
+    parsers["actions"].add_argument("--status", help="only actions in this status")
+    impact = lambda store, args: oot_impact.impact(store, args.id)  # noqa: E731
+    transition: dict[str, Any] = {"actor": True, "on": True, "note": True}
+    leaves = [cc.leaf("impact", "certificates and jobs in window", impact)]
+    leaves.append(cc.leaf("assess", "snapshot impact counts", _assess, **transition))
+    flags: tuple[str, ...] = ("--decision", "--decided-on", "--note")
+    leaves.append(cc.leaf("decide", "record risk decision", _decide, actor=True, flags=flags))
+    flags = ("--channel", "--notified-on")
+    leaves.append(cc.leaf("notify", "record notification", _notify, actor=True, flags=flags))
+    leaves.append(cc.leaf("link-nc", "link a nonconformance", _link_nc, actor=True))
+    leaves.append(
+        cc.leaf("raise-nc", "raise nonconformance", _raise_nc, actor=True, flags=("--code",))
     )
-    cc.add_id_leaf(
-        group,
-        "impact",
-        "certificates and jobs in the window",
-        cc.fields_handler(lambda store, args: oot_impact.impact(store, args.id)),
+    flags = ("--title", "--owner", "--due-on", "--created-on")
+    leaves.append(
+        cc.leaf("add-action", "add follow-up action", _add_action, actor=True, flags=flags)
     )
-    cc.add_transition_leaf(group, "assess", "snapshot the impact counts", _assess, note=True)
-    cc.add_id_table_leaf(
-        group,
-        "assessments",
-        "assessment snapshots for a case",
-        lambda store, args: oot_impact.list_assessments(store, args.id),
-        cc.cols(
-            "id assessed_by assessed_on certificates_affected jobs_affected customers_affected note"
-        ),
+    leaves.append(cc.leaf("complete-action", "mark action done", _finish("done"), **transition))
+    leaves.append(cc.leaf("cancel-action", "mark cancelled", _finish("cancelled"), **transition))
+    flags = ("--closed-on", "--note")
+    leaves.append(cc.leaf("close", "close a finished case", _close, actor=True, flags=flags))
+    parsers = cc.register_leaves(group, leaves, id_scoped=True)
+    parsers["link-nc"].add_argument("--nonconformance", type=int, required=True)
+    overdue = lambda store, args: oot_actions.overdue_actions(store, as_of=cc.as_of_text(args))  # noqa: E731
+    summary = lambda store, args: oot_report.case_summary(store, as_of=cc.as_of_text(args))  # noqa: E731
+    cols = "id case_code title owner due_on days_overdue"
+    tables = [cc.table("overdue", "open actions past due", overdue, cols, as_of=True)]
+    tables.append(
+        cc.table("summary", "cases by severity", summary, "dimension bucket cases", as_of=True)
     )
-    cc.add_id_leaf(
-        group,
-        "decide",
-        "record the risk decision",
-        cc.fields_handler(_decide),
-        actor=True,
-        flags=("--decision", "--decided-on", "--note"),
-    )
-    cc.add_id_leaf(
-        group,
-        "notify",
-        "record customer notification",
-        cc.fields_handler(_notify),
-        actor=True,
-        flags=("--channel", "--notified-on"),
-    )
-    link = cc.add_id_leaf(
-        group, "link-nc", "link an existing nonconformance", cc.fields_handler(_link_nc), actor=True
-    )
-    link.add_argument("--nonconformance", type=int, required=True)
-    cc.add_id_leaf(
-        group,
-        "raise-nc",
-        "raise and link a nonconformance",
-        cc.fields_handler(_raise_nc),
-        actor=True,
-        flags=("--code",),
-    )
-    cc.add_id_leaf(
-        group,
-        "add-action",
-        "add a follow-up action",
-        cc.fields_handler(_add_action),
-        actor=True,
-        flags=("--title", "--owner", "--due-on", "--created-on"),
-    )
-    actions = cc.add_id_table_leaf(
-        group,
-        "actions",
-        "follow-up actions for a case",
-        lambda store, args: oot_actions.list_actions(store, args.id, status=args.status),
-        cc.cols("id title owner due_on status completed_on"),
-    )
-    actions.add_argument("--status", help="only actions in this status")
-    for verb, outcome in (("complete-action", "done"), ("cancel-action", "cancelled")):
-        cc.add_transition_leaf(
-            group,
-            verb,
-            f"mark an action {outcome}",
-            _finish(outcome),
-            note=True,
-        )
-    cc.add_id_leaf(
-        group,
-        "close",
-        "close a decided, notified, finished case",
-        cc.fields_handler(_close),
-        actor=True,
-        flags=("--closed-on", "--note"),
-    )
-    cc.add_table_leaf(
-        group,
-        "overdue",
-        "open actions past their due date",
-        lambda store, args: oot_actions.overdue_actions(store, as_of=cc.as_of_text(args)),
-        cc.cols("id case_code title owner due_on days_overdue"),
-        as_of=True,
-    )
-    cc.add_table_leaf(
-        group,
-        "summary",
-        "cases by severity, decision and ageing",
-        lambda store, args: oot_report.case_summary(store, as_of=cc.as_of_text(args)),
-        cc.cols("dimension bucket cases"),
-        as_of=True,
-    )
+    cc.register_tables(group, tables)

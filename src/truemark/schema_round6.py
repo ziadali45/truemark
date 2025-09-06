@@ -221,4 +221,96 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX env_alarm_events_queue_idx ON env_alarm_events (status, severity, opened_on);
         """,
     ),
+    (
+        60,
+        "tax jurisdictions and determinations",
+        """
+        CREATE TABLE tax_jurisdictions (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE tax_rate_periods (
+            id INTEGER PRIMARY KEY,
+            jurisdiction_id INTEGER NOT NULL REFERENCES tax_jurisdictions(id),
+            kind TEXT NOT NULL CHECK (kind IN ('standard', 'reduced', 'zero', 'exempt')),
+            rate_pct TEXT NOT NULL CHECK (CAST(rate_pct AS REAL) BETWEEN 0 AND 100),
+            effective_from TEXT NOT NULL, effective_to TEXT,
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            CHECK (effective_to IS NULL OR effective_to >= effective_from),
+            CHECK (kind NOT IN ('zero', 'exempt') OR CAST(rate_pct AS REAL) = 0)
+        );
+        CREATE INDEX tax_rate_periods_lookup_idx
+            ON tax_rate_periods (jurisdiction_id, kind, effective_from);
+        CREATE TABLE customer_tax_profiles (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id),
+            jurisdiction_id INTEGER NOT NULL REFERENCES tax_jurisdictions(id),
+            rate_kind TEXT NOT NULL DEFAULT 'standard'
+                CHECK (rate_kind IN ('standard', 'reduced', 'zero', 'exempt')),
+            exemption_ref TEXT NOT NULL DEFAULT '', exemption_expires_on TEXT,
+            updated_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            CHECK (exemption_expires_on IS NULL OR exemption_ref <> '')
+        );
+        CREATE TABLE invoice_tax_determinations (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL UNIQUE REFERENCES invoices(id),
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            jurisdiction_id INTEGER REFERENCES tax_jurisdictions(id),
+            jurisdiction_code TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL, source TEXT NOT NULL
+                CHECK (source IN ('jurisdiction', 'exemption', 'lab_default')),
+            rate_pct TEXT NOT NULL, subtotal_cents INTEGER NOT NULL,
+            tax_cents INTEGER NOT NULL, determined_on TEXT NOT NULL,
+            exemption_expired INTEGER NOT NULL DEFAULT 0
+                CHECK (exemption_expired IN (0, 1)),
+            reason TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX invoice_tax_det_report_idx
+            ON invoice_tax_determinations (jurisdiction_code, determined_on);
+        """,
+    ),
+    (
+        61,
+        "capacity simulation scenarios and runs",
+        """
+        CREATE TABLE capacity_scenarios (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            starts_on TEXT NOT NULL,
+            horizon_weeks INTEGER NOT NULL CHECK (horizon_weeks BETWEEN 1 AND 52),
+            demand_multiplier TEXT NOT NULL
+                CHECK (CAST(demand_multiplier AS REAL) > 0),
+            extra_technicians INTEGER NOT NULL DEFAULT 0
+                CHECK (extra_technicians >= 0),
+            extra_minutes_per_week INTEGER NOT NULL DEFAULT 0
+                CHECK (extra_minutes_per_week >= 0),
+            overtime_pct TEXT NOT NULL DEFAULT '0'
+                CHECK (CAST(overtime_pct AS REAL) BETWEEN 0 AND 100),
+            demand_source TEXT NOT NULL CHECK (demand_source IN ('forecast', 'open_jobs')),
+            forecast_id INTEGER REFERENCES demand_forecasts(id),
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            CHECK ((demand_source = 'forecast') = (forecast_id IS NOT NULL))
+        );
+        CREATE TABLE capacity_runs (
+            id INTEGER PRIMARY KEY,
+            scenario_id INTEGER NOT NULL REFERENCES capacity_scenarios(id),
+            run_on TEXT NOT NULL, run_by TEXT NOT NULL,
+            demand_multiplier TEXT NOT NULL,
+            total_demand_minutes INTEGER NOT NULL,
+            total_available_minutes INTEGER NOT NULL,
+            final_backlog_minutes INTEGER NOT NULL,
+            breach_weeks INTEGER NOT NULL, peak_utilisation_pct TEXT NOT NULL,
+            required_extra_fte TEXT NOT NULL
+        );
+        CREATE INDEX capacity_runs_scenario_idx ON capacity_runs (scenario_id, id);
+        CREATE TABLE capacity_run_weeks (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES capacity_runs(id),
+            week_start TEXT NOT NULL, demand_minutes INTEGER NOT NULL,
+            available_minutes INTEGER NOT NULL, backlog_minutes INTEGER NOT NULL,
+            utilisation_pct TEXT, breach INTEGER NOT NULL CHECK (breach IN (0, 1)),
+            UNIQUE (run_id, week_start)
+        );
+        """,
+    ),
 )
