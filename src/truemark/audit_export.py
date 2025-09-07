@@ -17,11 +17,15 @@ import hmac
 import json
 import os
 import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import NamedTuple
 
-from truemark.errors import NotFoundError, ValidationError
+from truemark.dates import parse_date
+from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.exporting import write_text_atomic
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.validation import require_actor, require_code
 
 FORMAT = "truemark.audit-export"
 VERSION = 1
@@ -136,3 +140,136 @@ def get_audit_batch(store: Store, code: str) -> AuditExportBatch:
     if row is None:
         raise NotFoundError(f"audit export batch {code!r} not found")
     return _batch_from_row(row)
+
+
+def _clean_filter(
+    actor: str | None,
+    action: str | None,
+    entity_type: str | None,
+    since: str | None,
+    until: str | None,
+    from_id: int | None,
+    to_id: int | None,
+) -> dict[str, object]:
+    cleaned: dict[str, object] = {}
+    for name, value in (("actor", actor), ("action", action), ("entity_type", entity_type)):
+        if value is not None:
+            if not value.strip():
+                raise ValidationError(f"{name} filter must not be blank")
+            cleaned[name] = value.strip()
+    for name, value in (("since", since), ("until", until)):
+        if value is not None:
+            cleaned[name] = parse_date(name, value).isoformat()
+    if "since" in cleaned and "until" in cleaned and str(cleaned["since"]) > str(cleaned["until"]):
+        raise ValidationError("since must not be after until")
+    for name, value in (("from_id", from_id), ("to_id", to_id)):
+        if value is not None:
+            if isinstance(value, bool) or value < 1:
+                raise ValidationError(f"{name} must be a positive integer, got {value!r}")
+            cleaned[name] = value
+    if from_id is not None and to_id is not None and from_id > to_id:
+        raise ValidationError("from_id must not exceed to_id")
+    return cleaned
+
+
+def export_audit(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    output: Path,
+    force: bool = False,
+    sign: bool = False,
+    filter_actor: str | None = None,
+    action: str | None = None,
+    entity_type: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    from_id: int | None = None,
+    to_id: int | None = None,
+) -> AuditExportResult:
+    """Export filtered audit entries, oldest first, as a chained JSON file.
+
+    The batch row and its own audit entry are recorded after the snapshot
+    is taken, so an export never contains the act of exporting itself.
+    ``sign=True`` refuses to proceed without ``TRUEMARK_AUDIT_SIGNING_KEY``;
+    a present key always seals, signed or not.
+    """
+    code = require_code("code", code)
+    actor = require_actor(actor)
+    key = _signing_key()
+    if sign and key is None:
+        raise ValidationError(f"--sign requires {KEY_ENV} to be set in the environment")
+    if output.exists() and not force:
+        raise ConflictError(f"export file already exists: {output} (pass --force)")
+    existing = store.query_one("SELECT id FROM audit_export_batches WHERE code = ?", (code,))
+    if existing is not None:
+        raise ConflictError(f"audit export batch code already exists: {code}")
+    filters = _clean_filter(filter_actor, action, entity_type, since, until, from_id, to_id)
+    rows = store.query_all(
+        "SELECT id, actor, action, entity_type, entity_id, detail, created_at"
+        " FROM audit_entries WHERE (? IS NULL OR actor = ?)"
+        " AND (? IS NULL OR action = ?) AND (? IS NULL OR entity_type = ?)"
+        " AND (? IS NULL OR substr(created_at, 1, 10) >= ?)"
+        " AND (? IS NULL OR substr(created_at, 1, 10) <= ?)"
+        " AND (? IS NULL OR id >= ?) AND (? IS NULL OR id <= ?) ORDER BY id",
+        tuple(
+            filters.get(name)
+            for name in ("actor", "action", "entity_type", "since", "until", "from_id", "to_id")
+            for _ in (0, 1)
+        ),
+    )
+    entries: list[dict[str, object]] = []
+    prev_hash = _genesis(code)
+    for row in rows:
+        entry: dict[str, object] = {field: row[field] for field in _ENTRY_FIELDS}
+        entry["prev_hash"] = prev_hash
+        entry["hash"] = _entry_hash(prev_hash, entry)
+        prev_hash = str(entry["hash"])
+        entries.append(entry)
+    exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    payload: dict[str, object] = {
+        "format": FORMAT,
+        "version": VERSION,
+        "batch_code": code,
+        "exported_at": exported_at,
+        "exported_by": actor.strip(),
+        "filter": filters,
+        "entry_count": len(entries),
+        "first_id": entries[0]["id"] if entries else None,
+        "last_id": entries[-1]["id"] if entries else None,
+        "chain_head": prev_hash,
+        "entries": entries,
+    }
+    payload["seal"] = _seal(payload, key)
+    write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
+    try:
+        with store.mutation(actor) as cleaned_actor:
+            batch_id = store.insert(
+                "INSERT INTO audit_export_batches (code, filter_json, entry_count,"
+                " first_entry_id, last_entry_id, chain_head, signed, output_name,"
+                " created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    code,
+                    canonical(filters),
+                    len(entries),
+                    payload["first_id"],
+                    payload["last_id"],
+                    prev_hash,
+                    1 if key else 0,
+                    output.name,
+                    cleaned_actor,
+                    exported_at,
+                ),
+            )
+            store.audit(
+                actor=cleaned_actor,
+                action="audit_export.create",
+                entity_type="audit_export_batch",
+                entity_id=batch_id,
+                detail=f"{code}:{len(entries)} entries",
+            )
+    except BaseException:
+        output.unlink(missing_ok=True)  # never leave a file with no batch record
+        raise
+    return AuditExportResult(batch=get_audit_batch(store, code), path=str(output))
