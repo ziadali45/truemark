@@ -405,3 +405,43 @@ def _check_seal(data: dict[str, object], problems: list[str], *, require_signatu
         problems.append("HMAC signature mismatch")
         return "invalid"
     return "verified"
+
+
+def verify_and_record(
+    store: Store, *, actor: str, path: Path, require_signature: bool = False
+) -> AuditVerifyResult:
+    """Verify a file and, when its batch is known here, record the outcome.
+
+    A known batch whose recorded count/head disagree with the file fails
+    verification even if the file is internally consistent: that is the
+    recomputed-chain forgery the batch record exists to catch. Unknown
+    batches (exported elsewhere) verify on the file alone and record
+    nothing, so verification stays usable on a reviewer's machine.
+    """
+    result = verify_audit_export(path, require_signature=require_signature)
+    row = store.query_one(
+        f"SELECT {_BATCH_COLUMNS} FROM audit_export_batches WHERE code = ?",
+        (result.batch_code,),
+    )
+    if row is None:
+        return result
+    batch = _batch_from_row(row)
+    problems = list(result.problems)
+    if batch.entry_count != result.declared_count or batch.chain_head != result.chain_head:
+        problems.append("file disagrees with the recorded batch count/chain head")
+    result = result._replace(ok=not problems, problems=tuple(problems))
+    verified_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with store.mutation(actor) as cleaned:
+        store.execute(
+            "UPDATE audit_export_batches SET status = ?, verified_by = ?, verified_at = ?"
+            " WHERE id = ?",
+            ("verified" if result.ok else "failed", cleaned, verified_at, batch.id),
+        )
+        store.audit(
+            actor=cleaned,
+            action="audit_export.verify" if result.ok else "audit_export.verify_failed",
+            entity_type="audit_export_batch",
+            entity_id=batch.id,
+            detail=f"{batch.code}:{'ok' if result.ok else '; '.join(problems)}",
+        )
+    return result
