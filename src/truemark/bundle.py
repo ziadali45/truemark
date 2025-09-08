@@ -18,9 +18,15 @@ from pathlib import Path
 from typing import NamedTuple
 
 from truemark.audit_export import canonical
+from truemark.customers import create_customer, get_customer_by_code
 from truemark.errors import ConflictError, ValidationError
 from truemark.exporting import write_text_atomic
+from truemark.importing import check_fields, int_field, text_field
+from truemark.instruments import create_instrument, retire_instrument
+from truemark.procedures import add_procedure_point, create_procedure, set_procedure_active
+from truemark.standards import create_standard, retire_standard
 from truemark.store import Store
+from truemark.technicians import create_technician, set_technician_active
 
 FORMAT = "truemark.bundle"
 VERSION = 2
@@ -184,3 +190,99 @@ def _bool_field(record: dict[str, object], name: str) -> bool:
     if not isinstance(value, bool):
         raise ValidationError(f"{name} must be true or false, got {value!r}")
     return value
+
+
+Record = dict[str, object]
+
+
+def _create_customer(store: Store, actor: str, record: Record, defer: list[int]) -> None:
+    check_fields(record, required=_fields(_EXPORTS["customers"]))
+    customer = create_customer(
+        store,
+        actor=actor,
+        code=text_field(record, "code"),
+        name=text_field(record, "name"),
+        email=text_field(record, "email") or None,
+        address=text_field(record, "address"),
+    )
+    if not _bool_field(record, "active"):
+        defer.append(customer.id)  # instruments may still need an active customer
+
+
+def _create_technician(store: Store, actor: str, record: Record, defer: list[int]) -> None:
+    check_fields(record, required=_fields(_EXPORTS["technicians"]))
+    technician = create_technician(
+        store,
+        actor=actor,
+        code=text_field(record, "code"),
+        name=text_field(record, "name"),
+        competency_level=int_field(record, "competency_level"),
+        email=text_field(record, "email") or None,
+    )
+    if not _bool_field(record, "active"):
+        set_technician_active(store, actor=actor, technician_id=technician.id, active=False)
+
+
+def _create_standard(store: Store, actor: str, record: Record, defer: list[int]) -> None:
+    fields = _fields(_EXPORTS["standards"])
+    check_fields(record, required=fields)
+    values = {name: text_field(record, name) for name in fields if name != "active"}
+    standard = create_standard(store, actor=actor, **values)
+    if not _bool_field(record, "active"):
+        retire_standard(store, actor=actor, standard_id=standard.id)
+
+
+def _create_procedure(store: Store, actor: str, record: Record, defer: list[int]) -> None:
+    check_fields(record, required=(*_fields(_EXPORTS["procedures"]), "points"))
+    procedure = create_procedure(
+        store,
+        actor=actor,
+        code=text_field(record, "code"),
+        name=text_field(record, "name"),
+        instrument_type=text_field(record, "instrument_type"),
+        required_competency=int_field(record, "required_competency"),
+        price_cents=int_field(record, "price_cents"),
+    )
+    points = record["points"]
+    if not isinstance(points, list):
+        raise ValidationError("points must be a list")
+    for point in points:
+        if not isinstance(point, dict):
+            raise ValidationError("each procedure point must be an object")
+        check_fields(point, required=_fields(_POINTS_SQL))
+        add_procedure_point(
+            store,
+            actor=actor,
+            procedure_id=procedure.id,
+            label=text_field(point, "label"),
+            nominal=text_field(point, "nominal"),
+            unit=text_field(point, "unit"),
+            tolerance_plus=text_field(point, "tolerance_plus"),
+            tolerance_minus=text_field(point, "tolerance_minus"),
+            uncertainty=text_field(point, "uncertainty"),
+            sort_order=int_field(point, "sort_order"),
+        )
+    if not _bool_field(record, "active"):
+        set_procedure_active(store, actor=actor, procedure_id=procedure.id, active=False)
+
+
+def _create_instrument(store: Store, actor: str, record: Record, defer: list[int]) -> None:
+    check_fields(record, required=_fields(_EXPORTS["instruments"]))
+    if record["status"] not in ("active", "retired"):
+        raise ValidationError(f"status must be active or retired, got {record['status']!r}")
+    customer = get_customer_by_code(store, text_field(record, "customer_code"))
+    instrument = create_instrument(
+        store,
+        actor=actor,
+        customer_id=customer.id,
+        code=text_field(record, "code"),
+        description=text_field(record, "description"),
+        serial=text_field(record, "serial"),
+        interval_months=int_field(record, "interval_months"),
+        instrument_type=text_field(record, "instrument_type") or None,
+        manufacturer=text_field(record, "manufacturer") or None,
+        model=text_field(record, "model") or None,
+        last_calibrated_on=text_field(record, "last_calibrated_on") or None,
+    )
+    if record["status"] == "retired":
+        retire_instrument(store, actor=actor, instrument_id=instrument.id)
