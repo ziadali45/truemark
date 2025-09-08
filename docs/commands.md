@@ -10,8 +10,12 @@ adding or removing a command without updating this page fails the suite.
 
 - `truemark activity actions`
 - `truemark activity actors`
+- `truemark activity batch`
+- `truemark activity batches`
 - `truemark activity days`
 - `truemark activity entity`
+- `truemark activity export`
+- `truemark activity verify`
 - `truemark actor activate`
 - `truemark actor deactivate`
 - `truemark actor list`
