@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from truemark.audit_export import canonical
-from truemark.errors import ConflictError
+from truemark.errors import ConflictError, ValidationError
 from truemark.exporting import write_text_atomic
 from truemark.store import Store
 
@@ -112,3 +112,75 @@ def export_bundle(store: Store, *, output: Path, force: bool = False) -> BundleE
     write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
     counts = {name: len(records) for name, records in entities.items()}
     return BundleExportResult(str(output), payload["checksum"], exported_at, counts)
+
+
+class BundleItem(NamedTuple):
+    entity: str
+    code: str
+    outcome: str  # created | skipped | conflict
+    message: str = ""
+
+
+class BundleImportReport(NamedTuple):
+    created: int
+    skipped: int
+    conflicts: int
+    items: tuple[BundleItem, ...]
+
+
+def _read_bundle(path: Path) -> dict[str, list[dict[str, object]]]:
+    """Parse and structurally validate a bundle; refuse it whole if bad.
+
+    Wrong format/version, unknown top-level or entity keys, a checksum
+    mismatch or non-list entities raise ``ValidationError`` before
+    anything is imported. Per-record problems are conflicts instead, so
+    one bad record never blocks its neighbours.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValidationError(f"cannot read bundle {path}: {exc.strerror or exc}") from exc
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValidationError(f"bundle {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValidationError("bundle must be a JSON object")
+    if set(data) != {"format", "version", "exported_at", "entities", "checksum"}:
+        raise ValidationError(f"bundle fields {sorted(data)} do not match the v2 shape")
+    if data["format"] != FORMAT:
+        raise ValidationError(f"not a truemark bundle: format {data['format']!r}")
+    if data["version"] != VERSION:
+        raise ValidationError(f"unsupported bundle version {data['version']!r}")
+    entities = data["entities"]
+    if not isinstance(entities, dict) or set(entities) != set(_EXPORTS):
+        raise ValidationError(f"bundle entities must be exactly {sorted(_EXPORTS)}")
+    for name, records in entities.items():
+        if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+            raise ValidationError(f"bundle entity {name} must be a list of objects")
+    if data["checksum"] != bundle_checksum(entities):
+        raise ValidationError("bundle checksum mismatch: file was altered after export")
+    return entities
+
+
+def _record_key(entity: str, record: dict[str, object]) -> str:
+    code = record.get("code")
+    if entity == "instruments":
+        return f"{record.get('customer_code')}/{code}"
+    return str(code)
+
+
+def _existing_index(store: Store) -> dict[tuple[str, str], dict[str, object]]:
+    """Current records by (entity, code), in bundle payload shape."""
+    index: dict[tuple[str, str], dict[str, object]] = {}
+    for entity, records in bundle_entities(store).items():
+        for record in records:
+            index[(entity, _record_key(entity, record))] = record
+    return index
+
+
+def _bool_field(record: dict[str, object], name: str) -> bool:
+    value = record.get(name)
+    if not isinstance(value, bool):
+        raise ValidationError(f"{name} must be true or false, got {value!r}")
+    return value
