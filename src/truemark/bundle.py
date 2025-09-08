@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 from truemark.audit_export import canonical
-from truemark.customers import create_customer, get_customer_by_code
-from truemark.errors import ConflictError, ValidationError
+from truemark.customers import create_customer, get_customer_by_code, set_customer_active
+from truemark.errors import ConflictError, TruemarkError, ValidationError
 from truemark.exporting import write_text_atomic
 from truemark.importing import check_fields, int_field, text_field
 from truemark.instruments import create_instrument, retire_instrument
@@ -27,6 +27,7 @@ from truemark.procedures import add_procedure_point, create_procedure, set_proce
 from truemark.standards import create_standard, retire_standard
 from truemark.store import Store
 from truemark.technicians import create_technician, set_technician_active
+from truemark.validation import require_actor
 
 FORMAT = "truemark.bundle"
 VERSION = 2
@@ -286,3 +287,52 @@ def _create_instrument(store: Store, actor: str, record: Record, defer: list[int
     )
     if record["status"] == "retired":
         retire_instrument(store, actor=actor, instrument_id=instrument.id)
+
+
+_CREATORS = {
+    "customers": _create_customer,
+    "technicians": _create_technician,
+    "standards": _create_standard,
+    "procedures": _create_procedure,
+    "instruments": _create_instrument,
+}
+
+
+def import_bundle(store: Store, *, actor: str, path: Path) -> BundleImportReport:
+    """Import a bundle; identical records skip, differing ones conflict."""
+    actor = require_actor(actor)
+    entities = _read_bundle(path)
+    existing = _existing_index(store)
+    items: list[BundleItem] = []
+    defer: list[int] = []
+    with store.transaction():
+        for entity in _EXPORTS:  # dependency order, whatever the file's key order
+            for record in entities[entity]:
+                key = _record_key(entity, record)
+                prior = existing.get((entity, key))
+                if prior is not None:
+                    outcome = "skipped" if prior == record else "conflict"
+                    message = "" if outcome == "skipped" else "already exists with different data"
+                    items.append(BundleItem(entity, key, outcome, message))
+                    continue
+                try:
+                    with store.savepoint():
+                        _CREATORS[entity](store, actor, record, defer)
+                except TruemarkError as error:
+                    items.append(BundleItem(entity, key, "conflict", error.message))
+                else:
+                    existing[(entity, key)] = record
+                    items.append(BundleItem(entity, key, "created"))
+        for customer_id in defer:
+            set_customer_active(store, actor=actor, customer_id=customer_id, active=False)
+        created = sum(1 for item in items if item.outcome == "created")
+        skipped = sum(1 for item in items if item.outcome == "skipped")
+        conflicts = sum(1 for item in items if item.outcome == "conflict")
+        store.audit(
+            actor=actor,
+            action="bundle.import",
+            entity_type="bundle",
+            entity_id=0,
+            detail=f"{path.name}: {created} created, {skipped} skipped, {conflicts} conflicts",
+        )
+    return BundleImportReport(created, skipped, conflicts, tuple(items))
