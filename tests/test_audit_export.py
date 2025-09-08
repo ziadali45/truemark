@@ -102,3 +102,87 @@ def test_export_refusals_leave_no_file(store: Store, tmp_path: Path) -> None:
         with pytest.raises(ValidationError):
             export_audit(store, actor=ACTOR, code="EXP-4", output=tmp_path / "bad.json", **kwargs)
     assert not (tmp_path / "bad.json").exists()
+
+
+def test_tampered_entry_is_first_mismatch(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    _rewrite(output, lambda data: data["entries"][0].update(detail="forged"))
+    result = verify_and_record(store, actor=ACTOR, path=output)
+    assert not result.ok
+    assert result.first_mismatch_id == 1
+    assert any("hash mismatch" in problem for problem in result.problems)
+    assert get_audit_batch(store, "EXP-1").status == "failed"
+
+
+def test_truncated_and_extended_exports_fail(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    original = output.read_text(encoding="utf-8")
+    _rewrite(output, lambda data: data["entries"].pop())
+    truncated = verify_audit_export(output)
+    assert not truncated.ok
+    assert any("truncated" in problem for problem in truncated.problems)
+    assert any("chain head" in problem for problem in truncated.problems)
+    output.write_text(original, encoding="utf-8")
+    _rewrite(output, lambda data: data["entries"].append(dict(data["entries"][-1])))
+    extended = verify_audit_export(output)
+    assert not extended.ok
+    assert any("extended" in problem for problem in extended.problems)
+    assert any("not strictly increasing" in problem for problem in extended.problems)
+
+
+def test_reordered_and_relinked_entries_fail(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    _rewrite(output, lambda data: data["entries"].reverse())
+    result = verify_audit_export(output)
+    assert not result.ok
+    assert result.first_mismatch_id == 2
+    assert any("prev_hash" in problem for problem in result.problems)
+
+
+def test_signed_export_needs_the_key_to_verify(
+    store: Store, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(KEY_ENV, "correct horse battery staple")
+    make_customer(store)
+    output = tmp_path / "signed.json"
+    result = export_audit(store, actor=ACTOR, code="EXP-S", output=output, sign=True)
+    assert result.batch.signed is True
+    verified = verify_audit_export(output, require_signature=True)
+    assert verified.ok and verified.signature_status == "verified"
+    monkeypatch.setenv(KEY_ENV, "wrong key")
+    wrong = verify_audit_export(output)
+    assert not wrong.ok and wrong.signature_status == "invalid"
+    monkeypatch.delenv(KEY_ENV)
+    unverifiable = verify_audit_export(output)
+    assert not unverifiable.ok and unverifiable.signature_status == "unverifiable"
+    assert any(KEY_ENV in problem for problem in unverifiable.problems)
+
+
+def test_unsigned_export_fails_when_signature_required(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    result = verify_audit_export(output, require_signature=True)
+    assert not result.ok and result.signature_status == "unsigned"
+
+
+def test_corrupt_exports_raise_typed_errors(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    with pytest.raises(ValidationError, match="not valid JSON"):
+        verify_audit_export(broken)
+    with pytest.raises(ValidationError, match="cannot read"):
+        verify_audit_export(tmp_path / "missing.json")
+    _rewrite(output, lambda data: data.update(version=99))
+    with pytest.raises(ValidationError, match="unsupported audit export version"):
+        verify_audit_export(output)
+    _rewrite(output, lambda data: (data.update(version=1), data.update(extra=1)))
+    with pytest.raises(ValidationError, match="fields"):
+        verify_audit_export(output)
+
+
+def test_unknown_batch_verifies_on_file_alone(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    with Store.open(":memory:") as elsewhere:
+        result = verify_and_record(elsewhere, actor=ACTOR, path=output)
+        assert result.ok
+        assert list_audit_batches(elsewhere) == []
