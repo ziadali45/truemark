@@ -1,0 +1,83 @@
+"""Bundle v2 export/import round-trip and conflict semantics."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from helpers import ACTOR, make_customer, make_instrument, make_standard, make_technician
+from truemark.bundle import (
+    bundle_checksum,
+    bundle_entities,
+    export_bundle,
+    import_bundle,
+)
+from truemark.customers import set_customer_active
+from truemark.errors import ConflictError
+from truemark.instruments import retire_instrument
+from truemark.procedures import add_procedure_point, create_procedure, set_procedure_active
+from truemark.standards import retire_standard
+from truemark.store import Store
+from truemark.technicians import set_technician_active
+
+
+def _seed(store: Store) -> None:
+    customer = make_customer(store)
+    instrument = make_instrument(store, customer.id)
+    retired = make_instrument(store, customer.id, code="OLD-1")
+    retire_instrument(store, actor=ACTOR, instrument_id=retired.id)
+    dormant = make_customer(store, code="DORMANT")
+    make_instrument(store, dormant.id, code="D-1")
+    set_customer_active(store, actor=ACTOR, customer_id=dormant.id, active=False)
+    technician = make_technician(store)
+    set_technician_active(store, actor=ACTOR, technician_id=technician.id, active=False)
+    standard = make_standard(store)
+    retire_standard(store, actor=ACTOR, standard_id=standard.id)
+    procedure = create_procedure(
+        store,
+        actor=ACTOR,
+        code="PROC-BUNDLE",
+        name="Bundle caliper procedure",
+        instrument_type="digital caliper",
+        required_competency=2,
+        price_cents=12500,
+    )
+    for sort_order, (label, nominal) in enumerate((("low", "10"), ("high", "100")), start=1):
+        spec = {"label": label, "nominal": nominal, "unit": "mm", "sort_order": sort_order}
+        spec |= {"tolerance_plus": "0.05", "tolerance_minus": "0.05", "uncertainty": "0.01"}
+        add_procedure_point(store, actor=ACTOR, procedure_id=procedure.id, **spec)
+    set_procedure_active(store, actor=ACTOR, procedure_id=procedure.id, active=False)
+    assert instrument.code == "CAL-1"
+
+
+def test_bundle_round_trip_reproduces_entity_payload(store: Store, tmp_path: Path) -> None:
+    _seed(store)
+    output = tmp_path / "bundle.json"
+    result = export_bundle(store, output=output)
+    assert result.counts == {
+        "customers": 2,
+        "technicians": 1,
+        "standards": 1,
+        "procedures": 1,
+        "instruments": 3,
+    }
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["format"] == "truemark.bundle" and data["version"] == 2
+    assert data["checksum"] == result.checksum == bundle_checksum(data["entities"])
+    with Store.open(":memory:") as fresh:
+        report = import_bundle(fresh, actor=ACTOR, path=output)
+        assert (report.created, report.skipped, report.conflicts) == (8, 0, 0)
+        assert bundle_entities(fresh) == data["entities"]
+        again = tmp_path / "bundle-again.json"
+        assert export_bundle(fresh, output=again).checksum == result.checksum
+        repeat = import_bundle(fresh, actor=ACTOR, path=output)
+        assert (repeat.created, repeat.skipped, repeat.conflicts) == (0, 8, 0)
+        assert all(item.outcome == "skipped" for item in repeat.items)
+
+
+def test_bundle_export_refuses_overwrite(store: Store, tmp_path: Path) -> None:
+    output = tmp_path / "bundle.json"
+    export_bundle(store, output=output)
+    with pytest.raises(ConflictError, match="already exists"):
+        export_bundle(store, output=output)
+    assert export_bundle(store, output=output, force=True).counts["customers"] == 0
