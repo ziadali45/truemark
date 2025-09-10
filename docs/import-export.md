@@ -62,3 +62,63 @@ truemark --db lab.db export custody --output custody.csv
   rows are rendered as JSON instead.
 - `export jobs` accepts `--status`; `export due` accepts `--as-of` and
   `--within-days` (default 30) and flags overdue instruments.
+
+## Bundle v2 (master data between databases)
+
+```sh
+truemark --db lab.db export bundle --output bundle.json
+truemark --db other.db import bundle --actor alice --file bundle.json
+```
+
+A bundle (`format: truemark.bundle`, `version: 2`) carries customers,
+technicians, reference standards, procedures with their points, and
+instruments — by code, never internal id — plus a SHA-256 checksum over
+the canonical entity payload. Re-exporting unchanged data reproduces
+the same checksum (`exported_at` is not covered), and export → import
+into a fresh database → export reproduces the entity payload exactly,
+including inactive/retired records.
+
+Import semantics:
+
+- Wrong format/version, unknown top-level or entity keys, or a checksum
+  mismatch refuse the whole file (exit `2`, nothing imported).
+- A record that already exists identically is `skipped`; one that exists
+  with different data, has unknown fields, or fails a domain rule is a
+  `conflict` — never silently overwritten — while its neighbours land.
+  Any conflict makes the command exit `1` with the per-record report.
+- Records go through the same domain creators as the CLI, in dependency
+  order (customers before instruments), whatever the file's key order.
+
+## Audit-trail export and verification
+
+```sh
+truemark --db lab.db activity export --actor alice --code EXP-1 --output audit.json
+truemark --db lab.db activity verify --file audit.json --actor alice
+truemark --db lab.db activity batches
+truemark --db lab.db activity batch --code EXP-1
+```
+
+Each entry carries a SHA-256 hash chained to its predecessor; the header
+records the batch code, filter, entry count, first/last ids and the
+chain head, and the batch is recorded in the database (the export itself
+is audited after the snapshot, so it never contains itself). Filters:
+`--filter-actor`, `--action`, `--entity-type`, `--since`/`--until`,
+`--from-id`/`--to-id`. Files are written atomically (`0600`, temp file
+plus rename) and never overwritten without `--force`.
+
+`activity verify` recomputes the chain and reports the first mismatching
+entry; edited, dropped (truncated), inserted (extended) or reordered
+entries fail with exit `1` and the full problem list. A file that is not
+parseable as an audit export exits `2`. With `--actor`, the outcome is
+recorded on the batch (`verified`/`failed`) when this database knows it,
+and a file that disagrees with the recorded count/chain head fails even
+if internally consistent.
+
+Threat model: the hash chain is tamper-*evidence*, not authentication —
+anyone holding the file can recompute a consistent chain, which is why
+the recorded batch head matters. For authentication, set
+`TRUEMARK_AUDIT_SIGNING_KEY` in the environment: exports are then sealed
+with HMAC-SHA256 under that key (`--sign` refuses to export without
+it), and verification requires the same key. The key is read from the
+environment only and is never stored in the database or the file.
+`--require-signature` makes verification reject unsigned exports.

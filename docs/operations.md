@@ -56,7 +56,10 @@
   `retention archive-complete` records completion, and
   `retention archive-summary` totals the programme.
 - `activity actors`, `activity actions`, `activity entity` and
-  `activity days` summarise the audit trail.
+  `activity days` summarise the audit trail; `activity export` writes a
+  hash-chained audit export, `activity verify` checks one, and
+  `activity batches` / `activity batch` list and show export batches
+  (see `docs/import-export.md`).
 - `portal pack` exports one customer's summary;
   `instrument timeline`, `instrument gaps`,
   `instrument interval-advice` and `instrument interval-fleet`
