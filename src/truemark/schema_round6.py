@@ -313,4 +313,28 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         """,
     ),
+    (
+        62,
+        "audit trail export batches",
+        """
+        CREATE TABLE audit_export_batches (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            filter_json TEXT NOT NULL DEFAULT '{}',
+            entry_count INTEGER NOT NULL CHECK (entry_count >= 0),
+            first_entry_id INTEGER, last_entry_id INTEGER,
+            chain_head TEXT NOT NULL, signed INTEGER NOT NULL DEFAULT 0
+                CHECK (signed IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'exported'
+                CHECK (status IN ('exported', 'verified', 'failed')),
+            output_name TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL, created_at TEXT NOT NULL,
+            verified_by TEXT NOT NULL DEFAULT '', verified_at TEXT,
+            CHECK ((entry_count = 0) = (first_entry_id IS NULL)),
+            CHECK ((entry_count = 0) = (last_entry_id IS NULL)),
+            CHECK (first_entry_id IS NULL OR last_entry_id >= first_entry_id)
+        );
+        CREATE INDEX audit_export_batches_status_idx
+            ON audit_export_batches (status, id);
+        """,
+    ),
 )

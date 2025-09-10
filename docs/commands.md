@@ -10,8 +10,12 @@ adding or removing a command without updating this page fails the suite.
 
 - `truemark activity actions`
 - `truemark activity actors`
+- `truemark activity batch`
+- `truemark activity batches`
 - `truemark activity days`
 - `truemark activity entity`
+- `truemark activity export`
+- `truemark activity verify`
 - `truemark actor activate`
 - `truemark actor deactivate`
 - `truemark actor list`
@@ -185,6 +189,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark forecast show`
 - `truemark forecast simulate`
 - `truemark forecast summary`
+- `truemark export bundle`
 - `truemark export certificates`
 - `truemark export competencies`
 - `truemark export contracts`
@@ -198,6 +203,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark export reminders`
 - `truemark health`
 - `truemark import actors`
+- `truemark import bundle`
 - `truemark import customers`
 - `truemark import environment`
 - `truemark import instruments`

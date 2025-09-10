@@ -10,8 +10,8 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from truemark import export_more
-from truemark.cli_common import Handler, add_group, add_leaf
+from truemark import bundle, export_more
+from truemark.cli_common import Handler, add_group, add_leaf, fields_handler
 from truemark.cli_jobs import parse_status
 from truemark.dates import parse_date
 from truemark.errors import PartialError
@@ -103,6 +103,26 @@ def _simple_export(exporter: Callable[..., ExportResult]) -> Handler:
     return handler
 
 
+def _import_bundle(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    report = bundle.import_bundle(store, actor=args.actor, path=Path(args.file))
+    lines = [
+        f"bundle: {report.created} created, {report.skipped} skipped, {report.conflicts} conflicts"
+    ]
+    lines.extend(
+        f"  {item.outcome}: {item.entity} {item.code}"
+        + (f" ({item.message})" if item.message else "")
+        for item in report.items
+    )
+    text = "\n".join(lines)
+    if report.conflicts:
+        raise PartialError(
+            f"bundle import partial: {report.created} created, {report.conflicts} conflicts",
+            payload=report,
+            text=text,
+        )
+    return report, text
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     imports = add_group(subparsers, "import", "import master data from CSV/JSON")
     for name, importer in (
@@ -116,22 +136,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         parser = add_leaf(imports, name, f"import {name}", _import_handler(importer), actor=True)
         parser.add_argument("--file", required=True, help="CSV or JSON file")
         parser.add_argument("--format", choices=("csv", "json"), help="default: by extension")
+    parser = add_leaf(
+        imports, "bundle", "import a v2 master-data bundle", _import_bundle, actor=True
+    )
+    parser.add_argument("--file", required=True, help="bundle JSON file")
 
     exports = add_group(subparsers, "export", "export records to CSV/JSON")
     parser = add_leaf(exports, "jobs", "export calibration jobs", _export_jobs)
     _export_args(parser)
     parser.add_argument("--status", help="only jobs in this status")
-    parser = add_leaf(
-        exports, "certificates", "export certificates", _simple_export(export_certificates)
-    )
-    _export_args(parser)
-    parser = add_leaf(exports, "invoices", "export invoice lines", _simple_export(export_invoices))
-    _export_args(parser)
     parser = add_leaf(exports, "due", "export due instruments", _export_due)
     _export_args(parser)
     parser.add_argument("--as-of", help="YYYY-MM-DD (default today)")
     parser.add_argument("--within-days", type=int, default=30)
+    bundle_export = fields_handler(
+        lambda store, args: bundle.export_bundle(store, output=Path(args.output), force=args.force)
+    )
+    parser = add_leaf(exports, "bundle", "export a v2 master-data bundle", bundle_export)
+    parser.add_argument("--output", required=True, help="bundle JSON file to write")
+    parser.add_argument("--force", action="store_true", help="overwrite --output if it exists")
     for name, exporter, help_text in (
+        ("certificates", export_certificates, "export certificates"),
+        ("invoices", export_invoices, "export invoice lines"),
         ("quotations", export_more.export_quotations, "export quotation lines"),
         ("payments", export_more.export_payments, "export payments and credit notes"),
         ("actors", export_more.export_actors, "export registered actors"),

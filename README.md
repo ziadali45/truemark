@@ -57,8 +57,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Nonconformances | `nonconformance open/list/close` |
 | Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary` |
 | Invoices | `invoice create/list/show/transition` |
-| Import | `import customers/instruments/standards` |
-| Export | `export jobs/certificates/invoices/due` |
+| Import | `import customers/instruments/standards/bundle` |
+| Export | `export jobs/certificates/invoices/due/bundle` |
 | Backup | `backup create/verify`, `restore` |
 | Branches | `branch create/list/show/assign-*`, `transfer dispatch/receive/cancel/list` |
 | Proficiency | `pt create-round/open/close/record/scored/report` |
@@ -73,7 +73,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Subcontracting | `subcontract add-lab/labs/send/return/list/overdue/evaluate/evaluations/standing/evaluations-due` |
 | SLA | `sla summary/technicians/branches/forecast/terms/assess-credit/list/settle-credit/credit-balance` |
 | Retention | `retention report/policy/policies/hold/holds/release-hold/archive-assess/archive-batches/archive-approve/archive-reject/archive-complete/archive-summary` |
-| Activity | `activity actors/actions/entity/days` |
+| Activity | `activity actors/actions/entity/days/export/verify/batches/batch` |
 | Risks | `risk create/list/status/overdue-reviews/summary` |
 | Review | `review pack` |
 | Feedback | `feedback record/list/status/summary` |

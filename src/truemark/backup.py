@@ -7,13 +7,12 @@ foreign keys and schema version before it touches the target, and the
 replacement itself is an atomic rename in the target directory.
 """
 
-import os
 import sqlite3
-import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
 from truemark.errors import ConflictError, DatabaseError, ValidationError
+from truemark.exporting import place_temp, temp_sibling
 from truemark.schema import MIGRATIONS
 from truemark.store import Store
 from truemark.validation import require_actor
@@ -48,46 +47,6 @@ class BackupInfo(NamedTuple):
     certificates: int
 
 
-def _temp_path(directory: Path) -> Path:
-    fd, name = tempfile.mkstemp(prefix=".truemark-backup-", dir=directory)
-    os.close(fd)
-    os.chmod(name, 0o600)
-    return Path(name)
-
-
-def _place_no_overwrite(temp: Path, destination: Path) -> None:
-    try:
-        os.link(temp, destination)
-    except FileExistsError:
-        raise
-    except OSError:
-        # Filesystem without hard links: exclusive-create copy instead,
-        # which still refuses to overwrite an existing destination.
-        fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        try:
-            with os.fdopen(fd, "wb") as out, temp.open("rb") as source:
-                while chunk := source.read(1024 * 1024):
-                    out.write(chunk)
-        except BaseException:
-            destination.unlink(missing_ok=True)
-            raise
-    temp.unlink()
-
-
-def _place(temp: Path, destination: Path, *, force: bool) -> None:
-    try:
-        if force:
-            os.replace(temp, destination)
-        else:
-            _place_no_overwrite(temp, destination)
-    except FileExistsError:
-        temp.unlink(missing_ok=True)
-        raise ConflictError(
-            f"file already exists: {destination} (pass --force to overwrite)"
-        ) from None
-    os.chmod(destination, 0o600)
-
-
 def create_backup(
     store: Store, *, actor: str, destination: Path, force: bool = False
 ) -> BackupInfo:
@@ -106,7 +65,7 @@ def create_backup(
             entity_id=0,
             detail=destination.name,
         )
-    temp = _temp_path(destination.parent)
+    temp = temp_sibling(destination.parent, ".truemark-backup-")
     try:
         target = sqlite3.connect(str(temp))
         try:
@@ -114,7 +73,7 @@ def create_backup(
         finally:
             target.close()
         info = verify_backup(temp)
-        _place(temp, destination, force=force)
+        place_temp(temp, destination, force=force)
     except BaseException:
         temp.unlink(missing_ok=True)
         raise
@@ -211,7 +170,7 @@ def restore_backup(
         )
     if not target_path.parent.exists():
         raise ValidationError(f"target directory does not exist: {target_path.parent}")
-    temp = _temp_path(target_path.parent)
+    temp = temp_sibling(target_path.parent, ".truemark-backup-")
     try:
         source = sqlite3.connect(f"file:{backup_path}?mode=ro", uri=True)
         try:
@@ -223,7 +182,7 @@ def restore_backup(
         finally:
             source.close()
         verify_backup(temp)
-        _place(temp, target_path, force=True)
+        place_temp(temp, target_path, force=True)
     except BaseException:
         temp.unlink(missing_ok=True)
         raise
