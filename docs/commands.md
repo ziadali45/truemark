@@ -189,6 +189,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark forecast show`
 - `truemark forecast simulate`
 - `truemark forecast summary`
+- `truemark export bundle`
 - `truemark export certificates`
 - `truemark export competencies`
 - `truemark export contracts`
@@ -202,6 +203,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark export reminders`
 - `truemark health`
 - `truemark import actors`
+- `truemark import bundle`
 - `truemark import customers`
 - `truemark import environment`
 - `truemark import instruments`

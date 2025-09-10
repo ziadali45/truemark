@@ -57,8 +57,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Nonconformances | `nonconformance open/list/close` |
 | Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary` |
 | Invoices | `invoice create/list/show/transition` |
-| Import | `import customers/instruments/standards` |
-| Export | `export jobs/certificates/invoices/due` |
+| Import | `import customers/instruments/standards/bundle` |
+| Export | `export jobs/certificates/invoices/due/bundle` |
 | Backup | `backup create/verify`, `restore` |
 | Branches | `branch create/list/show/assign-*`, `transfer dispatch/receive/cancel/list` |
 | Proficiency | `pt create-round/open/close/record/scored/report` |
