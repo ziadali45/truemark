@@ -20,7 +20,7 @@ from typing import NamedTuple
 from truemark.audit_export import canonical
 from truemark.customers import create_customer, get_customer_by_code, set_customer_active
 from truemark.errors import ConflictError, TruemarkError, ValidationError
-from truemark.exporting import write_text_atomic
+from truemark.exporting import select_fields, write_text_atomic
 from truemark.importing import check_fields, int_field, text_field
 from truemark.instruments import create_instrument, retire_instrument
 from truemark.procedures import add_procedure_point, create_procedure, set_procedure_active
@@ -62,12 +62,7 @@ _POINTS_SQL = (
 
 
 def _fields(sql: str) -> tuple[str, ...]:
-    """Exported field names from a query's select list (aliases win)."""
-    select = sql.removeprefix("SELECT ").split(" FROM ")[0]
-    names = []
-    for part in select.split(", "):
-        names.append(part.rsplit(" AS ", 1)[-1].rsplit(".", 1)[-1].strip())
-    return tuple(name for name in names if name != "id")
+    return select_fields(sql, drop=("id",))
 
 
 class BundleExportResult(NamedTuple):

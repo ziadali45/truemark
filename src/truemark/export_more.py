@@ -1,19 +1,9 @@
-"""Exports for quotations, payments, actors, environment and custody."""
+"""Exports for quotations, payments, actors, environment and custody.
+
+Each export is one query; its select list is the column list.
+"""
 
 from truemark.export_entities import simple_exporter
-
-QUOTATION_COLUMNS = (
-    "code",
-    "customer_code",
-    "status",
-    "issued_on",
-    "valid_until",
-    "instrument_code",
-    "procedure_code",
-    "description",
-    "unit_price_cents",
-    "job_code",
-)
 
 _QUOTATION_SQL = """
     SELECT q.code, c.code AS customer_code, q.status, q.issued_on, q.valid_until,
@@ -28,21 +18,8 @@ _QUOTATION_SQL = """
     ORDER BY q.code, l.id
 """
 
-
 # One row per quote line; a line-less draft still appears once.
-export_quotations = simple_exporter("quotations", QUOTATION_COLUMNS, _QUOTATION_SQL)
-
-
-PAYMENT_COLUMNS = (
-    "invoice_number",
-    "customer_code",
-    "kind",
-    "reference",
-    "amount_cents",
-    "method_or_reason",
-    "entry_on",
-    "recorded_by",
-)
+export_quotations = simple_exporter("quotations", _QUOTATION_SQL)
 
 _PAYMENT_SQL = """
     SELECT inv.number AS invoice_number, c.code AS customer_code,
@@ -61,26 +38,11 @@ _PAYMENT_SQL = """
     ORDER BY entry_on, invoice_number, kind
 """
 
-
 # Payments and credit notes together, as one money-movement ledger.
-export_payments = simple_exporter("payments", PAYMENT_COLUMNS, _PAYMENT_SQL)
+export_payments = simple_exporter("payments", _PAYMENT_SQL)
 
-
-ACTOR_COLUMNS = ("code", "name", "role", "active")
-
-_ACTOR_SQL = """
-    SELECT code, name, role, active FROM actors ORDER BY code
-"""
-
-export_actors = simple_exporter("actors", ACTOR_COLUMNS, _ACTOR_SQL)
-
-ENVIRONMENT_COLUMNS = (
-    "location",
-    "temperature_c",
-    "humidity_pct",
-    "recorded_on",
-    "recorded_by",
-    "notes",
+export_actors = simple_exporter(
+    "actors", "SELECT code, name, role, active FROM actors ORDER BY code"
 )
 
 _ENVIRONMENT_SQL = """
@@ -89,20 +51,7 @@ _ENVIRONMENT_SQL = """
     ORDER BY recorded_on, id
 """
 
-export_environment = simple_exporter("environment", ENVIRONMENT_COLUMNS, _ENVIRONMENT_SQL)
-
-CUSTODY_COLUMNS = (
-    "instrument_code",
-    "customer_code",
-    "job_code",
-    "event_type",
-    "condition",
-    "location",
-    "handled_by",
-    "occurred_on",
-    "expected_return_on",
-    "notes",
-)
+export_environment = simple_exporter("environment", _ENVIRONMENT_SQL)
 
 _CUSTODY_SQL = """
     SELECT i.code AS instrument_code, c.code AS customer_code,
@@ -115,21 +64,7 @@ _CUSTODY_SQL = """
     ORDER BY e.occurred_on, e.id
 """
 
-export_custody = simple_exporter("custody", CUSTODY_COLUMNS, _CUSTODY_SQL)
-
-CONTRACT_COLUMNS = (
-    "code",
-    "customer_code",
-    "title",
-    "status",
-    "starts_on",
-    "ends_on",
-    "instrument_code",
-    "procedure_code",
-    "interval_months",
-    "price_cents",
-    "next_due_on",
-)
+export_custody = simple_exporter("custody", _CUSTODY_SQL)
 
 _CONTRACT_SQL = """
     SELECT k.code, c.code AS customer_code, k.title, k.status,
@@ -145,16 +80,7 @@ _CONTRACT_SQL = """
 """
 
 # One row per contract item; an item-less draft still appears once.
-export_contracts = simple_exporter("contracts", CONTRACT_COLUMNS, _CONTRACT_SQL)
-
-COMPETENCY_COLUMNS = (
-    "technician_code",
-    "instrument_type",
-    "level",
-    "assessed_on",
-    "expires_on",
-    "assessor",
-)
+export_contracts = simple_exporter("contracts", _CONTRACT_SQL)
 
 _COMPETENCY_SQL = """
     SELECT t.code AS technician_code, x.instrument_type, x.level,
@@ -164,17 +90,7 @@ _COMPETENCY_SQL = """
     ORDER BY t.code, x.instrument_type, x.assessed_on
 """
 
-export_competencies = simple_exporter("competencies", COMPETENCY_COLUMNS, _COMPETENCY_SQL)
-
-REMINDER_COLUMNS = (
-    "invoice_number",
-    "customer_code",
-    "level",
-    "sent_on",
-    "sent_by",
-    "channel",
-    "note",
-)
+export_competencies = simple_exporter("competencies", _COMPETENCY_SQL)
 
 _REMINDER_SQL = """
     SELECT i.number AS invoice_number, c.code AS customer_code, r.level,
@@ -185,4 +101,4 @@ _REMINDER_SQL = """
     ORDER BY r.sent_on, i.number, r.level
 """
 
-export_reminders = simple_exporter("reminders", REMINDER_COLUMNS, _REMINDER_SQL)
+export_reminders = simple_exporter("reminders", _REMINDER_SQL)

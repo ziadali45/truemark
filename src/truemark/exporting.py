@@ -28,6 +28,27 @@ class ExportResult(NamedTuple):
     data: tuple[dict[str, Scalar], ...] = ()
 
 
+def select_fields(sql: str, *, drop: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """Field names from a query's select list (aliases win, tables stripped).
+
+    Export queries state their columns once, in the SQL; deriving the
+    field list from it keeps the file header and the query from drifting.
+    Commas inside parentheses (``CAST(...)``) do not split fields.
+    """
+    select = sql.strip().removeprefix("SELECT").split(" FROM ")[0]
+    parts, depth, current = [], 0, ""
+    for char in select:
+        depth += (char == "(") - (char == ")")
+        if char == "," and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += char
+    parts.append(current)
+    names = [part.rsplit(" AS ", 1)[-1].rsplit(".", 1)[-1].strip() for part in parts]
+    return tuple(name for name in names if name not in drop)
+
+
 def check_format(file_format: str) -> str:
     if file_format not in ("csv", "json"):
         raise ValidationError(f"format must be 'csv' or 'json', got {file_format!r}")

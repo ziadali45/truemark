@@ -1,7 +1,8 @@
 """Per-entity exports: one set-based query each, codes not internal ids.
 
 Joining to codes keeps an export readable and portable; internal ids would
-mean nothing outside the database that produced the file.
+mean nothing outside the database that produced the file. Column lists are
+derived from each query's select list, never restated beside it.
 """
 
 import sqlite3
@@ -10,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from truemark.errors import ValidationError
-from truemark.exporting import ExportResult, Scalar, write_export
+from truemark.exporting import ExportResult, Scalar, select_fields, write_export
 from truemark.specs import JobStatus
 from truemark.store import Store
 
@@ -18,13 +19,13 @@ from truemark.store import Store
 def _run(
     store: Store,
     entity: str,
-    columns: tuple[str, ...],
     sql: str,
     params: tuple[object, ...],
     file_format: str,
     output: Path | None,
     force: bool,
 ) -> ExportResult:
+    columns = select_fields(sql)
     rows: list[sqlite3.Row] = store.query_all(sql, params)
     data: list[dict[str, Scalar]] = [{column: row[column] for column in columns} for row in rows]
     return write_export(
@@ -37,13 +38,10 @@ def _run(
     )
 
 
-run_export = _run
-
-
 Exporter = Callable[..., ExportResult]
 
 
-def simple_exporter(entity: str, columns: tuple[str, ...], sql: str) -> Exporter:
+def simple_exporter(entity: str, sql: str) -> Exporter:
     """Build a no-filter exporter for one entity query."""
 
     def export(
@@ -53,24 +51,10 @@ def simple_exporter(entity: str, columns: tuple[str, ...], sql: str) -> Exporter
         output: Path | None = None,
         force: bool = False,
     ) -> ExportResult:
-        return _run(store, entity, columns, sql, (), file_format, output, force)
+        return _run(store, entity, sql, (), file_format, output, force)
 
     return export
 
-
-JOB_COLUMNS = (
-    "code",
-    "customer_code",
-    "instrument_code",
-    "technician_code",
-    "standard_code",
-    "status",
-    "received_on",
-    "promised_on",
-    "completed_on",
-    "price_cents",
-    "notes",
-)
 
 _JOB_SQL = """
     SELECT j.code, c.code AS customer_code, i.code AS instrument_code,
@@ -95,28 +79,9 @@ def export_jobs(
     status: JobStatus | None = None,
 ) -> ExportResult:
     status_value = status.value if status else None
-    return _run(
-        store,
-        "jobs",
-        JOB_COLUMNS,
-        _JOB_SQL,
-        (status_value, status_value),
-        file_format,
-        output,
-        force,
-    )
+    params = (status_value, status_value)
+    return _run(store, "jobs", _JOB_SQL, params, file_format, output, force)
 
-
-CERTIFICATE_COLUMNS = (
-    "number",
-    "job_code",
-    "customer_code",
-    "instrument_code",
-    "issued_on",
-    "issued_by",
-    "result",
-    "next_due_on",
-)
 
 _CERTIFICATE_SQL = """
     SELECT cert.number, j.code AS job_code, c.code AS customer_code,
@@ -129,19 +94,7 @@ _CERTIFICATE_SQL = """
     ORDER BY cert.issued_on, cert.number
 """
 
-
-export_certificates = simple_exporter("certificates", CERTIFICATE_COLUMNS, _CERTIFICATE_SQL)
-
-
-INVOICE_COLUMNS = (
-    "number",
-    "customer_code",
-    "status",
-    "issued_on",
-    "job_code",
-    "description",
-    "amount_cents",
-)
+export_certificates = simple_exporter("certificates", _CERTIFICATE_SQL)
 
 _INVOICE_SQL = """
     SELECT inv.number, c.code AS customer_code, inv.status, inv.issued_on,
@@ -153,21 +106,8 @@ _INVOICE_SQL = """
     ORDER BY inv.number, l.id
 """
 
-
 # One row per invoice line, so amounts sum straight from the file.
-export_invoices = simple_exporter("invoices", INVOICE_COLUMNS, _INVOICE_SQL)
-
-
-DUE_COLUMNS = (
-    "customer_code",
-    "instrument_code",
-    "description",
-    "serial",
-    "last_calibrated_on",
-    "next_due_on",
-    "days_until_due",
-    "overdue",
-)
+export_invoices = simple_exporter("invoices", _INVOICE_SQL)
 
 _DUE_SQL = """
     SELECT c.code AS customer_code, i.code AS instrument_code, i.description,
@@ -194,4 +134,4 @@ def export_due(
         raise ValidationError(f"within_days must not be negative, got {within_days}")
     horizon = as_of + timedelta(days=within_days)
     params = (as_of.isoformat(), as_of.isoformat(), horizon.isoformat())
-    return _run(store, "due", DUE_COLUMNS, _DUE_SQL, params, file_format, output, force)
+    return _run(store, "due", _DUE_SQL, params, file_format, output, force)
