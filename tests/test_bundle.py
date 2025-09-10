@@ -13,7 +13,7 @@ from truemark.bundle import (
     import_bundle,
 )
 from truemark.customers import set_customer_active
-from truemark.errors import ConflictError
+from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import retire_instrument
 from truemark.procedures import add_procedure_point, create_procedure, set_procedure_active
 from truemark.standards import retire_standard
@@ -81,3 +81,83 @@ def test_bundle_export_refuses_overwrite(store: Store, tmp_path: Path) -> None:
     with pytest.raises(ConflictError, match="already exists"):
         export_bundle(store, output=output)
     assert export_bundle(store, output=output, force=True).counts["customers"] == 0
+
+
+def _write_bundle(path: Path, entities: dict[str, list[dict[str, object]]], **over: object) -> Path:
+    payload: dict[str, object] = {
+        "format": "truemark.bundle",
+        "version": 2,
+        "exported_at": "2026-12-25T00:00:00+00:00",
+        "entities": entities,
+        "checksum": bundle_checksum(entities),
+    }
+    payload.update(over)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def _empty_entities() -> dict[str, list[dict[str, object]]]:
+    names = ("customers", "technicians", "standards", "procedures", "instruments")
+    return {name: [] for name in names}
+
+
+def _customer(code: str, name: str = "Acme") -> dict[str, object]:
+    return {"code": code, "name": name, "email": "", "address": "", "active": True}
+
+
+def test_differing_existing_record_conflicts_others_land(store: Store, tmp_path: Path) -> None:
+    make_customer(store)  # ACME with the helper's name
+    entities = _empty_entities()
+    entities["customers"] = [_customer("ACME", "Different Name"), _customer("NEWCO")]
+    report = import_bundle(store, actor=ACTOR, path=_write_bundle(tmp_path / "b.json", entities))
+    assert (report.created, report.skipped, report.conflicts) == (1, 0, 1)
+    conflict = next(item for item in report.items if item.outcome == "conflict")
+    assert conflict.code == "ACME" and "different data" in conflict.message
+    codes = [row["code"] for row in bundle_entities(store)["customers"]]
+    assert codes == ["ACME", "NEWCO"]
+
+
+def test_unknown_record_field_is_a_conflict_not_a_drop(store: Store, tmp_path: Path) -> None:
+    entities = _empty_entities()
+    bad = _customer("BADCO")
+    bad["surprise"] = 1
+    entities["customers"] = [bad, _customer("GOODCO"), _customer("GOODCO")]
+    report = import_bundle(store, actor=ACTOR, path=_write_bundle(tmp_path / "b.json", entities))
+    assert (report.created, report.skipped, report.conflicts) == (1, 1, 1)
+    assert "unknown field" in report.items[0].message
+
+
+def test_instrument_for_unknown_customer_conflicts(store: Store, tmp_path: Path) -> None:
+    entities = _empty_entities()
+    ghost: dict[str, object] = {"customer_code": "GHOST", "code": "G-1", "status": "active"}
+    ghost |= {"instrument_type": "caliper", "description": "Ghost caliper", "serial": "SN-G"}
+    ghost |= {"manufacturer": "", "model": "", "interval_months": 12, "last_calibrated_on": None}
+    entities["instruments"] = [ghost]
+    report = import_bundle(store, actor=ACTOR, path=_write_bundle(tmp_path / "b.json", entities))
+    assert report.conflicts == 1
+    assert report.items[0].code == "GHOST/G-1"
+    assert "not found" in report.items[0].message
+
+
+def test_structurally_bad_bundles_refused_whole(store: Store, tmp_path: Path) -> None:
+    entities = _empty_entities()
+    entities["customers"] = [_customer("ACME")]
+    cases = [
+        ({"version": 1}, "unsupported bundle version"),
+        ({"format": "other"}, "not a truemark bundle"),
+        ({"checksum": "0" * 64}, "checksum mismatch"),
+        ({"extra": True}, "v2 shape"),
+    ]
+    for over, message in cases:
+        path = _write_bundle(tmp_path / "b.json", entities, **over)
+        with pytest.raises(ValidationError, match=message):
+            import_bundle(store, actor=ACTOR, path=path)
+    unknown = _empty_entities()
+    unknown["widgets"] = []
+    with pytest.raises(ValidationError, match="entities must be exactly"):
+        import_bundle(store, actor=ACTOR, path=_write_bundle(tmp_path / "b.json", unknown))
+    broken = tmp_path / "broken.json"
+    broken.write_text("[1, 2", encoding="utf-8")
+    with pytest.raises(ValidationError, match="not valid JSON"):
+        import_bundle(store, actor=ACTOR, path=broken)
+    assert bundle_entities(store)["customers"] == []  # nothing landed
