@@ -161,3 +161,26 @@ def test_structurally_bad_bundles_refused_whole(store: Store, tmp_path: Path) ->
     with pytest.raises(ValidationError, match="not valid JSON"):
         import_bundle(store, actor=ACTOR, path=broken)
     assert bundle_entities(store)["customers"] == []  # nothing landed
+
+
+def test_bundle_record_shape_edges_are_conflicts(store: Store, tmp_path: Path) -> None:
+    entities = _empty_entities()
+    bad_active = _customer("BADACT")
+    bad_active["active"] = "yes"
+    entities["customers"] = [bad_active]
+    base: dict[str, object] = {"instrument_type": "caliper", "required_competency": 1}
+    base |= {"price_cents": 0, "active": True}
+    entities["procedures"] = [
+        {**base, "code": "P-BAD", "name": "Bad points", "points": "nope"},
+        {**base, "code": "P-BAD2", "name": "Bad point", "points": [42]},
+    ]
+    ghost = {"customer_code": "ACME", "code": "I-1", "status": "lost"}
+    ghost |= {"instrument_type": "", "description": "x", "manufacturer": "", "model": ""}
+    ghost |= {"serial": "S", "interval_months": 12, "last_calibrated_on": None}
+    entities["instruments"] = [ghost]
+    report = import_bundle(store, actor=ACTOR, path=_write_bundle(tmp_path / "b.json", entities))
+    assert report.created == 0 and report.conflicts == 4
+    messages = " ".join(item.message for item in report.items)
+    assert "must be true or false" in messages
+    assert "points must be a list" in messages
+    assert "status must be active or retired" in messages

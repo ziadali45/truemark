@@ -9,6 +9,8 @@ import pytest
 from helpers import ACTOR, make_customer, make_technician
 from truemark.audit_export import (
     KEY_ENV,
+    _entry_hash,
+    _genesis,
     export_audit,
     get_audit_batch,
     list_audit_batches,
@@ -186,3 +188,62 @@ def test_unknown_batch_verifies_on_file_alone(store: Store, tmp_path: Path) -> N
         result = verify_and_record(elsewhere, actor=ACTOR, path=output)
         assert result.ok
         assert list_audit_batches(elsewhere) == []
+
+
+def test_export_filter_validation_edges(store: Store, tmp_path: Path) -> None:
+    make_customer(store)
+    cases = [
+        {"filter_actor": "  "},
+        {"from_id": 0},
+        {"since": "not-a-date"},
+        {"entity_type": ""},
+    ]
+    for kwargs in cases:
+        with pytest.raises(ValidationError):
+            export_audit(store, actor=ACTOR, code="EXP-X", output=tmp_path / "x.json", **kwargs)
+    window = {"since": "2000-01-01", "until": "2999-01-01", "entity_type": "customer"}
+    dated = export_audit(store, actor=ACTOR, code="EXP-D", output=tmp_path / "d.json", **window)
+    assert dated.batch.entry_count == 1
+
+
+def test_malformed_entries_and_seals_report_problems(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    original = output.read_text(encoding="utf-8")
+    mutations = [
+        lambda data: data["entries"][0].update(extra=1),
+        lambda data: data["entries"][0].update(id="one"),
+        lambda data: data["entries"][0].update(entity_id="one"),
+        lambda data: data["entries"][0].update(actor=7),
+        lambda data: data.update(first_id=99),
+        lambda data: data["seal"].update(signature="abc"),
+        lambda data: data["seal"].update(algorithm="rot13"),
+    ]
+    for mutate in mutations:
+        output.write_text(original, encoding="utf-8")
+        _rewrite(output, mutate)
+        assert not verify_audit_export(output).ok
+    for payload, message in (
+        ("[1]", "must be a JSON object"),
+        ('{"format": "x"}', "fields"),
+    ):
+        broken = tmp_path / "broken.json"
+        broken.write_text(payload, encoding="utf-8")
+        with pytest.raises(ValidationError, match=message):
+            verify_audit_export(broken)
+
+
+def test_recomputed_chain_forgery_fails_against_batch(store: Store, tmp_path: Path) -> None:
+    output = _seeded_export(store, tmp_path)
+    data = json.loads(output.read_text(encoding="utf-8"))
+    data["entries"][0]["detail"] = "forged"
+    prev = _genesis(data["batch_code"])
+    for entry in data["entries"]:
+        entry["prev_hash"] = prev
+        entry["hash"] = _entry_hash(prev, entry)
+        prev = entry["hash"]
+    data["chain_head"] = prev
+    output.write_text(json.dumps(data), encoding="utf-8")
+    assert verify_audit_export(output).ok  # internally consistent forgery
+    result = verify_and_record(store, actor=ACTOR, path=output)
+    assert not result.ok
+    assert any("recorded batch" in problem for problem in result.problems)
