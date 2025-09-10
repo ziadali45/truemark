@@ -152,21 +152,21 @@ def _clean_filter(
     to_id: int | None,
 ) -> dict[str, object]:
     cleaned: dict[str, object] = {}
-    for name, value in (("actor", actor), ("action", action), ("entity_type", entity_type)):
-        if value is not None:
-            if not value.strip():
+    for name, text in (("actor", actor), ("action", action), ("entity_type", entity_type)):
+        if text is not None:
+            if not text.strip():
                 raise ValidationError(f"{name} filter must not be blank")
-            cleaned[name] = value.strip()
-    for name, value in (("since", since), ("until", until)):
-        if value is not None:
-            cleaned[name] = parse_date(name, value).isoformat()
+            cleaned[name] = text.strip()
+    for name, day in (("since", since), ("until", until)):
+        if day is not None:
+            cleaned[name] = parse_date(name, day).isoformat()
     if "since" in cleaned and "until" in cleaned and str(cleaned["since"]) > str(cleaned["until"]):
         raise ValidationError("since must not be after until")
-    for name, value in (("from_id", from_id), ("to_id", to_id)):
-        if value is not None:
-            if isinstance(value, bool) or value < 1:
-                raise ValidationError(f"{name} must be a positive integer, got {value!r}")
-            cleaned[name] = value
+    for name, entry_id in (("from_id", from_id), ("to_id", to_id)):
+        if entry_id is not None:
+            if isinstance(entry_id, bool) or entry_id < 1:
+                raise ValidationError(f"{name} must be a positive integer, got {entry_id!r}")
+            cleaned[name] = entry_id
     if from_id is not None and to_id is not None and from_id > to_id:
         raise ValidationError("from_id must not exceed to_id")
     return cleaned

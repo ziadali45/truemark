@@ -113,7 +113,7 @@ def export_bundle(store: Store, *, output: Path, force: bool = False) -> BundleE
     }
     write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
     counts = {name: len(records) for name, records in entities.items()}
-    return BundleExportResult(str(output), payload["checksum"], exported_at, counts)
+    return BundleExportResult(str(output), str(payload["checksum"]), exported_at, counts)
 
 
 class BundleItem(NamedTuple):
