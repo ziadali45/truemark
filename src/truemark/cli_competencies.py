@@ -9,24 +9,13 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import competencies, competencies_report
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "competency", "technician competency records")
 
-    def record(store: Store, args: argparse.Namespace) -> object:
-        fields = {
-            "actor": args.actor,
-            "technician_id": args.technician,
-            "instrument_type": args.instrument_type,
-            "level": args.level,
-            "assessed_on": args.assessed_on,
-            "expires_on": args.expires_on,
-            "assessor": args.assessor or "",
-        }
-        return competencies.record_competency(store, **fields)
-
+    spec = "actor technician_id:technician instrument_type level assessed_on expires_on assessor?"
+    record = cc.producer(competencies.record_competency, spec)
     parser = cc.add_leaf(
         group,
         "record",

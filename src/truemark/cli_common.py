@@ -415,3 +415,24 @@ def table(
 ) -> TableSpec:
     """One table-leaf spec for register_tables."""
     return verb, help_text, produce, columns, opts
+
+
+def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Namespace], Any]:
+    """Producer from a kwarg spec: ``kwarg[:attr][?|~default]`` tokens.
+
+    Replaces the hand-written fields-dict producer each CLI group
+    used to carry: ``note?`` passes '' when absent, ``source~recorded``
+    passes the default, ``customer_id:customer`` renames the argument.
+    """
+
+    def produce(store: Store, args: argparse.Namespace) -> Any:
+        fields = {}
+        for token in spec.split():
+            main, _, fallback = token.partition("~")
+            kwarg, _, rest = main.partition(":")
+            attr = rest or kwarg
+            value = getattr(args, attr.rstrip("?"))
+            fields[kwarg] = value or fallback if fallback or attr.endswith("?") else value
+        return fn(store, **fields)
+
+    return produce

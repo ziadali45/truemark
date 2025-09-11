@@ -32,22 +32,14 @@ def _preview(store: Store, args: Args) -> object:
     return tj.resolve_tax(store, args.customer, on=on, subtotal_cents=args.subtotal_cents)
 
 
-def _create(store: Store, args: Args) -> Any:
-    fields = {"actor": args.actor, "code": args.code, "name": args.name, "note": args.note}
-    return tj.create_jurisdiction(store, **fields)
-
-
-def _rate_add(store: Store, args: Args) -> Any:
-    fields = {"actor": args.actor, "jurisdiction_id": args.jurisdiction, "kind": args.kind}
-    fields.update(rate_pct=args.rate, effective_from=args.from_date, effective_to=args.to_date)
-    return tj.add_rate_period(store, note=args.note, **fields)
-
-
-def _profile_set(store: Store, args: Args) -> Any:
-    fields = {"actor": args.actor, "customer_id": args.customer}
-    fields.update(jurisdiction_id=args.jurisdiction, rate_kind=args.kind or "standard")
-    fields.update(exemption_ref=args.exemption_ref, exemption_expires_on=args.exemption_expires)
-    return tj.set_customer_tax_profile(store, note=args.note, **fields)
+_create = cc.producer(tj.create_jurisdiction, "actor code name note")
+_RATE = "actor jurisdiction_id:jurisdiction kind rate_pct:rate effective_from:from_date"
+_rate_add = cc.producer(tj.add_rate_period, _RATE + " effective_to:to_date note")
+_PROFILE = "actor customer_id:customer jurisdiction_id:jurisdiction rate_kind:kind~standard"
+_profile_set = cc.producer(
+    tj.set_customer_tax_profile,
+    _PROFILE + " exemption_ref exemption_expires_on:exemption_expires note",
+)
 
 
 def _jurisdictions(store: Store, args: Args) -> Any:

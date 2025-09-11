@@ -20,22 +20,12 @@ from truemark.store import Store
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "forecast", "demand forecasting by procedure")
 
-    def generate(store: Store, args: argparse.Namespace) -> object:
-        return generate_forecast(
-            store,
-            actor=args.actor,
-            code=args.code,
-            generated_on=args.on,
-            horizon_months=args.horizon_months,
-            history_months=args.history_months,
-            note=args.note,
-        )
-
+    spec = "actor code generated_on:on horizon_months history_months note"
     parser = cc.add_leaf(
         group,
         "generate",
         "generate a demand forecast",
-        cc.fields_handler(generate),
+        cc.fields_handler(cc.producer(generate_forecast, spec)),
         actor=True,
         on=True,
         flags=("--code",),
@@ -101,19 +91,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_capacity(group)
 
 
-def _scenario_create(store: Store, args: argparse.Namespace) -> Any:
-    fields: dict[str, Any] = {"actor": args.actor, "code": args.code, "starts_on": args.starts_on}
-    fields.update(horizon_weeks=args.horizon_weeks, demand_multiplier=args.multiplier or "1")
-    fields.update(extra_technicians=args.extra_technicians)
-    fields["extra_minutes_per_week"] = args.extra_minutes
-    fields.update(overtime_pct=args.overtime_pct or "0", demand_source=args.source or "open_jobs")
-    fields.update(forecast_id=args.forecast, note=args.note)
-    return sim.create_scenario(store, **fields)
-
-
-def _simulate(store: Store, args: argparse.Namespace) -> Any:
-    fields = {"actor": args.actor, "scenario_id": args.id, "run_on": args.on}
-    return sim.run_scenario(store, multiplier=args.multiplier, **fields)
+_SCENARIO = (
+    "actor code starts_on horizon_weeks demand_multiplier:multiplier~1 extra_technicians"
+    " extra_minutes_per_week:extra_minutes overtime_pct~0 demand_source:source~open_jobs"
+    " forecast_id:forecast note"
+)
+_scenario_create = cc.producer(sim.create_scenario, _SCENARIO)
+_simulate = cc.producer(sim.run_scenario, "actor scenario_id:id run_on:on multiplier")
 
 
 def _scenarios(store: Store, args: argparse.Namespace) -> Any:
