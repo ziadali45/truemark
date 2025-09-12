@@ -80,6 +80,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Metrics | `metrics show/series/prometheus` |
 | Intervals | `interval review/list/decide/history` |
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
+| Consumables | `consumable create/receive/issue/adjust/expire/stock/low-stock/expiring`, `customer-asset snapshot-create/declare/reconcile/resolve` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
 | Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
 | Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines/scenario-create/scenarios/scenario/simulate/runs/run-weeks/compare-runs/sensitivity` |

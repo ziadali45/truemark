@@ -113,6 +113,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark competency list`
 - `truemark competency matrix`
 - `truemark competency record`
+- `truemark consumable adjust`
+- `truemark consumable create`
+- `truemark consumable expire`
+- `truemark consumable expiring`
+- `truemark consumable issue`
+- `truemark consumable low-stock`
+- `truemark consumable receive`
+- `truemark consumable stock`
 - `truemark contract activate`
 - `truemark contract add-item`
 - `truemark contract cancel`
@@ -129,6 +137,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark customer deactivate`
 - `truemark customer list`
 - `truemark customer show`
+- `truemark customer-asset declare`
+- `truemark customer-asset reconcile`
+- `truemark customer-asset resolve`
+- `truemark customer-asset snapshot-create`
 - `truemark currency convert`
 - `truemark currency list`
 - `truemark currency outstanding`
