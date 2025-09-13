@@ -8,28 +8,14 @@ from truemark import cli_common as cc
 from truemark.budget_template_apply import approve_template, evaluate_template, retire_template
 from truemark.budget_template_components import add_template_component, template_components
 from truemark.budget_templates import create_template, get_template, list_templates
-from truemark.store import Store
 
-Args = argparse.Namespace
-
-
-def _create(store: Store, args: Args) -> Any:
-    fields: dict[str, Any] = {"actor": args.actor, "code": args.code, "parameter": args.parameter}
-    fields.update(unit=args.unit, range_low=args.range_low, range_high=args.range_high)
-    fields.update(coverage_factor=args.coverage_factor or "2", note=args.note)
-    return create_template(store, **fields)
-
-
-def _add_component(store: Store, args: Args) -> Any:
-    fields: dict[str, Any] = {"actor": args.actor, "template_id": args.id, "name": args.name}
-    fields.update(kind=args.kind, distribution=args.distribution, estimate=args.estimate)
-    fields.update(sensitivity=args.sensitivity or "1", source=args.source)
-    return add_template_component(store, degrees_of_freedom=args.degrees_of_freedom, **fields)
-
-
-def _apply(store: Store, args: Args) -> Any:
-    fields = {"actor": args.actor, "template_id": args.id, "procedure_id": args.procedure}
-    return template_use.apply_template(store, on=args.on, replace=args.replace, **fields)
+_CREATE = "actor code parameter unit range_low range_high coverage_factor~2 note"
+_create = cc.producer(create_template, _CREATE)
+_COMPONENT = "actor template_id:id name kind distribution estimate sensitivity~1 source"
+_add_component = cc.producer(add_template_component, _COMPONENT + " degrees_of_freedom")
+_apply = cc.producer(
+    template_use.apply_template, "actor template_id:id procedure_id:procedure on replace"
+)
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

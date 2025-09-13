@@ -337,4 +337,55 @@ ROUND6_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON audit_export_batches (status, id);
         """,
     ),
+    (
+        63,
+        "consumables inventory and customer asset register",
+        """
+        CREATE TABLE consumable_items (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+            unit TEXT NOT NULL, branch_id INTEGER REFERENCES branches(id),
+            reorder_level INTEGER NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX consumable_items_branch_idx ON consumable_items (branch_id, active, code);
+        CREATE TABLE consumable_movements (
+            id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES consumable_items(id),
+            kind TEXT NOT NULL CHECK (kind IN ('receive', 'issue', 'adjust', 'expire')),
+            quantity INTEGER NOT NULL CHECK (quantity <> 0),
+            unit_cost_cents INTEGER CHECK (unit_cost_cents >= 0),
+            reason TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL, occurred_on TEXT NOT NULL,
+            job_id INTEGER REFERENCES calibration_jobs(id), expires_on TEXT,
+            CHECK (kind <> 'receive' OR quantity > 0),
+            CHECK (kind NOT IN ('issue', 'expire') OR quantity < 0),
+            CHECK (expires_on IS NULL OR (kind = 'receive' AND expires_on >= occurred_on))
+        );
+        CREATE INDEX consumable_movements_item_idx
+            ON consumable_movements (item_id, occurred_on, id);
+        CREATE INDEX consumable_movements_job_idx ON consumable_movements (job_id, item_id);
+        CREATE TABLE customer_asset_snapshots (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id), declared_on TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'recorded' CHECK (source IN ('recorded', 'imported')),
+            recorded_by TEXT NOT NULL, note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX customer_asset_snapshots_idx
+            ON customer_asset_snapshots (customer_id, declared_on, id);
+        CREATE TABLE customer_declared_assets (
+            id INTEGER PRIMARY KEY,
+            snapshot_id INTEGER NOT NULL REFERENCES customer_asset_snapshots(id),
+            serial TEXT NOT NULL, instrument_type TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '', UNIQUE (snapshot_id, serial)
+        );
+        CREATE TABLE asset_discrepancy_resolutions (
+            id INTEGER PRIMARY KEY,
+            snapshot_id INTEGER NOT NULL REFERENCES customer_asset_snapshots(id),
+            serial TEXT NOT NULL, resolution TEXT NOT NULL, resolved_by TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('missing_in_lab', 'unknown_declared')),
+            resolved_on TEXT NOT NULL, UNIQUE (snapshot_id, serial, kind)
+        );
+        CREATE INDEX asset_discrepancy_resolutions_idx
+            ON asset_discrepancy_resolutions (snapshot_id, kind, serial);
+        """,
+    ),
 )
