@@ -24,6 +24,20 @@ which is the number capacity planning consumes.
 - `forecast approve` — approve a draft, superseding the previous approval
 - `forecast accuracy` — bias, mean absolute error and band coverage
 - `forecast accuracy-lines` — scored lines for complete periods only
+- `forecast scenario-create` — define a capacity scenario
+- `forecast scenarios` — list capacity scenarios
+- `forecast scenario` — show one capacity scenario
+- `forecast simulate` — run a scenario and save weekly results
+- `forecast runs` — saved simulation runs
+- `forecast run-weeks` — weekly demand, availability and backlog
+- `forecast compare-runs` — compare two saved runs with a verdict
+- `forecast sensitivity` — demand-multiplier sensitivity table
+
+Capacity scenarios simulate weekly demand minutes against
+rostered availability (holidays and approved leave excluded),
+carrying backlog forward week to week; runs are saved so two
+scenarios can be compared, and the sensitivity table varies the
+demand multiplier without saving anything.
 
 Only complete periods are scored for accuracy: a period still
 running would always look like an under-forecast. Error is

@@ -25,7 +25,7 @@ def _assert_group_covered(prefix: str, expected: int) -> None:
 
 
 def test_planning_guide_covers_forecast_commands() -> None:
-    _assert_group_covered("forecast ", 9)
+    _assert_group_covered("forecast ", 17)
     text = _guide()
     assert "complete calendar months" in text
     assert "linear trend" in text
