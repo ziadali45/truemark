@@ -14,8 +14,10 @@ on every matrix leg. The one runtime dependency is structlog
 (structured logging); the `dev`
 extra in `pyproject.toml` declares the tool ranges the lock
 resolves. Regenerate the lock with `uv lock` after changing those
-ranges, and commit the result. `requirements-dev.lock` is kept as
-the pip-audit input for the dependency audit step.
+ranges, and commit the result. CI's dependency audit exports its
+input from `uv.lock` itself, so the audited set is the installed
+set; `requirements-dev.lock` remains only as a plain-pip fallback
+pin list for local tool installs.
 
 ## Checks (all must pass)
 

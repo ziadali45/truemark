@@ -117,9 +117,43 @@ def technician_load(store: Store, technician_id: int, *, week_of: str) -> Techni
 
 
 def capacity_report(store: Store, *, week_of: str) -> list[TechnicianLoad]:
+    """Load for every active technician from one grouped query.
+
+    The per-job estimate rule (procedure minutes, else 15 per
+    point with a 30 floor) is expressed once in SQL so the report
+    does not issue a load query per technician.
+    """
+    monday, sunday = week_bounds(parse_date("week_of", week_of))
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        "SELECT t.code, t.weekly_capacity_minutes AS capacity,"
+        " COUNT(j.id) AS open_jobs,"
+        " COALESCE(SUM(CASE WHEN p.estimated_minutes IS NOT NULL"
+        "   THEN p.estimated_minutes"
+        "   ELSE MAX(30, 15 * (SELECT COUNT(*) FROM measurement_points mp"
+        "                      WHERE mp.job_id = j.id)) END), 0) AS booked"
+        " FROM technicians t"
+        " LEFT JOIN calibration_jobs j ON j.technician_id = t.id"
+        f"   AND j.status IN ({placeholders})"
+        "   AND (j.promised_on IS NULL OR j.promised_on BETWEEN ? AND ?)"
+        " LEFT JOIN procedures p ON p.id = j.procedure_id"
+        " WHERE t.active = 1 GROUP BY t.id, t.code, t.weekly_capacity_minutes",
+        (*OPEN_STATUSES, monday.isoformat(), sunday.isoformat()),
+    )
     loads = [
-        technician_load(store, technician.id, week_of=week_of)
-        for technician in list_technicians(store, active_only=True)
+        TechnicianLoad(
+            technician_code=str(row["code"]),
+            capacity_minutes=int(row["capacity"]),
+            booked_minutes=int(row["booked"]),
+            headroom_minutes=int(row["capacity"]) - int(row["booked"]),
+            open_jobs=int(row["open_jobs"]),
+            utilisation_pct=(
+                round(100.0 * int(row["booked"]) / int(row["capacity"]), 1)
+                if int(row["capacity"])
+                else None
+            ),
+        )
+        for row in rows
     ]
     return sorted(loads, key=lambda load: load.headroom_minutes)
 

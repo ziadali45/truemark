@@ -52,6 +52,18 @@ def test_table_allowlist_matches_live_schema(store: Store) -> None:
         _table("customers; DROP TABLE customers")
 
 
+def test_identifier_allowlist_refuses_sql_text(store: Store) -> None:
+    from truemark.records import list_filtered, update_fields, where_clause
+    from truemark.specs import Customer
+
+    with pytest.raises(ValidationError, match="unknown column"):
+        where_clause([("code = ? OR 1=1 --", "x")])
+    with pytest.raises(ValidationError, match="unknown order term"):
+        list_filtered(store, Customer, "customers", "id, code", [], "code; DROP TABLE customers")
+    with pytest.raises(ValidationError, match="unknown column"):
+        update_fields(store, "customers", 1, {"name = 'x' --": "y"})
+
+
 def test_from_row_converts_each_field_type(store: Store) -> None:
     from decimal import Decimal
     from typing import NamedTuple

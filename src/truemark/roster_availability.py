@@ -87,13 +87,25 @@ def availability(store: Store, technician_id: int, *, on: date) -> Availability:
 
 
 def available_technicians(store: Store, *, on: date) -> list[Availability]:
-    return [
-        row
-        for row in (
-            availability(store, technician.id, on=on)
-            for technician in list_technicians(store, active_only=True)
+    """Active technicians available on a day, in two queries total.
+
+    Holidays and approved leave covering the day are loaded once
+    for the whole roster instead of once per technician.
+    """
+    if on in holiday_dates(store) or not is_business_day(on):
+        return []
+    on_leave = {
+        int(row["technician_id"])
+        for row in store.query_all(
+            "SELECT technician_id FROM technician_leave WHERE status = 'approved'"
+            " AND starts_on <= ? AND ends_on >= ?",
+            (on.isoformat(), on.isoformat()),
         )
-        if row.available
+    }
+    return [
+        Availability(technician.id, technician.code, on, True, "available")
+        for technician in list_technicians(store, active_only=True)
+        if technician.id not in on_leave
     ]
 
 
@@ -103,11 +115,28 @@ def leave_business_days(store: Store, leave: TechnicianLeave) -> int:
 
 
 def available_minutes(store: Store, technician_id: int, *, starts_on: date, ends_on: date) -> int:
-    """Weekly capacity prorated over available business days in range."""
+    """Weekly capacity prorated over available business days in range.
+
+    Holidays and the technician's approved leave are loaded once;
+    the day loop is pure date arithmetic, no per-day queries.
+    """
     technician = get_technician(store, technician_id)
+    if not technician.active or ends_on < starts_on:
+        return 0
+    holidays = holiday_dates(store)
+    leave_rows = store.query_all(
+        "SELECT starts_on, ends_on FROM technician_leave WHERE technician_id = ?"
+        " AND status = 'approved' AND ends_on >= ? AND starts_on <= ?",
+        (technician_id, starts_on.isoformat(), ends_on.isoformat()),
+    )
+    leave_spans = [
+        (date.fromisoformat(str(row["starts_on"])), date.fromisoformat(str(row["ends_on"])))
+        for row in leave_rows
+    ]
     days, day = 0, starts_on
     while day <= ends_on:
-        if availability(store, technician_id, on=day).available:
+        on_leave = any(start <= day <= end for start, end in leave_spans)
+        if is_business_day(day) and day not in holidays and not on_leave:
             days += 1
         day += timedelta(days=1)
     return technician.weekly_capacity_minutes * days // 5

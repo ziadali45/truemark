@@ -23,12 +23,12 @@ jobs:
         run: |
           version=$(python -c "import ast; tree=ast.parse(open('src/truemark/__init__.py').read()); print(next(n.value.value for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
           test "v$version" = "$GITHUB_REF_NAME"
-      - name: Install pinned dev tools
+      - name: Install locked dev tools
         run: |
-          pip install -r requirements-dev.lock
-          pip install -e . --no-deps
+          pip install uv
+          uv sync --locked --extra dev
       - name: Test
-        run: python -m pytest -q
+        run: uv run --no-sync python -m pytest -q
       - name: Build distributions
         run: |
           pip install build

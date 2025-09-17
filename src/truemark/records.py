@@ -40,6 +40,38 @@ def _table(name: str) -> str:
     return name
 
 
+_IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
+
+
+def _column(name: str) -> str:
+    """One SQL identifier, refused unless it is a plain column name.
+
+    Callers pass internal constants, but the check makes that a
+    enforced invariant rather than a convention: nothing with
+    punctuation, spaces or keywords can reach SQL text.
+    """
+    if not _IDENTIFIER.match(name):
+        raise ValidationError(f"unknown column: {name}")
+    return name
+
+
+def _columns(spec: str) -> str:
+    return ", ".join(_column(part.strip()) for part in spec.split(","))
+
+
+def _order(spec: str) -> str:
+    terms: list[str] = []
+    for part in spec.split(","):
+        words = part.strip().split()
+        if len(words) == 1:
+            terms.append(_column(words[0]))
+        elif len(words) == 2 and words[1] in ("ASC", "DESC"):
+            terms.append(f"{_column(words[0])} {words[1]}")
+        else:
+            raise ValidationError(f"unknown order term: {part.strip()}")
+    return ", ".join(terms)
+
+
 def row_text(row: sqlite3.Row, key: str) -> str:
     return str(row[key])
 
@@ -75,7 +107,7 @@ def get_record(
     """Fetch one record by id or raise NotFoundError naming the label."""
     row = require_row(
         store,
-        f"SELECT {columns} FROM {_table(table)} WHERE id = ?",
+        f"SELECT {_columns(columns)} FROM {_table(table)} WHERE id = ?",
         (record_id,),
         f"{label} not found: {record_id}",
     )
@@ -88,7 +120,7 @@ def get_by_code(
     """Fetch one record by its unique code or raise NotFoundError."""
     row = require_row(
         store,
-        f"SELECT {columns} FROM {_table(table)} WHERE code = ?",
+        f"SELECT {_columns(columns)} FROM {_table(table)} WHERE code = ?",
         (code.strip(),),
         f"{label} not found: {code}",
     )
@@ -134,7 +166,7 @@ def list_filtered(
     callers; filter values are always bound parameters.
     """
     where, params = where_clause(filters)
-    sql = f"SELECT {columns} FROM {_table(table)}{where} ORDER BY {order}"
+    sql = f"SELECT {_columns(columns)} FROM {_table(table)}{where} ORDER BY {_order(order)}"
     return list_page(store, record_type, sql, params, page=page)
 
 
@@ -162,7 +194,7 @@ def where_clause(filters: Sequence[tuple[str, Any]]) -> tuple[str, tuple[Any, ..
     active = [(column, value) for column, value in filters if value is not None]
     if not active:
         return "", ()
-    clause = " WHERE " + " AND ".join(f"{column} = ?" for column, _ in active)
+    clause = " WHERE " + " AND ".join(f"{_column(column)} = ?" for column, _ in active)
     return clause, tuple(value for _, value in active)
 
 
@@ -254,7 +286,7 @@ def require_status(label: str, code: str, current: str, expected: str) -> None:
 
 def update_fields(store: Store, table: str, entity_id: int, assignments: dict[str, Any]) -> None:
     """UPDATE named columns of one row; column names are internal constants."""
-    columns = ", ".join(f"{column} = ?" for column in assignments)
+    columns = ", ".join(f"{_column(column)} = ?" for column in assignments)
     store.execute(
         f"UPDATE {_table(table)} SET {columns} WHERE id = ?",
         (*assignments.values(), entity_id),
@@ -263,7 +295,7 @@ def update_fields(store: Store, table: str, entity_id: int, assignments: dict[st
 
 def insert_fields(store: Store, table: str, assignments: dict[str, Any]) -> int:
     """INSERT one row from named columns; names are internal constants."""
-    columns = ", ".join(assignments)
+    columns = ", ".join(_column(column) for column in assignments)
     marks = ", ".join("?" for _ in assignments)
     return store.insert(
         f"INSERT INTO {_table(table)} ({columns}) VALUES ({marks})",
