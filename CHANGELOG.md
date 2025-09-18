@@ -5,6 +5,45 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.6.0] - 2024-12-25
+
+### Added
+
+- Uncertainty budget templates per parameter and range, with
+  second-person approval, evaluation, variance shares and
+  application into procedure budgets.
+- Calibration data review: named second-person reviewer,
+  data-computed checklist, findings, and a completion gate that
+  recomputes the checklist on the completion day.
+- Out-of-tolerance impact workflow: severity from deviation
+  ratio, affected certificate/job assessment, customer
+  notification, actions and gated closure.
+- Equipment intermediate checks with quarantine and second-person
+  release; environmental alarm rules with sustained-breach
+  events, acknowledgement and auto-resolution.
+- Invoicing tax jurisdictions with rate periods, customer tax
+  profiles, exemption handling and per-invoice determinations.
+- Lab capacity simulation: deterministic weekly demand versus
+  rostered availability, backlog, saved runs, comparison and
+  sensitivity analysis.
+- Audit trail export with SHA-256 hash chain and optional
+  HMAC sealing; versioned JSON bundle export/import with
+  checksum and per-record conflict reporting.
+- Consumables inventory from a movement ledger with low-stock,
+  FEFO expiry and valuation; customer asset register snapshots
+  with reconciliation against instruments on file.
+
+### Changed
+
+- Structured logging now runs on structlog (the one runtime
+  dependency), with the same JSON shape and redaction.
+- SLA lateness aggregates in SQL; availability and capacity
+  reports batch their queries; SQL identifiers in the record
+  layer are allowlist-validated.
+- Dependency audit and the release job install from `uv.lock`;
+  uncomputable uncertainty budgets report their refusal reason
+  instead of blank rows.
+
 ## [0.5.0] - 2024-12-25
 
 ### Added
