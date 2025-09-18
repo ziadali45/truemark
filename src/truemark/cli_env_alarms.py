@@ -5,6 +5,7 @@ the readings they consume; evaluation is its own cron-friendly leaf.
 """
 
 import argparse
+from collections.abc import Callable
 from typing import Any
 
 from truemark import cli_common as cc
@@ -123,7 +124,7 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         status=True,
         optional_flags=("--location", "--severity"),
     )
-    transitions = (
+    transitions: tuple[tuple[str, str, Callable[..., Any], bool], ...] = (
         ("alarm-ack", "acknowledge a live alarm", env_alarm_events.acknowledge_event, False),
         ("alarm-resolve", "manually resolve a live alarm", env_alarm_events.resolve_event, True),
     )
