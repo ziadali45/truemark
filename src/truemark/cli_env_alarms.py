@@ -129,13 +129,15 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         ("alarm-resolve", "manually resolve a live alarm", env_alarm_events.resolve_event, True),
     )
     for verb, help_text, func, note_required in transitions:
+
+        def _produce(store: Store, args: Args, _func: Callable[..., Any] = func) -> Any:
+            return _func(store, actor=args.actor, event_id=args.id, on=args.on, note=args.note)
+
         cc.add_transition_leaf(
             group,
             verb,
             help_text,
-            lambda store, args, func=func: func(
-                store, actor=args.actor, event_id=args.id, on=args.on, note=args.note
-            ),
+            _produce,
             note=not note_required,
             note_required=note_required,
         )
