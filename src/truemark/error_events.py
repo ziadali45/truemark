@@ -14,9 +14,9 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
-from truemark.records import get_record, insert_fields, list_page
+from truemark.records import audit_change, count_where, get_record, insert_fields, list_page
 from truemark.store import Store
-from truemark.validation import optional_text, require_text
+from truemark.validation import optional_text, require_choice, require_text
 
 _COLUMNS = "id, code, command, message, actor, exit_code, occurred_at"
 _MAX_MESSAGE = 500
@@ -103,3 +103,71 @@ def list_error_events(
         (code, code, command, command, actor, actor, first, first, last, last),
         page=(limit, offset),
     )
+
+
+# One literal query per summary dimension: the grouping column is
+# never interpolated, so a new dimension is a new reviewed query.
+_SUMMARY_QUERIES = {
+    "code": (
+        "SELECT code AS key, COUNT(*) AS events, MIN(occurred_at) AS first_seen,"
+        " MAX(occurred_at) AS last_seen FROM error_events"
+        " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
+        " GROUP BY code ORDER BY events DESC, code"
+    ),
+    "command": (
+        "SELECT command AS key, COUNT(*) AS events, MIN(occurred_at) AS first_seen,"
+        " MAX(occurred_at) AS last_seen FROM error_events"
+        " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
+        " GROUP BY command ORDER BY events DESC, command"
+    ),
+    "actor": (
+        "SELECT actor AS key, COUNT(*) AS events, MIN(occurred_at) AS first_seen,"
+        " MAX(occurred_at) AS last_seen FROM error_events"
+        " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
+        " GROUP BY actor ORDER BY events DESC, actor"
+    ),
+}
+
+
+def error_summary(
+    store: Store, *, by: str = "code", since: str | None = None
+) -> list[ErrorSummaryRow]:
+    """Failure counts grouped by code, command or actor, busiest first."""
+    dimension = require_choice("by", by, ("code", "command", "actor"))
+    first = parse_date("since", since).isoformat() if since else None
+    rows = store.query_all(_SUMMARY_QUERIES[dimension], (first, first))
+    return [
+        ErrorSummaryRow(
+            key=str(row["key"]) or "(none)",
+            events=int(row["events"]),
+            first_seen=str(row["first_seen"]),
+            last_seen=str(row["last_seen"]),
+        )
+        for row in rows
+    ]
+
+
+def prune_error_events(store: Store, *, actor: str, before: str) -> ErrorPruneResult:
+    """Delete events older than a day; the prune itself is audited.
+
+    Retention is a deliberate act by a named actor, never a side
+    effect of recording, so the log cannot quietly eat its own
+    evidence of a recurring failure.
+    """
+    cutoff = parse_date("before", before)
+    with store.mutation(actor) as actor:
+        cursor = store.execute(
+            "DELETE FROM error_events WHERE substr(occurred_at, 1, 10) < ?",
+            (cutoff.isoformat(),),
+        )
+        deleted = cursor.rowcount if cursor.rowcount > 0 else 0
+        remaining = count_where(store, "SELECT COUNT(*) FROM error_events", ())
+        audit_change(
+            store,
+            actor,
+            "error_event.prune",
+            "error_event",
+            0,
+            f"before {cutoff.isoformat()}: deleted {deleted}, remaining {remaining}",
+        )
+    return ErrorPruneResult(deleted=deleted, before=cutoff, remaining=remaining)
