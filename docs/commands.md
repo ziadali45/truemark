@@ -179,6 +179,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment latest`
 - `truemark environment list`
 - `truemark environment record`
+- `truemark error list`
+- `truemark error prune`
+- `truemark error show`
+- `truemark error summary`
 - `truemark export actors`
 - `truemark feedback list`
 - `truemark feedback record`

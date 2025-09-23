@@ -12,6 +12,7 @@ import os
 import sys
 import time
 from collections.abc import Sequence
+from pathlib import Path
 
 from structlog.typing import FilteringBoundLogger
 
@@ -40,6 +41,7 @@ from truemark import (
     cli_data_review,
     cli_documents,
     cli_environment,
+    cli_errors,
     cli_feedback,
     cli_forecast,
     cli_instruments,
@@ -69,6 +71,7 @@ from truemark import (
     cli_transfer,
 )
 from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
+from truemark.error_events import record_error
 from truemark.errors import PartialError, TruemarkError
 from truemark.health import check_health
 from truemark.logsetup import configure as configure_logging
@@ -143,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli_budget_templates.register(subparsers)
     cli_data_review.register(subparsers)
     cli_consumables.register(subparsers)
+    cli_errors.register(subparsers)
     return parser
 
 
@@ -189,17 +193,67 @@ def _finish(
     log_event(logger, logging.INFO if ok else logging.WARNING, message, **fields)
 
 
+def _record_failure(args: argparse.Namespace, label: str, error: TruemarkError) -> None:
+    """Persist a typed failure in the error log, best effort.
+
+    Recording must never mask the original error: a missing or
+    unreadable database simply leaves the failure unrecorded (it is
+    still printed and counted). The actor is taken as named on the
+    command line, registered or not.
+    """
+    if args.db == ":memory:" or not Path(args.db).exists():
+        return
+    try:
+        with Store.open(args.db) as store:
+            record_error(
+                store,
+                code=error.code,
+                command=label,
+                message=error.message,
+                actor=getattr(args, "actor", "") or "",
+                exit_code=error.exit_code,
+            )
+    except TruemarkError:
+        return
+
+
+def _report_failure(
+    args: argparse.Namespace,
+    logger: FilteringBoundLogger,
+    label: str,
+    started: float,
+    error: TruemarkError,
+) -> int:
+    """Print, record and count one typed failure; return its exit code."""
+    if isinstance(error, PartialError):
+        # Partial answers are never dressed as success: the full report
+        # goes to stdout, the summary to stderr, and the exit code is 1.
+        print(render_json(error.payload) if args.json else error.text)
+        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        message = "command partial"
+    elif args.json:
+        print(render_json({"error": error.code, "message": error.message}))
+        message = "command failed"
+    else:
+        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        message = "command failed"
+    _record_failure(args, label, error)
+    _finish(logger, label, started, ok=False, message=message, error_code=error.code)
+    return error.exit_code
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     handler: Handler | None = args.handler
     raw_handler: RawHandler | None = args.raw_handler
+    label = _command_label(args)
     try:
         logger = configure_logging(args.log_level, args.log_file)
     except TruemarkError as error:
         print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        _record_failure(args, label, error)
         return error.exit_code
-    label = _command_label(args)
     started = time.monotonic()
     log_event(logger, logging.INFO, "command started", command=label)
     try:
@@ -210,20 +264,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 payload, text = handler(store, args)
         else:  # pragma: no cover - every leaf registers one handler kind
             raise RuntimeError("command has no handler")
-    except PartialError as error:
-        # Partial answers are never dressed as success: the full report
-        # goes to stdout, the summary to stderr, and the exit code is 1.
-        print(render_json(error.payload) if args.json else error.text)
-        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
-        _finish(logger, label, started, ok=False, message="command partial", error_code=error.code)
-        return error.exit_code
     except TruemarkError as error:
-        if args.json:
-            print(render_json({"error": error.code, "message": error.message}))
-        else:
-            print(f"error [{error.code}]: {error.message}", file=sys.stderr)
-        _finish(logger, label, started, ok=False, message="command failed", error_code=error.code)
-        return error.exit_code
+        return _report_failure(args, logger, label, started, error)
     print(render_json(payload) if args.json else text)
     _finish(logger, label, started, ok=True, message="command finished")
     return 0
