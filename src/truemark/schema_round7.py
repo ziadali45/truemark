@@ -24,4 +24,56 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX error_events_time_idx ON error_events (occurred_at, id);
         """,
     ),
+    (
+        65,
+        "procedure execution checklists",
+        """
+        CREATE TABLE checklist_templates (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            name TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX checklist_templates_procedure_idx
+            ON checklist_templates (procedure_id, active);
+        CREATE TABLE checklist_steps (
+            id INTEGER PRIMARY KEY,
+            template_id INTEGER NOT NULL REFERENCES checklist_templates(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            title TEXT NOT NULL,
+            instruction TEXT NOT NULL DEFAULT '',
+            required INTEGER NOT NULL DEFAULT 1 CHECK (required IN (0, 1)),
+            UNIQUE (template_id, position),
+            UNIQUE (template_id, title)
+        );
+        CREATE TABLE job_checklists (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            template_id INTEGER NOT NULL REFERENCES checklist_templates(id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed')),
+            started_by TEXT NOT NULL,
+            started_on TEXT NOT NULL,
+            completed_on TEXT,
+            UNIQUE (job_id, template_id),
+            CHECK (completed_on IS NULL OR completed_on >= started_on)
+        );
+        CREATE INDEX job_checklists_job_idx ON job_checklists (job_id, status);
+        CREATE TABLE job_checklist_signoffs (
+            id INTEGER PRIMARY KEY,
+            job_checklist_id INTEGER NOT NULL REFERENCES job_checklists(id),
+            step_id INTEGER NOT NULL REFERENCES checklist_steps(id),
+            result TEXT NOT NULL CHECK (result IN ('pass', 'fail', 'na')),
+            signed_by TEXT NOT NULL,
+            signed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (job_checklist_id, step_id)
+        );
+        CREATE INDEX job_checklist_signoffs_idx
+            ON job_checklist_signoffs (job_checklist_id, step_id);
+        """,
+    ),
 )
