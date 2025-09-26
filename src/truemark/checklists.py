@@ -11,8 +11,10 @@ Templates are edited by adding steps or deactivating the template;
 steps already signed on a job are history and never rewritten.
 """
 
+from datetime import date
 from typing import NamedTuple
 
+from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import get_procedure
 from truemark.records import (
@@ -25,12 +27,14 @@ from truemark.records import (
     get_record,
     insert_fields,
     list_filtered,
+    require_row,
 )
 from truemark.store import Store
 from truemark.validation import optional_text, require_code, require_text
 
 _TEMPLATE_COLUMNS = "id, code, procedure_id, name, active, created_by, note"
 _STEP_COLUMNS = "id, template_id, position, title, instruction, required"
+_JOB_COLUMNS = "id, job_id, template_id, status, started_by, started_on, completed_on"
 
 
 class ChecklistTemplate(NamedTuple):
@@ -221,3 +225,94 @@ def list_steps(store: Store, template_id: int) -> list[ChecklistStep]:
         (template_id,),
     )
     return [from_row(ChecklistStep, row) for row in rows]
+
+
+class JobChecklist(NamedTuple):
+    id: int
+    job_id: int
+    template_id: int
+    status: str
+    started_by: str
+    started_on: date
+    completed_on: date | None
+
+
+def get_job_checklist(store: Store, job_checklist_id: int) -> JobChecklist:
+    return get_record(
+        store, JobChecklist, "job_checklists", _JOB_COLUMNS, job_checklist_id, "job checklist"
+    )
+
+
+def _job_row(store: Store, job_id: int) -> tuple[str, str, int | None]:
+    row = require_row(
+        store,
+        "SELECT code, status, procedure_id FROM calibration_jobs WHERE id = ?",
+        (job_id,),
+        f"job not found: {job_id}",
+    )
+    procedure_id = int(row["procedure_id"]) if row["procedure_id"] is not None else None
+    return str(row["code"]), str(row["status"]), procedure_id
+
+
+def start_checklist(
+    store: Store, *, actor: str, job_id: int, template_id: int, on: str
+) -> JobChecklist:
+    """Start one template on a job; the job must follow its procedure."""
+    started = parse_date("on", on)
+    with store.mutation(actor) as actor:
+        job_code, status, procedure_id = _job_row(store, job_id)
+        if status in ("completed", "cancelled"):
+            raise BlockedError(f"job {job_code} is {status}; cannot start a checklist")
+        template = get_template(store, template_id)
+        if not template.active:
+            raise BlockedError(f"checklist template {template.code} is inactive")
+        if procedure_id != template.procedure_id:
+            raise BlockedError(
+                f"template {template.code} belongs to procedure {template.procedure_id},"
+                f" job {job_code} follows procedure {procedure_id}"
+            )
+        if not list_steps(store, template_id):
+            raise BlockedError(f"checklist template {template.code} has no steps")
+        existing = store.query_one(
+            "SELECT id FROM job_checklists WHERE job_id = ? AND template_id = ?",
+            (job_id, template_id),
+        )
+        if existing is not None:
+            raise ConflictError(f"job {job_code} already started template {template.code}")
+        checklist_id = insert_fields(
+            store,
+            "job_checklists",
+            {
+                "job_id": job_id,
+                "template_id": template_id,
+                "started_by": actor,
+                "started_on": started.isoformat(),
+            },
+        )
+        audit_change(
+            store,
+            actor,
+            "job_checklist.start",
+            "job",
+            job_id,
+            f"{job_code}:{template.code}",
+        )
+    return get_job_checklist(store, checklist_id)
+
+
+def start_for_procedure(
+    store: Store, *, actor: str, job_id: int, procedure_id: int, on: str
+) -> list[JobChecklist]:
+    """Start every active, non-empty template of a procedure on a job.
+
+    Called when a procedure is applied to a job, inside that
+    mutation, so a job never follows a procedure whose execution
+    checklist was silently skipped.
+    """
+    started = []
+    for template in list_templates(store, procedure_id=procedure_id, active_only=True):
+        if list_steps(store, template.id):
+            started.append(
+                start_checklist(store, actor=actor, job_id=job_id, template_id=template.id, on=on)
+            )
+    return started
