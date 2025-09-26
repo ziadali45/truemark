@@ -13,9 +13,19 @@ steps already signed on a job are history and never rewritten.
 
 from typing import NamedTuple
 
-from truemark.errors import BlockedError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import get_procedure
-from truemark.records import create_coded, flip_active, get_by_code, get_record, list_filtered
+from truemark.records import (
+    audit_change,
+    count_where,
+    create_coded,
+    flip_active,
+    from_row,
+    get_by_code,
+    get_record,
+    insert_fields,
+    list_filtered,
+)
 from truemark.store import Store
 from truemark.validation import optional_text, require_code, require_text
 
@@ -134,3 +144,80 @@ def set_template_active(
             label="checklist template",
         )
     return get_template(store, template_id)
+
+
+def add_step(
+    store: Store,
+    *,
+    actor: str,
+    template_id: int,
+    title: str,
+    instruction: str = "",
+    required: bool = True,
+    position: int | None = None,
+) -> ChecklistStep:
+    title = require_text("title", title, max_length=120)
+    if position is not None and (isinstance(position, bool) or position < 1):
+        raise ValidationError(f"position must be a positive integer, got {position!r}")
+    with store.mutation(actor) as actor:
+        template = get_template(store, template_id)
+        if not template.active:
+            raise BlockedError(f"checklist template {template.code} is inactive")
+        clash = store.query_one(
+            "SELECT id FROM checklist_steps WHERE template_id = ? AND title = ?",
+            (template_id, title),
+        )
+        if clash is not None:
+            raise ConflictError(f"step already exists on template {template.code}: {title}")
+        if position is None:
+            position = (
+                count_where(
+                    store,
+                    "SELECT COALESCE(MAX(position), 0) FROM checklist_steps WHERE template_id = ?",
+                    (template_id,),
+                )
+                + 1
+            )
+        taken = store.query_one(
+            "SELECT title FROM checklist_steps WHERE template_id = ? AND position = ?",
+            (template_id, position),
+        )
+        if taken is not None:
+            raise ConflictError(
+                f"position {position} on template {template.code} is '{taken['title']}'"
+            )
+        step_id = insert_fields(
+            store,
+            "checklist_steps",
+            {
+                "template_id": template_id,
+                "position": position,
+                "title": title,
+                "instruction": optional_text("instruction", instruction),
+                "required": 1 if required else 0,
+            },
+        )
+        audit_change(
+            store,
+            actor,
+            "checklist_template.step_add",
+            "checklist_template",
+            template_id,
+            f"{template.code}:{position}:{title}",
+        )
+    return get_step(store, step_id)
+
+
+def get_step(store: Store, step_id: int) -> ChecklistStep:
+    return get_record(
+        store, ChecklistStep, "checklist_steps", _STEP_COLUMNS, step_id, "checklist step"
+    )
+
+
+def list_steps(store: Store, template_id: int) -> list[ChecklistStep]:
+    get_template(store, template_id)
+    rows = store.query_all(
+        f"SELECT {_STEP_COLUMNS} FROM checklist_steps WHERE template_id = ? ORDER BY position",
+        (template_id,),
+    )
+    return [from_row(ChecklistStep, row) for row in rows]
