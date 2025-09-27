@@ -60,6 +60,18 @@ class CompetencyError(BlockedError):
     code = "competency"
 
 
+class ChecklistIncompleteError(BlockedError):
+    """Required execution-checklist steps unsigned or failed."""
+
+    code = "checklist_incomplete"
+
+
+class EntryRuleError(ValidationError):
+    """A measurement reading refused by its parameter entry rule."""
+
+    code = "entry_rule_violation"
+
+
 class DatabaseError(TruemarkError):
     code = "database_error"
     exit_code = 2
