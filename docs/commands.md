@@ -96,6 +96,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark check results`
 - `truemark check summary`
 - `truemark check trend`
+- `truemark checklist report`
+- `truemark checklist sign`
+- `truemark checklist start`
+- `truemark checklist status`
+- `truemark checklist step-add`
+- `truemark checklist steps`
+- `truemark checklist template-create`
+- `truemark checklist template-deactivate`
+- `truemark checklist templates`
 - `truemark complaint acknowledge`
 - `truemark complaint ageing`
 - `truemark complaint close`
