@@ -76,4 +76,30 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON job_checklist_signoffs (job_checklist_id, step_id);
         """,
     ),
+    (
+        66,
+        "measurement data-entry validation rules",
+        """
+        ALTER TABLE measurement_points ADD COLUMN parameter TEXT NOT NULL DEFAULT '';
+        ALTER TABLE procedure_points ADD COLUMN parameter TEXT NOT NULL DEFAULT '';
+        CREATE TABLE entry_rules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            parameter TEXT NOT NULL,
+            range_low TEXT NOT NULL,
+            range_high TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            resolution TEXT,
+            sig_digits INTEGER CHECK (sig_digits BETWEEN 1 AND 15),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (CAST(range_high AS REAL) > CAST(range_low AS REAL)),
+            CHECK (resolution IS NULL OR CAST(resolution AS REAL) > 0)
+        );
+        CREATE UNIQUE INDEX entry_rules_live_idx
+            ON entry_rules (parameter, unit) WHERE active = 1;
+        CREATE INDEX entry_rules_parameter_idx ON entry_rules (parameter, active);
+        """,
+    ),
 )
