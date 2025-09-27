@@ -8,6 +8,7 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 """
 
 from truemark.authorizations import require_authorized
+from truemark.checklists import start_for_procedure
 from truemark.competencies import require_competent
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
@@ -202,8 +203,20 @@ def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int)
             (job_id, procedure_id),
         )
         update_fields(store, "calibration_jobs", job_id, {"procedure_id": procedure_id})
+        checklists = start_for_procedure(
+            store,
+            actor=actor,
+            job_id=job_id,
+            procedure_id=procedure_id,
+            on=job.received_on.isoformat(),
+        )
         audit_change(
-            store, actor, "job.procedure", "job", job_id, f"{procedure.code}:{len(points)} points"
+            store,
+            actor,
+            "job.procedure",
+            "job",
+            job_id,
+            f"{procedure.code}:{len(points)} points, {len(checklists)} checklist(s)",
         )
     return get_job(store, job_id)
 

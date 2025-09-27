@@ -7,6 +7,7 @@ states (with its completion gates) lives here.
 
 from datetime import date
 
+from truemark.checklists_report import require_checklists_complete
 from truemark.data_review_checklist import review_checklist
 from truemark.data_reviews import latest_review
 from truemark.decisions import DecisionRule
@@ -57,6 +58,7 @@ def transition_job(
             require_usable_standard(store, job.standard_id, on=completion_day)
             env_note = _environment_gate(store, job, completion_day)
             env_note += _data_review_gate(store, job, completion_day)
+            env_note += require_checklists_complete(store, job.id, job.code)
             completed_on = completion_day.isoformat()
         store.execute(
             "UPDATE calibration_jobs SET status = ?,"
