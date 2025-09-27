@@ -9,8 +9,8 @@ that parameter; refusals are typed and name every violation.
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark import validation
-from truemark.errors import ConflictError, ValidationError
+from truemark import records, validation
+from truemark.errors import ConflictError, EntryRuleError, ValidationError
 from truemark.records import create_coded, flip_active, get_by_code, get_record, list_filtered
 from truemark.store import Store
 
@@ -142,3 +142,123 @@ def set_rule_active(store: Store, *, actor: str, rule_id: int, active: bool) -> 
             label="entry rule",
         )
     return get_rule(store, rule_id)
+
+
+def update_rule(
+    store: Store,
+    *,
+    actor: str,
+    rule_id: int,
+    minimum: str | None = None,
+    maximum: str | None = None,
+    resolution: str | None = None,
+    sig_digits: int | None = None,
+    note: str | None = None,
+) -> EntryRule:
+    """Revise a rule's bounds/step/digits; omitted fields keep values.
+
+    Passing resolution or sig_digits as empty/zero clears them:
+    ``resolution=""`` and ``sig_digits=0`` mean no step/digit limit.
+    """
+    with store.mutation(actor) as actor:
+        rule = get_rule(store, rule_id)
+        fields = _validated(
+            minimum if minimum is not None else str(rule.range_low),
+            maximum if maximum is not None else str(rule.range_high),
+            resolution if resolution else _text_or_none(rule.resolution),
+            sig_digits if sig_digits else rule.sig_digits,
+        )
+        if resolution == "":
+            fields["resolution"] = None
+        if sig_digits == 0:
+            fields["sig_digits"] = None
+        if note is not None:
+            fields["note"] = validation.optional_text("note", note)
+        records.update_fields(store, "entry_rules", rule_id, fields)
+        records.audit_change(
+            store,
+            actor,
+            "entry_rule.update",
+            "entry_rule",
+            rule_id,
+            f"{rule.code}:{rule.range_low}..{rule.range_high} ->"
+            f" {fields['range_low']}..{fields['range_high']}",
+        )
+    return get_rule(store, rule_id)
+
+
+def _text_or_none(value: Decimal | None) -> str | None:
+    return validation.decimal_text(value) if value is not None else None
+
+
+class EntryCheck(NamedTuple):
+    parameter: str
+    unit: str
+    value: str
+    rule_code: str
+    ok: bool
+    violations: tuple[str, ...]
+
+
+def significant_digits(text: str) -> int:
+    """Significant digits as entered: 0.0100 has three, 1000 has one."""
+    cleaned = text.strip().lstrip("+-")
+    if "e" in cleaned or "E" in cleaned:
+        cleaned = cleaned.lower().split("e")[0]
+    digits = cleaned.replace(".", "").lstrip("0")
+    if "." not in cleaned:
+        digits = digits.rstrip("0")
+    return len(digits) if digits else 1
+
+
+def check_value(rule: EntryRule, value: str, unit: str) -> EntryCheck:
+    """Judge one entered reading against a rule, listing violations."""
+    violations: list[str] = []
+    if unit.strip() != rule.unit:
+        violations.append(f"unit {unit!r} does not match rule unit {rule.unit!r}")
+    measured = validation.parse_decimal("value", value)
+    if measured < rule.range_low or measured > rule.range_high:
+        violations.append(
+            f"value {measured} {rule.unit} outside range"
+            f" {rule.range_low}..{rule.range_high} {rule.unit}"
+        )
+    if rule.resolution is not None and measured % rule.resolution != 0:
+        violations.append(f"value {measured} is not a multiple of resolution {rule.resolution}")
+    if rule.sig_digits is not None and significant_digits(value) > rule.sig_digits:
+        violations.append(
+            f"value {value} has {significant_digits(value)} significant digits,"
+            f" rule allows {rule.sig_digits}"
+        )
+    return EntryCheck(
+        parameter=rule.parameter,
+        unit=unit,
+        value=value,
+        rule_code=rule.code,
+        ok=not violations,
+        violations=tuple(violations),
+    )
+
+
+def check_entry(store: Store, *, parameter: str, unit: str, value: str) -> EntryCheck:
+    """Dry-run a reading against the active rule for its parameter."""
+    rule = find_rule(store, parameter, unit)
+    if rule is None:
+        return EntryCheck(
+            parameter, unit, value, "", False, (f"no active entry rule for {parameter} in {unit}",)
+        )
+    return check_value(rule, value, unit)
+
+
+def validate_reading(store: Store, *, parameter: str, unit: str, value: str) -> None:
+    """Refuse a reading its parameter rule forbids; unchecked if none."""
+    if not parameter.strip():
+        return
+    rule = find_rule(store, parameter, unit)
+    if rule is None:
+        return
+    check = check_value(rule, value, unit)
+    if not check.ok:
+        raise EntryRuleError(
+            f"reading refused by entry rule {rule.code} for {parameter}:"
+            f" {'; '.join(check.violations)}"
+        )
