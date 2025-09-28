@@ -176,6 +176,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document revisions`
 - `truemark document withdraw`
 - `truemark due`
+- `truemark entry-rule check`
+- `truemark entry-rule create`
+- `truemark entry-rule deactivate`
+- `truemark entry-rule list`
+- `truemark entry-rule show`
+- `truemark entry-rule update`
 - `truemark environment alarm-ack`
 - `truemark environment alarm-evaluate`
 - `truemark environment alarm-resolve`
