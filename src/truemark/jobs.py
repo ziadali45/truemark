@@ -196,8 +196,10 @@ def apply_procedure(store: Store, *, actor: str, job_id: int, procedure_id: int)
         store.execute(
             """
             INSERT INTO measurement_points
-                (job_id, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty)
-            SELECT ?, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty
+                (job_id, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty,
+                 parameter)
+            SELECT ?, label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty,
+                   parameter
             FROM procedure_points WHERE procedure_id = ? ORDER BY sort_order, label
             """,
             (job_id, procedure_id),

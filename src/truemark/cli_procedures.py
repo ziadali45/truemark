@@ -170,6 +170,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             actor=args.actor,
             procedure_id=args.procedure,
             sort_order=args.sort_order,
+            parameter=args.parameter or "",
             **cc.point_kwargs(args),
         )
     )
@@ -178,6 +179,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     cc.add_point_arguments(parser)
     parser.add_argument("--sort-order", type=int, default=0)
+    parser.add_argument("--parameter", help="entry-rule parameter for readings")
     points = cc.table_handler(
         lambda store, args: list_procedure_points(store, args.procedure),
         cc.cols("id label nominal unit tolerance_plus tolerance_minus uncertainty"),
