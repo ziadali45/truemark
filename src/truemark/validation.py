@@ -109,22 +109,23 @@ def optional_email(value: str | None) -> str:
     return cleaned
 
 
-def require_positive_int(field: str, value: int, *, maximum: int | None = None) -> int:
+def _require_int(field: str, value: int, *, minimum: int, wording: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValidationError(f"{field} must be an integer")
-    if value <= 0:
-        raise ValidationError(f"{field} must be positive, got {value}")
+    if value < minimum:
+        raise ValidationError(f"{field} {wording}, got {value}")
+    return value
+
+
+def require_positive_int(field: str, value: int, *, maximum: int | None = None) -> int:
+    value = _require_int(field, value, minimum=1, wording="must be positive")
     if maximum is not None and value > maximum:
         raise ValidationError(f"{field} must be at most {maximum}, got {value}")
     return value
 
 
 def require_non_negative_int(field: str, value: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError(f"{field} must be an integer")
-    if value < 0:
-        raise ValidationError(f"{field} must not be negative, got {value}")
-    return value
+    return _require_int(field, value, minimum=0, wording="must not be negative")
 
 
 def parse_decimal(field: str, value: str) -> Decimal:
@@ -141,18 +142,20 @@ def parse_decimal(field: str, value: str) -> Decimal:
     return number
 
 
-def parse_positive_decimal(field: str, value: str) -> Decimal:
+def _parse_bounded_decimal(field: str, value: str, *, strict: bool) -> Decimal:
     number = parse_decimal(field, value)
-    if number <= 0:
-        raise ValidationError(f"{field} must be positive, got {value!r}")
+    if number < 0 or (strict and number == 0):
+        wording = "must be positive" if strict else "must not be negative"
+        raise ValidationError(f"{field} {wording}, got {value!r}")
     return number
+
+
+def parse_positive_decimal(field: str, value: str) -> Decimal:
+    return _parse_bounded_decimal(field, value, strict=True)
 
 
 def parse_non_negative_decimal(field: str, value: str) -> Decimal:
-    number = parse_decimal(field, value)
-    if number < 0:
-        raise ValidationError(f"{field} must not be negative, got {value!r}")
-    return number
+    return _parse_bounded_decimal(field, value, strict=False)
 
 
 class PointSpec(NamedTuple):
