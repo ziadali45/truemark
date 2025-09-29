@@ -130,6 +130,7 @@ class MeasurementPoint(NamedTuple):
     uncertainty: Decimal
     as_found: Decimal | None
     as_left: Decimal | None
+    parameter: str = ""
 
 
 class Nonconformance(NamedTuple):
@@ -218,6 +219,7 @@ class ProcedurePoint(NamedTuple):
     tolerance_minus: Decimal
     uncertainty: Decimal
     sort_order: int
+    parameter: str = ""
 
 
 class AuditEntry(NamedTuple):

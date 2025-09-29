@@ -8,20 +8,28 @@ version-ordered modules (foundation 1-13, operations 14-23,
 extensions 24+) and are concatenated here in order.
 """
 
+from truemark.schema_assurance import ASSURANCE_MIGRATIONS
+from truemark.schema_commercial import COMMERCIAL_MIGRATIONS
 from truemark.schema_extensions import EXTENSIONS_MIGRATIONS
 from truemark.schema_foundation import FOUNDATION_MIGRATIONS
 from truemark.schema_latest import LATEST_MIGRATIONS
 from truemark.schema_operations import OPERATIONS_MIGRATIONS
+from truemark.schema_partners import PARTNER_MIGRATIONS
 from truemark.schema_quality import QUALITY_MIGRATIONS
 from truemark.schema_round6 import ROUND6_MIGRATIONS
+from truemark.schema_round7 import ROUND7_MIGRATIONS
 
 MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     *FOUNDATION_MIGRATIONS,
     *OPERATIONS_MIGRATIONS,
     *EXTENSIONS_MIGRATIONS,
     *QUALITY_MIGRATIONS,
+    *COMMERCIAL_MIGRATIONS,
+    *ASSURANCE_MIGRATIONS,
+    *PARTNER_MIGRATIONS,
     *LATEST_MIGRATIONS,
     *ROUND6_MIGRATIONS,
+    *ROUND7_MIGRATIONS,
 )
 
 

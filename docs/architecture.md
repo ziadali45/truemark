@@ -9,10 +9,10 @@ Truemark is layered so each kind of knowledge has one home:
    `currency.py`) — exact cent parsing, calendar arithmetic, input
    validation, the guard-banded pass/fail rule and Decimal exchange-rate
    conversion. No I/O beyond the store.
-3. **Persistence** (`store.py`, `schema.py`, `schema_foundation.py`,
-   `schema_operations.py`, `schema_extensions.py`, `records.py`) — SQLite
-   connection, append-only contiguous migrations (new migrations append to
-   `schema_extensions.py`), `BEGIN IMMEDIATE` transactions (nested calls
+3. **Persistence** (`store.py`, `schema.py`, the `schema_*.py` migration
+   modules, `records.py`) — SQLite connection, append-only contiguous
+   migrations split by version seam across modules that `schema.py`
+   concatenates in order, `BEGIN IMMEDIATE` transactions (nested calls
    join the outer transaction), bound parameters only, `0600` database
    file, the audit trail writer, and shared record helpers
    (`get_record`, `list_filtered`, `insert_fields`, `update_fields`,
@@ -31,6 +31,16 @@ Truemark is layered so each kind of knowledge has one home:
    command's `--json`, `--actor`, pagination and table behaviour
    identical. Renderers never derive values; decisions and totals come
    from the domain.
+
+Typed CLI failures are recorded in the database itself
+(`error_events.py`): every `TruemarkError` the CLI reports is stored
+with its stable code, command, message, the actor as named on the
+command line and the exit code, in the same database the command ran
+against. `error list`, `error show` and `error summary` (by code,
+command or actor) inspect the log; `error prune --before` deletes old
+events as an audited act by a named actor. Recording is best-effort
+and never masks the original error — a missing database simply leaves
+the failure unrecorded. No external error-tracking service is used.
 
 Quantities are stored as canonical Decimal text; money is integer cents
 with an invoice currency and dated exchange rates. Due dates are

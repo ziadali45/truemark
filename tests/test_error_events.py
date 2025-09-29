@@ -1,0 +1,127 @@
+"""Structured error tracking: recording, summary, prune, CLI wiring."""
+
+from pathlib import Path
+
+import pytest
+
+from helpers import cli_json, drain, run_cli
+from truemark.error_events import (
+    error_summary,
+    get_error_event,
+    list_error_events,
+    prune_error_events,
+    record_error,
+)
+from truemark.errors import NotFoundError, ValidationError
+from truemark.store import Store
+
+
+def _seed(store: Store) -> None:
+    record_error(
+        store,
+        code="not_found",
+        command="job show",
+        message="job not found: 9",
+        actor="alice",
+        exit_code=2,
+        occurred_at="2026-12-01T09:00:00+00:00",
+    )
+    record_error(
+        store,
+        code="blocked",
+        command="job transition",
+        message="checklist incomplete",
+        actor="bob",
+        exit_code=1,
+        occurred_at="2026-12-02T10:30:00+00:00",
+    )
+    record_error(
+        store,
+        code="not_found",
+        command="customer show",
+        message="customer not found: 4",
+        exit_code=2,
+        occurred_at="2026-12-03T11:15:00+00:00",
+    )
+
+
+def test_record_and_filter_events(store: Store) -> None:
+    _seed(store)
+    newest = list_error_events(store)
+    assert [event.code for event in newest] == ["not_found", "blocked", "not_found"]
+    assert newest[0].actor == ""
+    assert [e.command for e in list_error_events(store, code="blocked")] == ["job transition"]
+    assert len(list_error_events(store, actor="alice")) == 1
+    window = list_error_events(store, since="2026-12-02", until="2026-12-02")
+    assert [event.actor for event in window] == ["bob"]
+    assert get_error_event(store, newest[1].id).exit_code == 1
+    with pytest.raises(NotFoundError):
+        get_error_event(store, 999)
+    with pytest.raises(ValidationError):
+        list_error_events(store, since="2026-12-05", until="2026-12-01")
+
+
+def test_record_rejects_untyped_exit_code(store: Store) -> None:
+    with pytest.raises(ValidationError):
+        record_error(store, code="x", command="job show", message="boom", exit_code=0)
+    long_message = "detail " * 200
+    event = record_error(
+        store, code="conflict", command="job create", message=long_message, exit_code=1
+    )
+    assert len(event.message) == 500
+
+
+def test_summary_groups_by_dimension(store: Store) -> None:
+    _seed(store)
+    by_code = error_summary(store)
+    assert [(row.key, row.events) for row in by_code] == [("not_found", 2), ("blocked", 1)]
+    assert by_code[0].first_seen.startswith("2026-12-01")
+    assert by_code[0].last_seen.startswith("2026-12-03")
+    by_actor = {row.key: row.events for row in error_summary(store, by="actor")}
+    assert by_actor == {"alice": 1, "bob": 1, "(none)": 1}
+    recent = error_summary(store, by="command", since="2026-12-03")
+    assert [(row.key, row.events) for row in recent] == [("customer show", 1)]
+    with pytest.raises(ValidationError):
+        error_summary(store, by="message")
+
+
+def test_prune_deletes_old_events_and_audits(store: Store) -> None:
+    _seed(store)
+    result = prune_error_events(store, actor="alice", before="2026-12-03")
+    assert (result.deleted, result.remaining) == (2, 1)
+    assert [event.command for event in list_error_events(store)] == ["customer show"]
+    entries = store.list_audit(action="error_event.prune")
+    assert len(entries) == 1
+    assert "deleted 2" in entries[0].detail
+    again = prune_error_events(store, actor="alice", before="2026-12-03")
+    assert again.deleted == 0
+
+
+def test_cli_records_typed_failures(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    assert run_cli(lab_db, "customer", "show", "77", "--json") == 2
+    drain(capsys)
+    rows = cli_json(lab_db, capsys, "error", "list")
+    assert [row["code"] for row in rows] == ["not_found", "not_found"]
+    assert {row["command"] for row in rows} == {"job show", "customer show"}
+    shown = cli_json(lab_db, capsys, "error", "show", str(rows[0]["id"]))
+    assert shown["exit_code"] == 2
+    summary = cli_json(lab_db, capsys, "error", "summary", "--by", "command")
+    assert {row["key"] for row in summary} == {"job show", "customer show"}
+
+
+def test_cli_prune_and_missing_database(
+    lab_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    pruned = cli_json(
+        lab_db, capsys, "error", "prune", "--actor", "alice", "--before", "2999-01-01"
+    )
+    assert pruned["deleted"] == 1
+    assert cli_json(lab_db, capsys, "error", "list") == []
+    missing = tmp_path / "absent.db"
+    assert run_cli(missing, "job", "show", "1") == 2
+    drain(capsys)
+    assert not missing.exists()

@@ -26,7 +26,13 @@ def _job_rule(store: Store, job_id: int) -> DecisionRule:
 
 
 def _add(store: Store, args: argparse.Namespace) -> dict[str, Any]:
-    point = add_point(store, actor=args.actor, job_id=args.job, **cc.point_kwargs(args))
+    point = add_point(
+        store,
+        actor=args.actor,
+        job_id=args.job,
+        parameter=args.parameter or "",
+        **cc.point_kwargs(args),
+    )
     return _point_payload(point, _job_rule(store, args.job))
 
 
@@ -60,6 +66,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--job", type=int, required=True)
     cc.add_point_arguments(parser)
+    parser.add_argument("--parameter", help="entry-rule parameter for readings")
     parser = cc.add_leaf(measurements, "list", "list points with decisions", _list)
     parser.add_argument("--job", type=int, required=True)
     parser = cc.add_id_leaf(

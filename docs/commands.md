@@ -96,6 +96,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark check results`
 - `truemark check summary`
 - `truemark check trend`
+- `truemark checklist report`
+- `truemark checklist sign`
+- `truemark checklist start`
+- `truemark checklist status`
+- `truemark checklist step-add`
+- `truemark checklist steps`
+- `truemark checklist template-create`
+- `truemark checklist template-deactivate`
+- `truemark checklist templates`
 - `truemark complaint acknowledge`
 - `truemark complaint ageing`
 - `truemark complaint close`
@@ -167,6 +176,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document revisions`
 - `truemark document withdraw`
 - `truemark due`
+- `truemark entry-rule check`
+- `truemark entry-rule create`
+- `truemark entry-rule deactivate`
+- `truemark entry-rule list`
+- `truemark entry-rule show`
+- `truemark entry-rule update`
 - `truemark environment alarm-ack`
 - `truemark environment alarm-evaluate`
 - `truemark environment alarm-resolve`
@@ -179,6 +194,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark environment latest`
 - `truemark environment list`
 - `truemark environment record`
+- `truemark error list`
+- `truemark error prune`
+- `truemark error show`
+- `truemark error summary`
 - `truemark export actors`
 - `truemark feedback list`
 - `truemark feedback record`

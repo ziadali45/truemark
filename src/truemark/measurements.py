@@ -4,6 +4,7 @@ Quantities are stored as canonical Decimal text so tolerance arithmetic is
 exact; floats never touch a measurement.
 """
 
+from truemark.entry_rules import validate_reading
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job
 from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
@@ -13,8 +14,9 @@ from truemark.validation import decimal_text, parse_decimal, parse_point_spec
 
 _COLUMNS = (
     "id, job_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
-    "uncertainty, as_found, as_left"
+    "uncertainty, as_found, as_left, parameter"
 )
+_PHASE_COLUMNS = {"as_found": "as_found", "as_left": "as_left"}
 
 
 def add_point(
@@ -28,6 +30,7 @@ def add_point(
     tolerance_plus: str,
     tolerance_minus: str,
     uncertainty: str,
+    parameter: str = "",
 ) -> MeasurementPoint:
     spec = parse_point_spec(
         label=label,
@@ -61,6 +64,7 @@ def add_point(
                 "tolerance_plus": tol_plus,
                 "tolerance_minus": tol_minus,
                 "uncertainty": uncertainty,
+                "parameter": parameter.strip(),
             },
         )
         audit_change(
@@ -103,16 +107,12 @@ def record_reading(
                 "as_left reading requires an as_found reading first "
                 "(record the condition on arrival before adjustment)"
             )
-        if phase == "as_found":
-            store.execute(
-                "UPDATE measurement_points SET as_found = ? WHERE id = ?",
-                (decimal_text(measured), point_id),
-            )
-        else:
-            store.execute(
-                "UPDATE measurement_points SET as_left = ? WHERE id = ?",
-                (decimal_text(measured), point_id),
-            )
+        validate_reading(store, parameter=point.parameter, unit=point.unit, value=value)
+        column = _PHASE_COLUMNS[phase]
+        store.execute(
+            f"UPDATE measurement_points SET {column} = ? WHERE id = ?",
+            (decimal_text(measured), point_id),
+        )
         audit_change(
             store,
             actor,

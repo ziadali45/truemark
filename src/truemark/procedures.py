@@ -34,7 +34,7 @@ _COLUMNS = (
 )
 _POINT_COLUMNS = (
     "id, procedure_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
-    "uncertainty, sort_order"
+    "uncertainty, sort_order, parameter"
 )
 
 
@@ -127,6 +127,7 @@ def add_procedure_point(
     tolerance_minus: str,
     uncertainty: str,
     sort_order: int = 0,
+    parameter: str = "",
 ) -> ProcedurePoint:
     spec = parse_point_spec(
         label=label,
@@ -163,6 +164,7 @@ def add_procedure_point(
                 "tolerance_minus": tol_minus,
                 "uncertainty": uncertainty,
                 "sort_order": sort_order,
+                "parameter": parameter.strip(),
             },
         )
         audit_change(
