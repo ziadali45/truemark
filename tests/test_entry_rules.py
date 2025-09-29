@@ -59,7 +59,7 @@ def test_check_value_violations(store: Store) -> None:
     rule = _create(store)
     assert rules.check_value(rule, "10.25", "mm").ok
     bad = rules.check_value(rule, "200.001", "mm")
-    assert not bad.ok and len(bad.violations) == 2
+    assert not bad.ok and len(bad.violations) == 3
     assert any("outside range" in v for v in bad.violations)
     assert any("multiple of resolution" in v for v in bad.violations)
     digits = rules.check_value(rule, "10.1234", "mm")
