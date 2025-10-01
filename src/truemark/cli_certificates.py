@@ -7,7 +7,13 @@ a customer check a presented certificate against the register.
 
 import argparse
 
-from truemark import certificates, certificates_amend, verification, verification_check
+from truemark import (
+    certificates,
+    certificates_amend,
+    certificates_reissue,
+    verification,
+    verification_check,
+)
 from truemark import cli_common as cc
 from truemark.dates import parse_date
 from truemark.jobs import get_job
@@ -81,16 +87,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--issued-on",),
     )
 
-    def amend(store: Store, args: argparse.Namespace) -> object:
-        return certificates_amend.amend_certificate(
-            store,
-            actor=args.actor,
-            certificate_id=args.id,
-            number=args.number,
-            issued_on=args.issued_on,
-            reason=args.reason,
-        )
-
+    amend = cc.producer(
+        certificates_amend.amend_certificate,
+        "actor certificate_id:id number issued_on reason",
+    )
     cc.add_id_leaf(
         group,
         "amend",
@@ -112,7 +112,51 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: certificates_amend.certificate_chain(store, args.id),
         cc.cols("id number issued_on status amendment_reason"),
     )
+    _register_reissue(group)
     _register_verification(group)
+
+
+def _register_reissue(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    reissue = cc.producer(
+        certificates_reissue.reissue_certificate,
+        "actor certificate_id:id kind~reissue number issued_on reason",
+    )
+    cc.add_id_leaf(
+        group,
+        "reissue",
+        "supersede with a reissued certificate",
+        cc.fields_handler(reissue),
+        actor=True,
+        flags=("--number", "--issued-on", "--reason"),
+        optional_flags=("--kind",),
+    )
+    cc.add_id_table_leaf(
+        group,
+        "lineage",
+        "full supersede lineage for a certificate",
+        lambda store, args: certificates_reissue.lineage(store, args.id),
+        cc.cols(
+            "position number issued_on status reissue_kind"
+            " supersedes_number superseded_by_number is_current"
+        ),
+    )
+    circulation = cc.table_handler(
+        lambda store, args: certificates_reissue.circulation_report(
+            store, since=args.since, **cc.page_kwargs(args)
+        ),
+        cc.cols("number superseded_on current_number presentations last_presented_on"),
+    )
+    parser = cc.add_leaf(
+        group,
+        "circulation",
+        "superseded certificates still being presented",
+        circulation,
+        paged=True,
+        optional_flags=("--since",),
+    )
+    parser.set_defaults(since=None)
 
 
 def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

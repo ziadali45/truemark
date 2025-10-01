@@ -70,8 +70,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate amend`
 - `truemark certificate chain`
 - `truemark certificate check`
+- `truemark certificate circulation`
 - `truemark certificate issue`
+- `truemark certificate lineage`
 - `truemark certificate list`
+- `truemark certificate reissue`
 - `truemark certificate show`
 - `truemark certificate verification-code`
 - `truemark certificate verification-codes`
