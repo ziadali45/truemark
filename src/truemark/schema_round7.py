@@ -102,4 +102,20 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX entry_rules_parameter_idx ON entry_rules (parameter, active);
         """,
     ),
+    (
+        67,
+        "certificate reissue chains",
+        """
+        ALTER TABLE certificates ADD COLUMN reissue_kind TEXT NOT NULL DEFAULT ''
+            CHECK (reissue_kind IN
+                ('', 'amendment', 'reissue', 'correction', 'lost', 'damaged'));
+        ALTER TABLE certificates ADD COLUMN superseded_on TEXT;
+        UPDATE certificates SET reissue_kind = 'amendment'
+            WHERE supersedes_id IS NOT NULL;
+        CREATE INDEX certificates_supersedes_idx
+            ON certificates (supersedes_id);
+        CREATE INDEX certificates_status_issued_idx
+            ON certificates (status, issued_on);
+        """,
+    ),
 )

@@ -163,6 +163,8 @@ class Certificate(NamedTuple):
     supersedes_id: int | None = None
     amendment_reason: str = ""
     status: str = "current"
+    reissue_kind: str = ""
+    superseded_on: date | None = None
 
 
 class InvoiceLine(NamedTuple):
