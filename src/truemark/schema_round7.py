@@ -118,4 +118,25 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON certificates (status, issued_on);
         """,
     ),
+    (
+        68,
+        "customer portal export packs v2",
+        """
+        CREATE TABLE portal_exports (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            format_version INTEGER NOT NULL CHECK (format_version >= 1),
+            scope TEXT NOT NULL CHECK (scope IN ('full', 'incremental')),
+            generated_on TEXT NOT NULL,
+            since_on TEXT,
+            generated_by TEXT NOT NULL,
+            manifest_json TEXT NOT NULL,
+            pack_checksum TEXT NOT NULL,
+            item_count INTEGER NOT NULL CHECK (item_count >= 0),
+            CHECK (scope = 'full' OR since_on IS NOT NULL)
+        );
+        CREATE INDEX portal_exports_customer_idx
+            ON portal_exports (customer_id, generated_on, id);
+        """,
+    ),
 )
