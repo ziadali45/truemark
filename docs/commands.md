@@ -337,7 +337,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark oot raise-nc`
 - `truemark oot show`
 - `truemark oot summary`
+- `truemark portal export`
+- `truemark portal exports`
 - `truemark portal pack`
+- `truemark portal verify-export`
+- `truemark portal verify-pack`
 - `truemark price-list activate`
 - `truemark price-list changes`
 - `truemark price-list create`
