@@ -20,6 +20,7 @@ from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.portal import build_customer_pack
+from truemark.records import audit_change, get_record, insert_fields, list_filtered
 from truemark.store import Store
 from truemark.validation import require_choice
 
@@ -138,6 +139,10 @@ def verify_pack(pack: dict[str, Any]) -> PackVerification:
         mismatches.append("manifest:checksum")
     if manifest.get("format_version") != FORMAT_VERSION:
         mismatches.append("manifest:format_version")
+    return _verification(manifest, mismatches)
+
+
+def _verification(manifest: dict[str, Any], mismatches: list[str]) -> PackVerification:
     return PackVerification(
         valid=not mismatches,
         format_version=int(manifest.get("format_version") or 0),
@@ -146,3 +151,100 @@ def verify_pack(pack: dict[str, Any]) -> PackVerification:
         generated_on=str(manifest.get("generated_on") or ""),
         mismatches=",".join(mismatches),
     )
+
+
+class PortalExport(NamedTuple):
+    id: int
+    customer_id: int
+    format_version: int
+    scope: str
+    generated_on: str
+    since_on: str | None
+    generated_by: str
+    pack_checksum: str
+    item_count: int
+
+
+EXPORT_COLUMNS = (
+    "id, customer_id, format_version, scope, generated_on, since_on,"
+    " generated_by, pack_checksum, item_count"
+)
+
+
+def export_pack(
+    store: Store, *, actor: str, customer_id: int, as_of: str, scope: str = "full"
+) -> dict[str, Any]:
+    """Build a v2 pack and record it as the customer's latest export.
+
+    Recording is what makes the next incremental pack possible:
+    its baseline is this export's generation date. The stored
+    manifest lets a presented pack be matched to the export
+    that produced it.
+    """
+    with store.mutation(actor) as actor:
+        pack = build_pack_v2(store, customer_id=customer_id, as_of=as_of, scope=scope)
+        manifest = pack["manifest"]
+        item_count = sum(entry["count"] for entry in manifest["sections"].values())
+        export_id = insert_fields(
+            store,
+            "portal_exports",
+            {
+                "customer_id": customer_id,
+                "format_version": FORMAT_VERSION,
+                "scope": manifest["scope"],
+                "generated_on": manifest["generated_on"],
+                "since_on": manifest["since_on"],
+                "generated_by": actor,
+                "manifest_json": _canonical(manifest),
+                "pack_checksum": manifest["pack_checksum"],
+                "item_count": item_count,
+            },
+        )
+        detail = f"{manifest['customer_code']}:{manifest['scope']}:{item_count} items"
+        audit_change(store, actor, "portal.export", "portal_export", export_id, detail)
+    return {**pack, "export_id": export_id}
+
+
+def get_export(store: Store, export_id: int) -> PortalExport:
+    return get_record(
+        store, PortalExport, "portal_exports", EXPORT_COLUMNS, export_id, "portal export"
+    )
+
+
+def list_exports(
+    store: Store,
+    *,
+    customer_id: int | None = None,
+    scope: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[PortalExport]:
+    if scope is not None:
+        require_choice("scope", scope, SCOPES)
+    return list_filtered(
+        store,
+        PortalExport,
+        "portal_exports",
+        EXPORT_COLUMNS,
+        [("customer_id", customer_id), ("scope", scope)],
+        "generated_on DESC, id DESC",
+        page=(limit, offset),
+    )
+
+
+def verify_export(store: Store, export_id: int) -> PackVerification:
+    """Check a stored export manifest still seals to its checksum."""
+    row = store.query_one(
+        "SELECT manifest_json, pack_checksum FROM portal_exports WHERE id = ?", (export_id,)
+    )
+    if row is None:
+        get_export(store, export_id)  # raises NotFoundError with the label
+        raise ValidationError(f"portal export not found: {export_id}")
+    manifest = json.loads(str(row["manifest_json"]))
+    sealed = {key: value for key, value in manifest.items() if key != "pack_checksum"}
+    mismatches: list[str] = []
+    if manifest.get("pack_checksum") != _checksum(sealed):
+        mismatches.append("manifest:checksum")
+    if manifest.get("pack_checksum") != row["pack_checksum"]:
+        mismatches.append("manifest:stored_checksum")
+    return _verification(manifest, mismatches)
