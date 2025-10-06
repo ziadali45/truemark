@@ -170,9 +170,10 @@ class Certificate(NamedTuple):
 class InvoiceLine(NamedTuple):
     id: int
     invoice_id: int
-    job_id: int
+    job_id: int | None
     description: str
     amount_cents: int
+    loan_id: int | None = None
 
 
 class Invoice(NamedTuple):

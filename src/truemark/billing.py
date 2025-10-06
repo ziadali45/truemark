@@ -41,8 +41,8 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
         list_records(
             store,
             InvoiceLine,
-            "SELECT id, invoice_id, job_id, description, amount_cents FROM invoice_lines"
-            " WHERE invoice_id = ? ORDER BY id",
+            "SELECT id, invoice_id, job_id, description, amount_cents, loan_id"
+            " FROM invoice_lines WHERE invoice_id = ? ORDER BY id",
             (invoice_id,),
         )
     )
@@ -202,7 +202,7 @@ def list_invoices(
     placeholders = ", ".join("?" for _ in invoice_ids)
     line_rows = store.query_all(
         f"""
-        SELECT id, invoice_id, job_id, description, amount_cents
+        SELECT id, invoice_id, job_id, description, amount_cents, loan_id
         FROM invoice_lines
         WHERE invoice_id IN ({placeholders})
         ORDER BY invoice_id, id

@@ -139,4 +139,65 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON portal_exports (customer_id, generated_on, id);
         """,
     ),
+    (
+        69,
+        "instrument loan and rental billing",
+        """
+        CREATE TABLE instrument_loans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id),
+            customer_id INTEGER REFERENCES customers(id),
+            branch_id INTEGER REFERENCES branches(id),
+            status TEXT NOT NULL DEFAULT 'reserved'
+                CHECK (status IN
+                    ('reserved', 'active', 'returned', 'invoiced', 'cancelled')),
+            rate_kind TEXT NOT NULL CHECK (rate_kind IN ('daily', 'weekly')),
+            rate_cents INTEGER NOT NULL CHECK (rate_cents >= 0),
+            overdue_rate_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (overdue_rate_cents >= 0),
+            deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
+            deposit_status TEXT NOT NULL DEFAULT 'held'
+                CHECK (deposit_status IN ('held', 'refunded', 'applied')),
+            starts_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            checked_out_on TEXT,
+            returned_on TEXT,
+            return_condition TEXT NOT NULL DEFAULT ''
+                CHECK (return_condition IN ('', 'good', 'damaged', 'lost')),
+            damage_cents INTEGER NOT NULL DEFAULT 0 CHECK (damage_cents >= 0),
+            invoice_id INTEGER REFERENCES invoices(id),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK ((customer_id IS NULL) != (branch_id IS NULL)),
+            CHECK (due_on > starts_on),
+            CHECK (returned_on IS NULL OR checked_out_on IS NOT NULL)
+        );
+        CREATE UNIQUE INDEX instrument_loans_open_idx
+            ON instrument_loans (instrument_id)
+            WHERE status IN ('reserved', 'active');
+        CREATE INDEX instrument_loans_customer_idx
+            ON instrument_loans (customer_id, status);
+        CREATE INDEX instrument_loans_branch_idx
+            ON instrument_loans (branch_id, status);
+        CREATE INDEX instrument_loans_due_idx
+            ON instrument_loans (status, due_on);
+        CREATE TABLE invoice_lines_new (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            job_id INTEGER UNIQUE REFERENCES calibration_jobs(id),
+            loan_id INTEGER UNIQUE REFERENCES instrument_loans(id),
+            description TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            CHECK ((job_id IS NULL) != (loan_id IS NULL))
+        );
+        INSERT INTO invoice_lines_new
+            (id, invoice_id, job_id, description, amount_cents)
+            SELECT id, invoice_id, job_id, description, amount_cents
+            FROM invoice_lines;
+        DROP TABLE invoice_lines;
+        ALTER TABLE invoice_lines_new RENAME TO invoice_lines;
+        CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
+        """,
+    ),
 )
