@@ -302,6 +302,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job risk`
 - `truemark job show`
 - `truemark job transition`
+- `truemark loan cancel`
+- `truemark loan charges`
+- `truemark loan checkout`
+- `truemark loan create`
+- `truemark loan invoice`
+- `truemark loan list`
+- `truemark loan overdue`
+- `truemark loan return`
+- `truemark loan show`
+- `truemark loan summary`
 - `truemark measurement add`
 - `truemark measurement list`
 - `truemark measurement record`
