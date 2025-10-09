@@ -22,8 +22,6 @@ from truemark.jobs import get_job
 from truemark.store import Store
 from truemark.validation import parse_decimal
 
-Group = argparse._SubParsersAction[argparse.ArgumentParser]
-
 
 def _issue(store: Store, args: argparse.Namespace) -> object:
     return certificates.issue_certificate(
@@ -68,7 +66,9 @@ def _verify(store: Store, args: argparse.Namespace) -> object:
     )
 
 
-def register(subparsers: Group) -> None:
+def register(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
     group = cc.add_group(subparsers, "certificate", "calibration certificates")
     cc.register_leaves(
         group,
@@ -109,7 +109,9 @@ def register(subparsers: Group) -> None:
     _register_id_leaves(group)
 
 
-def _register_tables(group: Group) -> None:
+def _register_tables(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
     cc.register_tables(
         group,
         [
@@ -170,7 +172,9 @@ def _register_tables(group: Group) -> None:
     )
 
 
-def _register_id_leaves(group: Group) -> None:
+def _register_id_leaves(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
     amend = cc.producer(
         certificates_amend.amend_certificate, "actor certificate_id:id number issued_on reason"
     )
