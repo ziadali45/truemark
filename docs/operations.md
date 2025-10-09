@@ -64,3 +64,33 @@
   `instrument timeline`, `instrument gaps`,
   `instrument interval-advice` and `instrument interval-fleet`
   cover service history and drift-based interval advice.
+- `portal export` writes a versioned v2 pack whose manifest
+  carries per-section SHA-256 checksums, the generation date
+  and the scope; `--scope incremental` limits the pack to
+  changes since the customer's previous recorded export.
+  `portal exports` lists recorded exports, `portal verify-pack`
+  checks a pack file against its manifest and
+  `portal verify-export` checks a recorded manifest.
+- `certificate reissue` supersedes a current certificate for
+  a lost, damaged or plain reissue reason (amendments remain
+  `certificate amend`); the predecessor is kept, marked
+  superseded with its date. `certificate lineage` walks the
+  whole chain, verification of a superseded certificate
+  resolves to the certificate now in force, and
+  `certificate circulation` reports superseded certificates
+  still being presented for verification.
+
+## Instrument loans
+
+- `loan create` reserves an instrument for one customer or
+  branch at a daily or weekly rate with an optional deposit
+  and per-day overdue rate; one open loan per instrument.
+- `loan checkout`, `loan return` (with condition and any
+  damage charge) and `loan cancel` move the agreement;
+  a good return refunds the deposit, damage or loss applies
+  it against the charges.
+- `loan charges` shows rental, overdue and damage totals,
+  `loan invoice` bills a returned customer loan on its own
+  invoice line, and `loan overdue` / `loan summary` report
+  late loans and held deposits. Branch loans are reported,
+  not invoiced.
