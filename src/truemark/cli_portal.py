@@ -3,7 +3,6 @@
 import argparse
 import json
 from pathlib import Path
-from typing import Any
 
 from truemark import cli_common as cc
 from truemark import portal, portal_pack
