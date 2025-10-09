@@ -43,79 +43,81 @@ def _return(store: Store, args: argparse.Namespace) -> object:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "loan", "instrument loans and rentals")
-    cc.add_leaf(
+    cc.register_leaves(
         group,
-        "create",
-        "reserve an instrument for a customer or branch",
-        cc.fields_handler(_create),
-        actor=True,
-        note=True,
-        required_ids=("--instrument",),
-        ids=("--customer", "--branch"),
-        flags=("--code", "--rate-kind", "--rate", "--starts-on", "--due-on"),
-        optional_flags=("--overdue-rate", "--deposit"),
+        [
+            cc.leaf(
+                "create",
+                "reserve an instrument for a customer or branch",
+                _create,
+                actor=True,
+                note=True,
+                required_ids=("--instrument",),
+                ids=("--customer", "--branch"),
+                flags=("--code", "--rate-kind", "--rate", "--starts-on", "--due-on"),
+                optional_flags=("--overdue-rate", "--deposit"),
+            )
+        ],
     )
-    listing = cc.table_handler(
-        lambda store, args: loans.list_loans(
-            store,
-            status=args.status,
-            customer_id=args.customer,
-            branch_id=args.branch,
-            **cc.page_kwargs(args),
+    tables = [
+        cc.table(
+            "list",
+            "list instrument loans",
+            lambda s, a: loans.list_loans(
+                s,
+                status=a.status,
+                customer_id=a.customer,
+                branch_id=a.branch,
+                **cc.page_kwargs(a),
+            ),
+            "id code instrument_id customer_id branch_id status starts_on due_on",
+            status=True,
+            paged=True,
+            ids=("--customer", "--branch"),
         ),
-        cc.cols("id code instrument_id customer_id branch_id status starts_on due_on"),
-    )
-    cc.add_list_leaf(
-        group, "list instrument loans", listing, status=True, ids=("--customer", "--branch")
-    )
-    cc.add_show_leaf(group, "show an instrument loan", loans.get_loan)
+        cc.table(
+            "overdue",
+            "active loans past their due date",
+            lambda s, a: loans_billing.overdue_loans(s, as_of=cc.as_of_text(a)),
+            "code instrument_code borrower due_on days_overdue overdue_cents",
+            as_of=True,
+        ),
+        cc.table(
+            "summary",
+            "loan counts and held deposits by status",
+            lambda s, a: loans_billing.loan_summary(s),
+            "status loans deposits_held_cents damage_cents",
+        ),
+    ]
+    cc.register_tables(group, tables)
     checkout = cc.producer(loans.checkout_loan, "actor loan_id:id checked_out_on:on")
-    cc.add_id_leaf(
-        group,
-        "checkout",
-        "check out a reserved loan",
-        cc.fields_handler(checkout),
-        actor=True,
-        on=True,
-    )
     cancel = cc.producer(loans.cancel_loan, "actor loan_id:id")
-    cc.add_id_leaf(group, "cancel", "cancel a reservation", cc.fields_handler(cancel), actor=True)
-    cc.add_id_leaf(
-        group,
-        "return",
-        "return an active loan with its condition",
-        cc.fields_handler(_return),
-        actor=True,
-        on=True,
-        flags=("--condition",),
-        optional_flags=("--damage",),
-    )
-    charges = cc.fields_handler(
-        lambda store, args: loans_billing.charges_for(store, args.id, as_of=args.as_of or None)
-    )
-    cc.add_id_leaf(group, "charges", "charges for a loan", charges, as_of=True)
     invoice = cc.producer(loans_billing.invoice_loan, "actor loan_id:id number currency~EGP")
-    cc.add_id_leaf(
+    charges = lambda s, a: loans_billing.charges_for(s, a.id, as_of=a.as_of or None)  # noqa: E731
+    cc.register_leaves(
         group,
-        "invoice",
-        "invoice a returned customer loan",
-        cc.fields_handler(invoice),
-        actor=True,
-        flags=("--number",),
-        optional_flags=("--currency",),
-    )
-    cc.add_table_leaf(
-        group,
-        "overdue",
-        "active loans past their due date",
-        lambda store, args: loans_billing.overdue_loans(store, as_of=cc.as_of_text(args)),
-        cc.cols("code instrument_code borrower due_on days_overdue overdue_cents"),
-        as_of=True,
-    )
-    cc.add_table_leaf(
-        group,
-        "summary",
-        "loan counts and held deposits by status",
-        lambda store, args: loans_billing.loan_summary(store),
-        cc.cols("status loans deposits_held_cents damage_cents"),
+        [
+            cc.leaf("show", "show an instrument loan", cc.producer(loans.get_loan, "loan_id:id")),
+            cc.leaf("checkout", "check out a reserved loan", checkout, actor=True, on=True),
+            cc.leaf("cancel", "cancel a reservation", cancel, actor=True),
+            cc.leaf(
+                "return",
+                "return an active loan with its condition",
+                _return,
+                actor=True,
+                on=True,
+                flags=("--condition",),
+                optional_flags=("--damage",),
+            ),
+            cc.leaf("charges", "charges for a loan", charges, as_of=True),
+            cc.leaf(
+                "invoice",
+                "invoice a returned customer loan",
+                invoice,
+                actor=True,
+                flags=("--number",),
+                optional_flags=("--currency",),
+            ),
+        ],
+        id_scoped=True,
     )
