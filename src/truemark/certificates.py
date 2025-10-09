@@ -38,7 +38,7 @@ from truemark.validation import decimal_text, require_code
 COLUMNS = (
     "id, job_id, number, issued_on, issued_by, result, next_due_on, decision_rule, "
     "combined_uncertainty, expanded_uncertainty, coverage_factor, uncertainty_unit, "
-    "supersedes_id, amendment_reason, status"
+    "supersedes_id, amendment_reason, status, reissue_kind, superseded_on"
 )
 
 

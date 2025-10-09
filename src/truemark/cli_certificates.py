@@ -1,13 +1,21 @@
 """Certificate CLI commands.
 
 Issuing snapshots the uncertainty budget and traceability chain;
-amendments supersede rather than edit, and verification codes let
-a customer check a presented certificate against the register.
+amendments and reissues supersede rather than edit, and
+verification codes let a customer check a presented
+certificate against the register, resolving superseded
+certificates to the one now in force.
 """
 
 import argparse
 
-from truemark import certificates, certificates_amend, verification, verification_check
+from truemark import (
+    certificates,
+    certificates_amend,
+    certificates_reissue,
+    verification,
+    verification_check,
+)
 from truemark import cli_common as cc
 from truemark.dates import parse_date
 from truemark.jobs import get_job
@@ -52,26 +60,43 @@ def _check(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     return payload, f"job {args.job} is issuable with result {decision.value} ({rule})"
 
 
-def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+def _verify(store: Store, args: argparse.Namespace) -> object:
+    return verification_check.verify_code(
+        store, presented=args.code, checked_on=cc.as_of_text(args), channel=args.channel or ""
+    )
+
+
+def register(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
     group = cc.add_group(subparsers, "certificate", "calibration certificates")
-    cc.add_leaf(
+    cc.register_leaves(
         group,
-        "issue",
-        "issue a certificate",
-        cc.fields_handler(_issue),
-        actor=True,
-        required_ids=("--job",),
-        flags=("--number", "--issued-on"),
-        optional_flags=("--coverage-factor",),
+        [
+            cc.leaf(
+                "issue",
+                "issue a certificate",
+                _issue,
+                actor=True,
+                required_ids=("--job",),
+                flags=("--number", "--issued-on"),
+                optional_flags=("--coverage-factor",),
+            ),
+            cc.leaf(
+                "verify",
+                "check a presented verification code",
+                _verify,
+                as_of=True,
+                flags=("--code",),
+                optional_flags=("--channel",),
+            ),
+            cc.leaf(
+                "verification-summary",
+                "verification code and check totals",
+                cc.producer(verification_check.verification_summary, ""),
+            ),
+        ],
     )
-    listing = cc.table_handler(
-        lambda store, args: certificates.list_certificates(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
-        cc.cols("id job_id number issued_on result next_due_on status"),
-    )
-    cc.add_list_leaf(group, "list certificates", listing, status=True)
-    cc.add_id_leaf(group, "show", "show a certificate and its budget snapshot", _show)
     cc.add_leaf(
         group,
         "check",
@@ -80,101 +105,123 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         required_ids=("--job",),
         flags=("--issued-on",),
     )
+    _register_tables(group)
+    _register_id_leaves(group)
 
-    def amend(store: Store, args: argparse.Namespace) -> object:
-        return certificates_amend.amend_certificate(
-            store,
-            actor=args.actor,
-            certificate_id=args.id,
-            number=args.number,
-            issued_on=args.issued_on,
-            reason=args.reason,
-        )
 
-    cc.add_id_leaf(
+def _register_tables(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    cc.register_tables(
         group,
-        "amend",
-        "supersede with a corrected certificate",
-        cc.fields_handler(amend),
-        actor=True,
-        flags=("--number", "--issued-on", "--reason"),
+        [
+            cc.table(
+                "list",
+                "list certificates",
+                lambda store, args: certificates.list_certificates(
+                    store, status=args.status, **cc.page_kwargs(args)
+                ),
+                "id job_id number issued_on result next_due_on status",
+                status=True,
+                paged=True,
+            ),
+            cc.table(
+                "circulation",
+                "superseded certificates still being presented",
+                lambda store, args: certificates_reissue.circulation_report(
+                    store, since=args.since, **cc.page_kwargs(args)
+                ),
+                "number superseded_on current_number presentations last_presented_on",
+                paged=True,
+                optional_flags=("--since",),
+            ),
+            cc.table(
+                "verification-codes",
+                "list verification codes",
+                lambda store, args: verification_check.list_codes(
+                    store,
+                    certificate_id=args.certificate,
+                    status=args.status,
+                    **cc.page_kwargs(args),
+                ),
+                "id certificate_id code check_digits issued_on status",
+                status=True,
+                paged=True,
+                ids=("--certificate",),
+            ),
+        ],
     )
-    void = cc.fields_handler(
-        lambda store, args: certificates_amend.void_certificate(
-            store, actor=args.actor, certificate_id=args.id, reason=args.reason
-        )
-    )
-    cc.add_id_leaf(group, "void", "void a certificate", void, actor=True, flags=("--reason",))
-    cc.add_id_table_leaf(
+    cc.register_tables(
         group,
-        "chain",
-        "amendment chain for a certificate",
-        lambda store, args: certificates_amend.certificate_chain(store, args.id),
-        cc.cols("id number issued_on status amendment_reason"),
+        [
+            cc.table(
+                "chain",
+                "amendment chain for a certificate",
+                lambda store, args: certificates_amend.certificate_chain(store, args.id),
+                "id number issued_on status amendment_reason",
+            ),
+            cc.table(
+                "lineage",
+                "full supersede lineage for a certificate",
+                lambda store, args: certificates_reissue.lineage(store, args.id),
+                "position number issued_on status reissue_kind"
+                " supersedes_number superseded_by_number is_current",
+            ),
+        ],
+        id_scoped=True,
     )
-    _register_verification(group)
 
 
-def _register_verification(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    def issue_code(store: Store, args: argparse.Namespace) -> object:
-        return verification.issue_code(
-            store, actor=args.actor, certificate_id=args.id, issued_on=args.on
-        )
-
-    cc.add_id_leaf(
+def _register_id_leaves(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    amend = cc.producer(
+        certificates_amend.amend_certificate, "actor certificate_id:id number issued_on reason"
+    )
+    reissue = cc.producer(
+        certificates_reissue.reissue_certificate,
+        "actor certificate_id:id kind~reissue number issued_on reason",
+    )
+    void = cc.producer(certificates_amend.void_certificate, "actor certificate_id:id reason")
+    issue_code = cc.producer(verification.issue_code, "actor certificate_id:id issued_on:on")
+    revoke = cc.producer(verification.revoke_code, "actor code_id:id revoked_on:on reason")
+    qr = cc.producer(verification_check.qr_payload, "code_id:id")
+    cc.register_leaves(
         group,
-        "verification-code",
-        "issue a verification code",
-        cc.fields_handler(issue_code),
-        actor=True,
-        on=True,
+        [
+            cc.leaf(
+                "amend",
+                "supersede with a corrected certificate",
+                amend,
+                actor=True,
+                flags=("--number", "--issued-on", "--reason"),
+            ),
+            cc.leaf(
+                "reissue",
+                "supersede with a reissued certificate",
+                reissue,
+                actor=True,
+                flags=("--number", "--issued-on", "--reason"),
+                optional_flags=("--kind",),
+            ),
+            cc.leaf("void", "void a certificate", void, actor=True, flags=("--reason",)),
+            cc.leaf(
+                "verification-code",
+                "issue a verification code",
+                issue_code,
+                actor=True,
+                on=True,
+            ),
+            cc.leaf("verification-qr", "QR payload for a verification code", qr),
+            cc.leaf(
+                "verification-revoke",
+                "revoke a verification code",
+                revoke,
+                actor=True,
+                on=True,
+                flags=("--reason",),
+            ),
+        ],
+        id_scoped=True,
     )
-    codes = cc.table_handler(
-        lambda store, args: verification_check.list_codes(
-            store, certificate_id=args.certificate, status=args.status, **cc.page_kwargs(args)
-        ),
-        cc.cols("id certificate_id code check_digits issued_on status"),
-    )
-    cc.add_leaf(
-        group,
-        "verification-codes",
-        "list verification codes",
-        codes,
-        status=True,
-        paged=True,
-        ids=("--certificate",),
-    )
-    qr = cc.fields_handler(lambda store, args: verification_check.qr_payload(store, args.id))
-    cc.add_id_leaf(group, "verification-qr", "QR payload for a verification code", qr)
-
-    def verify(store: Store, args: argparse.Namespace) -> object:
-        return verification_check.verify_code(
-            store, presented=args.code, checked_on=cc.as_of_text(args), channel=args.channel or ""
-        )
-
-    cc.add_leaf(
-        group,
-        "verify",
-        "check a presented verification code",
-        cc.fields_handler(verify),
-        as_of=True,
-        flags=("--code",),
-        optional_flags=("--channel",),
-    )
-
-    def revoke(store: Store, args: argparse.Namespace) -> object:
-        return verification.revoke_code(
-            store, actor=args.actor, code_id=args.id, revoked_on=args.on, reason=args.reason
-        )
-
-    cc.add_id_leaf(
-        group,
-        "verification-revoke",
-        "revoke a verification code",
-        cc.fields_handler(revoke),
-        actor=True,
-        on=True,
-        flags=("--reason",),
-    )
-    summary = cc.fields_handler(lambda store, args: verification_check.verification_summary(store))
-    cc.add_leaf(group, "verification-summary", "verification code and check totals", summary)
+    cc.add_id_leaf(group, "show", "show a certificate and its budget snapshot", _show)

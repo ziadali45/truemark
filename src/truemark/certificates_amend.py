@@ -15,7 +15,7 @@ from truemark.store import Store
 from truemark.validation import require_text
 
 
-def _require_current(store: Store, certificate_id: int, verb: str) -> Certificate:
+def require_current(store: Store, certificate_id: int, verb: str) -> Certificate:
     certificate = get_certificate(store, certificate_id)
     if certificate.status != "current":
         raise BlockedError(
@@ -23,6 +23,41 @@ def _require_current(store: Store, certificate_id: int, verb: str) -> Certificat
             f" only current certificates can be {verb}"
         )
     return certificate
+
+
+def supersede_certificate(
+    store: Store,
+    *,
+    actor: str,
+    original: Certificate,
+    number: str,
+    issued_on: str,
+    reason: str,
+    kind: str,
+    action: str,
+) -> Certificate:
+    """Replace a current certificate, linking the successor to it.
+
+    The predecessor is marked superseded on the replacement's
+    issue date and never deleted, so the full chain stays
+    auditable. The replacement still passes the issuance gate.
+    """
+    with store.mutation(actor) as actor:
+        store.execute(
+            "UPDATE certificates SET status = 'superseded', superseded_on = ? WHERE id = ?",
+            (issued_on, original.id),
+        )
+        replacement = issue_certificate(
+            store, actor=actor, job_id=original.job_id, number=number, issued_on=issued_on
+        )
+        store.execute(
+            "UPDATE certificates SET supersedes_id = ?, amendment_reason = ?,"
+            " reissue_kind = ? WHERE id = ?",
+            (original.id, reason, kind, replacement.id),
+        )
+        detail = f"{original.number} -> {replacement.number} ({kind}): {reason}"
+        audit_change(store, actor, action, "certificate", replacement.id, detail)
+    return get_certificate(store, replacement.id)
 
 
 def amend_certificate(
@@ -35,27 +70,22 @@ def amend_certificate(
     reason: str,
 ) -> Certificate:
     """Supersede a current certificate with a corrected replacement."""
-    original = _require_current(store, certificate_id, "amended")
-    reason = require_text("reason", reason, max_length=500)
-    with store.mutation(actor) as actor:
-        store.execute(
-            "UPDATE certificates SET status = 'superseded' WHERE id = ?", (certificate_id,)
-        )
-        replacement = issue_certificate(
-            store, actor=actor, job_id=original.job_id, number=number, issued_on=issued_on
-        )
-        store.execute(
-            "UPDATE certificates SET supersedes_id = ?, amendment_reason = ? WHERE id = ?",
-            (certificate_id, reason, replacement.id),
-        )
-        detail = f"{original.number} -> {replacement.number}: {reason}"
-        audit_change(store, actor, "certificate.amend", "certificate", replacement.id, detail)
-    return get_certificate(store, replacement.id)
+    original = require_current(store, certificate_id, "amended")
+    return supersede_certificate(
+        store,
+        actor=actor,
+        original=original,
+        number=number,
+        issued_on=issued_on,
+        reason=require_text("reason", reason, max_length=500),
+        kind="amendment",
+        action="certificate.amend",
+    )
 
 
 def void_certificate(store: Store, *, actor: str, certificate_id: int, reason: str) -> Certificate:
     """Void a current certificate without issuing a replacement."""
-    _require_current(store, certificate_id, "voided")
+    require_current(store, certificate_id, "voided")
     reason = require_text("reason", reason, max_length=500)
     with store.mutation(actor) as actor:
         store.execute(

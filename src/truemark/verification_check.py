@@ -7,6 +7,7 @@ from urllib.parse import quote
 
 from truemark import records
 from truemark.certificates import get_certificate
+from truemark.certificates_reissue import lineage, resolve_current
 from truemark.dates import parse_date
 from truemark.store import Store
 from truemark.verification import CODE_COLUMNS, VerificationCode, get_code, normalize_code
@@ -21,6 +22,9 @@ class VerificationResult(NamedTuple):
     next_due_on: date | None
     certificate_status: str
     check_digits: str
+    current_certificate_number: str = ""
+    chain_length: int = 1
+    superseded_by_number: str = ""
 
 
 def qr_payload(store: Store, code_id: int) -> dict[str, object]:
@@ -92,6 +96,12 @@ def verify_code(
         else:
             outcome = "valid"
         code_id = code.id
+        # A presented superseded certificate resolves through its
+        # chain to the certificate now in force, so the holder is
+        # pointed at the successor instead of a dead end.
+        entries = lineage(store, certificate.id)
+        current = resolve_current(store, certificate.id)
+        mine = next(entry for entry in entries if entry.certificate_id == certificate.id)
         result = VerificationResult(
             outcome,
             code.code,
@@ -101,6 +111,9 @@ def verify_code(
             certificate.next_due_on,
             certificate.status,
             code.check_digits,
+            current.number if current else "",
+            len(entries),
+            mine.superseded_by_number,
         )
     with store.mutation("verification") as _actor:
         records.insert_fields(
