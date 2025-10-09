@@ -3,11 +3,17 @@
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from truemark import cli_common as cc
 from truemark import portal, portal_pack
 from truemark.errors import ValidationError
 from truemark.store import Store
+
+
+def _pack(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    data = portal.build_customer_pack(store, customer_id=args.customer, as_of=cc.as_of_text(args))
+    return data, portal.render_pack_markdown(data)
 
 
 def _export(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -39,52 +45,61 @@ def _verify_pack_file(store: Store, args: argparse.Namespace) -> object:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "portal", "customer portal exports")
-
-    def pack(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-        data = portal.build_customer_pack(
-            store, customer_id=args.customer, as_of=cc.as_of_text(args)
-        )
-        return data, portal.render_pack_markdown(data)
-
-    cc.add_leaf(
-        group,
-        "pack",
-        "export one customer's summary pack",
-        pack,
-        as_of=True,
-        required_ids=("--customer",),
-    )
-    cc.add_leaf(
-        group,
-        "export",
-        "export a versioned v2 pack and record it",
-        _export,
-        actor=True,
-        as_of=True,
-        required_ids=("--customer",),
-        optional_flags=("--scope",),
-    )
-    exports = cc.table_handler(
-        lambda store, args: portal_pack.list_exports(
-            store, customer_id=args.customer, scope=args.scope, **cc.page_kwargs(args)
+    tuple_leaves: list[tuple[str, str, cc.Handler, dict[str, Any]]] = [
+        (
+            "pack",
+            "export one customer's summary pack",
+            _pack,
+            {"as_of": True, "required_ids": ("--customer",)},
         ),
-        cc.cols("id customer_id scope generated_on since_on item_count pack_checksum"),
-    )
-    cc.add_leaf(
+        (
+            "export",
+            "export a versioned v2 pack and record it",
+            _export,
+            {
+                "actor": True,
+                "as_of": True,
+                "required_ids": ("--customer",),
+                "optional_flags": ("--scope",),
+            },
+        ),
+    ]
+    for verb, help_text, handler, opts in tuple_leaves:
+        cc.add_leaf(group, verb, help_text, handler, **opts)
+    tables = [
+        cc.table(
+            "exports",
+            "list recorded portal exports",
+            lambda s, a: portal_pack.list_exports(
+                s, customer_id=a.customer, scope=a.scope, **cc.page_kwargs(a)
+            ),
+            "id customer_id scope generated_on since_on item_count pack_checksum",
+            paged=True,
+            ids=("--customer",),
+            optional_flags=("--scope",),
+        )
+    ]
+    cc.register_tables(group, tables)
+    cc.register_leaves(
         group,
-        "exports",
-        "list recorded portal exports",
-        exports,
-        paged=True,
-        ids=("--customer",),
-        optional_flags=("--scope",),
+        [
+            cc.leaf(
+                "verify-pack",
+                "verify a v2 pack JSON file against its manifest",
+                _verify_pack_file,
+                flags=("--file",),
+            )
+        ],
     )
-    cc.add_leaf(
+    verify = cc.producer(portal_pack.verify_export, "export_id:id")
+    cc.register_leaves(
         group,
-        "verify-pack",
-        "verify a v2 pack JSON file against its manifest",
-        cc.fields_handler(_verify_pack_file),
-        flags=("--file",),
+        [
+            cc.leaf(
+                "verify-export",
+                "verify a recorded export",
+                verify,
+            )
+        ],
+        id_scoped=True,
     )
-    verify_export = cc.fields_handler(lambda store, args: portal_pack.verify_export(store, args.id))
-    cc.add_id_leaf(group, "verify-export", "verify a recorded export", verify_export)
