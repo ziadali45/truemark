@@ -12,39 +12,28 @@ authenticate the export to whoever holds the key; the key is read from
 the environment only and is never stored in the database or the file.
 """
 
-import hashlib
 import hmac
 import json
-import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
+from truemark.audit_chain import ENTRY_FIELDS as _ENTRY_FIELDS
+from truemark.audit_chain import FORMAT, HEADER_FIELDS, KEY_ENV, VERSION, canonical
+from truemark.audit_chain import entry_hash as _entry_hash
+from truemark.audit_chain import genesis as _genesis
+from truemark.audit_chain import seal as _seal
+from truemark.audit_chain import signing_key as _signing_key
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.exporting import write_text_atomic
 from truemark.store import Store
 from truemark.validation import require_actor, require_code
 
-FORMAT = "truemark.audit-export"
-VERSION = 1
-KEY_ENV = "TRUEMARK_AUDIT_SIGNING_KEY"
-_ENTRY_FIELDS = ("id", "actor", "action", "entity_type", "entity_id", "detail", "created_at")
-_HEADER_FIELDS = {
-    "format",
-    "version",
-    "batch_code",
-    "exported_at",
-    "exported_by",
-    "filter",
-    "entry_count",
-    "first_id",
-    "last_id",
-    "chain_head",
-    "seal",
-    "entries",
-}
+_HEADER_FIELDS = HEADER_FIELDS
+
+__all__ = ["FORMAT", "KEY_ENV", "VERSION", "canonical"]
 
 
 class AuditExportBatch(NamedTuple):
@@ -78,33 +67,6 @@ class AuditVerifyResult(NamedTuple):
     signature_status: str  # verified | unsigned | unverifiable | invalid
     chain_head: str
     problems: tuple[str, ...]
-
-
-def canonical(payload: object) -> str:
-    """Stable JSON text: sorted keys, tight separators, no ASCII escaping."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-
-
-def _genesis(batch_code: str) -> str:
-    return hashlib.sha256(f"{FORMAT}.v{VERSION}:{batch_code}".encode()).hexdigest()
-
-
-def _entry_hash(prev_hash: str, entry: dict[str, object]) -> str:
-    body = {field: entry[field] for field in _ENTRY_FIELDS}
-    return hashlib.sha256(f"{prev_hash}\n{canonical(body)}".encode()).hexdigest()
-
-
-def _signing_key() -> bytes | None:
-    raw = os.environ.get(KEY_ENV, "")
-    return raw.encode() if raw.strip() else None
-
-
-def _seal(header: dict[str, object], key: bytes | None) -> dict[str, object]:
-    if key is None:
-        return {"algorithm": "sha256-chain", "signature": None}
-    message = canonical({name: header[name] for name in sorted(header) if name != "seal"})
-    signature = hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
-    return {"algorithm": "hmac-sha256", "signature": signature}
 
 
 _BATCH_COLUMNS = (
