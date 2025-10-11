@@ -200,4 +200,55 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
         """,
     ),
+    (
+        70,
+        "lab shift handover logs",
+        """
+        CREATE TABLE shift_handovers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            branch_id INTEGER NOT NULL REFERENCES branches(id),
+            shift_date TEXT NOT NULL,
+            shift_kind TEXT NOT NULL
+                CHECK (shift_kind IN ('day', 'evening', 'night')),
+            outgoing_lead TEXT NOT NULL,
+            incoming_lead TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'closed')),
+            summary TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            acknowledged_by TEXT NOT NULL DEFAULT '',
+            acknowledged_on TEXT,
+            closed_on TEXT,
+            UNIQUE (branch_id, shift_date, shift_kind),
+            CHECK (outgoing_lead != incoming_lead),
+            CHECK (acknowledged_on IS NULL OR acknowledged_on >= shift_date),
+            CHECK (closed_on IS NULL OR acknowledged_on IS NOT NULL)
+        );
+        CREATE INDEX shift_handovers_branch_idx
+            ON shift_handovers (branch_id, shift_date, status);
+        CREATE INDEX shift_handovers_status_idx
+            ON shift_handovers (status, shift_date);
+        CREATE TABLE handover_items (
+            id INTEGER PRIMARY KEY,
+            handover_id INTEGER NOT NULL REFERENCES shift_handovers(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            title TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL DEFAULT 'normal'
+                CHECK (priority IN ('low', 'normal', 'high', 'critical')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'carried', 'resolved')),
+            carried_from_item_id INTEGER REFERENCES handover_items(id),
+            resolved_by TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            UNIQUE (handover_id, position)
+        );
+        CREATE INDEX handover_items_handover_idx
+            ON handover_items (handover_id, status, priority);
+        CREATE INDEX handover_items_carried_idx
+            ON handover_items (carried_from_item_id);
+        """,
+    ),
 )
