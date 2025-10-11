@@ -10,7 +10,7 @@ batch when this database knows it.
 import argparse
 from pathlib import Path
 
-from truemark import activity, audit_export
+from truemark import activity, audit_export, audit_verify
 from truemark import cli_common as cc
 from truemark.errors import PartialError
 from truemark.render import render_fields
@@ -41,7 +41,7 @@ def _verify(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             store, actor=args.actor, path=Path(args.file), require_signature=args.require_signature
         )
     else:
-        result = audit_export.verify_audit_export(
+        result = audit_verify.verify_audit_export(
             Path(args.file), require_signature=args.require_signature
         )
     text = render_fields(result)

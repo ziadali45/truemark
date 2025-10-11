@@ -20,6 +20,7 @@ from truemark.audit_chain import (
     KEY_ENV,
     VERSION,
     entry_hash,
+    genesis,
     seal,
     signing_key,
 )
@@ -113,3 +114,51 @@ def check_seal(data: dict[str, object], problems: list[str], *, require_signatur
         problems.append("HMAC signature mismatch")
         return "invalid"
     return "verified"
+
+
+def verify_audit_export(path: Path, *, require_signature: bool = False) -> AuditVerifyResult:
+    """Recompute the chain; parseable-but-tampered files report, not raise."""
+    data = read_export(path)
+    entries = data["entries"]
+    if not isinstance(entries, list):  # pragma: no cover - checked in read_export
+        raise ValidationError("entries must be a list")
+    declared = int(str(data["entry_count"]))
+    problems: list[str] = []
+    if len(entries) != declared:
+        kind = "truncated" if len(entries) < declared else "extended"
+        problems.append(f"entry count mismatch: declared {declared}, found {len(entries)} ({kind})")
+    prev_hash = genesis(str(data["batch_code"]))
+    prev_id = 0
+    first_mismatch: int | None = None
+    for position, raw in enumerate(entries, start=1):
+        entry_id = raw.get("id") if isinstance(raw, dict) else None
+        label = entry_id if isinstance(entry_id, int) and not isinstance(entry_id, bool) else None
+        problem = entry_problem(raw, position, prev_hash, prev_id)
+        if problem is not None:
+            problems.append(problem)
+            if first_mismatch is None:
+                first_mismatch = label
+        if isinstance(raw, dict) and label is not None:
+            prev_id = label
+            stored = raw.get("hash")
+            prev_hash = stored if isinstance(stored, str) else prev_hash
+    actual_first = entries[0].get("id") if entries and isinstance(entries[0], dict) else None
+    actual_last = entries[-1].get("id") if entries and isinstance(entries[-1], dict) else None
+    if data["first_id"] != actual_first or data["last_id"] != actual_last:
+        problems.append(
+            f"first/last id mismatch: declared {data['first_id']}/{data['last_id']},"
+            f" found {actual_first}/{actual_last}"
+        )
+    if data["chain_head"] != prev_hash:
+        problems.append("chain head mismatch: header does not match the entry chain")
+    signature_status = check_seal(data, problems, require_signature=require_signature)
+    return AuditVerifyResult(
+        ok=not problems,
+        batch_code=str(data["batch_code"]),
+        entries_checked=len(entries),
+        declared_count=declared,
+        first_mismatch_id=first_mismatch,
+        signature_status=signature_status,
+        chain_head=prev_hash,
+        problems=tuple(problems),
+    )

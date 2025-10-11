@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from truemark.audit_export import canonical
+from truemark.audit_chain import canonical
 from truemark.customers import create_customer, get_customer_by_code, set_customer_active
 from truemark.errors import ConflictError, TruemarkError, ValidationError
 from truemark.exporting import select_fields, write_text_atomic

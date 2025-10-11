@@ -1,15 +1,12 @@
-"""Tamper-evident audit-trail export and verification.
+"""Tamper-evident audit-trail export.
 
-Each exported entry carries a SHA-256 hash chained to its predecessor
-(``hash = sha256(prev_hash + canonical(entry))``), and the file header
-records the entry count, first/last ids and the chain head, so editing,
-dropping, inserting or reordering an entry breaks verification at the
-first touched entry. That is tamper-*evidence*, not authentication:
-anyone holding the file can recompute a consistent chain. When the
-``TRUEMARK_AUDIT_SIGNING_KEY`` environment variable is set, the header
-is additionally sealed with HMAC-SHA256 under that key, which does
-authenticate the export to whoever holds the key; the key is read from
-the environment only and is never stored in the database or the file.
+Each exported entry carries a SHA-256 hash chained to its
+predecessor (see audit_chain), and the file header records the
+entry count, first/last ids and the chain head, so editing,
+dropping, inserting or reordering an entry breaks verification
+(audit_verify) at the first touched entry. The batch row and its
+own audit entry are recorded after the snapshot is taken, so an
+export never contains the act of exporting itself.
 """
 
 import json
@@ -18,25 +15,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from truemark.audit_chain import ENTRY_FIELDS as _ENTRY_FIELDS
-from truemark.audit_chain import FORMAT, HEADER_FIELDS, KEY_ENV, VERSION, canonical
-from truemark.audit_chain import entry_hash as _entry_hash
-from truemark.audit_chain import genesis as _genesis
-from truemark.audit_chain import seal as _seal
-from truemark.audit_chain import signing_key as _signing_key
-from truemark.audit_verify import AuditVerifyResult
-from truemark.audit_verify import check_seal as _check_seal
-from truemark.audit_verify import entry_problem as _entry_problem
-from truemark.audit_verify import read_export as _read_export
+from truemark.audit_chain import (
+    ENTRY_FIELDS,
+    FORMAT,
+    KEY_ENV,
+    VERSION,
+    canonical,
+    entry_hash,
+    genesis,
+    seal,
+    signing_key,
+)
+from truemark.audit_verify import AuditVerifyResult, verify_audit_export
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.exporting import write_text_atomic
 from truemark.store import Store
 from truemark.validation import require_actor, require_code
-
-_HEADER_FIELDS = HEADER_FIELDS
-
-__all__ = ["FORMAT", "KEY_ENV", "VERSION", "canonical"]
 
 
 class AuditExportBatch(NamedTuple):
@@ -151,7 +146,7 @@ def export_audit(
     """
     code = require_code("code", code)
     actor = require_actor(actor)
-    key = _signing_key()
+    key = signing_key()
     if sign and key is None:
         raise ValidationError(f"--sign requires {KEY_ENV} to be set in the environment")
     if output.exists() and not force:
@@ -174,11 +169,11 @@ def export_audit(
         ),
     )
     entries: list[dict[str, object]] = []
-    prev_hash = _genesis(code)
+    prev_hash = genesis(code)
     for row in rows:
-        entry: dict[str, object] = {field: row[field] for field in _ENTRY_FIELDS}
+        entry: dict[str, object] = {field: row[field] for field in ENTRY_FIELDS}
         entry["prev_hash"] = prev_hash
-        entry["hash"] = _entry_hash(prev_hash, entry)
+        entry["hash"] = entry_hash(prev_hash, entry)
         prev_hash = str(entry["hash"])
         entries.append(entry)
     exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -195,7 +190,7 @@ def export_audit(
         "chain_head": prev_hash,
         "entries": entries,
     }
-    payload["seal"] = _seal(payload, key)
+    payload["seal"] = seal(payload, key)
     write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
     try:
         with store.mutation(actor) as cleaned_actor:
@@ -227,60 +222,6 @@ def export_audit(
         output.unlink(missing_ok=True)  # never leave a file with no batch record
         raise
     return AuditExportResult(batch=get_audit_batch(store, code), path=str(output))
-
-
-def verify_audit_export(path: Path, *, require_signature: bool = False) -> AuditVerifyResult:
-    """Recompute the chain; parseable-but-tampered files report, not raise.
-
-    Unreadable, non-JSON, wrong-format or unknown-field files raise
-    ``ValidationError`` (exit 2): there is nothing meaningful to check.
-    A file that parses but fails the chain, count or seal checks returns
-    ``ok=False`` with the first mismatching entry id (exit 1 at the CLI).
-    """
-    data = _read_export(path)
-    entries = data["entries"]
-    if not isinstance(entries, list):  # pragma: no cover - checked in _read_export
-        raise ValidationError("entries must be a list")
-    declared = int(str(data["entry_count"]))
-    problems: list[str] = []
-    if len(entries) != declared:
-        kind = "truncated" if len(entries) < declared else "extended"
-        problems.append(f"entry count mismatch: declared {declared}, found {len(entries)} ({kind})")
-    prev_hash = _genesis(str(data["batch_code"]))
-    prev_id = 0
-    first_mismatch: int | None = None
-    for position, raw in enumerate(entries, start=1):
-        entry_id = raw.get("id") if isinstance(raw, dict) else None
-        label = entry_id if isinstance(entry_id, int) and not isinstance(entry_id, bool) else None
-        problem = _entry_problem(raw, position, prev_hash, prev_id)
-        if problem is not None:
-            problems.append(problem)
-            if first_mismatch is None:
-                first_mismatch = label
-        if isinstance(raw, dict) and label is not None:
-            prev_id = label
-            stored = raw.get("hash")
-            prev_hash = stored if isinstance(stored, str) else prev_hash
-    actual_first = entries[0].get("id") if entries and isinstance(entries[0], dict) else None
-    actual_last = entries[-1].get("id") if entries and isinstance(entries[-1], dict) else None
-    if data["first_id"] != actual_first or data["last_id"] != actual_last:
-        problems.append(
-            f"first/last id mismatch: declared {data['first_id']}/{data['last_id']},"
-            f" found {actual_first}/{actual_last}"
-        )
-    if data["chain_head"] != prev_hash:
-        problems.append("chain head mismatch: header does not match the entry chain")
-    signature_status = _check_seal(data, problems, require_signature=require_signature)
-    return AuditVerifyResult(
-        ok=not problems,
-        batch_code=str(data["batch_code"]),
-        entries_checked=len(entries),
-        declared_count=declared,
-        first_mismatch_id=first_mismatch,
-        signature_status=signature_status,
-        chain_head=prev_hash,
-        problems=tuple(problems),
-    )
 
 
 def verify_and_record(
