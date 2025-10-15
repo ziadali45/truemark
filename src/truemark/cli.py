@@ -65,6 +65,7 @@ from truemark import (
     cli_review,
     cli_risks,
     cli_roster,
+    cli_shifts,
     cli_sla,
     cli_snapshots,
     cli_standard_orders,
@@ -138,6 +139,7 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_errors,
     cli_checklists,
     cli_entry_rules,
+    cli_shifts,
 )
 
 

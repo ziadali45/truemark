@@ -464,6 +464,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
 - `truemark schedule workload`
+- `truemark shift acknowledge`
+- `truemark shift add-item`
+- `truemark shift close`
+- `truemark shift create`
+- `truemark shift items`
+- `truemark shift list`
+- `truemark shift overdue`
+- `truemark shift resolve-item`
+- `truemark shift show`
+- `truemark shift summary`
 - `truemark sla assess-credit`
 - `truemark sla branches`
 - `truemark sla credit-balance`
