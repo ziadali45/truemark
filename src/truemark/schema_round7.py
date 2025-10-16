@@ -251,4 +251,44 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON handover_items (carried_from_item_id);
         """,
     ),
+    (
+        71,
+        "quality objectives and KPI measurements",
+        """
+        CREATE TABLE quality_objectives (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            metric_kind TEXT NOT NULL
+                CHECK (metric_kind IN
+                    ('manual', 'on_time_pct', 'nc_count', 'complaint_count')),
+            unit TEXT NOT NULL DEFAULT '',
+            direction TEXT NOT NULL CHECK (direction IN ('higher', 'lower')),
+            target_value TEXT NOT NULL,
+            threshold_value TEXT NOT NULL,
+            period TEXT NOT NULL CHECK (period IN ('monthly', 'quarterly')),
+            owner TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX quality_objectives_active_idx
+            ON quality_objectives (active, metric_kind);
+        CREATE TABLE objective_measurements (
+            id INTEGER PRIMARY KEY,
+            objective_id INTEGER NOT NULL REFERENCES quality_objectives(id),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            value TEXT NOT NULL,
+            source TEXT NOT NULL CHECK (source IN ('manual', 'computed')),
+            recorded_by TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (objective_id, period_start),
+            CHECK (period_end >= period_start)
+        );
+        CREATE INDEX objective_measurements_idx
+            ON objective_measurements (objective_id, period_start);
+        """,
+    ),
 )
