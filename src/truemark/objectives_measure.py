@@ -132,3 +132,80 @@ def list_measurements(store: Store, objective_id: int) -> list[ObjectiveMeasurem
         " WHERE objective_id = ? ORDER BY period_start",
         (objective_id,),
     )
+
+
+def _computed_value(store: Store, objective: QualityObjective, start: date, end: date) -> Decimal:
+    window = (start.isoformat(), end.isoformat())
+    if objective.metric_kind == "on_time_pct":
+        row = records.require_row(
+            store,
+            "SELECT COUNT(*) AS total, SUM(completed_on <= promised_on) AS on_time"
+            " FROM calibration_jobs WHERE completed_on BETWEEN ? AND ?"
+            " AND promised_on IS NOT NULL",
+            window,
+            "on-time query returned no row",
+        )
+        total = int(row["total"])
+        if total == 0:
+            raise BlockedError("no promised jobs completed in this period to measure")
+        return (Decimal(int(row["on_time"] or 0)) * 100 / Decimal(total)).quantize(Decimal("0.01"))
+    if objective.metric_kind == "nc_count":
+        count = records.count_where(
+            store, "SELECT COUNT(*) FROM nonconformances WHERE opened_on BETWEEN ? AND ?", window
+        )
+    else:
+        count = records.count_where(
+            store, "SELECT COUNT(*) FROM complaints WHERE received_on BETWEEN ? AND ?", window
+        )
+    return Decimal(count)
+
+
+def compute_measurement(
+    store: Store,
+    *,
+    actor: str,
+    objective_id: int,
+    start_on: str,
+    end_on: str,
+    recorded_on: str,
+    note: str = "",
+) -> ObjectiveMeasurement:
+    """Measure a computed KPI from existing records for one period."""
+    start, end = parse_date("period_start", start_on), parse_date("period_end", end_on)
+    day = parse_date("recorded_on", recorded_on)
+    with store.mutation(actor) as actor:
+        objective = get_objective(store, objective_id)
+        if objective.metric_kind == "manual":
+            raise BlockedError(f"objective {objective.code} is manual; record it instead")
+        check_period(objective, start, end)
+        value = _computed_value(store, objective, start, end)
+        return store_measurement(
+            store,
+            objective,
+            source="computed",
+            value=value,
+            actor=actor,
+            start=start,
+            end=end,
+            recorded_on=day,
+            note=note,
+        )
+
+
+def retire_objective(store: Store, *, actor: str, objective_id: int) -> QualityObjective:
+    with store.mutation(actor) as actor:
+        objective = get_objective(store, objective_id)
+        records.flip_active(
+            store,
+            actor=actor,
+            table="quality_objectives",
+            entity_type="quality_objective",
+            entity_id=objective_id,
+            code=objective.code,
+            current=objective.active,
+            active=False,
+            action="quality_objective.retire",
+            inactive_word="retired",
+            label="quality objective",
+        )
+    return get_objective(store, objective_id)
