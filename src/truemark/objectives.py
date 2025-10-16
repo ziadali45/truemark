@@ -6,15 +6,14 @@ is measured. Direction matters: on-time percentage is better
 higher, nonconformance count is better lower, and the threshold
 must sit on the worse side of the target or the breach report
 would be meaningless. Values are stored as decimal text, never
-floats, so a measurement of 95.10 stays 95.10.
-"""
+floats, so a measurement of 95.10 stays exactly 95.10."""
 
 from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark import records
 from truemark.errors import ValidationError
+from truemark.records import create_coded, get_record, list_filtered
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
@@ -66,7 +65,7 @@ _MEASUREMENT_COLUMNS = (
 
 
 def get_objective(store: Store, objective_id: int) -> QualityObjective:
-    return records.get_record(
+    return get_record(
         store, QualityObjective, "quality_objectives", _COLUMNS, objective_id, "quality objective"
     )
 
@@ -74,7 +73,7 @@ def get_objective(store: Store, objective_id: int) -> QualityObjective:
 def list_objectives(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[QualityObjective]:
-    return records.list_filtered(
+    return list_filtered(
         store,
         QualityObjective,
         "quality_objectives",
@@ -114,7 +113,7 @@ def create_objective(
     if kind in ("nc_count", "complaint_count") and sense != "lower":
         raise ValidationError(f"{kind} objectives are lower-is-better")
     with store.mutation(actor) as actor:
-        objective_id = records.create_coded(
+        objective_id = create_coded(
             store,
             actor,
             "quality_objectives",
