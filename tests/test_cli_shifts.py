@@ -1,17 +1,11 @@
 """Shift handover CLI: create, acknowledge, overdue, summary."""
 
 import json
-import shlex
 from pathlib import Path
 
 import pytest
 
-from truemark.cli import main
-
-
-def _run(db: Path, capsys: pytest.CaptureFixture[str], command: str) -> tuple[int, str]:
-    code = main(["--db", str(db), *shlex.split(command)])
-    return code, capsys.readouterr().out
+from helpers import run_command as _run
 
 
 def test_shift_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
