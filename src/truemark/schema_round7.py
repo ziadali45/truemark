@@ -291,4 +291,31 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON objective_measurements (objective_id, period_start);
         """,
     ),
+    (
+        72,
+        "CAPA effectiveness checks",
+        """
+        CREATE TABLE capa_effectiveness (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            capa_action_id INTEGER NOT NULL REFERENCES capa_actions(id),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'effective', 'ineffective')),
+            due_on TEXT NOT NULL,
+            criteria TEXT NOT NULL,
+            scheduled_by TEXT NOT NULL,
+            scheduled_on TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL DEFAULT '',
+            reviewed_on TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            reopened_action_id INTEGER REFERENCES capa_actions(id),
+            CHECK (due_on > scheduled_on),
+            CHECK (reviewed_on IS NULL OR reviewed_on >= scheduled_on)
+        );
+        CREATE UNIQUE INDEX capa_effectiveness_open_idx
+            ON capa_effectiveness (capa_action_id) WHERE status = 'scheduled';
+        CREATE INDEX capa_effectiveness_due_idx
+            ON capa_effectiveness (status, due_on);
+        """,
+    ),
 )
