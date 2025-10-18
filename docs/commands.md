@@ -329,6 +329,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark notification generate-overdue`
 - `truemark notification list`
 - `truemark notification notices`
+- `truemark objective breaches`
+- `truemark objective compute`
+- `truemark objective create`
+- `truemark objective list`
+- `truemark objective measurements`
+- `truemark objective record`
+- `truemark objective retire`
+- `truemark objective show`
+- `truemark objective summary`
+- `truemark objective trend`
 - `truemark oot actions`
 - `truemark oot add-action`
 - `truemark oot assess`
