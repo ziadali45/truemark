@@ -64,6 +64,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark budget-template show`
 - `truemark capa complete`
 - `truemark capa create`
+- `truemark capa effectiveness-list`
+- `truemark capa effectiveness-overdue`
+- `truemark capa effectiveness-review`
+- `truemark capa effectiveness-schedule`
 - `truemark capa list`
 - `truemark capa overdue`
 - `truemark capa verify`

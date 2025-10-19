@@ -6,7 +6,7 @@ completion and independent verification are separate steps.
 
 import argparse
 
-from truemark import audit_report, capa_actions, capa_verify
+from truemark import audit_report, capa_actions, capa_verify, effectiveness
 from truemark import cli_common as cc
 from truemark.store import Store
 
@@ -69,4 +69,58 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: audit_report.overdue_capa(store, as_of=cc.as_of_text(args)),
         ["code", "kind", "owner", "due_on", "days_overdue", "finding_code", "status"],
         as_of=True,
+    )
+    parsers = cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "effectiveness-schedule",
+                "schedule an effectiveness check for a verified CAPA",
+                cc.producer(
+                    effectiveness.schedule_check,
+                    "actor code capa_action_id:capa due_on criteria scheduled_on:on",
+                ),
+                actor=True,
+                on=True,
+                flags=("--code", "--due-on", "--criteria"),
+                required_ids=("--capa",),
+            ),
+            cc.leaf(
+                "effectiveness-review",
+                "record an effectiveness verdict (ineffective reopens)",
+                cc.producer(
+                    effectiveness.review_check,
+                    "actor check_id:id verdict reviewed_on:on evidence:note?"
+                    " reopen_code? reopen_owner? reopen_due_on?",
+                ),
+                actor=True,
+                on=True,
+                note=True,
+                flags=("--verdict",),
+                optional_flags=("--reopen-code", "--reopen-owner", "--reopen-due-on"),
+            ),
+        ],
+    )
+    parsers["effectiveness-review"].add_argument("id", type=int)
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "effectiveness-list",
+                "list effectiveness checks",
+                lambda store, args: effectiveness.list_checks(
+                    store, status=args.status, **cc.page_kwargs(args)
+                ),
+                "id code capa_action_id status due_on scheduled_by reviewed_by reopened_action_id",
+                paged=True,
+                status=True,
+            ),
+            cc.table(
+                "effectiveness-overdue",
+                "overdue effectiveness checks",
+                lambda store, args: effectiveness.overdue_checks(store, as_of=cc.as_of_text(args)),
+                "code capa_code owner due_on days_overdue criteria",
+                as_of=True,
+            ),
+        ],
     )
