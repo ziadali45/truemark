@@ -59,9 +59,6 @@ _COLUMNS = (
     "id, code, name, metric_kind, unit, direction, target_value, threshold_value,"
     " period, owner, active, created_by, note"
 )
-_MEASUREMENT_COLUMNS = (
-    "id, objective_id, period_start, period_end, value, source, recorded_by, recorded_on, note"
-)
 
 
 def get_objective(store: Store, objective_id: int) -> QualityObjective:

@@ -224,10 +224,6 @@ def date_range(args: argparse.Namespace) -> tuple[date, date]:
     return parse_date("from", args.start), parse_date("to", args.end)
 
 
-def add_note(parser: argparse.ArgumentParser, *, required: bool = False) -> None:
-    parser.add_argument("--note", required=required)
-
-
 def add_transition_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     verb: str,
@@ -243,7 +239,7 @@ def add_transition_leaf(
         subparsers, verb, help_text, fields_handler(produce), actor=True, on=on, note=note
     )
     if note_required:
-        add_note(parser, required=True)
+        parser.add_argument("--note", required=True)
     return parser
 
 
