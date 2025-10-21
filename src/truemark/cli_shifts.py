@@ -9,7 +9,7 @@ handovers still carrying open critical items.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import shifts, shifts_report
+from truemark import shifts, shifts_lifecycle, shifts_report
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -51,7 +51,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "acknowledge",
                 "incoming lead acknowledges a handover",
-                cc.producer(shifts.acknowledge_handover, "actor handover_id:id acknowledged_on:on"),
+                cc.producer(
+                    shifts_lifecycle.acknowledge_handover, "actor handover_id:id acknowledged_on:on"
+                ),
                 actor=True,
                 on=True,
             ),
@@ -59,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 "resolve-item",
                 "resolve one handover item",
                 cc.producer(
-                    shifts.resolve_item,
+                    shifts_lifecycle.resolve_item,
                     "actor item_id:id resolved_on:on resolution:note?",
                 ),
                 actor=True,
@@ -69,7 +71,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "close",
                 "close an acknowledged handover",
-                cc.producer(shifts.close_handover, "actor handover_id:id closed_on:on"),
+                cc.producer(shifts_lifecycle.close_handover, "actor handover_id:id closed_on:on"),
                 actor=True,
                 on=True,
             ),
