@@ -7,16 +7,14 @@ from pathlib import Path
 import pytest
 
 from helpers import ACTOR, make_customer, make_technician
+from truemark.audit_chain import KEY_ENV, entry_hash, genesis
 from truemark.audit_export import (
-    KEY_ENV,
-    _entry_hash,
-    _genesis,
     export_audit,
     get_audit_batch,
     list_audit_batches,
     verify_and_record,
-    verify_audit_export,
 )
+from truemark.audit_verify import verify_audit_export
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
@@ -236,10 +234,10 @@ def test_recomputed_chain_forgery_fails_against_batch(store: Store, tmp_path: Pa
     output = _seeded_export(store, tmp_path)
     data = json.loads(output.read_text(encoding="utf-8"))
     data["entries"][0]["detail"] = "forged"
-    prev = _genesis(data["batch_code"])
+    prev = genesis(data["batch_code"])
     for entry in data["entries"]:
         entry["prev_hash"] = prev
-        entry["hash"] = _entry_hash(prev, entry)
+        entry["hash"] = entry_hash(prev, entry)
         prev = entry["hash"]
     data["chain_head"] = prev
     output.write_text(json.dumps(data), encoding="utf-8")

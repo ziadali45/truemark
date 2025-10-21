@@ -54,6 +54,7 @@ from truemark import (
     cli_metrics,
     cli_nonconformances,
     cli_notifications,
+    cli_objectives,
     cli_oot,
     cli_portal,
     cli_pricing,
@@ -65,6 +66,7 @@ from truemark import (
     cli_review,
     cli_risks,
     cli_roster,
+    cli_shifts,
     cli_sla,
     cli_snapshots,
     cli_standard_orders,
@@ -83,6 +85,65 @@ from truemark.metrics import record_command
 from truemark.render import render_json
 from truemark.store import Store
 
+_GROUPS = (  # command groups in registration order; each owns its leaves
+    cli_actors,
+    cli_customers,
+    cli_currency,
+    cli_standards,
+    cli_standard_orders,
+    cli_tax,
+    cli_instruments,
+    cli_jobs,
+    cli_measurements,
+    cli_nonconformances,
+    cli_certificates,
+    cli_procedures,
+    cli_quotations,
+    cli_contracts,
+    cli_competencies,
+    cli_billing,
+    cli_environment,
+    cli_feedback,
+    cli_transfer,
+    cli_backup,
+    cli_branches,
+    cli_proficiency,
+    cli_activity,
+    cli_audit,
+    cli_capa,
+    cli_certifications,
+    cli_authorizations,
+    cli_documents,
+    cli_notifications,
+    cli_oot,
+    cli_checks,
+    cli_portal,
+    cli_retention,
+    cli_review,
+    cli_risks,
+    cli_reports,
+    cli_sla,
+    cli_snapshots,
+    cli_subcontract,
+    cli_metrics,
+    cli_intervals,
+    cli_loans,
+    cli_assets,
+    cli_accreditation,
+    cli_complaints,
+    cli_forecast,
+    cli_roster,
+    cli_pricing,
+    cli_budget_templates,
+    cli_data_review,
+    cli_consumables,
+    cli_errors,
+    cli_checklists,
+    cli_entry_rules,
+    cli_shifts,
+    cli_objectives,
+)
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -99,60 +160,8 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_leaf(subparsers, "init", "create the database", _cmd_init)
     add_leaf(subparsers, "health", "database health checks", _cmd_health)
-    cli_actors.register(subparsers)
-    cli_customers.register(subparsers)
-    cli_currency.register(subparsers)
-    cli_standards.register(subparsers)
-    cli_standard_orders.register(subparsers)
-    cli_tax.register(subparsers)
-    cli_instruments.register(subparsers)
-    cli_jobs.register(subparsers)
-    cli_measurements.register(subparsers)
-    cli_nonconformances.register(subparsers)
-    cli_certificates.register(subparsers)
-    cli_procedures.register(subparsers)
-    cli_quotations.register(subparsers)
-    cli_contracts.register(subparsers)
-    cli_competencies.register(subparsers)
-    cli_billing.register(subparsers)
-    cli_environment.register(subparsers)
-    cli_feedback.register(subparsers)
-    cli_transfer.register(subparsers)
-    cli_backup.register(subparsers)
-    cli_branches.register(subparsers)
-    cli_proficiency.register(subparsers)
-    cli_activity.register(subparsers)
-    cli_audit.register(subparsers)
-    cli_capa.register(subparsers)
-    cli_certifications.register(subparsers)
-    cli_authorizations.register(subparsers)
-    cli_documents.register(subparsers)
-    cli_notifications.register(subparsers)
-    cli_oot.register(subparsers)
-    cli_checks.register(subparsers)
-    cli_portal.register(subparsers)
-    cli_retention.register(subparsers)
-    cli_review.register(subparsers)
-    cli_risks.register(subparsers)
-    cli_reports.register(subparsers)
-    cli_sla.register(subparsers)
-    cli_snapshots.register(subparsers)
-    cli_subcontract.register(subparsers)
-    cli_metrics.register(subparsers)
-    cli_intervals.register(subparsers)
-    cli_loans.register(subparsers)
-    cli_assets.register(subparsers)
-    cli_accreditation.register(subparsers)
-    cli_complaints.register(subparsers)
-    cli_forecast.register(subparsers)
-    cli_roster.register(subparsers)
-    cli_pricing.register(subparsers)
-    cli_budget_templates.register(subparsers)
-    cli_data_review.register(subparsers)
-    cli_consumables.register(subparsers)
-    cli_errors.register(subparsers)
-    cli_checklists.register(subparsers)
-    cli_entry_rules.register(subparsers)
+    for group in _GROUPS:
+        group.register(subparsers)
     return parser
 
 

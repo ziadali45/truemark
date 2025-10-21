@@ -200,4 +200,122 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE INDEX invoice_lines_invoice_idx ON invoice_lines (invoice_id);
         """,
     ),
+    (
+        70,
+        "lab shift handover logs",
+        """
+        CREATE TABLE shift_handovers (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            branch_id INTEGER NOT NULL REFERENCES branches(id),
+            shift_date TEXT NOT NULL,
+            shift_kind TEXT NOT NULL
+                CHECK (shift_kind IN ('day', 'evening', 'night')),
+            outgoing_lead TEXT NOT NULL,
+            incoming_lead TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'closed')),
+            summary TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            acknowledged_by TEXT NOT NULL DEFAULT '',
+            acknowledged_on TEXT,
+            closed_on TEXT,
+            UNIQUE (branch_id, shift_date, shift_kind),
+            CHECK (outgoing_lead != incoming_lead),
+            CHECK (acknowledged_on IS NULL OR acknowledged_on >= shift_date),
+            CHECK (closed_on IS NULL OR acknowledged_on IS NOT NULL)
+        );
+        CREATE INDEX shift_handovers_branch_idx
+            ON shift_handovers (branch_id, shift_date, status);
+        CREATE INDEX shift_handovers_status_idx
+            ON shift_handovers (status, shift_date);
+        CREATE TABLE handover_items (
+            id INTEGER PRIMARY KEY,
+            handover_id INTEGER NOT NULL REFERENCES shift_handovers(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            title TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL DEFAULT 'normal'
+                CHECK (priority IN ('low', 'normal', 'high', 'critical')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'carried', 'resolved')),
+            carried_from_item_id INTEGER REFERENCES handover_items(id),
+            resolved_by TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            UNIQUE (handover_id, position)
+        );
+        CREATE INDEX handover_items_handover_idx
+            ON handover_items (handover_id, status, priority);
+        CREATE INDEX handover_items_carried_idx
+            ON handover_items (carried_from_item_id);
+        """,
+    ),
+    (
+        71,
+        "quality objectives and KPI measurements",
+        """
+        CREATE TABLE quality_objectives (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            metric_kind TEXT NOT NULL
+                CHECK (metric_kind IN
+                    ('manual', 'on_time_pct', 'nc_count', 'complaint_count')),
+            unit TEXT NOT NULL DEFAULT '',
+            direction TEXT NOT NULL CHECK (direction IN ('higher', 'lower')),
+            target_value TEXT NOT NULL,
+            threshold_value TEXT NOT NULL,
+            period TEXT NOT NULL CHECK (period IN ('monthly', 'quarterly')),
+            owner TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX quality_objectives_active_idx
+            ON quality_objectives (active, metric_kind);
+        CREATE TABLE objective_measurements (
+            id INTEGER PRIMARY KEY,
+            objective_id INTEGER NOT NULL REFERENCES quality_objectives(id),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            value TEXT NOT NULL,
+            source TEXT NOT NULL CHECK (source IN ('manual', 'computed')),
+            recorded_by TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (objective_id, period_start),
+            CHECK (period_end >= period_start)
+        );
+        CREATE INDEX objective_measurements_idx
+            ON objective_measurements (objective_id, period_start);
+        """,
+    ),
+    (
+        72,
+        "CAPA effectiveness checks",
+        """
+        CREATE TABLE capa_effectiveness (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            capa_action_id INTEGER NOT NULL REFERENCES capa_actions(id),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'effective', 'ineffective')),
+            due_on TEXT NOT NULL,
+            criteria TEXT NOT NULL,
+            scheduled_by TEXT NOT NULL,
+            scheduled_on TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL DEFAULT '',
+            reviewed_on TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            reopened_action_id INTEGER REFERENCES capa_actions(id),
+            CHECK (due_on > scheduled_on),
+            CHECK (reviewed_on IS NULL OR reviewed_on >= scheduled_on)
+        );
+        CREATE UNIQUE INDEX capa_effectiveness_open_idx
+            ON capa_effectiveness (capa_action_id) WHERE status = 'scheduled';
+        CREATE INDEX capa_effectiveness_due_idx
+            ON capa_effectiveness (status, due_on);
+        """,
+    ),
 )

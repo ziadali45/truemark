@@ -1,6 +1,7 @@
 """Shared seeding through domain creators, never raw inserts."""
 
 import json
+import shlex
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -181,6 +182,12 @@ def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1")
 def run_cli(db: Path, *argv: str) -> int:
     """Invoke the real CLI entry point against a file database."""
     return main(["--db", str(db), *argv])
+
+
+def run_command(db: Path, capsys: pytest.CaptureFixture[str], command: str) -> tuple[int, str]:
+    """Run one CLI command line, returning exit code and stdout."""
+    code = main(["--db", str(db), *shlex.split(command)])
+    return code, capsys.readouterr().out
 
 
 def captured_json(capsys: pytest.CaptureFixture[str]) -> Any:

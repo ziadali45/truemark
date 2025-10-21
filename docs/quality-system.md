@@ -17,7 +17,17 @@ links an action to a finding, a nonconformance, or both, with an
 owner and due date. `capa complete` and `capa verify` are
 separate steps — the owner cannot verify their own action —
 and `capa overdue` and `capa list` show what is late. A finding
-cannot close while its CAPA actions are unverified.
+cannot close while its CAPA actions are unverified. After
+verification, `capa effectiveness-schedule` sets criteria and a
+due date for checking the fix held; `capa effectiveness-review`
+records effective or ineffective (ineffective reopens the work as
+a new corrective action, and a closed finding with it), while
+`capa effectiveness-list` and `capa effectiveness-overdue` chase
+checks nobody has reviewed yet. Shift handovers (`shift create`,
+`shift add-item`, `shift acknowledge`, `shift overdue`) and
+quality objectives (`objective create`, `objective record`,
+`objective compute`, `objective trend`, `objective breaches`)
+keep the same discipline for daily operations and KPIs.
 
 ## Second-person data review
 
