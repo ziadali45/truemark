@@ -318,4 +318,45 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON capa_effectiveness (status, due_on);
         """,
     ),
+    (
+        73,
+        "document approval chains",
+        """
+        CREATE TABLE document_approval_chains (
+            id INTEGER PRIMARY KEY,
+            revision_id INTEGER NOT NULL REFERENCES document_revisions(id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'approved', 'rejected', 'cancelled')),
+            scheduled_effective_on TEXT,
+            started_by TEXT NOT NULL,
+            started_on TEXT NOT NULL,
+            completed_on TEXT,
+            CHECK (scheduled_effective_on IS NULL
+                OR scheduled_effective_on >= started_on),
+            CHECK (completed_on IS NULL OR completed_on >= started_on)
+        );
+        CREATE UNIQUE INDEX document_approval_open_idx
+            ON document_approval_chains (revision_id) WHERE status = 'open';
+        CREATE INDEX document_approval_revision_idx
+            ON document_approval_chains (revision_id, status);
+        CREATE TABLE document_approval_steps (
+            id INTEGER PRIMARY KEY,
+            chain_id INTEGER NOT NULL REFERENCES document_approval_chains(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            role TEXT NOT NULL CHECK (role IN ('reviewer', 'approver')),
+            assignee TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'rejected', 'skipped')),
+            due_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            comment TEXT NOT NULL DEFAULT '',
+            UNIQUE (chain_id, position)
+        );
+        CREATE INDEX document_approval_steps_idx
+            ON document_approval_steps (chain_id, position);
+        CREATE INDEX document_approval_pending_idx
+            ON document_approval_steps (status, due_on, assignee);
+        """,
+    ),
 )
