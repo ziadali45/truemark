@@ -120,5 +120,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "items",
         "open items of one handover",
         lambda store, args: shifts.list_items(store, args.id),
-        "id position title priority status carried_from_item_id resolved_by",
+        cc.cols("id position title priority status carried_from_item_id resolved_by"),
     )
