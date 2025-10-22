@@ -174,7 +174,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-review stats`
 - `truemark data-review submit`
 - `truemark data-review workload`
+- `truemark document approvals-overdue`
 - `truemark document approve`
+- `truemark document chain-cancel`
+- `truemark document chain-decide`
+- `truemark document chain-reschedule`
+- `truemark document chain-start`
+- `truemark document chain-steps`
 - `truemark document create`
 - `truemark document list`
 - `truemark document obsolete`
