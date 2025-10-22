@@ -19,9 +19,10 @@ from typing import NamedTuple
 from truemark import records
 from truemark.dates import parse_date
 from truemark.documents import get_document, get_revision
+from truemark.documents_approve import approve_revision
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
-from truemark.validation import require_choice, require_text
+from truemark.validation import optional_text, require_choice, require_text
 
 ROLES = ("reviewer", "approver")
 
@@ -141,4 +142,117 @@ def start_chain(
             records.insert_fields(store, "document_approval_steps", fields)
         detail = f"{document.code} rev {revision.revision}: {len(cleaned)} steps"
         records.audit_change(store, actor, "document.chain_start", "document", document.id, detail)
+    return get_chain(store, chain_id)
+
+
+def _get_step(store: Store, step_id: int) -> ApprovalStep:
+    table = "document_approval_steps"
+    return records.get_record(store, ApprovalStep, table, _STEP, step_id, "approval step")
+
+
+def _finish_chain(store: Store, chain: ApprovalChain, status: str, on: date) -> None:
+    fields: dict[str, object] = {"status": status, "completed_on": on.isoformat()}
+    records.update_fields(store, "document_approval_chains", chain.id, fields)
+
+
+def decide_step(
+    store: Store,
+    *,
+    actor: str,
+    step_id: int,
+    decision: str,
+    decided_on: str,
+    comment: str | None = None,
+) -> ApprovalStep:
+    """Approve or reject the current step; only its assignee may decide."""
+    require_choice("decision", decision, ("approve", "reject"))
+    decided = parse_date("decided_on", decided_on)
+    note = optional_text("comment", comment, max_length=1000)
+    if decision == "reject" and not note:
+        raise ValidationError("a rejection must carry a comment for the author")
+    with store.mutation(actor) as actor:
+        step = _get_step(store, step_id)
+        chain = get_chain(store, step.chain_id)
+        records.require_status("approval chain", str(chain.id), chain.status, "open")
+        if step.status != "pending":
+            raise BlockedError(f"step {step.position} is already {step.status}")
+        if actor != step.assignee:
+            raise BlockedError(f"step {step.position} is assigned to {step.assignee}, not {actor}")
+        if decided < chain.started_on:
+            raise ValidationError("decided_on is before the chain started")
+        earlier = [s for s in chain_steps(store, chain.id) if s.position < step.position]
+        if any(s.status != "approved" for s in earlier):
+            raise BlockedError("earlier chain steps must approve before this one")
+        revision = get_revision(store, chain.revision_id)
+        outcome = "approved" if decision == "approve" else "rejected"
+        fields: dict[str, object] = {"status": outcome, "decided_by": actor, "comment": note}
+        fields["decided_on"] = decided.isoformat()
+        records.update_fields(store, "document_approval_steps", step_id, fields)
+        steps = chain_steps(store, chain.id)
+        if decision == "reject":
+            for later in steps:
+                if later.position > step.position and later.status == "pending":
+                    records.update_fields(
+                        store, "document_approval_steps", later.id, {"status": "skipped"}
+                    )
+            _finish_chain(store, chain, "rejected", decided)
+        elif all(s.status == "approved" for s in steps):
+            _finish_chain(store, chain, "approved", decided)
+            effective = max(chain.scheduled_effective_on or decided, decided)
+            approve_revision(
+                store,
+                actor=actor,
+                revision_id=chain.revision_id,
+                approved_on=decided.isoformat(),
+                effective_on=effective.isoformat(),
+            )
+        detail = f"rev {revision.revision} step {step.position} ({step.role}): {outcome}"
+        records.audit_change(
+            store, actor, f"document.chain_{outcome}", "document", revision.document_id, detail
+        )
+    return _get_step(store, step_id)
+
+
+def cancel_chain(store: Store, *, actor: str, chain_id: int, cancelled_on: str) -> ApprovalChain:
+    day = parse_date("cancelled_on", cancelled_on)
+    with store.mutation(actor) as actor:
+        chain = get_chain(store, chain_id)
+        records.require_status("approval chain", str(chain_id), chain.status, "open")
+        if day < chain.started_on:
+            raise ValidationError("cancelled_on is before the chain started")
+        for step in chain_steps(store, chain_id):
+            if step.status == "pending":
+                records.update_fields(
+                    store, "document_approval_steps", step.id, {"status": "skipped"}
+                )
+        _finish_chain(store, chain, "cancelled", day)
+        revision = get_revision(store, chain.revision_id)
+        detail = f"chain {chain_id}"
+        records.audit_change(
+            store, actor, "document.chain_cancel", "document", revision.document_id, detail
+        )
+    return get_chain(store, chain_id)
+
+
+def reschedule_effective(
+    store: Store, *, actor: str, chain_id: int, effective_on: str
+) -> ApprovalChain:
+    """Move the scheduled effective date of an open chain."""
+    day = parse_date("effective_on", effective_on)
+    with store.mutation(actor) as actor:
+        chain = get_chain(store, chain_id)
+        records.require_status("approval chain", str(chain_id), chain.status, "open")
+        if day < chain.started_on:
+            raise ValidationError("effective_on is before the chain started")
+        records.update_fields(
+            store,
+            "document_approval_chains",
+            chain_id,
+            {"scheduled_effective_on": day.isoformat()},
+        )
+        revision = get_revision(store, chain.revision_id)
+        detail = f"chain {chain_id} effective {day.isoformat()}"
+        records.audit_change(
+            store, actor, "document.chain_reschedule", "document", revision.document_id, detail
+        )
     return get_chain(store, chain_id)
