@@ -130,3 +130,149 @@ def schedule_drill(
             audit_detail=f"{cleaned} for {batch.code}",
         )
     return get_drill(store, drill_id)
+
+
+def list_drills(
+    store: Store,
+    *,
+    batch_id: int | None = None,
+    status: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[RestoreDrill]:
+    records.validate_status("restore drill", status, DRILL_STATUSES)
+    if batch_id is not None:
+        get_batch(store, batch_id)
+    return records.list_filtered(
+        store,
+        RestoreDrill,
+        "archive_restore_drills",
+        _DRILL_COLUMNS,
+        [("batch_id", batch_id), ("status", status)],
+        "due_on, code",
+        page=(limit, offset),
+    )
+
+
+def complete_drill(
+    store: Store,
+    *,
+    actor: str,
+    drill_id: int,
+    performed_on: str,
+    duration_minutes: int,
+    records_checked: int,
+    checksum_verified: bool,
+    failures: int = 0,
+    failure_detail: str | None = None,
+) -> RestoreDrill:
+    """Record a performed drill; the outcome is derived, not claimed."""
+    performed = parse_date("performed_on", performed_on)
+    if isinstance(duration_minutes, bool) or duration_minutes <= 0:
+        raise ValidationError(f"duration_minutes must be positive, got {duration_minutes}")
+    if isinstance(records_checked, bool) or records_checked < 0:
+        raise ValidationError(f"records_checked must not be negative, got {records_checked}")
+    if isinstance(failures, bool) or failures < 0:
+        raise ValidationError(f"failures must not be negative, got {failures}")
+    detail = optional_text("failure_detail", failure_detail, max_length=1000)
+    if failures and not detail:
+        raise ValidationError("failures need a failure_detail saying what broke")
+    if not checksum_verified and not detail:
+        raise ValidationError("an unverified checksum needs a failure_detail")
+    passed = checksum_verified and failures == 0
+    with store.mutation(actor) as actor:
+        drill = get_drill(store, drill_id)
+        records.require_status("restore drill", drill.code, drill.status, "scheduled")
+        if performed < drill.scheduled_on:
+            raise ValidationError("performed_on is before the drill was scheduled")
+        records.update_fields(
+            store,
+            "archive_restore_drills",
+            drill_id,
+            {
+                "status": "passed" if passed else "failed",
+                "performed_by": actor,
+                "performed_on": performed.isoformat(),
+                "duration_minutes": duration_minutes,
+                "records_checked": records_checked,
+                "checksum_verified": 1 if checksum_verified else 0,
+                "failures": failures,
+                "failure_detail": detail,
+            },
+        )
+        batch = get_batch(store, drill.batch_id)
+        outcome = "passed" if passed else "failed"
+        records.audit_change(
+            store,
+            actor,
+            f"archive.drill_{outcome}",
+            "archive_batch",
+            drill.batch_id,
+            f"{drill.code} for {batch.code}: {records_checked} checked, {failures} failures",
+        )
+    return get_drill(store, drill_id)
+
+
+def cancel_drill(store: Store, *, actor: str, drill_id: int) -> RestoreDrill:
+    with store.mutation(actor) as actor:
+        drill = get_drill(store, drill_id)
+        records.require_status("restore drill", drill.code, drill.status, "scheduled")
+        records.update_fields(store, "archive_restore_drills", drill_id, {"status": "cancelled"})
+        records.audit_change(
+            store, actor, "archive.drill_cancel", "archive_batch", drill.batch_id, drill.code
+        )
+    return get_drill(store, drill_id)
+
+
+class OverdueDrill(NamedTuple):
+    code: str
+    batch_code: str
+    record_type: str
+    scope: str
+    due_on: date
+    days_overdue: int
+
+
+def overdue_drills(store: Store, *, as_of: str) -> list[OverdueDrill]:
+    """Scheduled drills past due, longest-waiting first."""
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT d.code, b.code AS batch_code, b.record_type, d.scope, d.due_on"
+        " FROM archive_restore_drills d JOIN archive_batches b ON b.id = d.batch_id"
+        " WHERE d.status = 'scheduled' AND d.due_on < ? ORDER BY d.due_on, d.code",
+        (day.isoformat(),),
+    )
+    result: list[OverdueDrill] = []
+    for row in rows:
+        due = date.fromisoformat(str(row["due_on"]))
+        result.append(
+            OverdueDrill(
+                code=str(row["code"]),
+                batch_code=str(row["batch_code"]),
+                record_type=str(row["record_type"]),
+                scope=str(row["scope"]),
+                due_on=due,
+                days_overdue=(day - due).days,
+            )
+        )
+    return result
+
+
+def drill_summary(store: Store) -> dict[str, object]:
+    """Drill counts by outcome plus batches never yet drilled."""
+    rows = store.query_all(
+        "SELECT status, COUNT(*) AS drills FROM archive_restore_drills GROUP BY status"
+    )
+    by_status = {str(row["status"]): int(row["drills"]) for row in rows}
+    undrilled = records.count_where(
+        store,
+        "SELECT COUNT(*) FROM archive_batches b WHERE b.status = 'completed'"
+        " AND NOT EXISTS (SELECT 1 FROM archive_restore_drills d"
+        " WHERE d.batch_id = b.id AND d.status IN ('passed', 'failed'))",
+        (),
+    )
+    return {
+        "drills_by_status": by_status,
+        "total_drills": sum(by_status.values()),
+        "completed_batches_never_drilled": undrilled,
+    }
