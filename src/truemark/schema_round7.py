@@ -359,4 +359,35 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON document_approval_steps (status, due_on, assignee);
         """,
     ),
+    (
+        74,
+        "archive restore drills",
+        """
+        CREATE TABLE archive_restore_drills (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            batch_id INTEGER NOT NULL REFERENCES archive_batches(id),
+            scope TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'passed', 'failed', 'cancelled')),
+            scheduled_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            scheduled_by TEXT NOT NULL,
+            performed_by TEXT NOT NULL DEFAULT '',
+            performed_on TEXT,
+            duration_minutes INTEGER CHECK (duration_minutes > 0),
+            records_checked INTEGER CHECK (records_checked >= 0),
+            checksum_verified INTEGER CHECK (checksum_verified IN (0, 1)),
+            failures INTEGER CHECK (failures >= 0),
+            failure_detail TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (due_on >= scheduled_on),
+            CHECK (performed_on IS NULL OR performed_on >= scheduled_on)
+        );
+        CREATE INDEX archive_drills_batch_idx
+            ON archive_restore_drills (batch_id, status, due_on);
+        CREATE INDEX archive_drills_due_idx
+            ON archive_restore_drills (status, due_on);
+        """,
+    ),
 )
