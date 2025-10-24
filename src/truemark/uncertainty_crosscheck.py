@@ -147,3 +147,64 @@ def run_cross_check(
             store, actor, "budget_template.cross_check", "budget_template", template_id, detail
         )
     return get_cross_check(store, check_id)
+
+
+class LatestCrossCheck(NamedTuple):
+    template_code: str
+    template_status: str
+    run_on: date
+    trials: int
+    analytic_combined: Decimal
+    monte_carlo_sd: Decimal
+    divergence_pct: Decimal
+    tolerance_pct: Decimal
+    divergent: bool
+
+
+def latest_cross_checks(store: Store, *, divergent_only: bool = False) -> list[LatestCrossCheck]:
+    """The most recent cross-check per template, worst divergence first."""
+    rows = store.query_all(
+        "SELECT t.code, t.status, c.run_on, c.trials, c.analytic_combined,"
+        " c.monte_carlo_sd, c.divergence_pct, c.tolerance_pct, c.divergent"
+        " FROM uncertainty_cross_checks c JOIN budget_templates t ON t.id = c.template_id"
+        " WHERE c.id = (SELECT MAX(id) FROM uncertainty_cross_checks"
+        " WHERE template_id = c.template_id)"
+        " ORDER BY CAST(c.divergence_pct AS REAL) DESC, t.code"
+    )
+    result: list[LatestCrossCheck] = []
+    for row in rows:
+        divergent = bool(row["divergent"])
+        if divergent_only and not divergent:
+            continue
+        result.append(
+            LatestCrossCheck(
+                template_code=str(row["code"]),
+                template_status=str(row["status"]),
+                run_on=date.fromisoformat(str(row["run_on"])),
+                trials=int(row["trials"]),
+                analytic_combined=Decimal(str(row["analytic_combined"])),
+                monte_carlo_sd=Decimal(str(row["monte_carlo_sd"])),
+                divergence_pct=Decimal(str(row["divergence_pct"])),
+                tolerance_pct=Decimal(str(row["tolerance_pct"])),
+                divergent=divergent,
+            )
+        )
+    return result
+
+
+def cross_check_summary(store: Store) -> dict[str, object]:
+    """Run totals and how many templates currently diverge."""
+    row = records.require_row(
+        store,
+        "SELECT COUNT(*) AS runs, COALESCE(SUM(divergent), 0) AS divergent_runs,"
+        " COUNT(DISTINCT template_id) AS templates_checked FROM uncertainty_cross_checks",
+        (),
+        "cross-check summary query returned no row",
+    )
+    latest = latest_cross_checks(store)
+    return {
+        "total_runs": int(row["runs"]),
+        "divergent_runs": int(row["divergent_runs"]),
+        "templates_checked": int(row["templates_checked"]),
+        "templates_currently_divergent": sum(1 for check in latest if check.divergent),
+    }
