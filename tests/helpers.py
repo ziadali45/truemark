@@ -190,6 +190,13 @@ def run_command(db: Path, capsys: pytest.CaptureFixture[str], command: str) -> t
     return code, capsys.readouterr().out
 
 
+def command_json(db: Path, capsys: pytest.CaptureFixture[str], command: str) -> Any:
+    """Run one command line with --json, expecting success, and parse it."""
+    code, out = run_command(db, capsys, command + " --json")
+    assert code == 0, out
+    return json.loads(out)
+
+
 def captured_json(capsys: pytest.CaptureFixture[str]) -> Any:
     """Parse the JSON document the CLI just printed to stdout."""
     return json.loads(capsys.readouterr().out)

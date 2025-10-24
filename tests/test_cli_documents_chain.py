@@ -1,18 +1,11 @@
 """CLI flow for document approval chains."""
 
-import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 
+from helpers import command_json as _json
 from helpers import run_command
-
-
-def _json(db: Path, capsys: pytest.CaptureFixture[str], command: str) -> Any:
-    code, out = run_command(db, capsys, command + " --json")
-    assert code == 0, out
-    return json.loads(out)
 
 
 def test_document_chain_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
