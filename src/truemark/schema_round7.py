@@ -390,4 +390,31 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON archive_restore_drills (status, due_on);
         """,
     ),
+    (
+        75,
+        "uncertainty Monte Carlo cross-checks",
+        """
+        CREATE TABLE uncertainty_cross_checks (
+            id INTEGER PRIMARY KEY,
+            template_id INTEGER NOT NULL REFERENCES budget_templates(id),
+            run_on TEXT NOT NULL,
+            run_by TEXT NOT NULL,
+            trials INTEGER NOT NULL CHECK (trials >= 1000),
+            seed INTEGER NOT NULL,
+            component_count INTEGER NOT NULL CHECK (component_count >= 1),
+            tolerance_pct TEXT NOT NULL,
+            analytic_combined TEXT NOT NULL,
+            monte_carlo_sd TEXT NOT NULL,
+            monte_carlo_mean TEXT NOT NULL,
+            coverage_low TEXT NOT NULL,
+            coverage_high TEXT NOT NULL,
+            divergence_pct TEXT NOT NULL,
+            divergent INTEGER NOT NULL CHECK (divergent IN (0, 1))
+        );
+        CREATE INDEX uncertainty_cross_checks_idx
+            ON uncertainty_cross_checks (template_id, run_on, id);
+        CREATE INDEX uncertainty_cross_checks_divergent_idx
+            ON uncertainty_cross_checks (divergent, run_on);
+        """,
+    ),
 )
