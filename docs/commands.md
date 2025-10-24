@@ -451,7 +451,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark retention archive-batches`
 - `truemark retention archive-complete`
 - `truemark retention archive-reject`
+- `truemark retention archive-search`
 - `truemark retention archive-summary`
+- `truemark retention drill-cancel`
+- `truemark retention drill-complete`
+- `truemark retention drill-schedule`
+- `truemark retention drill-summary`
+- `truemark retention drills`
+- `truemark retention drills-overdue`
 - `truemark retention hold`
 - `truemark retention holds`
 - `truemark retention policies`
