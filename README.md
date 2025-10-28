@@ -72,7 +72,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | People | `competency grant/list`, `health` |
 | Subcontracting | `subcontract add-lab/labs/send/return/list/overdue/evaluate/evaluations/standing/evaluations-due` |
 | SLA | `sla summary/technicians/branches/forecast/terms/assess-credit/list/settle-credit/credit-balance` |
-| Retention | `retention report/policy/policies/hold/holds/release-hold/archive-assess/archive-batches/archive-approve/archive-reject/archive-complete/archive-summary` |
+| Retention | `retention report/policy/policies/hold/holds/release-hold/archive-assess/archive-batches/archive-approve/archive-reject/archive-complete/archive-summary/archive-search/drill-schedule/drills/drill-complete/drill-cancel/drills-overdue/drill-summary` |
 | Activity | `activity actors/actions/entity/days/export/verify/batches/batch` |
 | Risks | `risk create/list/status/overdue-reviews/summary` |
 | Review | `review pack` |
@@ -86,12 +86,15 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines/scenario-create/scenarios/scenario/simulate/runs/run-weeks/compare-runs/sensitivity` |
 | Roster | `roster holiday/holidays/leave-request/leave-list/leave-decide/availability/available/minutes` |
 | Pricing | `price-list create/list/show/set-price/items/activate/retire/resolve/changes` |
-| Budget templates | `budget-template create/list/show/add-component/components/approve/retire/evaluate/apply/applications/coverage` |
+| Budget templates | `budget-template create/list/show/add-component/components/approve/retire/evaluate/apply/applications/coverage/cross-check/cross-checks/cross-check-summary` |
 | Data review | `data-review submit/list/show/checklist/approve/reject/request-changes/add-finding/findings/resolve-finding/queue/workload/stats` |
 | OOT impact | `oot open/list/show/points/impact/assess/assessments/decide/notify/link-nc/raise-nc/add-action/actions/complete-action/cancel-action/close/overdue/summary` |
 | Monitoring | `check plan-create/plans/plan-show/plan-retire/plan-activate/record/results/due/quarantines/trend/summary`, `environment alarm-rule-create/alarm-rules/alarm-rule-retire/alarm-evaluate/alarms/alarm-ack/alarm-resolve/alarm-summary` |
 | Shift handover | `shift create/list/show/add-item/items/acknowledge/resolve-item/close/overdue/summary` |
 | Quality objectives | `objective create/list/show/record/compute/measurements/trend/breaches/summary/retire`, `capa effectiveness-schedule/effectiveness-review/effectiveness-list/effectiveness-overdue` |
+| Entry rules | `entry-rule create/list/show/update/check/deactivate` |
+| Error log | `error list/show/summary/prune` |
+| Loans | `loan create/list/show/checkout/return/invoice/cancel/charges/overdue/summary` |
 
 ## Decision rule
 

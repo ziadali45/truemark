@@ -55,6 +55,11 @@
   decide them with separation of duties,
   `retention archive-complete` records completion, and
   `retention archive-summary` totals the programme.
+  `retention archive-search` searches batches by text, status or
+  record type; `retention drill-schedule`, `retention drills`,
+  `retention drill-complete`, `retention drill-cancel`,
+  `retention drills-overdue` and `retention drill-summary` run
+  restore drills against completed batches.
 - `activity actors`, `activity actions`, `activity entity` and
   `activity days` summarise the audit trail; `activity export` writes a
   hash-chained audit export, `activity verify` checks one, and

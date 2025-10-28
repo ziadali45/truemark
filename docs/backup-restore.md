@@ -25,3 +25,16 @@ truemark --db lab.db restore --actor alice --from lab-2026-12-25.db --force
 - A refused restore (garbage file, failed integrity, future schema)
   leaves the target database byte-for-byte untouched and exits `2`; a
   target that exists without `--force` exits `1`.
+
+## Archive search and restore drills
+
+`retention archive-search` finds archive batches across the whole
+index by `--query` text (code, record type, note, assessor),
+`--status` or `--record-type`. Completed batches get restore
+drills: `retention drill-schedule` sets one up with a scope and
+due date, `retention drill-complete` records duration, records
+checked, `--checksum-verified` and any `--failures` with a
+`--failure-detail` — the drill passes only when checksums verified
+and nothing failed. `retention drills`, `retention drills-overdue`,
+`retention drill-cancel` and `retention drill-summary` (including
+completed batches never yet drilled) track them.

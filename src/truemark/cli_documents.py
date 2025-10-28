@@ -3,8 +3,20 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import documents, documents_approve, documents_report
+from truemark import documents, documents_approve, documents_chain, documents_report
+from truemark.errors import ValidationError
 from truemark.store import Store
+
+
+def _parse_steps(specs: list[str]) -> list[tuple[str, str, str]]:
+    steps: list[tuple[str, str, str]] = []
+    for spec in specs:
+        role, sep, rest = spec.partition(":")
+        assignee, sep2, due = rest.rpartition(":")
+        if not sep or not sep2 or not assignee:
+            raise ValidationError(f"step must be role:assignee:YYYY-MM-DD, got {spec!r}")
+        steps.append((role, assignee, due))
+    return steps
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -90,6 +102,85 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             store, actor=args.actor, document_id=args.id
         ),
         on=False,
+    )
+
+    def start_chain(store: Store, args: argparse.Namespace) -> object:
+        return documents_chain.start_chain(
+            store,
+            actor=args.actor,
+            revision_id=args.id,
+            steps=_parse_steps(args.step),
+            started_on=args.on,
+            scheduled_effective_on=args.effective_on,
+        )
+
+    parser = cc.add_id_leaf(
+        group,
+        "chain-start",
+        "route a draft revision through an approval chain",
+        cc.fields_handler(start_chain),
+        actor=True,
+        on=True,
+    )
+    parser.add_argument(
+        "--step", action="append", required=True, help="role:assignee:YYYY-MM-DD, repeatable"
+    )
+    parser.add_argument("--effective-on", help="scheduled effective date")
+    cc.add_id_table_leaf(
+        group,
+        "chain-steps",
+        "steps of one approval chain",
+        lambda store, args: documents_chain.chain_steps(store, args.id),
+        cc.cols("id position role assignee status due_on decided_by decided_on comment"),
+    )
+
+    def decide(store: Store, args: argparse.Namespace) -> object:
+        return documents_chain.decide_step(
+            store,
+            actor=args.actor,
+            step_id=args.id,
+            decision=args.decision,
+            decided_on=args.on,
+            comment=args.comment,
+        )
+
+    cc.add_id_leaf(
+        group,
+        "chain-decide",
+        "approve or reject the current chain step",
+        cc.fields_handler(decide),
+        actor=True,
+        on=True,
+        flags=("--decision",),
+        optional_flags=("--comment",),
+    )
+    cc.add_transition_leaf(
+        group,
+        "chain-cancel",
+        "cancel an open approval chain",
+        lambda store, args: documents_chain.cancel_chain(
+            store, actor=args.actor, chain_id=args.id, cancelled_on=args.on
+        ),
+    )
+    parser = cc.add_transition_leaf(
+        group,
+        "chain-reschedule",
+        "move a chain's scheduled effective date",
+        lambda store, args: documents_chain.reschedule_effective(
+            store, actor=args.actor, chain_id=args.id, effective_on=args.effective_on
+        ),
+        on=False,
+    )
+    parser.add_argument("--effective-on", required=True)
+    cc.add_table_leaf(
+        group,
+        "approvals-overdue",
+        "approval steps past their due date",
+        lambda store, args: documents_report.overdue_approvals(store, as_of=cc.as_of_text(args)),
+        cc.cols(
+            "document_code revision chain_id step_id position role assignee due_on days_overdue"
+        ),
+        as_of=True,
     )
     cc.add_table_leaf(
         group,

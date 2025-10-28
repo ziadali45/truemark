@@ -4,15 +4,8 @@ import pytest
 
 from truemark.branches import create_branch
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
-from truemark.shifts import (
-    acknowledge_handover,
-    add_item,
-    close_handover,
-    create_handover,
-    list_handovers,
-    list_items,
-    resolve_item,
-)
+from truemark.shifts import add_item, create_handover, list_handovers, list_items
+from truemark.shifts_lifecycle import acknowledge_handover, close_handover, resolve_item
 from truemark.shifts_report import handover_summary, overdue_handovers
 from truemark.store import Store
 

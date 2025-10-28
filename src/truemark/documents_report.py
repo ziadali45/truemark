@@ -56,3 +56,55 @@ def review_due(store: Store, *, as_of: str, within_days: int = 90) -> list[Revie
             )
         )
     return result
+
+
+class OverdueApproval(NamedTuple):
+    document_code: str
+    revision: int
+    chain_id: int
+    step_id: int
+    position: int
+    role: str
+    assignee: str
+    due_on: date
+    days_overdue: int
+
+
+def overdue_approvals(store: Store, *, as_of: str) -> list[OverdueApproval]:
+    """Current pending chain steps past due, longest-waiting first.
+
+    Only the step actually blocking its chain appears: a later step
+    past its nominal due date is not yet anyone's fault while an
+    earlier reviewer still holds the revision.
+    """
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT d.code, r.revision, c.id AS chain_id, s.id AS step_id, s.position,"
+        " s.role, s.assignee, s.due_on FROM document_approval_steps s"
+        " JOIN document_approval_chains c ON c.id = s.chain_id AND c.status = 'open'"
+        " JOIN document_revisions r ON r.id = c.revision_id"
+        " JOIN controlled_documents d ON d.id = r.document_id"
+        " WHERE s.status = 'pending' AND s.due_on < ?"
+        " AND NOT EXISTS (SELECT 1 FROM document_approval_steps e"
+        " WHERE e.chain_id = s.chain_id AND e.position < s.position"
+        " AND e.status != 'approved')"
+        " ORDER BY s.due_on, d.code, s.position",
+        (day.isoformat(),),
+    )
+    result: list[OverdueApproval] = []
+    for row in rows:
+        due = date.fromisoformat(str(row["due_on"]))
+        result.append(
+            OverdueApproval(
+                document_code=str(row["code"]),
+                revision=int(row["revision"]),
+                chain_id=int(row["chain_id"]),
+                step_id=int(row["step_id"]),
+                position=int(row["position"]),
+                role=str(row["role"]),
+                assignee=str(row["assignee"]),
+                due_on=due,
+                days_overdue=(day - due).days,
+            )
+        )
+    return result

@@ -318,4 +318,103 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON capa_effectiveness (status, due_on);
         """,
     ),
+    (
+        73,
+        "document approval chains",
+        """
+        CREATE TABLE document_approval_chains (
+            id INTEGER PRIMARY KEY,
+            revision_id INTEGER NOT NULL REFERENCES document_revisions(id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'approved', 'rejected', 'cancelled')),
+            scheduled_effective_on TEXT,
+            started_by TEXT NOT NULL,
+            started_on TEXT NOT NULL,
+            completed_on TEXT,
+            CHECK (scheduled_effective_on IS NULL
+                OR scheduled_effective_on >= started_on),
+            CHECK (completed_on IS NULL OR completed_on >= started_on)
+        );
+        CREATE UNIQUE INDEX document_approval_open_idx
+            ON document_approval_chains (revision_id) WHERE status = 'open';
+        CREATE INDEX document_approval_revision_idx
+            ON document_approval_chains (revision_id, status);
+        CREATE TABLE document_approval_steps (
+            id INTEGER PRIMARY KEY,
+            chain_id INTEGER NOT NULL REFERENCES document_approval_chains(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            role TEXT NOT NULL CHECK (role IN ('reviewer', 'approver')),
+            assignee TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'approved', 'rejected', 'skipped')),
+            due_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            comment TEXT NOT NULL DEFAULT '',
+            UNIQUE (chain_id, position)
+        );
+        CREATE INDEX document_approval_steps_idx
+            ON document_approval_steps (chain_id, position);
+        CREATE INDEX document_approval_pending_idx
+            ON document_approval_steps (status, due_on, assignee);
+        """,
+    ),
+    (
+        74,
+        "archive restore drills",
+        """
+        CREATE TABLE archive_restore_drills (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            batch_id INTEGER NOT NULL REFERENCES archive_batches(id),
+            scope TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'passed', 'failed', 'cancelled')),
+            scheduled_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            scheduled_by TEXT NOT NULL,
+            performed_by TEXT NOT NULL DEFAULT '',
+            performed_on TEXT,
+            duration_minutes INTEGER CHECK (duration_minutes > 0),
+            records_checked INTEGER CHECK (records_checked >= 0),
+            checksum_verified INTEGER CHECK (checksum_verified IN (0, 1)),
+            failures INTEGER CHECK (failures >= 0),
+            failure_detail TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (due_on >= scheduled_on),
+            CHECK (performed_on IS NULL OR performed_on >= scheduled_on)
+        );
+        CREATE INDEX archive_drills_batch_idx
+            ON archive_restore_drills (batch_id, status, due_on);
+        CREATE INDEX archive_drills_due_idx
+            ON archive_restore_drills (status, due_on);
+        """,
+    ),
+    (
+        75,
+        "uncertainty Monte Carlo cross-checks",
+        """
+        CREATE TABLE uncertainty_cross_checks (
+            id INTEGER PRIMARY KEY,
+            template_id INTEGER NOT NULL REFERENCES budget_templates(id),
+            run_on TEXT NOT NULL,
+            run_by TEXT NOT NULL,
+            trials INTEGER NOT NULL CHECK (trials >= 1000),
+            seed INTEGER NOT NULL,
+            component_count INTEGER NOT NULL CHECK (component_count >= 1),
+            tolerance_pct TEXT NOT NULL,
+            analytic_combined TEXT NOT NULL,
+            monte_carlo_sd TEXT NOT NULL,
+            monte_carlo_mean TEXT NOT NULL,
+            coverage_low TEXT NOT NULL,
+            coverage_high TEXT NOT NULL,
+            divergence_pct TEXT NOT NULL,
+            divergent INTEGER NOT NULL CHECK (divergent IN (0, 1))
+        );
+        CREATE INDEX uncertainty_cross_checks_idx
+            ON uncertainty_cross_checks (template_id, run_on, id);
+        CREATE INDEX uncertainty_cross_checks_divergent_idx
+            ON uncertainty_cross_checks (divergent, run_on);
+        """,
+    ),
 )

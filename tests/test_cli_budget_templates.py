@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_procedure_cli, seeded_cli
+from helpers import cli_exit, cli_json, command_json, create_procedure_cli, seeded_cli
 
 
 def test_budget_template_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -73,3 +73,29 @@ def test_budget_template_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) 
     assert [row["code"] for row in found] == ["LEN-MM-300"]
     applications = cli_json(db, capsys, "budget-template", "applications", "--procedure", "1")
     assert len(applications) == 1
+
+
+def test_cross_check_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    seeded_cli(db, capsys)
+    command_json(
+        db,
+        capsys,
+        "budget-template create --actor alice --code XC-CLI --parameter mass"
+        " --unit g --range-low 0 --range-high 100",
+    )
+    command_json(
+        db,
+        capsys,
+        "budget-template add-component 1 --actor alice --name repeatability"
+        " --kind type_a --distribution normal --estimate 0.02",
+    )
+    check = command_json(
+        db,
+        capsys,
+        "budget-template cross-check 1 --actor alice --on 2026-12-25 --trials 5000",
+    )
+    assert check["divergent"] is False
+    latest = command_json(db, capsys, "budget-template cross-checks")
+    assert [row["template_code"] for row in latest] == ["XC-CLI"]
+    summary = command_json(db, capsys, "budget-template cross-check-summary")
+    assert summary["total_runs"] == 1
