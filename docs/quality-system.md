@@ -104,6 +104,17 @@ review date from the review interval. `document withdraw`,
 `document obsolete`, `document revisions`, `document list` and
 `document review-due` complete the lifecycle.
 
+For multi-step sign-off, `document chain-start <revision>` routes a
+draft through ordered `--step role:assignee:YYYY-MM-DD` entries
+(reviewers first, an approver last, never the author), optionally
+with a scheduled `--effective-on` date. `document chain-decide`
+approves or rejects the current step — only its assignee, only in
+order; rejection needs a `--comment` and returns the revision to
+the author. Final approval supersedes the previous revision.
+`document chain-steps`, `document chain-cancel`,
+`document chain-reschedule` and `document approvals-overdue`
+manage and chase open chains.
+
 ## Certifications, training, authorizations
 
 `certification record` stores an external credential with issuer

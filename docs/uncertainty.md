@@ -120,3 +120,12 @@ application. `budget-template for-value --parameter length
 --unit mm --value 250` lists approved templates covering a value,
 narrowest range first; `budget-template coverage` shows the
 approved range span per parameter.
+
+`budget-template cross-check <id>` runs Monte Carlo propagation
+over the template's components and compares the sampled standard
+deviation with the analytic combined uncertainty, storing the run
+(seed, trials, tolerance) and flagging it divergent when the
+relative difference exceeds `--tolerance-pct` (default 2).
+`budget-template cross-checks` shows the latest run per template,
+worst divergence first (`--divergent-only` filters), and
+`budget-template cross-check-summary` totals the runs.
