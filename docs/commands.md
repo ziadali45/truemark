@@ -57,6 +57,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark budget-template components`
 - `truemark budget-template coverage`
 - `truemark budget-template create`
+- `truemark budget-template cross-check`
+- `truemark budget-template cross-check-summary`
+- `truemark budget-template cross-checks`
 - `truemark budget-template evaluate`
 - `truemark budget-template for-value`
 - `truemark budget-template list`
