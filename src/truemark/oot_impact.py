@@ -139,11 +139,24 @@ def assess_case(
     return get_assessment(store, assessment_id)
 
 
+_ASSESSMENT_COLUMNS = (
+    "id, case_id, assessed_by, assessed_on, window_start, window_end,"
+    " certificates_affected, jobs_affected, customers_affected, note"
+)
+
+
 def get_assessment(store: Store, assessment_id: int) -> OotAssessment:
-    return get_record(store, OotAssessment, "oot_assessments", "*", assessment_id, "OOT assessment")
+    return get_record(
+        store,
+        OotAssessment,
+        "oot_assessments",
+        _ASSESSMENT_COLUMNS,
+        assessment_id,
+        "OOT assessment",
+    )
 
 
 def list_assessments(store: Store, case_id: int) -> list[OotAssessment]:
     get_case(store, case_id)
-    sql = "SELECT * FROM oot_assessments WHERE case_id = ? ORDER BY id"
+    sql = f"SELECT {_ASSESSMENT_COLUMNS} FROM oot_assessments WHERE case_id = ? ORDER BY id"
     return list_records(store, OotAssessment, sql, (case_id,))
