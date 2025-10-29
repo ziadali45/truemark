@@ -81,8 +81,14 @@ def add_action(
     return get_action(store, action_id)
 
 
+_ACTION_COLUMNS = (
+    "id, case_id, title, owner, due_on, status, created_by, created_on,"
+    " completed_by, completed_on, completion_note"
+)
+
+
 def get_action(store: Store, action_id: int) -> OotAction:
-    return get_record(store, OotAction, "oot_actions", "*", action_id, "OOT action")
+    return get_record(store, OotAction, "oot_actions", _ACTION_COLUMNS, action_id, "OOT action")
 
 
 def list_actions(store: Store, case_id: int, *, status: str | None = None) -> list[OotAction]:
@@ -92,7 +98,7 @@ def list_actions(store: Store, case_id: int, *, status: str | None = None) -> li
         store,
         OotAction,
         "oot_actions",
-        "*",
+        _ACTION_COLUMNS,
         [("case_id", case_id), ("status", chosen)],
         "due_on, id",
     )
