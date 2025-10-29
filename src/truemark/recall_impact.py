@@ -28,6 +28,7 @@ class AffectedJob(NamedTuple):
     status: str
     completed_on: date | None
     customer_code: str
+    instrument_code: str
     standard_code: str
     certificate_number: str
 
@@ -78,7 +79,8 @@ def impact(store: Store, finding_id: int) -> ImpactReport:
     job_rows = store.query_all(
         f"""
         SELECT j.id AS job_id, j.code AS job_code, j.status, j.completed_on,
-               c.code AS customer_code, s.code AS standard_code,
+               c.code AS customer_code, i.code AS instrument_code,
+               s.code AS standard_code,
                COALESCE(cert.number, '') AS certificate_number
         FROM calibration_jobs j
         {job_joins}
