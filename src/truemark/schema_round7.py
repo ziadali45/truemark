@@ -417,4 +417,54 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON uncertainty_cross_checks (divergent, run_on);
         """,
     ),
+    (
+        76,
+        "recall cases and affected parties",
+        """
+        CREATE TABLE recall_cases (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            finding_id INTEGER NOT NULL REFERENCES standard_findings(id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            opened_by TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            CHECK (due_on >= opened_on),
+            CHECK (closed_on IS NULL OR closed_on >= opened_on)
+        );
+        CREATE INDEX recall_cases_finding_idx ON recall_cases (finding_id, status);
+        CREATE INDEX recall_cases_due_idx ON recall_cases (status, due_on);
+        CREATE TABLE recall_parties (
+            id INTEGER PRIMARY KEY,
+            case_id INTEGER NOT NULL REFERENCES recall_cases(id),
+            customer_code TEXT NOT NULL,
+            instrument_code TEXT NOT NULL,
+            job_code TEXT NOT NULL,
+            certificate_number TEXT NOT NULL DEFAULT '',
+            notified_on TEXT,
+            notified_by TEXT NOT NULL DEFAULT '',
+            channel TEXT NOT NULL DEFAULT ''
+                CHECK (channel IN ('', 'email', 'phone', 'letter', 'portal')),
+            acknowledged_on TEXT,
+            acknowledged_by TEXT NOT NULL DEFAULT '',
+            return_status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (return_status IN
+                    ('pending', 'returned', 'recalibrated', 'waived', 'not_required')),
+            returned_on TEXT,
+            recalibrated_on TEXT,
+            disposition_note TEXT NOT NULL DEFAULT '',
+            UNIQUE (case_id, job_code, certificate_number),
+            CHECK (acknowledged_on IS NULL OR notified_on IS NOT NULL),
+            CHECK (returned_on IS NULL OR acknowledged_on IS NOT NULL),
+            CHECK (recalibrated_on IS NULL OR returned_on IS NOT NULL)
+        );
+        CREATE INDEX recall_parties_case_idx ON recall_parties (case_id, return_status);
+        CREATE INDEX recall_parties_customer_idx
+            ON recall_parties (customer_code, case_id);
+        """,
+    ),
 )
