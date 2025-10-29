@@ -30,6 +30,11 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         make_customer(store)
     conn = sqlite3.connect(str(old))
     newer = (  # noqa: SIM905 - compact table list, order matters for FK drops
+        "uncertainty_cross_checks archive_restore_drills document_approval_steps "
+        "document_approval_chains capa_effectiveness objective_measurements "
+        "quality_objectives handover_items shift_handovers instrument_loans "
+        "portal_exports entry_rules job_checklist_signoffs job_checklists "
+        "checklist_steps checklist_templates error_events "
         "asset_discrepancy_resolutions customer_declared_assets "
         "customer_asset_snapshots consumable_movements consumable_items "
         "audit_export_batches capacity_run_weeks capacity_runs capacity_scenarios "
@@ -100,6 +105,11 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("DROP TABLE technician_competencies")
     conn.execute("DROP TABLE standard_orders")
     conn.execute("DROP INDEX certificates_current_job_idx")
+    conn.execute("DROP INDEX certificates_supersedes_idx")
+    conn.execute("DROP INDEX certificates_status_issued_idx")
+    conn.execute("ALTER TABLE certificates DROP COLUMN reissue_kind")
+    conn.execute("ALTER TABLE certificates DROP COLUMN superseded_on")
+    conn.execute("ALTER TABLE measurement_points DROP COLUMN parameter")
     for column in ("supersedes_id", "amendment_reason", "status"):
         conn.execute(f"ALTER TABLE certificates DROP COLUMN {column}")
     conn.execute("DROP TABLE certificate_budget_components")
