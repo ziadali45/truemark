@@ -3,7 +3,8 @@
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark.proficiency import get_round, list_rounds
+from truemark.proficiency import get_round
+from truemark.proficiency_analytics import iter_scored
 from truemark.proficiency_results import scored_results
 from truemark.store import Store
 
@@ -53,27 +54,14 @@ def round_summary(store: Store, round_id: int) -> RoundSummary:
 
 
 def _history(store: Store, *, participant_code: str | None) -> list[HistoryEntry]:
-    entries: list[HistoryEntry] = []
-    for pt_round in list_rounds(store):
-        for scored in scored_results(store, pt_round.id):
-            match = (
-                scored.is_own_lab
-                if participant_code is None
-                else scored.participant_code == participant_code
-            )
-            if match:
-                entries.append(
-                    HistoryEntry(
-                        round_code=pt_round.code,
-                        measurand=pt_round.measurand,
-                        unit=pt_round.unit,
-                        value=scored.value,
-                        z_score=scored.z_score,
-                        en_number=scored.en_number,
-                        verdict=scored.verdict,
-                        outlier=scored.outlier,
-                    )
-                )
+    entries = []
+    for pt_round, scored in iter_scored(store):
+        match = (scored.is_own_lab if participant_code is None
+                 else scored.participant_code == participant_code)
+        if match:
+            entries.append(HistoryEntry(
+                pt_round.code, pt_round.measurand, pt_round.unit, scored.value,
+                scored.z_score, scored.en_number, scored.verdict, scored.outlier))
     return entries
 
 
