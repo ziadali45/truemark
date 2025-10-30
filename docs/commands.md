@@ -542,6 +542,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark standard impact`
 - `truemark standard list`
 - `truemark standard raise-recall`
+- `truemark standard recall-ack`
+- `truemark standard recall-close`
+- `truemark standard recall-list`
+- `truemark standard recall-notify`
+- `truemark standard recall-open`
+- `truemark standard recall-overdue`
+- `truemark standard recall-parties`
+- `truemark standard recall-progress`
+- `truemark standard recall-return`
+- `truemark standard recall-show`
 - `truemark standard retire`
 - `truemark standard set-parent`
 - `truemark standard show`
