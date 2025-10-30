@@ -467,4 +467,35 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON recall_parties (customer_code, case_id);
         """,
     ),
+    (
+        77,
+        "asset depreciation policies and disposal write-offs",
+        """
+        CREATE TABLE asset_depreciation_policies (
+            id INTEGER PRIMARY KEY,
+            asset_id INTEGER NOT NULL UNIQUE REFERENCES equipment_assets(id),
+            method TEXT NOT NULL
+                CHECK (method IN ('straight_line', 'declining_balance')),
+            annual_rate_bps INTEGER NOT NULL DEFAULT 0
+                CHECK (annual_rate_bps BETWEEN 0 AND 10000),
+            set_by TEXT NOT NULL,
+            set_on TEXT NOT NULL,
+            CHECK (method = 'declining_balance' OR annual_rate_bps = 0),
+            CHECK (method = 'straight_line' OR annual_rate_bps > 0)
+        );
+        CREATE TABLE asset_write_offs (
+            id INTEGER PRIMARY KEY,
+            asset_id INTEGER NOT NULL UNIQUE REFERENCES equipment_assets(id),
+            method TEXT NOT NULL
+                CHECK (method IN ('straight_line', 'declining_balance')),
+            disposed_on TEXT NOT NULL,
+            book_value_cents INTEGER NOT NULL CHECK (book_value_cents >= 0),
+            proceeds_cents INTEGER NOT NULL CHECK (proceeds_cents >= 0),
+            gain_loss_cents INTEGER NOT NULL,
+            recorded_by TEXT NOT NULL
+        );
+        CREATE INDEX asset_write_offs_disposed_idx
+            ON asset_write_offs (disposed_on, asset_id);
+        """,
+    ),
 )
