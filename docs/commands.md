@@ -400,6 +400,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure revise`
 - `truemark procedure revisions`
 - `truemark procedure show`
+- `truemark pt bias`
 - `truemark pt close`
 - `truemark pt corrective`
 - `truemark pt create`
@@ -407,11 +408,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark pt list`
 - `truemark pt open`
 - `truemark pt own-history`
+- `truemark pt parameter-performance`
+- `truemark pt provider-performance`
 - `truemark pt raise-nc`
 - `truemark pt record`
 - `truemark pt scored`
 - `truemark pt show`
 - `truemark pt summary`
+- `truemark pt trend`
 - `truemark quotation accept`
 - `truemark quotation add-line`
 - `truemark quotation create`
