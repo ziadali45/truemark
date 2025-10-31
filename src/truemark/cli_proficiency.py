@@ -44,13 +44,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--provider",),
     )
     cc.add_id_arg(parser, "--branch")
-    listing = cc.table_handler(
+    cc.register_tables(group, [cc.table(
+        "list", "list PT rounds",
         lambda store, args: proficiency.list_rounds(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
-        cc.cols("id code title measurand unit status assigned_value sigma_pt"),
-    )
-    cc.add_list_leaf(group, "list PT rounds", listing, status=True)
+            store, status=args.status, **cc.page_kwargs(args)),
+        "id code title measurand unit status assigned_value sigma_pt",
+        status=True, paged=True)])
     cc.add_show_leaf(group, "show one PT round", proficiency.get_round)
     cc.register_leaves(group, [
         cc.leaf("open", "open a PT round",
@@ -81,13 +80,11 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         optional_flags=("--name",),
     )
     parser.add_argument("--own-lab", action="store_true")
-    scored = cc.table_handler(
+    cc.register_tables(group, [cc.table(
+        "scored", "scored results for a round",
         lambda store, args: proficiency_results.scored_results(store, args.id),
-        cc.cols(
-            "participant_code value uncertainty z_score en_number verdict en_satisfactory outlier"
-        ),
-    )
-    cc.add_id_leaf(group, "scored", "scored results for a round", scored)
+        "participant_code value uncertainty z_score en_number verdict"
+        " en_satisfactory outlier")], id_scoped=True)
     corrective = cc.fields_handler(cc.producer(
         proficiency_results.set_corrective_action, "actor result_id:id action"))
     cc.add_id_leaf(
