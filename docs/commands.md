@@ -23,12 +23,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark actor segregation`
 - `truemark actor show`
 - `truemark asset acquire`
+- `truemark asset book-values`
+- `truemark asset depreciation-policy`
+- `truemark asset depreciation-schedule`
+- `truemark asset depreciation-set`
 - `truemark asset dispose`
 - `truemark asset events`
 - `truemark asset list`
 - `truemark asset register`
 - `truemark asset show`
 - `truemark asset transition`
+- `truemark asset write-off`
 - `truemark audit`
 - `truemark authorization gaps`
 - `truemark authorization grant`

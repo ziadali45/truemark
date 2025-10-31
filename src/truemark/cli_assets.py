@@ -11,9 +11,13 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark.assets import acquire_asset, get_asset
+from truemark.assets_depreciation import asset_schedule, get_policy, set_policy
+from truemark.assets_depreciation_report import book_value_report, get_write_off
 from truemark.assets_lifecycle import dispose_asset, list_assets, transition_asset
 from truemark.assets_register import asset_register, list_asset_events
+from truemark.errors import BlockedError
 from truemark.money import parse_cents
+from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -98,3 +102,41 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: asset_register(store, as_of=cc.as_of_date(args))
     )
     cc.add_leaf(group, "register", "asset register totals", register_leaf, as_of=True)
+    _register_depreciation(group)
+
+
+def _required(store: Store, asset_id: int, kind: str) -> object:
+    found = get_policy(store, asset_id) if kind == "policy" else get_write_off(store, asset_id)
+    if found is None:
+        raise BlockedError(f"asset {asset_id} has no depreciation {kind} recorded")
+    return found
+
+
+def _register_depreciation(
+        group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parsers = cc.register_leaves(group, [
+        cc.leaf("depreciation-set", "set depreciation method for an asset",
+                lambda store, args: set_policy(
+                    store, actor=args.actor, asset_id=args.id, method=args.method,
+                    annual_rate_bps=args.rate_bps or 0, set_on=args.on),
+                actor=True, on=True, flags=("--method",)),
+        cc.leaf("depreciation-policy", "show depreciation policy for an asset",
+                lambda store, args: _required(store, args.id, "policy")),
+        cc.leaf("write-off", "show disposal write-off for an asset",
+                lambda store, args: _required(store, args.id, "write-off")),
+    ], id_scoped=True)
+    parsers["depreciation-set"].add_argument(
+        "--rate-bps", type=int, help="annual declining-balance rate, basis points")
+    cc.add_id_table_leaf(
+        group, "depreciation-schedule", "monthly depreciation schedule",
+        lambda store, args: asset_schedule(store, args.id),
+        cc.cols("period period_end opening_cents charge_cents"
+                " accumulated_cents closing_cents"))
+    book_values = cc.add_table_leaf(
+        group, "book-values", "book values under depreciation policies",
+        lambda store, args: book_value_report(
+            store, as_of=cc.as_of_date(args), include_disposed=args.include_disposed),
+        cc.cols("asset_code category status method cost_cents accumulated_cents"
+                " book_value_cents salvage_cents"),
+        as_of=True)
+    book_values.add_argument("--include-disposed", action="store_true")
