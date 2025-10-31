@@ -108,8 +108,14 @@ suspends an active scope in the same transaction.
 
 Measurement equipment is acquired, tracked through maintenance
 and calibration states, and disposed of terminally. Book value
-is straight-line depreciation floored at salvage value, and
-disposal is refused while an asset is in maintenance.
+is straight-line depreciation floored at salvage value by
+default, and disposal is refused while an asset is in maintenance.
+An asset may instead carry a declining-balance
+policy (an annual rate in basis points charged monthly on the
+balance above salvage); either method lands exactly on salvage
+at the end of useful life, in integer cents. Disposal freezes a
+write-off row — book value under the policy on the disposal date
+and the gain or loss against proceeds — in the same transaction.
 
 - `asset acquire` — acquire an asset
 - `asset list` — list assets
@@ -118,6 +124,11 @@ disposal is refused while an asset is in maintenance.
 - `asset dispose` — dispose of an asset terminally
 - `asset events` — asset event history
 - `asset register` — asset register summary
+- `asset depreciation-set` — set straight-line or declining-balance policy
+- `asset depreciation-policy` — show an asset's depreciation policy
+- `asset depreciation-schedule` — monthly charge and closing book value
+- `asset book-values` — book values under each asset's policy
+- `asset write-off` — disposal book value and gain/loss
 
 ## Interval reviews
 

@@ -1,9 +1,4 @@
-"""Recall closure criteria, progress and the overdue report.
-
-A case closes only when every party is notified, acknowledged and
-return-dispositioned; the refusal names the unresolved parties so
-the operator knows exactly who is still outstanding.
-"""
+"""Recall closure criteria, progress and the overdue report."""
 
 from datetime import date
 from typing import NamedTuple
