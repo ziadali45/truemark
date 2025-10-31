@@ -91,17 +91,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     dispose_parser.add_argument("--method", required=True, help="sold/scrapped/donated/returned")
     dispose_parser.add_argument("--proceeds", help="disposal proceeds, e.g. 250.00")
-    cc.add_id_table_leaf(
-        group,
-        "events",
-        "asset lifecycle events",
+    cc.register_tables(group, [cc.table(
+        "events", "asset lifecycle events",
         lambda store, args: list_asset_events(store, args.id),
-        cc.cols("id kind occurred_on recorded_by cost_cents note"),
-    )
-    register_leaf = cc.fields_handler(
-        lambda store, args: asset_register(store, as_of=cc.as_of_date(args))
-    )
-    cc.add_leaf(group, "register", "asset register totals", register_leaf, as_of=True)
+        "id kind occurred_on recorded_by cost_cents note")], id_scoped=True)
+    cc.register_leaves(group, [cc.leaf(
+        "register", "asset register totals",
+        lambda store, args: asset_register(store, as_of=cc.as_of_date(args)),
+        as_of=True)])
     _register_depreciation(group)
 
 

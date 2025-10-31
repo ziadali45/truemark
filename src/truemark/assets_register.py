@@ -1,5 +1,6 @@
 """Asset lifecycle events and register totals."""
 
+from collections import Counter
 from datetime import date
 from typing import NamedTuple
 
@@ -49,15 +50,11 @@ def asset_register(store: Store, *, as_of: date) -> AssetRegister:
         "SELECT COALESCE(SUM(cost_cents), 0) FROM asset_events"
         " WHERE kind IN ('maintenance_start', 'maintenance_end')"
     )
-    counts = {status: 0 for status in ("in_service", "maintenance", "retired", "disposed")}
-    for asset in assets:
-        counts[asset.status] += 1
+    counts = Counter(asset.status for asset in assets)
     return AssetRegister(
         assets=len(assets),
-        in_service=counts["in_service"],
-        maintenance=counts["maintenance"],
-        retired=counts["retired"],
-        disposed=counts["disposed"],
+        in_service=counts["in_service"], maintenance=counts["maintenance"],
+        retired=counts["retired"], disposed=counts["disposed"],
         total_cost_cents=sum(asset.cost_cents for asset in assets),
         book_value_cents=sum(
             book_value_on(store, asset, as_of)

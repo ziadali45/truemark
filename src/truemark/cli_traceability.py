@@ -56,11 +56,11 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
     )
     parser.add_argument("--parent", type=int, help="parent standard id")
     parser.add_argument("--clear", action="store_true", help="make this standard a chain root")
-    chain = cc.table_handler(
+    cc.register_tables(standards, [cc.table(
+        "chain", "show the traceability chain to the root",
         lambda store, args: traceability.chain(store, args.id),
-        cc.cols("depth code traceability_ref calibrated_on expires_on active is_root"),
-    )
-    cc.add_id_leaf(standards, "chain", "show the traceability chain to the root", chain)
+        "depth code traceability_ref calibrated_on expires_on active is_root")],
+        id_scoped=True)
     cc.add_leaf(
         standards,
         "finding",
@@ -72,15 +72,12 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
         required_ids=("--standard",),
         flags=("--code", "--found-on", "--deviation", "--description"),
     )
-    findings = cc.table_handler(
+    parsers = cc.register_tables(standards, [cc.table(
+        "findings", "list out-of-tolerance findings",
         lambda store, args: recall.list_findings(
-            store, standard_id=args.standard, open_only=args.open_only
-        ),
-        cc.cols("id code standard_id found_on deviation status"),
-    )
-    parser = cc.add_leaf(
-        standards, "findings", "list out-of-tolerance findings", findings, ids=("--standard",)
-    )
+            store, standard_id=args.standard, open_only=args.open_only),
+        "id code standard_id found_on deviation status", ids=("--standard",))])
+    parser = parsers["findings"]
     parser.add_argument("--open-only", action="store_true", help="hide closed findings")
     cc.add_id_leaf(standards, "impact", "recall impact of a finding", _impact)
     cc.add_id_leaf(
