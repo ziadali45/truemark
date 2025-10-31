@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.assets import get_asset
+from truemark.assets_depreciation import book_value_on
 from truemark.assets_lifecycle import list_assets
 from truemark.store import Store
 
@@ -59,7 +60,8 @@ def asset_register(store: Store, *, as_of: date) -> AssetRegister:
         disposed=counts["disposed"],
         total_cost_cents=sum(asset.cost_cents for asset in assets),
         book_value_cents=sum(
-            asset.book_value_cents(as_of) for asset in assets if asset.status != "disposed"
+            book_value_on(store, asset, as_of)
+            for asset in assets if asset.status != "disposed"
         ),
         maintenance_cost_cents=int(row[0]) if row else 0,
         disposal_proceeds_cents=sum(asset.disposal_proceeds_cents for asset in assets),

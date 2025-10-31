@@ -9,6 +9,7 @@ from truemark.assets import (
     get_asset,
     record_asset_event,
 )
+from truemark.assets_depreciation_report import record_write_off
 from truemark.dates import parse_date
 from truemark.errors import ConflictError
 from truemark.money import require_cents
@@ -134,5 +135,7 @@ def dispose_asset(
             actor=actor,
             note=optional_text("note", note),
         )
+        record_write_off(store, actor=actor, asset=asset, disposed_on=day,
+                         proceeds_cents=proceeds)
         records.audit_change(store, actor, "asset.disposed", "asset", asset_id, asset.code)
     return get_asset(store, asset_id)
