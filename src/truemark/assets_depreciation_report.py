@@ -68,10 +68,8 @@ WRITE_OFF_COLUMNS = (
 
 def get_write_off(store: Store, asset_id: int) -> WriteOff | None:
     get_asset(store, asset_id)
-    row = store.query_one(
-        f"SELECT {WRITE_OFF_COLUMNS} FROM asset_write_offs WHERE asset_id = ?",
-        (asset_id,))
-    return records.from_row(WriteOff, row) if row is not None else None
+    return records.get_optional(store, WriteOff, "asset_write_offs",
+                                WRITE_OFF_COLUMNS, "asset_id", asset_id)
 
 
 def record_write_off(store: Store, *, actor: str, asset: EquipmentAsset,

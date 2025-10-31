@@ -34,10 +34,9 @@ class DepreciationPolicy(NamedTuple):
 
 def get_policy(store: Store, asset_id: int) -> DepreciationPolicy | None:
     get_asset(store, asset_id)
-    row = store.query_one(
-        f"SELECT {POLICY_COLUMNS} FROM asset_depreciation_policies WHERE asset_id = ?",
-        (asset_id,))
-    return records.from_row(DepreciationPolicy, row) if row is not None else None
+    return records.get_optional(store, DepreciationPolicy,
+                                "asset_depreciation_policies", POLICY_COLUMNS,
+                                "asset_id", asset_id)
 
 
 def set_policy(store: Store, *, actor: str, asset_id: int, method: str,

@@ -22,18 +22,6 @@ from truemark.standards import set_parent_standard
 from truemark.store import Store
 
 
-def _finding(store: Store, args: argparse.Namespace) -> object:
-    return recall.record_finding(
-        store,
-        actor=args.actor,
-        code=args.code,
-        standard_id=args.standard,
-        found_on=args.found_on,
-        deviation=args.deviation,
-        description=args.description,
-    )
-
-
 def _impact(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     report = recall_impact.impact(store, args.id)
     text = (
@@ -77,7 +65,9 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
         standards,
         "finding",
         "record an out-of-tolerance finding",
-        cc.fields_handler(_finding),
+        cc.fields_handler(cc.producer(
+            recall.record_finding,
+            "actor code standard_id:standard found_on deviation description")),
         actor=True,
         required_ids=("--standard",),
         flags=("--code", "--found-on", "--deviation", "--description"),

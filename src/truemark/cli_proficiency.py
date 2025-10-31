@@ -22,21 +22,10 @@ from truemark.store import Store
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "pt", "proficiency testing rounds")
 
-    def create(store: Store, args: argparse.Namespace) -> object:
-        return proficiency.create_round(
-            store,
-            actor=args.actor,
-            code=args.code,
-            title=args.title,
-            measurand=args.measurand,
-            unit=args.unit,
-            assigned_value=args.assigned_value,
-            assigned_uncertainty=args.assigned_uncertainty,
-            sigma_pt=args.sigma_pt,
-            provider=args.provider or "",
-            branch_id=args.branch,
-        )
-
+    create = cc.producer(
+        proficiency.create_round,
+        "actor code title measurand unit assigned_value assigned_uncertainty"
+        " sigma_pt provider? branch_id:branch")
     parser = cc.add_leaf(
         group,
         "create",
@@ -63,39 +52,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     cc.add_list_leaf(group, "list PT rounds", listing, status=True)
     cc.add_show_leaf(group, "show one PT round", proficiency.get_round)
-    opening = cc.fields_handler(
-        lambda store, args: proficiency.open_round(
-            store, actor=args.actor, round_id=args.id, opened_on=args.on
-        )
-    )
-    cc.add_id_leaf(group, "open", "open a PT round", opening, actor=True, on=True)
-    closing = cc.fields_handler(
-        lambda store, args: proficiency.close_round(
-            store, actor=args.actor, round_id=args.id, closed_on=args.on
-        )
-    )
-    cc.add_id_leaf(group, "close", "close a PT round", closing, actor=True, on=True)
-    summary = cc.fields_handler(
-        lambda store, args: proficiency_report.round_summary(store, args.id)
-    )
-    cc.add_id_leaf(group, "summary", "PT round summary", summary)
+    cc.register_leaves(group, [
+        cc.leaf("open", "open a PT round",
+                cc.producer(proficiency.open_round, "actor round_id:id opened_on:on"),
+                actor=True, on=True),
+        cc.leaf("close", "close a PT round",
+                cc.producer(proficiency.close_round, "actor round_id:id closed_on:on"),
+                actor=True, on=True),
+        cc.leaf("summary", "PT round summary",
+                cc.producer(proficiency_report.round_summary, "round_id:id")),
+    ], id_scoped=True)
     _register_results(group)
 
 
 def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    def record(store: Store, args: argparse.Namespace) -> object:
-        return proficiency_results.record_result(
-            store,
-            actor=args.actor,
-            round_id=args.round,
-            participant_code=args.participant,
-            value=args.value,
-            uncertainty=args.uncertainty,
-            reported_on=args.reported_on,
-            participant_name=args.name or "",
-            is_own_lab=args.own_lab,
-        )
-
+    record = cc.producer(
+        proficiency_results.record_result,
+        "actor round_id:round participant_code:participant value uncertainty"
+        " reported_on participant_name:name? is_own_lab:own_lab")
     parser = cc.add_leaf(
         group,
         "record",
@@ -114,11 +88,8 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
         ),
     )
     cc.add_id_leaf(group, "scored", "scored results for a round", scored)
-    corrective = cc.fields_handler(
-        lambda store, args: proficiency_results.set_corrective_action(
-            store, actor=args.actor, result_id=args.id, action=args.action
-        )
-    )
+    corrective = cc.fields_handler(cc.producer(
+        proficiency_results.set_corrective_action, "actor result_id:id action"))
     cc.add_id_leaf(
         group, "corrective", "set corrective action", corrective, actor=True, flags=("--action",)
     )
