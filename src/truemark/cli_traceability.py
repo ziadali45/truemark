@@ -146,6 +146,9 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
         cc.table("recall-list", "list recall cases",
                  lambda store, args: recall_cases.list_cases(store, status=args.status),
                  "id code finding_id status opened_on due_on", status=True),
+        cc.table("recall-customers", "open recall exposure per customer",
+                 lambda store, args: recall_closure.customer_summary(store),
+                 "customer_code open_cases parties outstanding unnotified"),
         cc.table("recall-overdue", "open recall cases past due",
                  lambda store, args: recall_closure.overdue_cases(
                      store, as_of=cc.as_of_date(args)),

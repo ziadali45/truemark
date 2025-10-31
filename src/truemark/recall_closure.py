@@ -84,3 +84,26 @@ def overdue_cases(store: Store, *, as_of: date) -> list[OverdueCase]:
             outstanding=sum(1 for p in parties if not p.resolved),
             unnotified=sum(1 for p in parties if p.notified_on is None)))
     return overdue
+
+
+class CustomerRecall(NamedTuple):
+    customer_code: str
+    open_cases: int
+    parties: int
+    outstanding: int
+    unnotified: int
+
+
+def customer_summary(store: Store) -> list[CustomerRecall]:
+    """Open recall exposure per customer, most outstanding first."""
+    rows = store.query_all(
+        "SELECT p.customer_code, COUNT(DISTINCT p.case_id) AS open_cases,"
+        " COUNT(*) AS parties,"
+        " SUM(CASE WHEN p.notified_on IS NULL OR p.acknowledged_on IS NULL"
+        "   OR p.return_status NOT IN ('recalibrated', 'waived', 'not_required')"
+        "   THEN 1 ELSE 0 END) AS outstanding,"
+        " SUM(CASE WHEN p.notified_on IS NULL THEN 1 ELSE 0 END) AS unnotified"
+        " FROM recall_parties p JOIN recall_cases c ON c.id = p.case_id"
+        " WHERE c.status = 'open'"
+        " GROUP BY p.customer_code ORDER BY outstanding DESC, p.customer_code")
+    return [records.from_row(CustomerRecall, row) for row in rows]

@@ -553,6 +553,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark standard raise-recall`
 - `truemark standard recall-ack`
 - `truemark standard recall-close`
+- `truemark standard recall-customers`
 - `truemark standard recall-list`
 - `truemark standard recall-notify`
 - `truemark standard recall-open`
