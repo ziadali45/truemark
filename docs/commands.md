@@ -24,6 +24,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark actor show`
 - `truemark asset acquire`
 - `truemark asset book-values`
+- `truemark asset depreciation-annual`
 - `truemark asset depreciation-policy`
 - `truemark asset depreciation-schedule`
 - `truemark asset depreciation-set`

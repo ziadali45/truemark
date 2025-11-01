@@ -12,7 +12,11 @@ import argparse
 from truemark import cli_common as cc
 from truemark.assets import acquire_asset, get_asset
 from truemark.assets_depreciation import asset_schedule, get_policy, set_policy
-from truemark.assets_depreciation_report import book_value_report, get_write_off
+from truemark.assets_depreciation_report import (
+    annual_charge_summary,
+    book_value_report,
+    get_write_off,
+)
 from truemark.assets_lifecycle import dispose_asset, list_assets, transition_asset
 from truemark.assets_register import asset_register, list_asset_events
 from truemark.errors import BlockedError
@@ -112,3 +116,8 @@ def _register_depreciation(
         "asset_code category status method cost_cents accumulated_cents"
         " book_value_cents salvage_cents", as_of=True)])
     book_values["book-values"].add_argument("--include-disposed", action="store_true")
+    annual = cc.register_tables(group, [cc.table(
+        "depreciation-annual", "depreciation charged in a calendar year",
+        lambda store, args: annual_charge_summary(store, year=args.year),
+        "asset_code method year charge_cents accumulated_cents closing_cents")])
+    annual["depreciation-annual"].add_argument("--year", type=int, required=True)

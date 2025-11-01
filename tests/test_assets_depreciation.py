@@ -13,7 +13,11 @@ from truemark.assets_depreciation import (
     get_policy,
     set_policy,
 )
-from truemark.assets_depreciation_report import book_value_report, get_write_off
+from truemark.assets_depreciation_report import (
+    annual_charge_summary,
+    book_value_report,
+    get_write_off,
+)
 from truemark.assets_lifecycle import dispose_asset
 from truemark.assets_register import asset_register
 from truemark.errors import ConflictError, ValidationError
@@ -114,6 +118,22 @@ def test_disposal_write_off_loss_straight_line_default(store: Store) -> None:
     assert write_off.method == "straight_line"
     assert write_off.book_value_cents == 100000  # two months at 10000
     assert write_off.gain_loss_cents == -95000
+
+
+def test_annual_charge_summary_by_calendar_year(store: Store) -> None:
+    declining = _asset(store, "AST-D")
+    _asset(store, "AST-S")
+    set_policy(store, actor=ACTOR, asset_id=declining.id,
+               method="declining_balance", annual_rate_bps=6000, set_on="2026-01-15")
+    summary = annual_charge_summary(store, year=2026)
+    # Period-ends Feb..Nov 2026: all ten periods fall in 2026.
+    assert [(row.asset_code, row.charge_cents, row.closing_cents) for row in summary] == [
+        ("AST-D", 100000, 20000), ("AST-S", 100000, 20000)]
+    assert summary[0].method == "declining_balance"
+    assert summary[1].accumulated_cents == 100000
+    assert annual_charge_summary(store, year=2027) == []
+    with pytest.raises(ValidationError, match="calendar year"):
+        annual_charge_summary(store, year=99)
 
 
 def test_book_value_report_and_register_use_policy(store: Store) -> None:

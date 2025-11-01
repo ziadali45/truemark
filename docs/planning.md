@@ -127,6 +127,7 @@ and the gain or loss against proceeds — in the same transaction.
 - `asset depreciation-set` — set straight-line or declining-balance policy
 - `asset depreciation-policy` — show an asset's depreciation policy
 - `asset depreciation-schedule` — monthly charge and closing book value
+- `asset depreciation-annual` — depreciation charged in a calendar year
 - `asset book-values` — book values under each asset's policy
 - `asset write-off` — disposal book value and gain/loss
 

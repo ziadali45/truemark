@@ -12,8 +12,8 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.assets import ASSET_COLUMNS, EquipmentAsset, get_asset
-from truemark.assets_depreciation import book_value_on, get_policy
-from truemark.errors import ConflictError
+from truemark.assets_depreciation import asset_schedule, book_value_on, get_policy
+from truemark.errors import ConflictError, ValidationError
 from truemark.store import Store
 
 
@@ -47,6 +47,44 @@ def book_value_report(store: Store, *, as_of: date,
             accumulated_cents=asset.cost_cents - book,
             book_value_cents=book, salvage_cents=asset.salvage_cents))
     return rows
+
+
+class AnnualCharge(NamedTuple):
+    asset_code: str
+    method: str
+    year: int
+    charge_cents: int
+    accumulated_cents: int
+    closing_cents: int
+
+
+def annual_charge_summary(store: Store, *, year: int) -> list[AnnualCharge]:
+    """Depreciation charged in one calendar year, per asset.
+
+    Periods are attributed to the year their period-end falls in;
+    assets with no period ending in the year are omitted, and the
+    closing value is the book value at the last such period-end.
+    """
+    if not 1900 <= year <= 9999:
+        raise ValidationError(f"year must be a calendar year, got {year}")
+    assets = records.list_records(
+        store, EquipmentAsset,
+        f"SELECT {ASSET_COLUMNS} FROM equipment_assets ORDER BY code")
+    summary = []
+    for asset in assets:
+        periods = [p for p in asset_schedule(store, asset.id)
+                   if p.period_end.year == year]
+        if not periods:
+            continue
+        policy = get_policy(store, asset.id)
+        summary.append(AnnualCharge(
+            asset_code=asset.code,
+            method=policy.method if policy else "straight_line",
+            year=year,
+            charge_cents=sum(p.charge_cents for p in periods),
+            accumulated_cents=periods[-1].accumulated_cents,
+            closing_cents=periods[-1].closing_cents))
+    return summary
 
 
 class WriteOff(NamedTuple):
