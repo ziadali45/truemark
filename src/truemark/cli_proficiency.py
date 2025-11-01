@@ -16,34 +16,19 @@ from truemark import (
     proficiency_results,
 )
 from truemark.nonconformances import parse_severity
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "pt", "proficiency testing rounds")
-
-    create = cc.producer(
-        proficiency.create_round,
-        "actor code title measurand unit assigned_value assigned_uncertainty"
-        " sigma_pt provider? branch_id:branch")
-    parser = cc.add_leaf(
-        group,
-        "create",
-        "create a PT round",
-        cc.fields_handler(create),
-        actor=True,
-        flags=(
-            "--code",
-            "--title",
-            "--measurand",
-            "--unit",
-            "--assigned-value",
-            "--assigned-uncertainty",
-            "--sigma-pt",
-        ),
-        optional_flags=("--provider",),
-    )
-    cc.add_id_arg(parser, "--branch")
+    parsers = cc.register_leaves(group, [cc.leaf(
+        "create", "create a PT round",
+        cc.producer(proficiency.create_round,
+                    "actor code title measurand unit assigned_value"
+                    " assigned_uncertainty sigma_pt provider? branch_id:branch"),
+        actor=True, optional_flags=("--provider",),
+        flags=("--code", "--title", "--measurand", "--unit", "--assigned-value",
+               "--assigned-uncertainty", "--sigma-pt"))])
+    cc.add_id_arg(parsers["create"], "--branch")
     cc.register_tables(group, [cc.table(
         "list", "list PT rounds",
         lambda store, args: proficiency.list_rounds(
@@ -60,71 +45,46 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 actor=True, on=True),
         cc.leaf("summary", "PT round summary",
                 cc.producer(proficiency_report.round_summary, "round_id:id")),
+        cc.leaf("corrective", "set corrective action",
+                cc.producer(proficiency_results.set_corrective_action,
+                            "actor result_id:id action"),
+                actor=True, flags=("--action",)),
+        cc.leaf("raise-nc", "raise NC from a PT result",
+                lambda store, args: proficiency_results.raise_nonconformance(
+                    store, actor=args.actor, result_id=args.id, job_id=args.job,
+                    code=args.code, opened_on=args.on,
+                    severity=parse_severity(args.severity or "major")),
+                actor=True, on=True, required_ids=("--job",), flags=("--code",),
+                optional_flags=("--severity",)),
     ], id_scoped=True)
     _register_results(group)
 
 
 def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    record = cc.producer(
-        proficiency_results.record_result,
-        "actor round_id:round participant_code:participant value uncertainty"
-        " reported_on participant_name:name? is_own_lab:own_lab")
-    parser = cc.add_leaf(
-        group,
-        "record",
-        "record a participant result",
-        cc.fields_handler(record),
-        actor=True,
-        required_ids=("--round",),
-        flags=("--participant", "--value", "--uncertainty", "--reported-on"),
-        optional_flags=("--name",),
-    )
-    parser.add_argument("--own-lab", action="store_true")
+    parsers = cc.register_leaves(group, [cc.leaf(
+        "record", "record a participant result",
+        cc.producer(proficiency_results.record_result,
+                    "actor round_id:round participant_code:participant value"
+                    " uncertainty reported_on participant_name:name?"
+                    " is_own_lab:own_lab"),
+        actor=True, required_ids=("--round",), optional_flags=("--name",),
+        flags=("--participant", "--value", "--uncertainty", "--reported-on"))])
+    parsers["record"].add_argument("--own-lab", action="store_true")
+    history = "round_code measurand unit value z_score en_number verdict outlier"
+    performance = ("group measurand unit rounds satisfactory questionable"
+                   " unsatisfactory satisfactory_pct mean_z mean_abs_en worst_abs_z")
     cc.register_tables(group, [cc.table(
         "scored", "scored results for a round",
         lambda store, args: proficiency_results.scored_results(store, args.id),
         "participant_code value uncertainty z_score en_number verdict"
         " en_satisfactory outlier")], id_scoped=True)
-    corrective = cc.fields_handler(cc.producer(
-        proficiency_results.set_corrective_action, "actor result_id:id action"))
-    cc.add_id_leaf(
-        group, "corrective", "set corrective action", corrective, actor=True, flags=("--action",)
-    )
-
-    def raise_nc(store: Store, args: argparse.Namespace) -> object:
-        return proficiency_results.raise_nonconformance(
-            store,
-            actor=args.actor,
-            result_id=args.id,
-            job_id=args.job,
-            code=args.code,
-            opened_on=args.on,
-            severity=parse_severity(args.severity or "major"),
-        )
-
-    cc.add_id_leaf(
-        group,
-        "raise-nc",
-        "raise NC from a PT result",
-        cc.fields_handler(raise_nc),
-        actor=True,
-        on=True,
-        required_ids=("--job",),
-        flags=("--code",),
-        optional_flags=("--severity",),
-    )
-    history_columns = "round_code measurand unit value z_score en_number verdict outlier"
-    performance_columns = (
-        "group measurand unit rounds satisfactory questionable unsatisfactory"
-        " satisfactory_pct mean_z mean_abs_en worst_abs_z")
     cc.register_tables(group, [
         cc.table("history", "participant history across rounds",
                  lambda store, args: proficiency_report.participant_history(
                      store, args.participant),
-                 history_columns, flags=("--participant",)),
+                 history, flags=("--participant",)),
         cc.table("own-history", "own lab PT history",
-                 lambda store, args: proficiency_report.own_lab_history(store),
-                 history_columns),
+                 lambda store, args: proficiency_report.own_lab_history(store), history),
         cc.table("trend", "own-lab z/En trend per parameter",
                  lambda store, args: proficiency_analytics.parameter_trend(
                      store, measurand=args.measurand),
@@ -136,8 +96,8 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
                  " slope_z_per_round positive negative biased drifting"),
         cc.table("provider-performance", "own-lab performance per provider",
                  lambda store, args: proficiency_performance.provider_performance(store),
-                 performance_columns),
+                 performance),
         cc.table("parameter-performance", "own-lab performance per parameter",
                  lambda store, args: proficiency_performance.parameter_performance(store),
-                 performance_columns),
+                 performance),
     ])
