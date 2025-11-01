@@ -14,7 +14,7 @@ from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError
 from truemark.recall_impact import impact
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.validation import optional_text, require_code, require_text
 
 CASE_COLUMNS = (
     "id, code, finding_id, status, opened_by, opened_on, due_on,"
@@ -132,6 +132,43 @@ def list_parties(store: Store, case_id: int) -> list[RecallParty]:
         store, RecallParty,
         f"SELECT {PARTY_COLUMNS} FROM recall_parties WHERE case_id = ?"
         " ORDER BY customer_code, job_code, certificate_number", (case_id,))
+
+
+def add_party(store: Store, *, actor: str, case_id: int, customer_code: str,
+              instrument_code: str, job_code: str, certificate_number: str = "",
+              note: str) -> RecallParty:
+    """Add a party surfaced after the case opened, with the reason.
+
+    The opening snapshot is deliberate, so growth is explicit and
+    audited rather than a silent re-run of the impact report; the
+    note records why this certificate was not in the snapshot.
+    """
+    reason = require_text("note", note, max_length=1000)
+    fields = {
+        "customer_code": require_code("customer_code", customer_code),
+        "instrument_code": require_code("instrument_code", instrument_code),
+        "job_code": require_code("job_code", job_code),
+        "certificate_number": optional_text(
+            "certificate_number", certificate_number, max_length=64),
+    }
+    with store.mutation(actor) as actor:
+        case = get_case(store, case_id)
+        if case.status != "open":
+            raise ConflictError(f"recall case {case.code} is {case.status}")
+        duplicate = store.query_one(
+            "SELECT id FROM recall_parties WHERE case_id = ? AND job_code = ?"
+            " AND certificate_number = ?",
+            (case_id, fields["job_code"], fields["certificate_number"]))
+        if duplicate is not None:
+            raise ConflictError(
+                f"job {fields['job_code']} is already a party to case {case.code}")
+        party_id = records.insert_fields(
+            store, "recall_parties",
+            {"case_id": case_id, "disposition_note": reason, **fields})
+        records.audit_change(store, actor, "recall_party.add", "recall_case",
+                             case_id, f"{case.code}:{fields['customer_code']}:"
+                             f"{fields['job_code']}")
+    return get_party(store, party_id)
 
 
 def get_party(store: Store, party_id: int) -> RecallParty:

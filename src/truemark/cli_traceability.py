@@ -88,6 +88,13 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
                 cc.producer(recall_cases.open_case,
                             "actor code finding_id:id opened_on:on due_on"),
                 actor=True, on=True, flags=("--code", "--due-on")),
+        cc.leaf("recall-add-party", "add a newly surfaced party to a recall case",
+                cc.producer(recall_cases.add_party,
+                            "actor case_id:id customer_code:customer"
+                            " instrument_code:instrument job_code:job"
+                            " certificate_number:certificate? note"),
+                actor=True, flags=("--customer", "--instrument", "--job", "--note"),
+                optional_flags=("--certificate",)),
         cc.leaf("recall-show", "show one recall case",
                 cc.producer(recall_cases.get_case, "case_id:id")),
         cc.leaf("recall-progress", "recall case progress counts",

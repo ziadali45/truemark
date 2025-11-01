@@ -9,7 +9,7 @@ from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.measurements import record_reading
 from truemark.recall import record_finding
-from truemark.recall_cases import get_case, list_cases, list_parties, open_case
+from truemark.recall_cases import add_party, get_case, list_cases, list_parties, open_case
 from truemark.recall_closure import case_progress
 from truemark.recall_workflow import acknowledge_party, notify_party, record_return
 from truemark.specs import ReferenceStandard
@@ -78,6 +78,27 @@ def test_open_case_refusals(store: Store) -> None:
         get_case(store, 999)
     with pytest.raises(ValidationError, match="unknown recall case status"):
         list_cases(store, status="pending")
+
+
+def test_add_party_for_newly_surfaced_certificate(store: Store) -> None:
+    _finding_id, case_id = _finding_with_case(store)
+    party = add_party(store, actor=ACTOR, case_id=case_id, customer_code="ACME",
+                      instrument_code="CAL-9", job_code="JOB-9",
+                      certificate_number="CERT-9",
+                      note="Surfaced by descendant-standard review")
+    assert party.return_status == "pending" and not party.resolved
+    assert "descendant-standard" in party.disposition_note
+    assert len(list_parties(store, case_id)) == 3
+    assert case_progress(store, case_id).outstanding == 3
+    with pytest.raises(ConflictError, match="already a party"):
+        add_party(store, actor=ACTOR, case_id=case_id, customer_code="ACME",
+                  instrument_code="CAL-9", job_code="JOB-9",
+                  certificate_number="CERT-9", note="duplicate")
+    with pytest.raises(ValidationError, match="note"):
+        add_party(store, actor=ACTOR, case_id=case_id, customer_code="ACME",
+                  instrument_code="CAL-10", job_code="JOB-10", note="  ")
+    audit = store.list_audit(entity_type="recall_case", entity_id=case_id)
+    assert "recall_party.add" in [entry.action for entry in audit]
 
 
 def test_party_sequence_is_enforced(store: Store) -> None:

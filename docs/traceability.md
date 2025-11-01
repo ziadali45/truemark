@@ -85,6 +85,9 @@ truemark --db lab.db standard recall-progress 1
 truemark --db lab.db standard recall-overdue --as-of 2027-01-25
 truemark --db lab.db standard recall-close 1 --actor alice \
   --on 2027-01-10 --resolution "All parties recalibrated"
+truemark --db lab.db standard recall-add-party 1 --actor alice \
+  --customer ACME --instrument CAL-9 --job JOB-9 --certificate CERT-9 \
+  --note "Surfaced by descendant-standard review"
 truemark --db lab.db standard recall-customers
 truemark --db lab.db standard recall-list --status open
 truemark --db lab.db standard recall-show 1
