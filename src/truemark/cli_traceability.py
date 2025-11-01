@@ -43,61 +43,41 @@ def _raise(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 
 def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    set_parent = cc.fields_handler(
-        lambda store, args: set_parent_standard(
-            store,
-            actor=args.actor,
-            standard_id=args.id,
-            parent_id=None if args.clear else args.parent,
-        )
-    )
-    parser = cc.add_id_leaf(
-        standards, "set-parent", "link to the calibrating standard", set_parent, actor=True
-    )
-    parser.add_argument("--parent", type=int, help="parent standard id")
-    parser.add_argument("--clear", action="store_true", help="make this standard a chain root")
+    parsers = cc.register_leaves(standards, [
+        cc.leaf("set-parent", "link to the calibrating standard",
+                lambda store, args: set_parent_standard(
+                    store, actor=args.actor, standard_id=args.id,
+                    parent_id=None if args.clear else args.parent),
+                actor=True),
+        cc.leaf("close-finding", "close an out-of-tolerance finding",
+                cc.producer(recall.close_finding,
+                            "actor finding_id:id closed_on resolution"),
+                actor=True, flags=("--closed-on", "--resolution")),
+    ], id_scoped=True)
+    parsers["set-parent"].add_argument("--parent", type=int, help="parent standard id")
+    parsers["set-parent"].add_argument(
+        "--clear", action="store_true", help="make this standard a chain root")
     cc.register_tables(standards, [cc.table(
         "chain", "show the traceability chain to the root",
         lambda store, args: traceability.chain(store, args.id),
         "depth code traceability_ref calibrated_on expires_on active is_root")],
         id_scoped=True)
-    cc.add_leaf(
-        standards,
-        "finding",
-        "record an out-of-tolerance finding",
-        cc.fields_handler(cc.producer(
-            recall.record_finding,
-            "actor code standard_id:standard found_on deviation description")),
-        actor=True,
-        required_ids=("--standard",),
-        flags=("--code", "--found-on", "--deviation", "--description"),
-    )
+    cc.register_leaves(standards, [cc.leaf(
+        "finding", "record an out-of-tolerance finding",
+        cc.producer(recall.record_finding,
+                    "actor code standard_id:standard found_on deviation description"),
+        actor=True, required_ids=("--standard",),
+        flags=("--code", "--found-on", "--deviation", "--description"))])
     parsers = cc.register_tables(standards, [cc.table(
         "findings", "list out-of-tolerance findings",
         lambda store, args: recall.list_findings(
             store, standard_id=args.standard, open_only=args.open_only),
         "id code standard_id found_on deviation status", ids=("--standard",))])
-    parser = parsers["findings"]
-    parser.add_argument("--open-only", action="store_true", help="hide closed findings")
+    parsers["findings"].add_argument(
+        "--open-only", action="store_true", help="hide closed findings")
     cc.add_id_leaf(standards, "impact", "recall impact of a finding", _impact)
-    cc.add_id_leaf(
-        standards,
-        "raise-recall",
-        "raise nonconformances for a finding",
-        _raise,
-        actor=True,
-        optional_flags=("--severity",),
-    )
-    closing = cc.fields_handler(cc.producer(
-        recall.close_finding, "actor finding_id:id closed_on resolution"))
-    cc.add_id_leaf(
-        standards,
-        "close-finding",
-        "close an out-of-tolerance finding",
-        closing,
-        actor=True,
-        flags=("--closed-on", "--resolution"),
-    )
+    cc.add_id_leaf(standards, "raise-recall", "raise nonconformances for a finding",
+                   _raise, actor=True, optional_flags=("--severity",))
     _register_recall(standards)
 
 
@@ -142,8 +122,8 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
                  "case_code due_on days_overdue parties outstanding unnotified",
                  as_of=True),
     ])
-    cc.add_id_table_leaf(
-        standards, "recall-parties", "affected parties of a recall case",
+    cc.register_tables(standards, [cc.table(
+        "recall-parties", "affected parties of a recall case",
         lambda store, args: recall_cases.list_parties(store, args.id),
-        cc.cols("id customer_code instrument_code job_code certificate_number"
-                " notified_on acknowledged_on return_status"))
+        "id customer_code instrument_code job_code certificate_number"
+        " notified_on acknowledged_on return_status")], id_scoped=True)
