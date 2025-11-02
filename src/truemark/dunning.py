@@ -1,10 +1,11 @@
 """Payment reminders (dunning) for overdue invoices.
 
-Levels escalate with age past the due date: level 1 from day 1,
-level 2 from day 15, level 3 from day 31. Each level is recorded
-once per invoice, in order, so the reminder history is an audit
-trail of collection effort. An invoice with no due date (issued
-before terms existed) falls back to issued_on + 30 days.
+Levels escalate with age past the due date following the policy
+in :mod:`truemark.dunning_policy` (level 4 holds new work).
+Each level is recorded once per invoice, in order, so the
+reminder history is an audit trail of collection effort. An
+invoice with no due date (issued before terms existed) falls
+back to issued_on + 30 days.
 """
 
 from datetime import date
@@ -12,6 +13,7 @@ from typing import NamedTuple
 
 from truemark.billing import get_invoice
 from truemark.dates import parse_date
+from truemark.dunning_policy import CHANNELS, level_start_days, step_for_age
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.records import audit_change, from_row, insert_fields
 from truemark.reports_common import invoice_balance_sql
@@ -19,8 +21,7 @@ from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import require_choice, require_text
 
-CHANNELS = ("email", "phone", "letter", "other")
-LEVEL_START_DAYS = {1: 1, 2: 15, 3: 31}
+LEVEL_START_DAYS = level_start_days()
 
 
 class Reminder(NamedTuple):
@@ -35,11 +36,8 @@ class Reminder(NamedTuple):
 
 def level_for_age(days_overdue: int) -> int:
     """Highest reminder level earned at this age (0 = not overdue)."""
-    level = 0
-    for candidate, start in sorted(LEVEL_START_DAYS.items()):
-        if days_overdue >= start:
-            level = candidate
-    return level
+    step = step_for_age(days_overdue)
+    return step.level if step is not None else 0
 
 
 def list_reminders(store: Store, invoice_id: int) -> list[Reminder]:
@@ -63,7 +61,7 @@ def record_reminder(
     note: str = "",
 ) -> Reminder:
     if level not in LEVEL_START_DAYS:
-        raise ValidationError("reminder level must be 1, 2 or 3")
+        raise ValidationError(f"reminder level must be 1 to {max(LEVEL_START_DAYS)}")
     require_choice("channel", channel, CHANNELS)
     when = parse_date("sent_on", sent_on)
     note = require_text("note", note, max_length=500) if note.strip() else ""
