@@ -62,6 +62,45 @@ truemark --db lab.db standard close-finding 1 --actor alice \
   --closed-on 2026-12-22
 ```
 
+## Recall cases
+
+A finding's impact can be opened as a tracked recall case. Opening
+snapshots one party row per affected certificate (plus completed
+jobs not yet certificated), and only one case per finding may be
+open at a time:
+
+```sh
+truemark --db lab.db standard recall-open 1 --actor alice \
+  --code RECALL-1 --on 2026-12-21 --due-on 2027-01-20
+truemark --db lab.db standard recall-parties 1
+truemark --db lab.db standard recall-notify 1 --actor alice \
+  --on 2026-12-22 --channel email
+truemark --db lab.db standard recall-ack 1 --actor alice \
+  --on 2026-12-23 --by qa@acme
+truemark --db lab.db standard recall-return 1 --actor alice \
+  --on 2026-12-27 --status returned
+truemark --db lab.db standard recall-return 1 --actor alice \
+  --on 2027-01-05 --status recalibrated
+truemark --db lab.db standard recall-progress 1
+truemark --db lab.db standard recall-overdue --as-of 2027-01-25
+truemark --db lab.db standard recall-close 1 --actor alice \
+  --on 2027-01-10 --resolution "All parties recalibrated"
+truemark --db lab.db standard recall-add-party 1 --actor alice \
+  --customer ACME --instrument CAL-9 --job JOB-9 --certificate CERT-9 \
+  --note "Surfaced by descendant-standard review"
+truemark --db lab.db standard recall-customers
+truemark --db lab.db standard recall-list --status open
+truemark --db lab.db standard recall-show 1
+```
+
+The sequence is enforced per party: acknowledgement requires a
+recorded notification, return requires acknowledgement, and
+recalibration requires the return. `waived` and `not_required`
+dispositions need a note explaining why. A case closes only when
+every party is notified, acknowledged and dispositioned; the
+refusal names who is still outstanding, and the overdue report
+lists open cases past due with their outstanding counts.
+
 ## Intermediate checks and quarantine
 
 Between calibrations, a standard or an equipment asset is checked

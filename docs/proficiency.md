@@ -29,6 +29,19 @@ with `--own-lab`. `pt list` and `pt show` inspect rounds.
 `pt history` follows one participant across rounds and
 `pt own-history` shows the laboratory's own track record.
 
+## Trending, bias and performance
+
+`pt trend` follows the laboratory's own z-score and En number for
+one parameter round over round, with the change from the previous
+round and a three-round rolling mean z. `pt bias` flags a
+parameter as biased when at least three rounds all sit on the same
+side of the assigned value with mean |z| of at least one, and as
+drifting when the least-squares z slope reaches half a z per
+round. `pt provider-performance` summarises the own-lab record per
+provider and parameter, and `pt parameter-performance` ranks
+parameters by satisfactory rate, worst first; both report verdict
+counts, mean z, mean |En| and the worst |z| seen.
+
 ## Corrective action
 
 A questionable or unsatisfactory result needs follow-up:

@@ -1,10 +1,12 @@
 """Asset lifecycle events and register totals."""
 
+from collections import Counter
 from datetime import date
 from typing import NamedTuple
 
 from truemark import records
 from truemark.assets import get_asset
+from truemark.assets_depreciation import book_value_on
 from truemark.assets_lifecycle import list_assets
 from truemark.store import Store
 
@@ -48,18 +50,15 @@ def asset_register(store: Store, *, as_of: date) -> AssetRegister:
         "SELECT COALESCE(SUM(cost_cents), 0) FROM asset_events"
         " WHERE kind IN ('maintenance_start', 'maintenance_end')"
     )
-    counts = {status: 0 for status in ("in_service", "maintenance", "retired", "disposed")}
-    for asset in assets:
-        counts[asset.status] += 1
+    counts = Counter(asset.status for asset in assets)
     return AssetRegister(
         assets=len(assets),
-        in_service=counts["in_service"],
-        maintenance=counts["maintenance"],
-        retired=counts["retired"],
-        disposed=counts["disposed"],
+        in_service=counts["in_service"], maintenance=counts["maintenance"],
+        retired=counts["retired"], disposed=counts["disposed"],
         total_cost_cents=sum(asset.cost_cents for asset in assets),
         book_value_cents=sum(
-            asset.book_value_cents(as_of) for asset in assets if asset.status != "disposed"
+            book_value_on(store, asset, as_of)
+            for asset in assets if asset.status != "disposed"
         ),
         maintenance_cost_cents=int(row[0]) if row else 0,
         disposal_proceeds_cents=sum(asset.disposal_proceeds_cents for asset in assets),
