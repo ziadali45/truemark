@@ -137,3 +137,61 @@ def list_entries(store: Store, *, year: int) -> list[ProgrammeEntry]:
         (year,),
     )
     return [from_row(ProgrammeEntry, row) for row in rows]
+
+
+class AreaCoverage(NamedTuple):
+    area: str
+    clause: str
+    risk: str
+    planned_to_date: int
+    planned_year: int
+    completed: int
+    uncovered: bool
+
+
+def _completed_for(store: Store, entry: ProgrammeEntry) -> int:
+    """Completed audits whose scope names the entry's area.
+
+    Scope is the audit's own text; the programme convention is
+    that an audit covering an area carries that area as its
+    scope, optionally narrowed to the entry's branch.
+    """
+    if entry.branch_id is None:
+        row = store.query_one(
+            "SELECT COUNT(*) AS total FROM internal_audits"
+            " WHERE status = 'completed' AND scope = ?"
+            " AND substr(planned_on, 1, 4) = ?",
+            (entry.area, f"{entry.year:04d}"),
+        )
+    else:
+        row = store.query_one(
+            "SELECT COUNT(*) AS total FROM internal_audits"
+            " WHERE status = 'completed' AND scope = ? AND branch_id = ?"
+            " AND substr(planned_on, 1, 4) = ?",
+            (entry.area, entry.branch_id, f"{entry.year:04d}"),
+        )
+    return int(row["total"]) if row is not None else 0
+
+
+def coverage_report(store: Store, *, year: int, as_of: str) -> list[AreaCoverage]:
+    """Planned-to-date versus completed, per programme entry."""
+    when = parse_date("as_of", as_of)
+    report: list[AreaCoverage] = []
+    for entry in list_entries(store, year=year):
+        if entry.status == "cancelled":
+            continue
+        dates = planned_dates(entry)
+        due = sum(1 for day in dates if day <= when)
+        completed = _completed_for(store, entry)
+        report.append(
+            AreaCoverage(
+                area=entry.area,
+                clause=entry.clause,
+                risk=entry.risk,
+                planned_to_date=due,
+                planned_year=len(dates),
+                completed=completed,
+                uncovered=due > completed,
+            )
+        )
+    return sorted(report, key=lambda row: (not row.uncovered, row.area, row.clause))
