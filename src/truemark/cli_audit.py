@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark import audit_findings, audit_programme, audit_report, audits
+from truemark import audit_findings, audit_planning, audit_programme, audit_report, audits
 from truemark import cli_common as cc
 from truemark.store import Store
 
@@ -85,6 +85,30 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["code", "severity", "raised_on", "age_days", "bucket"],
         as_of=True,
     )
+    plan_spec = "actor year area clause? branch_id:branch risk owner first_planned_on"
+    plan = cc.fields_handler(cc.producer(audit_planning.create_entry, plan_spec))
+    parser = cc.add_leaf(
+        group,
+        "plan-entry",
+        "plan a programme entry",
+        plan,
+        actor=True,
+        flags=("--area", "--risk", "--owner", "--first-planned-on"),
+        optional_flags=("--clause",),
+    )
+    parser.add_argument("--year", type=int, required=True)
+    cc.add_id_arg(parser, "--branch")
+    parser = cc.add_table_leaf(
+        group,
+        "coverage",
+        "programme coverage by area",
+        lambda store, args: audit_planning.coverage_report(
+            store, year=args.year, as_of=cc.as_of_text(args)
+        ),
+        ["area", "clause", "risk", "planned_to_date", "planned_year", "completed", "uncovered"],
+        as_of=True,
+    )
+    parser.add_argument("--year", type=int, required=True)
     _register_findings(group)
 
 

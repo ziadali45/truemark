@@ -60,19 +60,19 @@ def branch_coverage(store: Store, *, year: int) -> list[BranchCoverage]:
     rows = store.query_all(
         "SELECT COALESCE(b.code, 'UNSCOPED') AS branch_code, COUNT(*) AS planned,"
         " SUM(CASE WHEN a.status = 'completed' THEN 1 ELSE 0 END) AS completed,"
-        " (SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id) AS findings"
+        " SUM((SELECT COUNT(*) FROM audit_findings f WHERE f.audit_id = a.id))"
+        " AS findings"
         " FROM internal_audits a LEFT JOIN branches b ON b.id = a.branch_id"
         " WHERE substr(a.planned_on, 1, 4) = ?"
-        " GROUP BY branch_code, a.id ORDER BY branch_code",
+        " GROUP BY branch_code ORDER BY branch_code",
         (f"{year:04d}",),
     )
-    totals: dict[str, list[int]] = {}
-    for row in rows:
-        bucket = totals.setdefault(str(row["branch_code"]), [0, 0, 0])
-        bucket[0] += int(row["planned"])
-        bucket[1] += int(row["completed"])
-        bucket[2] += int(row["findings"])
-    return [BranchCoverage(code, *values) for code, values in sorted(totals.items())]
+    return [
+        BranchCoverage(
+            str(r["branch_code"]), int(r["planned"]), int(r["completed"]), int(r["findings"])
+        )
+        for r in rows
+    ]
 
 
 def _bucket(age_days: int) -> str:

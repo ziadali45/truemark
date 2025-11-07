@@ -286,9 +286,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark internal-audit ageing`
 - `truemark internal-audit close-finding`
 - `truemark internal-audit complete`
+- `truemark internal-audit coverage`
 - `truemark internal-audit create`
 - `truemark internal-audit findings`
 - `truemark internal-audit list`
+- `truemark internal-audit plan-entry`
 - `truemark internal-audit programme`
 - `truemark internal-audit raise-finding`
 - `truemark internal-audit start`
@@ -298,9 +300,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark invoice create`
 - `truemark invoice credit-note`
 - `truemark invoice credit-notes`
+- `truemark invoice dunning-effectiveness`
+- `truemark invoice dunning-schedule`
 - `truemark invoice list`
 - `truemark invoice pay`
 - `truemark invoice payments`
+- `truemark invoice promise`
+- `truemark invoice promises`
 - `truemark invoice remind`
 - `truemark invoice reminders`
 - `truemark invoice show`

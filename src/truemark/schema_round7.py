@@ -498,4 +498,53 @@ ROUND7_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON asset_write_offs (disposed_on, asset_id);
         """,
     ),
+    (
+        78,
+        "promise-to-pay tracking and audit programme entries",
+        """
+        CREATE TABLE invoice_promises (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            promised_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'kept', 'broken', 'cancelled')),
+            recorded_by TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            resolved_on TEXT,
+            resolved_by TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (promised_on >= recorded_on),
+            CHECK (resolved_on IS NULL OR resolved_on >= recorded_on),
+            CHECK ((status = 'pending') = (resolved_on IS NULL))
+        );
+        CREATE INDEX invoice_promises_invoice_idx
+            ON invoice_promises (invoice_id, status, promised_on);
+        CREATE INDEX invoice_promises_due_idx
+            ON invoice_promises (status, promised_on);
+        CREATE TABLE audit_programme_entries (
+            id INTEGER PRIMARY KEY,
+            year INTEGER NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+            area TEXT NOT NULL,
+            clause TEXT NOT NULL DEFAULT '',
+            branch_id INTEGER REFERENCES branches(id),
+            risk TEXT NOT NULL
+                CHECK (risk IN ('low', 'medium', 'high', 'critical')),
+            frequency_months INTEGER NOT NULL
+                CHECK (frequency_months IN (1, 2, 3, 4, 6, 12)),
+            owner TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN
+                    ('planned', 'scheduled', 'completed', 'cancelled')),
+            first_planned_on TEXT NOT NULL,
+            created_by TEXT NOT NULL,
+            UNIQUE (year, area, clause, branch_id),
+            CHECK (substr(first_planned_on, 1, 4) = CAST(year AS TEXT))
+        );
+        CREATE INDEX audit_programme_entries_year_idx
+            ON audit_programme_entries (year, status, first_planned_on);
+        CREATE INDEX audit_programme_entries_risk_idx
+            ON audit_programme_entries (risk, frequency_months);
+        """,
+    ),
 )

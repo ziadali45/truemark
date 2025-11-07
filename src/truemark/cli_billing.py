@@ -8,7 +8,7 @@ money trail for one invoice is readable in one place.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import dunning
+from truemark import dunning, dunning_promises, dunning_report
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
 from truemark.money import format_cents, parse_cents
 from truemark.payments import invoice_balance, list_payments, record_payment
@@ -164,11 +164,53 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         note=True,
         optional_flags=("--channel",),
     )
-    parser.add_argument("--level", type=int, required=True, help="1, 2 or 3")
+    parser.add_argument("--level", type=int, required=True, help="1 to 4")
+    promise = cc.fields_handler(
+        lambda store, args: dunning_promises.record_promise(
+            store,
+            actor=args.actor,
+            invoice_id=args.id,
+            promised_on=args.promised_on,
+            amount_cents=parse_cents("amount", args.amount),
+            recorded_on=args.on,
+            note=args.note or "",
+        )
+    )
+    cc.add_id_leaf(
+        group,
+        "promise",
+        "record a promise to pay",
+        promise,
+        actor=True,
+        on=True,
+        note=True,
+        flags=("--amount", "--promised-on"),
+    )
     cc.add_id_table_leaf(
         group,
         "reminders",
         "list payment reminders",
         lambda store, args: dunning.list_reminders(store, args.id),
         cc.cols("id level sent_on sent_by channel note"),
+    )
+    cc.add_id_table_leaf(
+        group,
+        "promises",
+        "list promises to pay",
+        lambda store, args: dunning_promises.list_promises(store, args.id),
+        cc.cols("id promised_on amount_cents status recorded_by resolved_on"),
+    )
+    cc.add_id_table_leaf(
+        group,
+        "dunning-schedule",
+        "reminder schedule for an invoice",
+        lambda store, args: dunning_report.invoice_schedule(store, args.id),
+        cc.cols("level send_on channel action hold_new_work already_sent"),
+    )
+    cc.add_table_leaf(
+        group,
+        "dunning-effectiveness",
+        "reminder response by level",
+        lambda store, args: dunning_report.effectiveness(store),
+        cc.cols("level reminders invoices responded response_percent collected_cents"),
     )
