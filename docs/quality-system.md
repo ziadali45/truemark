@@ -10,7 +10,10 @@ run it; an audit with open major findings cannot complete.
 `internal-audit summary`, `internal-audit upcoming`,
 `internal-audit programme`, `internal-audit ageing` and
 `internal-audit list` report coverage, completion and how long
-open findings have waited.
+open findings have waited. The annual programme is planned by
+risk with `internal-audit plan-entry` (critical areas monthly,
+low-risk areas yearly), and `internal-audit coverage` shows
+planned-to-date versus completed audits per area and clause.
 
 Corrective and preventive actions live under CAPA: `capa create`
 links an action to a finding, a nonconformance, or both, with an
