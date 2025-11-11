@@ -53,12 +53,13 @@ def asset_register(store: Store, *, as_of: date) -> AssetRegister:
     counts = Counter(asset.status for asset in assets)
     return AssetRegister(
         assets=len(assets),
-        in_service=counts["in_service"], maintenance=counts["maintenance"],
-        retired=counts["retired"], disposed=counts["disposed"],
+        in_service=counts["in_service"],
+        maintenance=counts["maintenance"],
+        retired=counts["retired"],
+        disposed=counts["disposed"],
         total_cost_cents=sum(asset.cost_cents for asset in assets),
         book_value_cents=sum(
-            book_value_on(store, asset, as_of)
-            for asset in assets if asset.status != "disposed"
+            book_value_on(store, asset, as_of) for asset in assets if asset.status != "disposed"
         ),
         maintenance_cost_cents=int(row[0]) if row else 0,
         disposal_proceeds_cents=sum(asset.disposal_proceeds_cents for asset in assets),
