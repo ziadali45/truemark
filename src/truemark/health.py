@@ -33,13 +33,21 @@ class HealthReport(NamedTuple):
     encoding: str = ""
 
 
+_PRAGMA_QUERIES = {
+    "page_count": "PRAGMA page_count",
+    "freelist_count": "PRAGMA freelist_count",
+    "journal_mode": "PRAGMA journal_mode",
+    "encoding": "PRAGMA encoding",
+}
+
+
 def _pragma_int(store: Store, name: str) -> int:
-    row = store.query_one(f"PRAGMA {name}")
+    row = store.query_one(_PRAGMA_QUERIES[name])
     return int(row[0]) if row else 0
 
 
 def _pragma_text(store: Store, name: str) -> str:
-    row = store.query_one(f"PRAGMA {name}")
+    row = store.query_one(_PRAGMA_QUERIES[name])
     return str(row[0]) if row else ""
 
 
