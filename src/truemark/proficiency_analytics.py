@@ -39,10 +39,19 @@ class OwnEntry(NamedTuple):
 def own_entries(store: Store) -> list[OwnEntry]:
     """The lab's own results across rounds, oldest round first."""
     entries = [
-        OwnEntry(pt_round.code, pt_round.measurand, pt_round.unit, pt_round.provider,
-                 pt_round.opened_on, scored.value, scored.z_score, scored.en_number,
-                 scored.verdict)
-        for pt_round, scored in iter_scored(store) if scored.is_own_lab
+        OwnEntry(
+            pt_round.code,
+            pt_round.measurand,
+            pt_round.unit,
+            pt_round.provider,
+            pt_round.opened_on,
+            scored.value,
+            scored.z_score,
+            scored.en_number,
+            scored.verdict,
+        )
+        for pt_round, scored in iter_scored(store)
+        if scored.is_own_lab
     ]
     return sorted(entries, key=lambda e: (e.opened_on or date.min, e.round_code))
 
@@ -77,13 +86,20 @@ def parameter_trend(store: Store, *, measurand: str | None = None) -> list[Trend
         if measurand is not None and parameter != measurand:
             continue
         for index, entry in enumerate(entries):
-            window = entries[max(0, index - 2):index + 1]
-            trend.append(TrendEntry(
-                measurand=parameter, unit=unit, round_code=entry.round_code,
-                provider=entry.provider, z_score=entry.z_score,
-                en_number=entry.en_number, verdict=entry.verdict,
-                delta_z=None if index == 0 else entry.z_score - entries[index - 1].z_score,
-                rolling_mean_z=_mean([e.z_score for e in window])))
+            window = entries[max(0, index - 2) : index + 1]
+            trend.append(
+                TrendEntry(
+                    measurand=parameter,
+                    unit=unit,
+                    round_code=entry.round_code,
+                    provider=entry.provider,
+                    z_score=entry.z_score,
+                    en_number=entry.en_number,
+                    verdict=entry.verdict,
+                    delta_z=None if index == 0 else entry.z_score - entries[index - 1].z_score,
+                    rolling_mean_z=_mean([e.z_score for e in window]),
+                )
+            )
     return trend
 
 
@@ -108,8 +124,9 @@ def _slope(values: list[Decimal]) -> Decimal:
         return Decimal(0)
     mean_x = Decimal(count - 1) / 2
     mean_y = _mean(values)
-    numerator = sum(((Decimal(i) - mean_x) * (v - mean_y)
-                     for i, v in enumerate(values)), Decimal(0))
+    numerator = sum(
+        ((Decimal(i) - mean_x) * (v - mean_y) for i, v in enumerate(values)), Decimal(0)
+    )
     denominator = sum(((Decimal(i) - mean_x) ** 2 for i in range(count)), Decimal(0))
     return numerator / denominator
 
@@ -124,11 +141,19 @@ def bias_reports(store: Store) -> list[BiasReport]:
         negative = sum(1 for z in zs if z < 0)
         slope = _slope(zs)
         same_side = max(positive, negative) == len(zs)
-        reports.append(BiasReport(
-            measurand=parameter, unit=unit, rounds=len(zs), mean_z=mean_z,
-            mean_abs_z=_mean([abs(z) for z in zs]),
-            mean_en=_mean([e.en_number for e in entries]),
-            slope_z_per_round=slope, positive=positive, negative=negative,
-            biased=len(zs) >= 3 and same_side and abs(mean_z) >= 1,
-            drifting=len(zs) >= 3 and abs(slope) >= Decimal("0.5")))
+        reports.append(
+            BiasReport(
+                measurand=parameter,
+                unit=unit,
+                rounds=len(zs),
+                mean_z=mean_z,
+                mean_abs_z=_mean([abs(z) for z in zs]),
+                mean_en=_mean([e.en_number for e in entries]),
+                slope_z_per_round=slope,
+                positive=positive,
+                negative=negative,
+                biased=len(zs) >= 3 and same_side and abs(mean_z) >= 1,
+                drifting=len(zs) >= 3 and abs(slope) >= Decimal("0.5"),
+            )
+        )
     return reports

@@ -56,12 +56,24 @@ def round_summary(store: Store, round_id: int) -> RoundSummary:
 def _history(store: Store, *, participant_code: str | None) -> list[HistoryEntry]:
     entries = []
     for pt_round, scored in iter_scored(store):
-        match = (scored.is_own_lab if participant_code is None
-                 else scored.participant_code == participant_code)
+        match = (
+            scored.is_own_lab
+            if participant_code is None
+            else scored.participant_code == participant_code
+        )
         if match:
-            entries.append(HistoryEntry(
-                pt_round.code, pt_round.measurand, pt_round.unit, scored.value,
-                scored.z_score, scored.en_number, scored.verdict, scored.outlier))
+            entries.append(
+                HistoryEntry(
+                    pt_round.code,
+                    pt_round.measurand,
+                    pt_round.unit,
+                    scored.value,
+                    scored.z_score,
+                    scored.en_number,
+                    scored.verdict,
+                    scored.outlier,
+                )
+            )
     return entries
 
 
