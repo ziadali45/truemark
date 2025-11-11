@@ -1,8 +1,11 @@
 # Security policy
 
 Truemark is a local command-line tool over a single SQLite database
-file. It makes no network calls, reads no environment variables and
-has no runtime dependencies beyond the Python standard library.
+file. It makes no network calls. Its one runtime dependency is
+structlog, for structured logging. It reads only the `TRUEMARK_DB`,
+`TRUEMARK_LOG_LEVEL`, `TRUEMARK_LOG_FILE` and
+`TRUEMARK_AUDIT_SIGNING_KEY` environment variables; the signing key
+is never stored.
 
 ## Trust boundary
 

@@ -126,13 +126,14 @@ def verify_backup(path: Path) -> BackupInfo:
             raise DatabaseError(
                 f"backup {path} is not a Truemark database; missing table(s): {', '.join(missing)}"
             )
+        count_queries = {
+            "customers": "SELECT COUNT(*) FROM customers",
+            "calibration_jobs": "SELECT COUNT(*) FROM calibration_jobs",
+            "certificates": "SELECT COUNT(*) FROM certificates",
+        }
         counts = {
-            name: (
-                int(conn.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0])
-                if name in tables
-                else 0
-            )
-            for name in ("customers", "calibration_jobs", "certificates")
+            name: int(conn.execute(query).fetchone()[0]) if name in tables else 0
+            for name, query in count_queries.items()
         }
     except sqlite3.Error as exc:
         raise DatabaseError(f"backup {path} is not a readable database: {exc}") from exc

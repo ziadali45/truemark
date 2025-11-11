@@ -199,15 +199,12 @@ def list_invoices(
     if not rows:
         return []
     invoice_ids = [int(row["id"]) for row in rows]
-    placeholders = ", ".join("?" for _ in invoice_ids)
     line_rows = store.query_all(
-        f"""
-        SELECT id, invoice_id, job_id, description, amount_cents, loan_id
-        FROM invoice_lines
-        WHERE invoice_id IN ({placeholders})
-        ORDER BY invoice_id, id
-        """,
-        tuple(invoice_ids),
+        "SELECT id, invoice_id, job_id, description, amount_cents, loan_id"
+        " FROM invoice_lines"
+        " WHERE invoice_id IN (SELECT value FROM json_each(?))"
+        " ORDER BY invoice_id, id",
+        (json.dumps(invoice_ids),),
     )
     lines_by_invoice: dict[int, list[InvoiceLine]] = {}
     for row in line_rows:
