@@ -30,54 +30,108 @@ def _cents(field: str, value: str | None) -> int:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "asset", "measurement equipment assets")
-    parsers = cc.register_leaves(group, [
-        cc.leaf("acquire", "acquire an equipment asset",
+    parsers = cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "acquire",
+                "acquire an equipment asset",
                 lambda store, args: acquire_asset(
-                    store, actor=args.actor, code=args.code, name=args.name,
-                    category=args.category, acquired_on=args.on,
+                    store,
+                    actor=args.actor,
+                    code=args.code,
+                    name=args.name,
+                    category=args.category,
+                    acquired_on=args.on,
                     cost_cents=parse_cents("cost", args.cost),
-                    useful_life_months=args.life_months, serial=args.serial,
-                    supplier=args.supplier, salvage_cents=_cents("salvage", args.salvage)),
-                actor=True, on=True, flags=("--code", "--name", "--category", "--cost"),
-                optional_flags=("--serial", "--supplier", "--salvage")),
-        cc.leaf("register", "asset register totals",
+                    useful_life_months=args.life_months,
+                    serial=args.serial,
+                    supplier=args.supplier,
+                    salvage_cents=_cents("salvage", args.salvage),
+                ),
+                actor=True,
+                on=True,
+                flags=("--code", "--name", "--category", "--cost"),
+                optional_flags=("--serial", "--supplier", "--salvage"),
+            ),
+            cc.leaf(
+                "register",
+                "asset register totals",
                 lambda store, args: asset_register(store, as_of=cc.as_of_date(args)),
-                as_of=True),
-    ])
+                as_of=True,
+            ),
+        ],
+    )
     parsers["acquire"].add_argument("--life-months", type=int, required=True)
-    listing = cc.register_tables(group, [cc.table(
-        "list", "list equipment assets",
-        lambda store, args: list_assets(store, status=args.status,
-                                        category=args.category, **cc.page_kwargs(args)),
-        "id code name category status acquired_on cost_cents",
-        status=True, paged=True)])
+    listing = cc.register_tables(
+        group,
+        [
+            cc.table(
+                "list",
+                "list equipment assets",
+                lambda store, args: list_assets(
+                    store, status=args.status, category=args.category, **cc.page_kwargs(args)
+                ),
+                "id code name category status acquired_on cost_cents",
+                status=True,
+                paged=True,
+            )
+        ],
+    )
     listing["list"].add_argument("--category", help="only assets in this category")
     cc.add_show_leaf(group, "show one asset", get_asset)
     transitions = {
         "transition": cc.add_transition_leaf(
-            group, "transition", "maintenance, return to service, or retire",
+            group,
+            "transition",
+            "maintenance, return to service, or retire",
             lambda store, args: transition_asset(
-                store, actor=args.actor, asset_id=args.id, target=args.target,
-                on=args.on, note=args.note, cost_cents=_cents("cost", args.cost)),
-            note=True),
+                store,
+                actor=args.actor,
+                asset_id=args.id,
+                target=args.target,
+                on=args.on,
+                note=args.note,
+                cost_cents=_cents("cost", args.cost),
+            ),
+            note=True,
+        ),
         "dispose": cc.add_transition_leaf(
-            group, "dispose", "dispose of an asset",
+            group,
+            "dispose",
+            "dispose of an asset",
             lambda store, args: dispose_asset(
-                store, actor=args.actor, asset_id=args.id, method=args.method,
-                disposed_on=args.on, proceeds_cents=_cents("proceeds", args.proceeds),
-                note=args.note),
-            note=True),
+                store,
+                actor=args.actor,
+                asset_id=args.id,
+                method=args.method,
+                disposed_on=args.on,
+                proceeds_cents=_cents("proceeds", args.proceeds),
+                note=args.note,
+            ),
+            note=True,
+        ),
     }
     transitions["transition"].add_argument(
-        "--target", required=True, help="maintenance/in_service/retired")
+        "--target", required=True, help="maintenance/in_service/retired"
+    )
     transitions["transition"].add_argument("--cost", help="maintenance cost, e.g. 500.00")
     transitions["dispose"].add_argument(
-        "--method", required=True, help="sold/scrapped/donated/returned")
+        "--method", required=True, help="sold/scrapped/donated/returned"
+    )
     transitions["dispose"].add_argument("--proceeds", help="disposal proceeds, e.g. 250.00")
-    cc.register_tables(group, [cc.table(
-        "events", "asset lifecycle events",
-        lambda store, args: list_asset_events(store, args.id),
-        "id kind occurred_on recorded_by cost_cents note")], id_scoped=True)
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "events",
+                "asset lifecycle events",
+                lambda store, args: list_asset_events(store, args.id),
+                "id kind occurred_on recorded_by cost_cents note",
+            )
+        ],
+        id_scoped=True,
+    )
     _register_depreciation(group)
 
 
@@ -88,33 +142,68 @@ def _required(store: Store, asset_id: int, kind: str) -> object:
     return found
 
 
-def _register_depreciation(
-        group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    parsers = cc.register_leaves(group, [
-        cc.leaf("depreciation-set", "set depreciation method for an asset",
+def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parsers = cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "depreciation-set",
+                "set depreciation method for an asset",
                 lambda store, args: set_policy(
-                    store, actor=args.actor, asset_id=args.id, method=args.method,
-                    annual_rate_bps=args.rate_bps or 0, set_on=args.on),
-                actor=True, on=True, flags=("--method",)),
-        cc.leaf("depreciation-policy", "show depreciation policy for an asset",
-                lambda store, args: _required(store, args.id, "policy")),
-        cc.leaf("write-off", "show disposal write-off for an asset",
-                lambda store, args: _required(store, args.id, "write-off")),
-    ], id_scoped=True)
+                    store,
+                    actor=args.actor,
+                    asset_id=args.id,
+                    method=args.method,
+                    annual_rate_bps=args.rate_bps or 0,
+                    set_on=args.on,
+                ),
+                actor=True,
+                on=True,
+                flags=("--method",),
+            ),
+            cc.leaf(
+                "depreciation-policy",
+                "show depreciation policy for an asset",
+                lambda store, args: _required(store, args.id, "policy"),
+            ),
+            cc.leaf(
+                "write-off",
+                "show disposal write-off for an asset",
+                lambda store, args: _required(store, args.id, "write-off"),
+            ),
+        ],
+        id_scoped=True,
+    )
     parsers["depreciation-set"].add_argument(
-        "--rate-bps", type=int, help="annual declining-balance rate, basis points")
-    cc.register_tables(group, [
-        cc.table("depreciation-schedule", "monthly depreciation schedule",
-                 lambda store, args: asset_schedule(store, args.id),
-                 "period period_end opening_cents charge_cents"
-                 " accumulated_cents closing_cents"),
-    ], id_scoped=True)
-    book_values = cc.register_tables(group, [cc.table(
-        "book-values", "book values under depreciation policies",
-        lambda store, args: book_value_report(
-            store, as_of=cc.as_of_date(args), include_disposed=args.include_disposed),
-        "asset_code category status method cost_cents accumulated_cents"
-        " book_value_cents salvage_cents", as_of=True)])
+        "--rate-bps", type=int, help="annual declining-balance rate, basis points"
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "depreciation-schedule",
+                "monthly depreciation schedule",
+                lambda store, args: asset_schedule(store, args.id),
+                "period period_end opening_cents charge_cents accumulated_cents closing_cents",
+            ),
+        ],
+        id_scoped=True,
+    )
+    book_values = cc.register_tables(
+        group,
+        [
+            cc.table(
+                "book-values",
+                "book values under depreciation policies",
+                lambda store, args: book_value_report(
+                    store, as_of=cc.as_of_date(args), include_disposed=args.include_disposed
+                ),
+                "asset_code category status method cost_cents accumulated_cents"
+                " book_value_cents salvage_cents",
+                as_of=True,
+            )
+        ],
+    )
     book_values["book-values"].add_argument("--include-disposed", action="store_true")
     annual = cc.register_tables(group, [cc.table(
         "depreciation-annual", "depreciation charged in a calendar year",
