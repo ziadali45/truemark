@@ -205,8 +205,15 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
         ],
     )
     book_values["book-values"].add_argument("--include-disposed", action="store_true")
-    annual = cc.register_tables(group, [cc.table(
-        "depreciation-annual", "depreciation charged in a calendar year",
-        lambda store, args: annual_charge_summary(store, year=args.year),
-        "asset_code method year charge_cents accumulated_cents closing_cents")])
+    annual = cc.register_tables(
+        group,
+        [
+            cc.table(
+                "depreciation-annual",
+                "depreciation charged in a calendar year",
+                lambda store, args: annual_charge_summary(store, year=args.year),
+                "asset_code method year charge_cents accumulated_cents closing_cents",
+            )
+        ],
+    )
     annual["depreciation-annual"].add_argument("--year", type=int, required=True)
