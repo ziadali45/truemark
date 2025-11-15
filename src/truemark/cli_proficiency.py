@@ -187,10 +187,17 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
                 "measurand unit rounds mean_z mean_abs_z mean_en"
                 " slope_z_per_round positive negative biased drifting",
             ),
-        cc.table("provider-performance", "own-lab performance per provider",
-                 lambda store, args: proficiency_performance.provider_performance(store),
-                 performance),
-        cc.table("parameter-performance", "own-lab performance per parameter",
-                 lambda store, args: proficiency_performance.parameter_performance(store),
-                 performance),
-    ])
+            cc.table(
+                "provider-performance",
+                "own-lab performance per provider",
+                lambda store, args: proficiency_performance.provider_performance(store),
+                performance,
+            ),
+            cc.table(
+                "parameter-performance",
+                "own-lab performance per parameter",
+                lambda store, args: proficiency_performance.parameter_performance(store),
+                performance,
+            ),
+        ],
+    )
