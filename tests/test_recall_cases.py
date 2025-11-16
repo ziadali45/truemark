@@ -233,5 +233,11 @@ def test_party_sequence_is_enforced(store: Store) -> None:
     )
     assert done.resolved and done.recalibrated_on == date(2027, 1, 5)
     with pytest.raises(ConflictError, match="already recalibrated"):
-        record_return(store, actor=ACTOR, party_id=party.id, status="waived",
-                      on="2027-01-06", note="late waiver")
+        record_return(
+            store,
+            actor=ACTOR,
+            party_id=party.id,
+            status="waived",
+            on="2027-01-06",
+            note="late waiver",
+        )
