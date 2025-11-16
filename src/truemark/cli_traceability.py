@@ -205,21 +205,41 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
         ],
         id_scoped=True,
     )
-    cc.register_tables(standards, [
-        cc.table("recall-list", "list recall cases",
-                 lambda store, args: recall_cases.list_cases(store, status=args.status),
-                 "id code finding_id status opened_on due_on", status=True),
-        cc.table("recall-customers", "open recall exposure per customer",
-                 lambda store, args: recall_closure.customer_summary(store),
-                 "customer_code open_cases parties outstanding unnotified"),
-        cc.table("recall-overdue", "open recall cases past due",
-                 lambda store, args: recall_closure.overdue_cases(
-                     store, as_of=cc.as_of_date(args)),
-                 "case_code due_on days_overdue parties outstanding unnotified",
-                 as_of=True),
-    ])
-    cc.register_tables(standards, [cc.table(
-        "recall-parties", "affected parties of a recall case",
-        lambda store, args: recall_cases.list_parties(store, args.id),
-        "id customer_code instrument_code job_code certificate_number"
-        " notified_on acknowledged_on return_status")], id_scoped=True)
+    cc.register_tables(
+        standards,
+        [
+            cc.table(
+                "recall-list",
+                "list recall cases",
+                lambda store, args: recall_cases.list_cases(store, status=args.status),
+                "id code finding_id status opened_on due_on",
+                status=True,
+            ),
+            cc.table(
+                "recall-customers",
+                "open recall exposure per customer",
+                lambda store, args: recall_closure.customer_summary(store),
+                "customer_code open_cases parties outstanding unnotified",
+            ),
+            cc.table(
+                "recall-overdue",
+                "open recall cases past due",
+                lambda store, args: recall_closure.overdue_cases(store, as_of=cc.as_of_date(args)),
+                "case_code due_on days_overdue parties outstanding unnotified",
+                as_of=True,
+            ),
+        ],
+    )
+    cc.register_tables(
+        standards,
+        [
+            cc.table(
+                "recall-parties",
+                "affected parties of a recall case",
+                lambda store, args: recall_cases.list_parties(store, args.id),
+                "id customer_code instrument_code job_code certificate_number"
+                " notified_on acknowledged_on return_status",
+            )
+        ],
+        id_scoped=True,
+    )
