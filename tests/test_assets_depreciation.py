@@ -7,6 +7,7 @@ import pytest
 from helpers import ACTOR
 from truemark.assets import EquipmentAsset, acquire_asset
 from truemark.assets_depreciation import (
+    DepreciationPolicy,
     asset_schedule,
     book_value_on,
     depreciation_schedule,
@@ -38,6 +39,17 @@ def _asset(store: Store, code: str = "AST-1") -> EquipmentAsset:
     )
 
 
+def _declining(store: Store, asset_id: int) -> DepreciationPolicy:
+    return set_policy(
+        store,
+        actor=ACTOR,
+        asset_id=asset_id,
+        method="declining_balance",
+        annual_rate_bps=6000,
+        set_on="2026-01-15",
+    )
+
+
 def test_straight_line_schedule_lands_on_salvage(store: Store) -> None:
     asset = _asset(store)
     schedule = asset_schedule(store, asset.id)  # no policy: straight-line
@@ -54,14 +66,7 @@ def test_straight_line_schedule_lands_on_salvage(store: Store) -> None:
 
 def test_declining_balance_schedule_and_book_value(store: Store) -> None:
     asset = _asset(store)
-    policy = set_policy(
-        store,
-        actor=ACTOR,
-        asset_id=asset.id,
-        method="declining_balance",
-        annual_rate_bps=6000,
-        set_on="2026-01-15",
-    )
+    policy = _declining(store, asset.id)
     assert policy.annual_rate_bps == 6000 and policy.set_by == ACTOR
     schedule = asset_schedule(store, asset.id)
     assert schedule[0].charge_cents == 5000  # 5% of (120000 - 20000)
@@ -95,14 +100,7 @@ def test_policy_replace_and_refusals(store: Store) -> None:
         set_policy(
             store, actor=ACTOR, asset_id=asset.id, method="straight_line", set_on="2026-01-01"
         )
-    set_policy(
-        store,
-        actor=ACTOR,
-        asset_id=asset.id,
-        method="declining_balance",
-        annual_rate_bps=6000,
-        set_on="2026-01-15",
-    )
+    _declining(store, asset.id)
     replaced = set_policy(
         store, actor=ACTOR, asset_id=asset.id, method="straight_line", set_on="2026-02-01"
     )
@@ -119,14 +117,7 @@ def test_schedule_rejects_unknown_method(store: Store) -> None:
 
 def test_disposal_write_off_gain_and_policy_freeze(store: Store) -> None:
     asset = _asset(store)
-    set_policy(
-        store,
-        actor=ACTOR,
-        asset_id=asset.id,
-        method="declining_balance",
-        annual_rate_bps=6000,
-        set_on="2026-01-15",
-    )
+    _declining(store, asset.id)
     assert get_write_off(store, asset.id) is None
     dispose_asset(
         store,
@@ -168,14 +159,7 @@ def test_disposal_write_off_loss_straight_line_default(store: Store) -> None:
 def test_annual_charge_summary_by_calendar_year(store: Store) -> None:
     declining = _asset(store, "AST-D")
     _asset(store, "AST-S")
-    set_policy(
-        store,
-        actor=ACTOR,
-        asset_id=declining.id,
-        method="declining_balance",
-        annual_rate_bps=6000,
-        set_on="2026-01-15",
-    )
+    _declining(store, declining.id)
     summary = annual_charge_summary(store, year=2026)
     # Period-ends Feb..Nov 2026: all ten periods fall in 2026.
     assert [(row.asset_code, row.charge_cents, row.closing_cents) for row in summary] == [
@@ -192,14 +176,7 @@ def test_annual_charge_summary_by_calendar_year(store: Store) -> None:
 def test_book_value_report_and_register_use_policy(store: Store) -> None:
     declining = _asset(store, "AST-D")
     _asset(store, "AST-S")
-    set_policy(
-        store,
-        actor=ACTOR,
-        asset_id=declining.id,
-        method="declining_balance",
-        annual_rate_bps=6000,
-        set_on="2026-01-15",
-    )
+    _declining(store, declining.id)
     rows = book_value_report(store, as_of=date(2026, 3, 15))
     assert [(r.asset_code, r.method, r.book_value_cents) for r in rows] == [
         ("AST-D", "declining_balance", 110250),

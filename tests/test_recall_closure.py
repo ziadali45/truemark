@@ -106,11 +106,11 @@ def test_completed_job_helper_still_recalls(store: Store) -> None:
     finding = record_finding(
         store,
         actor=ACTOR,
-        code="FIND-9",
+        code="FIND-10",
         standard_id=int(job.standard_id or 0),
         found_on="2026-12-20",
         deviation="0.03",
-        description="Found high",
+        description="Found high on helper job",
     )
     case = open_case(
         store,

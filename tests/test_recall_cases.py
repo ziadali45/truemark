@@ -125,31 +125,21 @@ def test_open_case_refusals(store: Store) -> None:
 
 def test_add_party_for_newly_surfaced_certificate(store: Store) -> None:
     _finding_id, case_id = _finding_with_case(store)
-    party = add_party(
-        store,
-        actor=ACTOR,
-        case_id=case_id,
-        customer_code="ACME",
-        instrument_code="CAL-9",
-        job_code="JOB-9",
-        certificate_number="CERT-9",
-        note="Surfaced by descendant-standard review",
-    )
+    fields = {
+        "actor": ACTOR,
+        "case_id": case_id,
+        "customer_code": "ACME",
+        "instrument_code": "CAL-9",
+        "job_code": "JOB-9",
+        "certificate_number": "CERT-9",
+    }
+    party = add_party(store, note="Surfaced by descendant-standard review", **fields)  # type: ignore[arg-type]
     assert party.return_status == "pending" and not party.resolved
     assert "descendant-standard" in party.disposition_note
     assert len(list_parties(store, case_id)) == 3
     assert case_progress(store, case_id).outstanding == 3
     with pytest.raises(ConflictError, match="already a party"):
-        add_party(
-            store,
-            actor=ACTOR,
-            case_id=case_id,
-            customer_code="ACME",
-            instrument_code="CAL-9",
-            job_code="JOB-9",
-            certificate_number="CERT-9",
-            note="duplicate",
-        )
+        add_party(store, note="duplicate", **fields)  # type: ignore[arg-type]
     with pytest.raises(ValidationError, match="note"):
         add_party(
             store,
