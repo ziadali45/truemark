@@ -15,38 +15,130 @@ def test_recall_case_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> N
     capsys.readouterr()
     with Store.open(db) as store:
         job = make_completed_job(store)
-        issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1",
-                          issued_on="2026-12-11")
-        record_finding(store, actor=ACTOR, code="FIND-1",
-                       standard_id=int(job.standard_id or 0), found_on="2026-12-20",
-                       deviation="0.02", description="Found high")
-    case = cli_json(db, capsys, "standard", "recall-open", "1", "--actor", "alice",
-                    "--code", "RECALL-1", "--on", "2026-12-21", "--due-on", "2027-01-20")
+        issue_certificate(
+            store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11"
+        )
+        record_finding(
+            store,
+            actor=ACTOR,
+            code="FIND-1",
+            standard_id=int(job.standard_id or 0),
+            found_on="2026-12-20",
+            deviation="0.02",
+            description="Found high",
+        )
+    case = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-open",
+        "1",
+        "--actor",
+        "alice",
+        "--code",
+        "RECALL-1",
+        "--on",
+        "2026-12-21",
+        "--due-on",
+        "2027-01-20",
+    )
     assert case["status"] == "open"
     parties = cli_json(db, capsys, "standard", "recall-parties", "1")
     assert [p["certificate_number"] for p in parties] == ["CERT-1"]
     party_id = str(parties[0]["id"])
-    assert cli_exit(db, capsys, "standard", "recall-close", "1", "--actor", "alice",
-                    "--on", "2026-12-22", "--resolution", "early") == 1
-    notified = cli_json(db, capsys, "standard", "recall-notify", party_id,
-                        "--actor", "alice", "--on", "2026-12-22", "--channel", "email")
+    assert (
+        cli_exit(
+            db,
+            capsys,
+            "standard",
+            "recall-close",
+            "1",
+            "--actor",
+            "alice",
+            "--on",
+            "2026-12-22",
+            "--resolution",
+            "early",
+        )
+        == 1
+    )
+    notified = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-notify",
+        party_id,
+        "--actor",
+        "alice",
+        "--on",
+        "2026-12-22",
+        "--channel",
+        "email",
+    )
     assert notified["channel"] == "email"
-    acked = cli_json(db, capsys, "standard", "recall-ack", party_id, "--actor",
-                     "alice", "--on", "2026-12-23", "--by", "qa@acme")
+    acked = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-ack",
+        party_id,
+        "--actor",
+        "alice",
+        "--on",
+        "2026-12-23",
+        "--by",
+        "qa@acme",
+    )
     assert acked["acknowledged_by"] == "qa@acme"
-    returned = cli_json(db, capsys, "standard", "recall-return", party_id,
-                        "--actor", "alice", "--on", "2026-12-27",
-                        "--status", "returned")
+    returned = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-return",
+        party_id,
+        "--actor",
+        "alice",
+        "--on",
+        "2026-12-27",
+        "--status",
+        "returned",
+    )
     assert returned["return_status"] == "returned"
-    done = cli_json(db, capsys, "standard", "recall-return", party_id, "--actor",
-                    "alice", "--on", "2027-01-05", "--status", "recalibrated")
+    done = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-return",
+        party_id,
+        "--actor",
+        "alice",
+        "--on",
+        "2027-01-05",
+        "--status",
+        "recalibrated",
+    )
     assert done["return_status"] == "recalibrated"
     progress = cli_json(db, capsys, "standard", "recall-progress", "1")
     assert progress["resolved"] == 1 and progress["outstanding"] == 0
-    assert cli_json(db, capsys, "standard", "recall-overdue",
-                    "--as-of", "2027-02-01")[0]["days_overdue"] == 12
-    closed = cli_json(db, capsys, "standard", "recall-close", "1", "--actor",
-                      "alice", "--on", "2027-01-10", "--resolution", "Recalibrated")
+    assert (
+        cli_json(db, capsys, "standard", "recall-overdue", "--as-of", "2027-02-01")[0][
+            "days_overdue"
+        ]
+        == 12
+    )
+    closed = cli_json(
+        db,
+        capsys,
+        "standard",
+        "recall-close",
+        "1",
+        "--actor",
+        "alice",
+        "--on",
+        "2027-01-10",
+        "--resolution",
+        "Recalibrated",
+    )
     assert closed["status"] == "closed"
     shown = cli_json(db, capsys, "standard", "recall-show", "1")
     assert shown["code"] == "RECALL-1"
@@ -56,13 +148,41 @@ def test_recall_case_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> N
 
 def test_pt_analytics_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     for index, value in enumerate(("101", "101.5", "102"), start=1):
-        cli_json(lab_db, capsys, "pt", "create", "--actor", "alice", "--code",
-                 f"PT-{index}", "--title", "Mass", "--measurand", "mass",
-                 "--unit", "g", "--assigned-value", "100",
-                 "--assigned-uncertainty", "0.1", "--sigma-pt", "1",
-                 "--provider", "ProvA")
-        cli_json(lab_db, capsys, "pt", "open", str(index), "--actor", "alice",
-                 "--on", f"2026-0{index}-10")
+        cli_json(
+            lab_db,
+            capsys,
+            "pt",
+            "create",
+            "--actor",
+            "alice",
+            "--code",
+            f"PT-{index}",
+            "--title",
+            "Mass",
+            "--measurand",
+            "mass",
+            "--unit",
+            "g",
+            "--assigned-value",
+            "100",
+            "--assigned-uncertainty",
+            "0.1",
+            "--sigma-pt",
+            "1",
+            "--provider",
+            "ProvA",
+        )
+        cli_json(
+            lab_db,
+            capsys,
+            "pt",
+            "open",
+            str(index),
+            "--actor",
+            "alice",
+            "--on",
+            f"2026-0{index}-10",
+        )
         cli_json(lab_db, capsys, "pt", "record", "--actor", "alice", "--round",
                  str(index), "--participant", "OWN", "--value", value,
                  "--uncertainty", "0.1", "--reported-on", f"2026-0{index}-10",
