@@ -183,10 +183,25 @@ def test_pt_analytics_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> N
             "--on",
             f"2026-0{index}-10",
         )
-        cli_json(lab_db, capsys, "pt", "record", "--actor", "alice", "--round",
-                 str(index), "--participant", "OWN", "--value", value,
-                 "--uncertainty", "0.1", "--reported-on", f"2026-0{index}-10",
-                 "--own-lab")
+        cli_json(
+            lab_db,
+            capsys,
+            "pt",
+            "record",
+            "--actor",
+            "alice",
+            "--round",
+            str(index),
+            "--participant",
+            "OWN",
+            "--value",
+            value,
+            "--uncertainty",
+            "0.1",
+            "--reported-on",
+            f"2026-0{index}-10",
+            "--own-lab",
+        )
     trend = cli_json(lab_db, capsys, "pt", "trend", "--measurand", "mass")
     assert [float(entry["z_score"]) for entry in trend] == [1.0, 1.5, 2.0]
     bias = cli_json(lab_db, capsys, "pt", "bias")
@@ -198,15 +213,45 @@ def test_pt_analytics_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> N
 
 
 def test_asset_depreciation_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    asset = cli_json(lab_db, capsys, "asset", "acquire", "--actor", "alice",
-                     "--code", "AST-1", "--name", "Balance", "--category", "mass",
-                     "--cost", "1200.00", "--life-months", "10", "--on",
-                     "2026-01-15", "--salvage", "200.00")
+    asset = cli_json(
+        lab_db,
+        capsys,
+        "asset",
+        "acquire",
+        "--actor",
+        "alice",
+        "--code",
+        "AST-1",
+        "--name",
+        "Balance",
+        "--category",
+        "mass",
+        "--cost",
+        "1200.00",
+        "--life-months",
+        "10",
+        "--on",
+        "2026-01-15",
+        "--salvage",
+        "200.00",
+    )
     assert asset["cost_cents"] == 120000
     assert cli_exit(lab_db, capsys, "asset", "depreciation-policy", "1") == 1
-    policy = cli_json(lab_db, capsys, "asset", "depreciation-set", "1", "--actor",
-                      "alice", "--on", "2026-01-15", "--method",
-                      "declining_balance", "--rate-bps", "6000")
+    policy = cli_json(
+        lab_db,
+        capsys,
+        "asset",
+        "depreciation-set",
+        "1",
+        "--actor",
+        "alice",
+        "--on",
+        "2026-01-15",
+        "--method",
+        "declining_balance",
+        "--rate-bps",
+        "6000",
+    )
     assert policy["method"] == "declining_balance"
     shown = cli_json(lab_db, capsys, "asset", "depreciation-policy", "1")
     assert shown["annual_rate_bps"] == 6000
@@ -215,12 +260,25 @@ def test_asset_depreciation_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
     assert schedule[-1]["closing_cents"] == 20000
     values = cli_json(lab_db, capsys, "asset", "book-values", "--as-of", "2026-03-15")
     assert values[0]["book_value_cents"] == 110250
-    cli_json(lab_db, capsys, "asset", "dispose", "1", "--actor", "alice", "--on",
-             "2026-03-15", "--method", "sold", "--proceeds", "1150.00")
+    cli_json(
+        lab_db,
+        capsys,
+        "asset",
+        "dispose",
+        "1",
+        "--actor",
+        "alice",
+        "--on",
+        "2026-03-15",
+        "--method",
+        "sold",
+        "--proceeds",
+        "1150.00",
+    )
     write_off = cli_json(lab_db, capsys, "asset", "write-off", "1")
     assert write_off["gain_loss_cents"] == 4750
-    assert cli_json(lab_db, capsys, "asset", "book-values",
-                    "--as-of", "2026-03-15") == []
-    included = cli_json(lab_db, capsys, "asset", "book-values", "--as-of",
-                        "2026-03-15", "--include-disposed")
+    assert cli_json(lab_db, capsys, "asset", "book-values", "--as-of", "2026-03-15") == []
+    included = cli_json(
+        lab_db, capsys, "asset", "book-values", "--as-of", "2026-03-15", "--include-disposed"
+    )
     assert [row["asset_code"] for row in included] == ["AST-1"]
