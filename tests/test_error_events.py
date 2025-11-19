@@ -11,6 +11,8 @@ from truemark.error_events import (
     list_error_events,
     prune_error_events,
     record_error,
+    record_unhandled,
+    unhandled_message,
 )
 from truemark.errors import NotFoundError, ValidationError
 from truemark.store import Store
@@ -69,6 +71,26 @@ def test_record_rejects_untyped_exit_code(store: Store) -> None:
         store, code="conflict", command="job create", message=long_message, exit_code=1
     )
     assert len(event.message) == 500
+
+
+def test_record_unhandled_keeps_type_command_and_actor(store: Store) -> None:
+    event = record_unhandled(
+        store, command="job show", actor="alice", error=RuntimeError("index exploded")
+    )
+    assert (event.code, event.exit_code) == ("unhandled_error", 2)
+    assert event.message == "RuntimeError: index exploded"
+    assert (event.command, event.actor) == ("job show", "alice")
+    blank = record_unhandled(store, command="health", actor="", error=ValueError())
+    assert blank.message == "ValueError: (no message)"
+    assert unhandled_message(KeyError("k")) == "KeyError: 'k'"
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=ValidationError("x"))
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=KeyboardInterrupt())
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=SystemExit(2))
+    summary = error_summary(store)
+    assert [(row.key, row.events) for row in summary] == [("unhandled_error", 2)]
 
 
 def test_summary_groups_by_dimension(store: Store) -> None:

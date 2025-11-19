@@ -1,19 +1,22 @@
-"""Structured error tracking: typed CLI failures, kept in the database.
+"""Structured error tracking: CLI failures, kept in the database.
 
-Every ``TruemarkError`` the CLI reports is recorded here with its
-stable code, the command that raised it, the actor named on the
-command line (possibly blank or unregistered — that is often the
-error itself, so recording never goes through the actor registry)
-and the exit code returned. The log is local operational evidence:
-which refusals operators actually hit, and how often. Retention is
-explicit through :func:`prune_error_events`; nothing expires silently.
+Every failure the CLI reports is recorded here with its stable
+code, the command that raised it, the actor named on the command
+line (possibly blank or unregistered — that is often the error
+itself, so recording never goes through the actor registry) and
+the exit code returned. That covers typed ``TruemarkError``
+refusals and, under code ``unhandled_error``, unexpected
+exceptions that escaped a handler (see :func:`record_unhandled`).
+The log is local operational evidence: which failures operators
+actually hit, and how often. Retention is explicit through
+:func:`prune_error_events`; nothing expires silently.
 """
 
 from datetime import date, datetime, timezone
 from typing import NamedTuple
 
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import InternalError, TruemarkError, ValidationError
 from truemark.records import audit_change, count_where, get_record, insert_fields, list_page
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice, require_text
@@ -69,6 +72,33 @@ def record_error(
     with store.transaction():
         event_id = insert_fields(store, "error_events", fields)
     return get_error_event(store, event_id)
+
+
+def unhandled_message(error: BaseException) -> str:
+    """One-line ``Type: detail`` summary of an unexpected exception."""
+    detail = str(error).strip() or "(no message)"
+    return f"{type(error).__name__}: {detail}"
+
+
+def record_unhandled(store: Store, *, command: str, actor: str, error: BaseException) -> ErrorEvent:
+    """Persist an unexpected exception under ``unhandled_error``.
+
+    Typed errors are refused here: they already carry a stable
+    code and go through :func:`record_error`, and recording one
+    as unhandled would erase that distinction from the log.
+    """
+    if isinstance(error, TruemarkError):
+        raise ValidationError("typed errors are recorded with their own code")
+    if isinstance(error, (KeyboardInterrupt, SystemExit)):
+        raise ValidationError("operator interrupts are not error events")
+    return record_error(
+        store,
+        code=InternalError.code,
+        command=command,
+        message=unhandled_message(error),
+        actor=actor,
+        exit_code=InternalError.exit_code,
+    )
 
 
 def get_error_event(store: Store, event_id: int) -> ErrorEvent:

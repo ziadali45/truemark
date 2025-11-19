@@ -77,6 +77,19 @@ class DatabaseError(TruemarkError):
     exit_code = 2
 
 
+class InternalError(TruemarkError):
+    """An unexpected failure the domain did not anticipate.
+
+    Raised only at the CLI top level, wrapping whatever escaped a
+    handler, so an unhandled exception still leaves through the
+    same typed exit path (stable code, exit 2, recorded in the
+    error log) instead of a bare traceback.
+    """
+
+    code = "unhandled_error"
+    exit_code = 2
+
+
 class PartialError(TruemarkError):
     """A partial answer: some work landed, some was refused.
 
