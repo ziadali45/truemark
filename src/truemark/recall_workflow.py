@@ -32,32 +32,53 @@ def _require_order(field: str, day: date, earlier_field: str, earlier: date) -> 
         raise ValidationError(f"{field} {day} is before {earlier_field} {earlier}")
 
 
-def _update_party(store: Store, actor: str, case: RecallCase, party: RecallParty,
-                  action: str, fields: dict[str, object]) -> RecallParty:
+def _update_party(
+    store: Store,
+    actor: str,
+    case: RecallCase,
+    party: RecallParty,
+    action: str,
+    fields: dict[str, object],
+) -> RecallParty:
     records.update_fields(store, "recall_parties", party.id, fields)
-    records.audit_change(store, actor, action, "recall_case", case.id,
-                         f"{case.code}:{party.customer_code}:{party.job_code}")
+    records.audit_change(
+        store,
+        actor,
+        action,
+        "recall_case",
+        case.id,
+        f"{case.code}:{party.customer_code}:{party.job_code}",
+    )
     return get_party(store, party.id)
 
 
-def notify_party(store: Store, *, actor: str, party_id: int, notified_on: str,
-                 channel: str) -> RecallParty:
+def notify_party(
+    store: Store, *, actor: str, party_id: int, notified_on: str, channel: str
+) -> RecallParty:
     """Record that the affected customer was told, and how."""
     require_choice("channel", channel, CHANNELS)
     day = parse_date("notified_on", notified_on)
     with store.mutation(actor) as actor:
         case, party = _open_party(store, party_id)
         if party.notified_on is not None:
-            raise ConflictError(f"{party.customer_code} was already notified on "
-                                f"{party.notified_on} via {party.channel}")
+            raise ConflictError(
+                f"{party.customer_code} was already notified on "
+                f"{party.notified_on} via {party.channel}"
+            )
         _require_order("notified_on", day, "case opened_on", case.opened_on)
-        return _update_party(store, actor, case, party, "recall_party.notify",
-                             {"notified_on": day.isoformat(), "notified_by": actor,
-                              "channel": channel})
+        return _update_party(
+            store,
+            actor,
+            case,
+            party,
+            "recall_party.notify",
+            {"notified_on": day.isoformat(), "notified_by": actor, "channel": channel},
+        )
 
 
-def acknowledge_party(store: Store, *, actor: str, party_id: int,
-                      acknowledged_on: str, acknowledged_by: str) -> RecallParty:
+def acknowledge_party(
+    store: Store, *, actor: str, party_id: int, acknowledged_on: str, acknowledged_by: str
+) -> RecallParty:
     """Record the customer's acknowledgement of the recall notice."""
     who = require_text("acknowledged_by", acknowledged_by, max_length=160)
     day = parse_date("acknowledged_on", acknowledged_on)
@@ -66,15 +87,23 @@ def acknowledge_party(store: Store, *, actor: str, party_id: int,
         if party.notified_on is None:
             raise BlockedError(f"{party.customer_code} has not been notified yet")
         if party.acknowledged_on is not None:
-            raise ConflictError(f"{party.customer_code} already acknowledged on "
-                                f"{party.acknowledged_on}")
+            raise ConflictError(
+                f"{party.customer_code} already acknowledged on {party.acknowledged_on}"
+            )
         _require_order("acknowledged_on", day, "notified_on", party.notified_on)
-        return _update_party(store, actor, case, party, "recall_party.acknowledge",
-                             {"acknowledged_on": day.isoformat(), "acknowledged_by": who})
+        return _update_party(
+            store,
+            actor,
+            case,
+            party,
+            "recall_party.acknowledge",
+            {"acknowledged_on": day.isoformat(), "acknowledged_by": who},
+        )
 
 
-def record_return(store: Store, *, actor: str, party_id: int, status: str, on: str,
-                  note: str | None = None) -> RecallParty:
+def record_return(
+    store: Store, *, actor: str, party_id: int, status: str, on: str, note: str | None = None
+) -> RecallParty:
     """Track return, recalibration, or an explicit waiver disposition."""
     require_choice("status", status, RETURN_STATUSES)
     day = parse_date("on", on)
@@ -84,8 +113,7 @@ def record_return(store: Store, *, actor: str, party_id: int, status: str, on: s
         if party.acknowledged_on is None:
             raise BlockedError(f"{party.customer_code} has not acknowledged yet")
         if party.return_status in ("recalibrated", "waived", "not_required"):
-            raise ConflictError(f"{party.customer_code} is already "
-                                f"{party.return_status}")
+            raise ConflictError(f"{party.customer_code} is already {party.return_status}")
         if status == "recalibrated" and party.return_status != "returned":
             raise BlockedError("instrument must be returned before recalibration")
         if status in ("waived", "not_required") and not cleaned_note:
@@ -95,7 +123,8 @@ def record_return(store: Store, *, actor: str, party_id: int, status: str, on: s
             _require_order("on", day, "returned_on", party.returned_on)
         fields: dict[str, object] = {
             "return_status": status,
-            "disposition_note": cleaned_note or party.disposition_note}
+            "disposition_note": cleaned_note or party.disposition_note,
+        }
         if status == "returned":
             fields["returned_on"] = day.isoformat()
         if status == "recalibrated":

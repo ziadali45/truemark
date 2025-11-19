@@ -128,13 +128,17 @@ def get_by_code(
 
 
 def get_optional(
-    store: Store, record_type: type[RecordT], table: str, columns: str,
-    column: str, value: object,
+    store: Store,
+    record_type: type[RecordT],
+    table: str,
+    columns: str,
+    column: str,
+    value: object,
 ) -> RecordT | None:
     """Fetch one record by a unique column, or None when absent."""
     row = store.query_one(
-        f"SELECT {_columns(columns)} FROM {_table(table)} WHERE {_column(column)} = ?",
-        (value,))
+        f"SELECT {_columns(columns)} FROM {_table(table)} WHERE {_column(column)} = ?", (value,)
+    )
     return from_row(record_type, row) if row is not None else None
 
 

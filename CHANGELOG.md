@@ -5,6 +5,34 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.7.0] - 2024-12-25
+
+### Added
+
+- Uncertainty Monte Carlo cross-checks against analytic budgets,
+  certificate amendment chains and reissue, multi-site transfer
+  depth, and a recall workflow from standard findings through
+  party notification, return and gated closure.
+- Proficiency-testing analytics (trend, bias, provider and
+  parameter performance), equipment depreciation policies with
+  schedules, book-value reporting and disposal write-offs.
+- Invoice dunning depth: a four-level escalation policy ending
+  in a work hold, per-invoice reminder schedules, promise-to-pay
+  tracking with kept/broken verification, and a per-level
+  reminder effectiveness report.
+- Risk-based audit programme planning: programme entries whose
+  risk sets audit frequency, planned dates across the year, and
+  a coverage report of planned versus completed audits by area
+  and clause.
+
+### Changed
+
+- Reminder levels are derived from the dunning policy table;
+  f-string SQL in backup, health and invoice listing was
+  replaced with literal queries and bound parameters.
+- The whole tree is ruff-format clean; duplicated test fixtures
+  were factored into shared helpers.
+
 ## [0.6.0] - 2024-12-25
 
 ### Added

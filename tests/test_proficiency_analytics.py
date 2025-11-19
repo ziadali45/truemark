@@ -10,19 +10,42 @@ from truemark.proficiency_results import record_result
 from truemark.store import Store
 
 
-def _round(store: Store, code: str, measurand: str, provider: str,
-           own_value: str, opened: str) -> None:
+def _round(
+    store: Store, code: str, measurand: str, provider: str, own_value: str, opened: str
+) -> None:
     """One closed round, assigned 100, sigma 1, so z = own_value - 100."""
     pt_round = create_round(
-        store, actor=ACTOR, code=code, title=code, measurand=measurand, unit="g",
-        assigned_value="100", assigned_uncertainty="0.1", sigma_pt="1",
-        provider=provider)
+        store,
+        actor=ACTOR,
+        code=code,
+        title=code,
+        measurand=measurand,
+        unit="g",
+        assigned_value="100",
+        assigned_uncertainty="0.1",
+        sigma_pt="1",
+        provider=provider,
+    )
     open_round(store, actor=ACTOR, round_id=pt_round.id, opened_on=opened)
-    record_result(store, actor=ACTOR, round_id=pt_round.id, participant_code="OWN",
-                  value=own_value, uncertainty="0.1", reported_on=opened,
-                  is_own_lab=True)
-    record_result(store, actor=ACTOR, round_id=pt_round.id, participant_code="PEER",
-                  value="99", uncertainty="0.1", reported_on=opened)
+    record_result(
+        store,
+        actor=ACTOR,
+        round_id=pt_round.id,
+        participant_code="OWN",
+        value=own_value,
+        uncertainty="0.1",
+        reported_on=opened,
+        is_own_lab=True,
+    )
+    record_result(
+        store,
+        actor=ACTOR,
+        round_id=pt_round.id,
+        participant_code="PEER",
+        value="99",
+        uncertainty="0.1",
+        reported_on=opened,
+    )
     close_round(store, actor=ACTOR, round_id=pt_round.id, closed_on=opened)
 
 
@@ -41,7 +64,15 @@ def test_own_entries_exclude_peers_and_order_by_opening(store: Store) -> None:
     _seed(store)
     entries = own_entries(store)
     assert [e.round_code for e in entries] == [
-        "PT-M1", "PT-T1", "PT-P1", "PT-M2", "PT-T2", "PT-P2", "PT-M3", "PT-T3"]
+        "PT-M1",
+        "PT-T1",
+        "PT-P1",
+        "PT-M2",
+        "PT-T2",
+        "PT-P2",
+        "PT-M3",
+        "PT-T3",
+    ]
     assert entries[0].provider == "ProvA"
 
 
@@ -50,8 +81,7 @@ def test_parameter_trend_delta_and_rolling_mean(store: Store) -> None:
     trend = parameter_trend(store, measurand="mass")
     assert [t.z_score for t in trend] == [Decimal(1), Decimal("1.5"), Decimal(2)]
     assert [t.delta_z for t in trend] == [None, Decimal("0.5"), Decimal("0.5")]
-    assert [t.rolling_mean_z for t in trend] == [
-        Decimal(1), Decimal("1.25"), Decimal("1.5")]
+    assert [t.rolling_mean_z for t in trend] == [Decimal(1), Decimal("1.25"), Decimal("1.5")]
     assert all(t.verdict == "satisfactory" for t in trend)
     assert trend[0].en_number > 7  # 1 / sqrt(0.1^2 + 0.1^2)
     assert len(parameter_trend(store)) == 8

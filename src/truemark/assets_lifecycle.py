@@ -135,7 +135,6 @@ def dispose_asset(
             actor=actor,
             note=optional_text("note", note),
         )
-        record_write_off(store, actor=actor, asset=asset, disposed_on=day,
-                         proceeds_cents=proceeds)
+        record_write_off(store, actor=actor, asset=asset, disposed_on=day, proceeds_cents=proceeds)
         records.audit_change(store, actor, "asset.disposed", "asset", asset_id, asset.code)
     return get_asset(store, asset_id)

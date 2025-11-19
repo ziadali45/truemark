@@ -34,13 +34,19 @@ class DepreciationPolicy(NamedTuple):
 
 def get_policy(store: Store, asset_id: int) -> DepreciationPolicy | None:
     get_asset(store, asset_id)
-    return records.get_optional(store, DepreciationPolicy,
-                                "asset_depreciation_policies", POLICY_COLUMNS,
-                                "asset_id", asset_id)
+    return records.get_optional(
+        store,
+        DepreciationPolicy,
+        "asset_depreciation_policies",
+        POLICY_COLUMNS,
+        "asset_id",
+        asset_id,
+    )
 
 
-def set_policy(store: Store, *, actor: str, asset_id: int, method: str,
-               annual_rate_bps: int = 0, set_on: str) -> DepreciationPolicy:
+def set_policy(
+    store: Store, *, actor: str, asset_id: int, method: str, annual_rate_bps: int = 0, set_on: str
+) -> DepreciationPolicy:
     """Set or replace an asset's depreciation method (audited)."""
     require_choice("method", method, METHODS)
     day = parse_date("set_on", set_on)
@@ -55,16 +61,26 @@ def set_policy(store: Store, *, actor: str, asset_id: int, method: str,
         if day < asset.acquired_on:
             raise ValidationError(f"set_on {day} is before acquired_on {asset.acquired_on}")
         existing = get_policy(store, asset_id)
-        fields = {"method": method, "annual_rate_bps": annual_rate_bps,
-                  "set_by": actor, "set_on": day.isoformat()}
+        fields = {
+            "method": method,
+            "annual_rate_bps": annual_rate_bps,
+            "set_by": actor,
+            "set_on": day.isoformat(),
+        }
         if existing is None:
-            records.insert_fields(store, "asset_depreciation_policies",
-                                  {"asset_id": asset_id, **fields})
+            records.insert_fields(
+                store, "asset_depreciation_policies", {"asset_id": asset_id, **fields}
+            )
         else:
-            records.update_fields(store, "asset_depreciation_policies",
-                                  existing.id, fields)
-        records.audit_change(store, actor, "asset.depreciation_policy", "asset",
-                             asset_id, f"{asset.code}:{method}:{annual_rate_bps}")
+            records.update_fields(store, "asset_depreciation_policies", existing.id, fields)
+        records.audit_change(
+            store,
+            actor,
+            "asset.depreciation_policy",
+            "asset",
+            asset_id,
+            f"{asset.code}:{method}:{annual_rate_bps}",
+        )
     policy = get_policy(store, asset_id)
     if policy is None:  # pragma: no cover - just written in this transaction
         raise ConflictError(f"depreciation policy missing for asset {asset_id}")
@@ -80,8 +96,9 @@ class SchedulePeriod(NamedTuple):
     closing_cents: int
 
 
-def depreciation_schedule(asset: EquipmentAsset, method: str,
-                          annual_rate_bps: int = 0) -> list[SchedulePeriod]:
+def depreciation_schedule(
+    asset: EquipmentAsset, method: str, annual_rate_bps: int = 0
+) -> list[SchedulePeriod]:
     """Monthly schedule from acquisition to salvage over useful life."""
     require_choice("method", method, METHODS)
     depreciable = asset.cost_cents - asset.salvage_cents
@@ -96,10 +113,16 @@ def depreciation_schedule(asset: EquipmentAsset, method: str,
         else:
             charge = (opening - asset.salvage_cents) * annual_rate_bps // 120000
         accumulated += charge
-        schedule.append(SchedulePeriod(
-            period=period, period_end=add_months(asset.acquired_on, period),
-            opening_cents=opening, charge_cents=charge,
-            accumulated_cents=accumulated, closing_cents=opening - charge))
+        schedule.append(
+            SchedulePeriod(
+                period=period,
+                period_end=add_months(asset.acquired_on, period),
+                opening_cents=opening,
+                charge_cents=charge,
+                accumulated_cents=accumulated,
+                closing_cents=opening - charge,
+            )
+        )
         opening -= charge
     return schedule
 
@@ -120,5 +143,6 @@ def book_value_on(store: Store, asset: EquipmentAsset, as_of: date) -> int:
     elapsed = min(asset.age_months(as_of), asset.useful_life_months)
     if elapsed == 0:
         return asset.cost_cents
-    return depreciation_schedule(asset, policy.method,
-                                 policy.annual_rate_bps)[elapsed - 1].closing_cents
+    return depreciation_schedule(asset, policy.method, policy.annual_rate_bps)[
+        elapsed - 1
+    ].closing_cents
