@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_job_cli, create_procedure_cli, quiet, run_cli
+from helpers import (
+    cli_exit,
+    cli_json,
+    create_job_cli,
+    create_procedure_cli,
+    point_args,
+    quiet,
+    run_cli,
+)
 
 
 def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -10,28 +18,8 @@ def test_procedure_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     assert quiet(capsys, create_job_cli(db)) == 0
     assert quiet(capsys, create_procedure_cli(db)) == 0
     assert cli_json(db, capsys, "procedure", "list")[0]["required_competency"] == 3
-    added = cli_exit(
-        db,
-        capsys,
-        "procedure",
-        "add-point",
-        "--actor",
-        "alice",
-        "--procedure",
-        "1",
-        "--label",
-        "P1",
-        "--nominal",
-        "10",
-        "--unit",
-        "mm",
-        "--tolerance-plus",
-        "0.5",
-        "--tolerance-minus",
-        "0.5",
-        "--uncertainty",
-        "0.1",
-    )
+    head = ("procedure", "add-point", "--actor", "alice", "--procedure", "1")
+    added = cli_exit(db, capsys, *head, *point_args())
     assert added == 0
     assert run_cli(db, "procedure", "points", "--procedure", "1") == 0
     assert "P1" in capsys.readouterr().out

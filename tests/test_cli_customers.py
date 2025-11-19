@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json
+from helpers import cli_exit, cli_json, technician_create_args
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 
@@ -63,20 +63,7 @@ def test_missing_database_exit_2(tmp_path: Path, capsys: pytest.CaptureFixture[s
 def test_technician_flow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = tmp_path / "lab.db"
     cli_exit(db, capsys, "init")
-    payload = cli_json(
-        db,
-        capsys,
-        "technician",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "T01",
-        "--name",
-        "Sam Rivera",
-        "--level",
-        "4",
-    )
+    payload = cli_json(db, capsys, *technician_create_args(level="4"))
     assert payload["competency_level"] == 4
     assert run(db, "technician", "deactivate", "1", "--actor", "alice") == 0
     assert "active: no" in capsys.readouterr().out
