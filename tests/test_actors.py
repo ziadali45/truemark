@@ -11,7 +11,7 @@ from truemark import actors, actors_policy
 from truemark.certificates import issue_certificate
 from truemark.customers import create_customer
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.store import Store
+from truemark.store import Store, actor_check_registered, register_actor_check
 
 
 def bootstrap(store: Store) -> None:
@@ -33,6 +33,29 @@ def test_unregistered_actor_blocked_once_registry_active(store: Store) -> None:
         create_customer(store, actor="mallory", code="CUST-2", name="Mallory")
     customer = make_customer(store, code="CUST-2")
     assert customer.code == "CUST-2"
+
+
+def test_mutation_actor_check_is_a_registered_callback(store: Store) -> None:
+    # Importing the actors module registered its check with the store;
+    # the persistence layer itself holds no registry query.
+    assert actor_check_registered()
+    actors.check_mutation_actor(store, "anyone")  # empty registry: legacy mode
+    bootstrap(store)
+    actors.check_mutation_actor(store, ACTOR)
+    with pytest.raises(BlockedError, match="not registered"):
+        actors.check_mutation_actor(store, "mallory")
+    # Even with the callback cleared (a caller who never imported the
+    # actors module), the first mutation reloads and re-registers it,
+    # so enforcement cannot be skipped by import order.
+    previous = register_actor_check(None)
+    try:
+        assert not actor_check_registered()
+        with pytest.raises(BlockedError, match="not registered"):
+            create_customer(store, actor="mallory", code="CUST-7", name="Mallory")
+        assert actor_check_registered()
+    finally:
+        if not actor_check_registered():
+            register_actor_check(previous)
 
 
 def test_only_admin_administers_actors(store: Store) -> None:

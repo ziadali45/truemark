@@ -18,7 +18,12 @@ truemark actor list
 - The first registered actor must be an `admin`. From that moment,
   every mutation must come from a registered, active actor;
   unregistered or deactivated actors are refused at the one choke
-  point all mutations pass through.
+  point all mutations pass through. The registry rule itself lives
+  in the actors module and reaches that choke point as a callback
+  it registers with the store, so the persistence layer holds no
+  actor-table query; a caller who never imported the actors module
+  still gets enforcement, because the first mutation loads and
+  registers the callback before checking.
 - Roles: `admin`, `technician`, `reviewer`, `auditor`. Actor
   administration (register, activate, deactivate, segregation
   setting) needs an admin. The last active admin cannot be
