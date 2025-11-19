@@ -3,7 +3,10 @@
 Exit codes: 0 answered, 1 negative/partial answer, 2 unusable input or
 environment. Domain errors carry their own exit code and stable error code;
 both are printed (JSON when ``--json`` is given, text on stderr otherwise)
-so scripts never parse prose.
+so scripts never parse prose. Every reported failure — typed or
+unexpected — is also recorded in the database error log
+(``error list``/``show``/``summary``); unexpected exceptions surface
+as ``unhandled_error`` with their traceback in the structured log.
 """
 
 import argparse
@@ -11,7 +14,7 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from structlog.typing import FilteringBoundLogger
@@ -76,8 +79,8 @@ from truemark import (
     cli_transfer,
 )
 from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
-from truemark.error_events import record_error
-from truemark.errors import PartialError, TruemarkError
+from truemark.error_events import record_error, record_unhandled, unhandled_message
+from truemark.errors import InternalError, PartialError, TruemarkError
 from truemark.health import check_health
 from truemark.logsetup import configure as configure_logging
 from truemark.logsetup import log_event
@@ -208,28 +211,50 @@ def _finish(
     log_event(logger, logging.INFO if ok else logging.WARNING, message, **fields)
 
 
-def _record_failure(args: argparse.Namespace, label: str, error: TruemarkError) -> None:
-    """Persist a typed failure in the error log, best effort.
+def _with_recording_store(args: argparse.Namespace, record: Callable[[Store], object]) -> None:
+    """Run one error-log write, best effort, against the command's db.
 
     Recording must never mask the original error: a missing or
     unreadable database simply leaves the failure unrecorded (it is
-    still printed and counted). The actor is taken as named on the
-    command line, registered or not.
+    still printed and counted).
     """
     if args.db == ":memory:" or not Path(args.db).exists():
         return
     try:
         with Store.open(args.db) as store:
-            record_error(
-                store,
-                code=error.code,
-                command=label,
-                message=error.message,
-                actor=getattr(args, "actor", "") or "",
-                exit_code=error.exit_code,
-            )
-    except TruemarkError:
+            record(store)
+    except (TruemarkError, OSError):
         return
+
+
+def _actor_named(args: argparse.Namespace) -> str:
+    """The actor as named on the command line, registered or not."""
+    return str(getattr(args, "actor", "") or "")
+
+
+def _record_failure(args: argparse.Namespace, label: str, error: TruemarkError) -> None:
+    """Persist a typed failure in the error log, best effort."""
+
+    def record(store: Store) -> object:
+        return record_error(
+            store,
+            code=error.code,
+            command=label,
+            message=error.message,
+            actor=_actor_named(args),
+            exit_code=error.exit_code,
+        )
+
+    _with_recording_store(args, record)
+
+
+def _record_unhandled(args: argparse.Namespace, label: str, error: Exception) -> None:
+    """Persist an unexpected exception in the error log, best effort."""
+
+    def record(store: Store) -> object:
+        return record_unhandled(store, command=label, actor=_actor_named(args), error=error)
+
+    _with_recording_store(args, record)
 
 
 def _report_failure(
@@ -257,6 +282,38 @@ def _report_failure(
     return error.exit_code
 
 
+def _report_unhandled(
+    args: argparse.Namespace,
+    logger: FilteringBoundLogger,
+    label: str,
+    started: float,
+    error: Exception,
+) -> int:
+    """Print, record and count one unexpected exception; exit 2.
+
+    The traceback goes to the structured log (``exc_info``) for
+    whoever operates the lab, while stdout/stderr keep the same
+    stable shape as a typed failure and the error log gains an
+    ``unhandled_error`` row naming the command and actor.
+    """
+    wrapped = InternalError(unhandled_message(error))
+    if args.json:
+        print(render_json({"error": wrapped.code, "message": wrapped.message}))
+    else:
+        print(f"error [{wrapped.code}]: {wrapped.message}", file=sys.stderr)
+    log_event(
+        logger,
+        logging.ERROR,
+        "command crashed",
+        command=label,
+        error=wrapped.code,
+        exc_info=True,
+    )
+    _record_unhandled(args, label, error)
+    _finish(logger, label, started, ok=False, message="command crashed", error_code=wrapped.code)
+    return wrapped.exit_code
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -269,6 +326,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error [{error.code}]: {error.message}", file=sys.stderr)
         _record_failure(args, label, error)
         return error.exit_code
+    except OSError as exc:
+        # An unwritable log file is an environment failure, reported
+        # and recorded like any other instead of a traceback.
+        wrapped = InternalError(unhandled_message(exc))
+        print(f"error [{wrapped.code}]: {wrapped.message}", file=sys.stderr)
+        _record_unhandled(args, label, exc)
+        return wrapped.exit_code
     started = time.monotonic()
     log_event(logger, logging.INFO, "command started", command=label)
     try:
@@ -281,7 +345,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise RuntimeError("command has no handler")
     except TruemarkError as error:
         return _report_failure(args, logger, label, started, error)
-    print(render_json(payload) if args.json else text)
+    except BrokenPipeError:
+        # The reader closed stdout (``| head``); there is nowhere
+        # left to report to, and it is not a lab failure to record.
+        return 1
+    except Exception as error:
+        # Top-level boundary: anything a handler did not anticipate
+        # still leaves typed, logged and recorded, never as a bare
+        # traceback. KeyboardInterrupt/SystemExit are BaseExceptions
+        # and deliberately pass through untouched.
+        return _report_unhandled(args, logger, label, started, error)
+    try:
+        print(render_json(payload) if args.json else text)
+    except BrokenPipeError:
+        return 1
     _finish(logger, label, started, ok=True, message="command finished")
     return 0
 

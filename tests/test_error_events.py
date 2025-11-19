@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from helpers import cli_json, drain, run_cli
+from truemark import cli as cli_module
 from truemark.error_events import (
     error_summary,
     get_error_event,
@@ -131,6 +132,38 @@ def test_cli_records_typed_failures(lab_db: Path, capsys: pytest.CaptureFixture[
     assert shown["exit_code"] == 2
     summary = cli_json(lab_db, capsys, "error", "summary", "--by", "command")
     assert {row["key"] for row in summary} == {"job show", "customer show"}
+
+
+def test_cli_records_unhandled_exceptions(
+    lab_db: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def explode(store: Store) -> object:
+        raise RuntimeError("health probe exploded")
+
+    monkeypatch.setattr(cli_module, "check_health", explode)
+    assert run_cli(lab_db, "health", "--json") == 2
+    captured = capsys.readouterr()
+    assert '"unhandled_error"' in captured.out
+    assert "RuntimeError: health probe exploded" in captured.out
+    monkeypatch.undo()
+    rows = cli_json(lab_db, capsys, "error", "list", "--code", "unhandled_error")
+    assert [(row["command"], row["exit_code"]) for row in rows] == [("health", 2)]
+    shown = cli_json(lab_db, capsys, "error", "show", str(rows[0]["id"]))
+    assert shown["message"] == "RuntimeError: health probe exploded"
+    summary = cli_json(lab_db, capsys, "error", "summary")
+    assert summary[0]["key"] == "unhandled_error"
+
+
+def test_cli_unwritable_log_file_is_recorded(
+    lab_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = cli_module.main(["--db", str(lab_db), "--log-file", str(tmp_path), "health"])
+    assert code == 2
+    assert "unhandled_error" in capsys.readouterr().err
+    rows = cli_json(lab_db, capsys, "error", "list", "--code", "unhandled_error")
+    assert [row["command"] for row in rows] == ["health"]
+    shown = cli_json(lab_db, capsys, "error", "show", str(rows[0]["id"]))
+    assert "IsADirectoryError" in shown["message"] or "PermissionError" in shown["message"]
 
 
 def test_cli_prune_and_missing_database(
