@@ -103,6 +103,14 @@ docker compose run --rm truemark customer list
   the database by hand.
 - **Overdue escalation:** reassign or re-promise explicitly through a
   new job note; promised dates are history and are not rewritten.
+- **Repeated failures / `unhandled_error`:** every reported failure
+  is recorded in the database. Review what operators actually hit
+  with `error summary --by code` (or `--by command` / `--by actor`),
+  inspect one with `error show <id>`, and treat any
+  `unhandled_error` row as a defect to report with its command and
+  message; the full traceback is in the structured log
+  (`command crashed`, `exc_info`). Prune only deliberately, as a
+  named actor: `error prune --actor <you> --before <date>`.
 
 ## Scheduled operations
 
