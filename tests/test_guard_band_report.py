@@ -1,10 +1,22 @@
 """Per-job guard-band alpha comparison rows and summary."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job, make_point
+from helpers import (
+    ACTOR,
+    add_point_cli,
+    cli_exit,
+    cli_json,
+    create_job_cli,
+    make_completed_job,
+    make_job,
+    make_point,
+    quiet,
+    record_cli,
+)
 from truemark.errors import NotFoundError, ValidationError
 from truemark.guard_band_report import job_guard_band_rows, job_guard_band_summary
 from truemark.guard_bands import alpha_level
@@ -68,3 +80,23 @@ def test_guard_band_report_refusals(store: Store) -> None:
         job_guard_band_rows(store, 999)
     with pytest.raises(ValidationError):
         job_guard_band_rows(store, job.id, coverage_factor=Decimal("0"))
+
+
+def test_guard_band_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
+    assert quiet(capsys, create_job_cli(db)) == 0
+    assert quiet(capsys, add_point_cli(db)) == 0
+    assert quiet(capsys, record_cli(db, "as_found", "10.9")) == 0
+    assert quiet(capsys, record_cli(db, "as_left", "10.43")) == 0
+    rows = cli_json(db, capsys, "job", "guard-bands", "1")
+    assert [row["decision"] for row in rows] == ["pass"] + ["indeterminate"] * 4
+    one = cli_json(db, capsys, "job", "guard-bands", "1", "--alpha", "10%")
+    assert len(one) == 1 and one[0]["decision"] == "pass"
+    summary = cli_json(db, capsys, "job", "guard-band-summary", "1")
+    assert [row["overall"] for row in summary] == ["pass"] + ["indeterminate"] * 4
+    strict = cli_json(db, capsys, "job", "guard-band-summary", "1", "--alpha", "0.001")
+    assert strict[0]["overall"] == "indeterminate"
+    assert cli_exit(db, capsys, "job", "guard-bands", "1", "--alpha", "3%") == 2
+    bad_k = ("job", "guard-bands", "1", "--coverage-factor", "0")
+    assert cli_exit(db, capsys, *bad_k) == 2
+    assert cli_exit(db, capsys, "job", "guard-bands", "99") == 2

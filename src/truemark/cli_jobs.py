@@ -8,11 +8,12 @@ at creation and assignment by the domain, not by this layer.
 
 import argparse
 
-from truemark import capacity, decision_detail
+from truemark import capacity, decision_detail, guard_band_report
 from truemark import cli_common as cc
 from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
+from truemark.guard_bands import AlphaLevel, parse_alpha
 from truemark.job_batch_run import batch_summary, list_items, run_batch
 from truemark.job_batches import create_batch, get_batch, list_batches
 from truemark.jobs import apply_procedure, assign_job, create_job, get_job, list_jobs
@@ -20,7 +21,7 @@ from truemark.jobs_lifecycle import set_decision_rule, transition_job
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
-from truemark.validation import parse_enum
+from truemark.validation import parse_enum, parse_positive_decimal
 
 
 def parse_status(value: str) -> JobStatus:
@@ -40,6 +41,24 @@ def _create(store: Store, args: argparse.Namespace) -> object:
         price_cents=parse_cents("price", args.price) if args.price else 0,
         notes=args.notes,
         decision_rule=parse_decision_rule(args.decision_rule or "guard_band"),
+    )
+
+
+def _alpha_choice(args: argparse.Namespace) -> tuple[AlphaLevel, ...] | None:
+    return (parse_alpha(args.alpha),) if args.alpha else None
+
+
+def _guard_bands(store: Store, args: argparse.Namespace) -> object:
+    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
+    return guard_band_report.job_guard_band_rows(
+        store, args.id, alphas=_alpha_choice(args), coverage_factor=factor
+    )
+
+
+def _guard_band_summary(store: Store, args: argparse.Namespace) -> object:
+    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
+    return guard_band_report.job_guard_band_summary(
+        store, args.id, alphas=_alpha_choice(args), coverage_factor=factor
     )
 
 
@@ -93,6 +112,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_id_leaf(jobs, "margins", "per-point decision margins", margins)
     risk = cc.fields_handler(lambda store, args: decision_detail.job_risk_summary(store, args.id))
     cc.add_id_leaf(jobs, "risk", "decision risk summary", risk)
+    guard_cols = "label phase alpha decision measured guard_width acceptance_low"
+    guard = cc.table_handler(_guard_bands, cc.cols(guard_cols + " acceptance_high"))
+    parser = cc.add_id_leaf(jobs, "guard-bands", "decisions per guard-band alpha", guard)
+    parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
+    parser.add_argument("--coverage-factor", help="k behind expanded uncertainty (default 2)")
+    summary_cols = "alpha z_value points passed indeterminate failed overall"
+    guard_summary = cc.table_handler(_guard_band_summary, cc.cols(summary_cols))
+    parser = cc.add_id_leaf(jobs, "guard-band-summary", "overall per alpha level", guard_summary)
+    parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
+    parser.add_argument("--coverage-factor", help="k behind expanded uncertainty (default 2)")
     transition = cc.fields_handler(
         lambda store, args: transition_job(
             store,
