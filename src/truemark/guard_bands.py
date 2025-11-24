@@ -160,6 +160,25 @@ def decide_at_alpha(
     )
 
 
+def decide_point_at_alpha(
+    point: MeasurementPoint,
+    *,
+    measured: Decimal,
+    level: AlphaLevel,
+    coverage_factor: Decimal = DEFAULT_COVERAGE_FACTOR,
+) -> GuardBandDecision:
+    """Decide one point's reading at one alpha level."""
+    return decide_at_alpha(
+        nominal=point.nominal,
+        tolerance_plus=point.tolerance_plus,
+        tolerance_minus=point.tolerance_minus,
+        uncertainty=point.uncertainty,
+        measured=measured,
+        level=level,
+        coverage_factor=coverage_factor,
+    )
+
+
 def compare_point(
     point: MeasurementPoint,
     *,
@@ -168,14 +187,8 @@ def compare_point(
 ) -> list[GuardBandDecision]:
     """One reading decided at every supported alpha, loosest first."""
     return [
-        decide_at_alpha(
-            nominal=point.nominal,
-            tolerance_plus=point.tolerance_plus,
-            tolerance_minus=point.tolerance_minus,
-            uncertainty=point.uncertainty,
-            measured=measured,
-            level=level,
-            coverage_factor=coverage_factor,
+        decide_point_at_alpha(
+            point, measured=measured, level=level, coverage_factor=coverage_factor
         )
         for level in ALPHA_LEVELS
     ]

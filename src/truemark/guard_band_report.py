@@ -14,7 +14,7 @@ from truemark.guard_bands import (
     ALPHA_LEVELS,
     DEFAULT_COVERAGE_FACTOR,
     AlphaLevel,
-    decide_at_alpha,
+    decide_point_at_alpha,
     guard_width,
 )
 from truemark.jobs import get_job
@@ -100,14 +100,8 @@ def _row(
         high = point.nominal + point.tolerance_plus - width
         decision, risk = Decision.INDETERMINATE, None
     else:
-        outcome = decide_at_alpha(
-            nominal=point.nominal,
-            tolerance_plus=point.tolerance_plus,
-            tolerance_minus=point.tolerance_minus,
-            uncertainty=point.uncertainty,
-            measured=measured,
-            level=level,
-            coverage_factor=coverage_factor,
+        outcome = decide_point_at_alpha(
+            point, measured=measured, level=level, coverage_factor=coverage_factor
         )
         width, low, high = outcome.guard_width, outcome.acceptance_low, outcome.acceptance_high
         decision, risk = outcome.decision, outcome.specific_risk_pct

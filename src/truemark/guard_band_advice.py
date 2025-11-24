@@ -86,27 +86,16 @@ def job_guard_band_headroom(
         for level in levels:
             decision = decisions[(point.label, level.alpha)]
             if margin is None:
-                rows.append(
-                    HeadroomRow(
-                        point.label,
-                        phase,
-                        level.alpha,
-                        decision,
-                        point.uncertainty,
-                        None,
-                        None,
-                        "record a reading",
-                    )
-                )
-                continue
-            ceiling = max_uncertainty_for_pass(margin, level, coverage_factor=coverage_factor)
-            if ceiling is None:
-                action, headroom = "adjust the reading; uncertainty cannot rescue it", None
-            elif decision == Decision.PASS.value:
-                action, headroom = "passes at this alpha", ceiling - point.uncertainty
+                ceiling, headroom, action = None, None, "record a reading"
             else:
-                action = "reduce uncertainty or accept a looser alpha"
-                headroom = ceiling - point.uncertainty
+                ceiling = max_uncertainty_for_pass(margin, level, coverage_factor=coverage_factor)
+                if ceiling is None:
+                    action, headroom = "adjust the reading; uncertainty cannot rescue it", None
+                elif decision == Decision.PASS.value:
+                    action, headroom = "passes at this alpha", ceiling - point.uncertainty
+                else:
+                    action = "reduce uncertainty or accept a looser alpha"
+                    headroom = ceiling - point.uncertainty
             rows.append(
                 HeadroomRow(
                     point.label,
