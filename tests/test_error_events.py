@@ -180,3 +180,23 @@ def test_cli_prune_and_missing_database(
     assert run_cli(missing, "job", "show", "1") == 2
     drain(capsys)
     assert not missing.exists()
+
+
+def test_summary_by_exit_code_and_day(store: Store) -> None:
+    _seed(store)
+    by_exit = error_summary(store, by="exit_code")
+    assert [(row.key, row.events) for row in by_exit] == [("2", 2), ("1", 1)]
+    by_day = error_summary(store, by="day")
+    assert [row.key for row in by_day] == ["2026-12-03", "2026-12-02", "2026-12-01"]
+    assert all(row.events == 1 for row in by_day)
+    recent_days = error_summary(store, by="day", since="2026-12-02")
+    assert [row.key for row in recent_days] == ["2026-12-03", "2026-12-02"]
+
+
+def test_cli_summary_dimensions(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    by_exit = cli_json(lab_db, capsys, "error", "summary", "--by", "exit_code")
+    assert [(row["key"], row["events"]) for row in by_exit] == [("2", 1)]
+    by_day = cli_json(lab_db, capsys, "error", "summary", "--by", "day")
+    assert len(by_day) == 1 and by_day[0]["events"] == 1

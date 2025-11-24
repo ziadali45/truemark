@@ -156,14 +156,34 @@ _SUMMARY_QUERIES = {
         " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
         " GROUP BY actor ORDER BY events DESC, actor"
     ),
+    "exit_code": (
+        "SELECT CAST(exit_code AS TEXT) AS key, COUNT(*) AS events,"
+        " MIN(occurred_at) AS first_seen, MAX(occurred_at) AS last_seen"
+        " FROM error_events"
+        " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
+        " GROUP BY exit_code ORDER BY events DESC, exit_code"
+    ),
+    "day": (
+        "SELECT substr(occurred_at, 1, 10) AS key, COUNT(*) AS events,"
+        " MIN(occurred_at) AS first_seen, MAX(occurred_at) AS last_seen"
+        " FROM error_events"
+        " WHERE (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
+        " GROUP BY substr(occurred_at, 1, 10) ORDER BY key DESC"
+    ),
 }
+
+SUMMARY_DIMENSIONS = ("code", "command", "actor", "exit_code", "day")
 
 
 def error_summary(
     store: Store, *, by: str = "code", since: str | None = None
 ) -> list[ErrorSummaryRow]:
-    """Failure counts grouped by code, command or actor, busiest first."""
-    dimension = require_choice("by", by, ("code", "command", "actor"))
+    """Failure counts grouped by one dimension, busiest first.
+
+    ``day`` is the exception: newest day first, so a reviewer sees
+    whether failures are rising without reading counts as a trend.
+    """
+    dimension = require_choice("by", by, SUMMARY_DIMENSIONS)
     first = parse_date("since", since).isoformat() if since else None
     rows = store.query_all(_SUMMARY_QUERIES[dimension], (first, first))
     return [
