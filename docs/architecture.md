@@ -42,7 +42,8 @@ top level as `unhandled_error` (exit 2), its `Type: detail` summary
 recorded the same way and its traceback sent to the structured log
 as `exc_info`, so a crash is inspectable after the fact instead of
 scrolling away as a bare traceback. `error list`, `error show` and
-`error summary` (by code, command or actor) inspect the log;
+`error summary` (by code, command, actor, exit code or day)
+inspect the log;
 `error prune --before` deletes old events as an audited act by a
 named actor. Recording is best-effort and never masks the original
 error — a missing database simply leaves the failure unrecorded.

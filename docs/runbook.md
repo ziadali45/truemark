@@ -105,7 +105,8 @@ docker compose run --rm truemark customer list
   new job note; promised dates are history and are not rewritten.
 - **Repeated failures / `unhandled_error`:** every reported failure
   is recorded in the database. Review what operators actually hit
-  with `error summary --by code` (or `--by command` / `--by actor`),
+  with `error summary --by code` (or `--by command`, `--by actor`,
+  `--by exit_code`, `--by day` for the trend),
   inspect one with `error show <id>`, and treat any
   `unhandled_error` row as a defect to report with its command and
   message; the full traceback is in the structured log
