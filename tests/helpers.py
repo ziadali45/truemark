@@ -437,6 +437,14 @@ def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ())
     )
 
 
+def seed_borderline_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Job 1 with point P1 reading 10.43 as-left: guard-band borderline."""
+    quiet(capsys, create_job_cli(db))
+    quiet(capsys, add_point_cli(db))
+    quiet(capsys, record_cli(db, "as_found", "10.9"))
+    quiet(capsys, record_cli(db, "as_left", "10.43"))
+
+
 def create_invoice_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     return run_cli(
         db,

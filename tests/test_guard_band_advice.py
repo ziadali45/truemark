@@ -1,10 +1,19 @@
 """Guard-band headroom and advice: what would have to change."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job, make_point
+from helpers import (
+    ACTOR,
+    cli_exit,
+    cli_json,
+    make_completed_job,
+    make_job,
+    make_point,
+    seed_borderline_cli,
+)
 from truemark.errors import ValidationError
 from truemark.guard_band_advice import (
     job_guard_band_advice,
@@ -108,3 +117,17 @@ def test_parse_alpha_choice() -> None:
     assert chosen is not None and chosen[0].alpha == Decimal("0.05")
     with pytest.raises(ValidationError):
         parse_alpha_choice("3%")
+
+
+def test_guard_band_advice_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = lab_db
+    seed_borderline_cli(db, capsys)
+    advice = cli_json(db, capsys, "job", "guard-band-advice", "1")
+    assert advice["strictest_passing_alpha"] == "0.1"
+    assert advice["flipping_points"] == 1
+    assert advice["riskiest_point"] == "P1"
+    rows = cli_json(db, capsys, "job", "guard-band-headroom", "1", "--alpha", "0.1%")
+    assert len(rows) == 1
+    assert rows[0]["action"] == "reduce uncertainty or accept a looser alpha"
+    assert cli_exit(db, capsys, "job", "guard-band-advice", "99") == 2
+    assert cli_exit(db, capsys, "job", "guard-band-headroom", "1", "--alpha", "3%") == 2

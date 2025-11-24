@@ -322,6 +322,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job suggest-assignment`
 - `truemark job create`
 - `truemark job decision-rule`
+- `truemark job guard-band-advice`
+- `truemark job guard-band-headroom`
 - `truemark job guard-band-summary`
 - `truemark job guard-bands`
 - `truemark job list`
