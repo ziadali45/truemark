@@ -192,3 +192,36 @@ def compare_point(
         )
         for level in ALPHA_LEVELS
     ]
+
+
+def compare_reading(
+    *,
+    nominal: Decimal,
+    tolerance_plus: Decimal,
+    tolerance_minus: Decimal,
+    uncertainty: Decimal,
+    measured: Decimal,
+    alphas: tuple[AlphaLevel, ...] | None = None,
+    coverage_factor: Decimal = DEFAULT_COVERAGE_FACTOR,
+) -> list[GuardBandDecision]:
+    """One bare reading decided at each chosen alpha, loosest first.
+
+    The calculator behind ``measurement guard-band``: no job or
+    point needs to exist, so a reviewer can ask what a prospective
+    reading would decide before anything is recorded.
+    """
+    levels = alphas if alphas is not None else ALPHA_LEVELS
+    if not levels:
+        raise ValidationError("at least one alpha level is required")
+    return [
+        decide_at_alpha(
+            nominal=nominal,
+            tolerance_plus=tolerance_plus,
+            tolerance_minus=tolerance_minus,
+            uncertainty=uncertainty,
+            measured=measured,
+            level=level,
+            coverage_factor=coverage_factor,
+        )
+        for level in levels
+    ]

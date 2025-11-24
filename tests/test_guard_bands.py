@@ -1,14 +1,17 @@
 """Guard-band alpha variants: widths, limits, decisions, refusals."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
+from helpers import cli_exit, cli_json
 from truemark.errors import ValidationError
 from truemark.guard_bands import (
     ALPHA_LEVELS,
     alpha_level,
     compare_point,
+    compare_reading,
     decide_at_alpha,
     guard_width,
     parse_alpha,
@@ -104,3 +107,50 @@ def test_compare_point_covers_every_level() -> None:
     assert [row.alpha for row in rows] == [level.alpha for level in ALPHA_LEVELS]
     assert rows[0].decision is Decision.PASS
     assert rows[-1].decision is Decision.INDETERMINATE
+
+
+def test_compare_reading_without_a_point() -> None:
+    rows = compare_reading(
+        nominal=Decimal("10"),
+        tolerance_plus=Decimal("0.5"),
+        tolerance_minus=Decimal("0.5"),
+        uncertainty=Decimal("0.1"),
+        measured=Decimal("10.43"),
+    )
+    assert [row.decision for row in rows] == [Decision.PASS] + [Decision.INDETERMINATE] * 4
+    with pytest.raises(ValidationError):
+        compare_reading(
+            nominal=Decimal("10"),
+            tolerance_plus=Decimal("0.5"),
+            tolerance_minus=Decimal("0.5"),
+            uncertainty=Decimal("0.1"),
+            measured=Decimal("10.43"),
+            alphas=(),
+        )
+
+
+def test_guard_band_calculator_cli_needs_no_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "absent.db"
+    argv = (
+        "measurement",
+        "guard-band",
+        "--nominal",
+        "10",
+        "--tolerance-plus",
+        "0.5",
+        "--tolerance-minus",
+        "0.5",
+        "--uncertainty",
+        "0.1",
+        "--measured",
+        "10.43",
+    )
+    rows = cli_json(missing, capsys, *argv)
+    assert [row["decision"] for row in rows] == ["pass"] + ["indeterminate"] * 4
+    assert not missing.exists()
+    one = cli_json(missing, capsys, *argv, "--alpha", "5%")
+    assert len(one) == 1 and one[0]["alpha"] == "0.05"
+    assert cli_exit(missing, capsys, *argv, "--alpha", "3%") == 2
+    assert cli_exit(missing, capsys, *argv, "--measured", "soon") == 2

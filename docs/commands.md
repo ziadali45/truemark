@@ -342,6 +342,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark loan show`
 - `truemark loan summary`
 - `truemark measurement add`
+- `truemark measurement guard-band`
 - `truemark measurement list`
 - `truemark measurement record`
 - `truemark metrics prometheus`
