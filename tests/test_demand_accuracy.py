@@ -4,23 +4,15 @@ from datetime import date
 from decimal import Decimal
 
 from helpers import ACTOR
-from test_demand_forecast import seed_history
+from test_demand_forecast import make_forecast, seed_history
 from truemark.demand_accuracy import accuracy_summary, line_accuracy
-from truemark.demand_forecast import generate_forecast
 from truemark.jobs import apply_procedure, create_job
 from truemark.store import Store
 
 
 def test_accuracy_scores_only_complete_periods(store: Store) -> None:
     procedure_id = seed_history(store)
-    forecast = generate_forecast(
-        store,
-        actor=ACTOR,
-        code="FC-1",
-        generated_on="2026-12-16",
-        horizon_months=2,
-        history_months=2,
-    )
+    forecast = make_forecast(store)
     # January actual: 3 jobs (expected 2.50, band 2.00-3.00).
     instrument_row = store.query_one("SELECT id FROM instruments ORDER BY id", ())
     assert instrument_row is not None

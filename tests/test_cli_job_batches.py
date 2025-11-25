@@ -7,27 +7,16 @@ import pytest
 from helpers import cli_exit, cli_json, create_job_cli, quiet
 
 
+def _batch_create_args(code: str, operation: str, jobs: str) -> tuple[str, ...]:
+    head = ("job", "batch-create", "--actor", "alice", "--code", code)
+    return (*head, "--operation", operation, "--jobs", jobs, "--on", "2026-12-16")
+
+
 def test_job_batch_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     quiet(capsys, create_job_cli(db))
-    created = cli_json(
-        db,
-        capsys,
-        "job",
-        "batch-create",
-        "--actor",
-        "alice",
-        "--code",
-        "BATCH-1",
-        "--operation",
-        "transition",
-        "--jobs",
-        "1",
-        "--target-status",
-        "scheduled",
-        "--on",
-        "2026-12-16",
-    )
+    argv = (*_batch_create_args("BATCH-1", "transition", "1"), "--target-status", "scheduled")
+    created = cli_json(db, capsys, *argv)
     assert created["status"] == "draft" and created["operation"] == "transition"
     assert [row["code"] for row in cli_json(db, capsys, "job", "batch-list")] == ["BATCH-1"]
     assert cli_json(db, capsys, "job", "batch-show", "1")["code"] == "BATCH-1"
@@ -40,20 +29,5 @@ def test_job_batch_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) ->
     assert (
         cli_exit(db, capsys, "job", "batch-run", "1", "--actor", "alice", "--on", "2026-12-18") == 1
     )
-    bad = cli_exit(
-        db,
-        capsys,
-        "job",
-        "batch-create",
-        "--actor",
-        "alice",
-        "--code",
-        "BATCH-2",
-        "--operation",
-        "assign",
-        "--jobs",
-        "x",
-        "--on",
-        "2026-12-16",
-    )
+    bad = cli_exit(db, capsys, *_batch_create_args("BATCH-2", "assign", "x"))
     assert bad == 2

@@ -25,19 +25,8 @@ def test_require_row_and_unique_code() -> None:
 def test_flip_active_refuses_noop_and_audits() -> None:
     with Store.open(":memory:") as store:
         customer = make_customer(store)
-        with store.transaction():
-            with pytest.raises(ConflictError, match="already active"):
-                flip_active(
-                    store,
-                    actor="alice",
-                    table="customers",
-                    entity_type="customer",
-                    entity_id=customer.id,
-                    code=customer.code,
-                    current=True,
-                    active=True,
-                    action="customer.activate",
-                )
+
+        def flip(active: bool, action: str) -> None:
             flip_active(
                 store,
                 actor="alice",
@@ -46,8 +35,13 @@ def test_flip_active_refuses_noop_and_audits() -> None:
                 entity_id=customer.id,
                 code=customer.code,
                 current=True,
-                active=False,
-                action="customer.deactivate",
+                active=active,
+                action=action,
             )
+
+        with store.transaction():
+            with pytest.raises(ConflictError, match="already active"):
+                flip(True, "customer.activate")
+            flip(False, "customer.deactivate")
         actions = [entry.action for entry in store.list_audit(entity_type="customer")]
     assert "customer.deactivate" in actions
