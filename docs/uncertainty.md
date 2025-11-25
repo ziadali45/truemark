@@ -84,6 +84,7 @@ truemark --db lab.db job guard-band-headroom 1 --alpha 0.1%
 truemark --db lab.db job guard-band-advice 1
 truemark measurement guard-band --nominal 10 --tolerance-plus 0.5 \
   --tolerance-minus 0.5 --uncertainty 0.1 --measured 10.43
+truemark --db lab.db procedure guard-bands --procedure 1
 ```
 
 `guard-bands` decides every point at every alpha (as-left, falling
@@ -95,8 +96,11 @@ tolerance (no uncertainty reduction can rescue it), or record the
 missing reading. `guard-band-advice` names the strictest alpha the
 whole job passes, the points that flip as alpha tightens, and the
 riskiest point. `measurement guard-band` is the same comparison for
-a bare reading and opens no database. An alpha outside the
-supported set is refused with the list, never interpolated.
+a bare reading and opens no database. `procedure guard-bands`
+states the width each alpha implies for a procedure's budget
+(`z * u_c`, from the unrounded combined uncertainty) when agreeing
+a rule with a customer. An alpha outside the supported set is
+refused with the list, never interpolated.
 
 ## Certificates
 

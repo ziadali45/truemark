@@ -16,6 +16,7 @@ def _list(store: Store, args: Args) -> list[errors.ErrorEvent]:
         code=args.code,
         command=args.command_filter,
         actor=args.actor_filter,
+        exit_code=args.exit_code,
         since=args.since,
         until=args.until,
         **cc.page_kwargs(args),
@@ -35,6 +36,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         parser.add_argument(flag)
     parser.add_argument("--command-filter", dest="command_filter")
     parser.add_argument("--actor-filter", dest="actor_filter")
+    parser.add_argument("--exit-code", type=int, choices=[1, 2])
     cc.add_show_leaf(group, "show one recorded failure", errors.get_error_event)
     summary = cc.table_handler(_summary, cc.cols("key events first_seen last_seen"))
     parser = cc.add_leaf(group, "summary", "failure counts by one dimension", summary)

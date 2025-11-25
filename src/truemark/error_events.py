@@ -111,12 +111,15 @@ def list_error_events(
     code: str | None = None,
     command: str | None = None,
     actor: str | None = None,
+    exit_code: int | None = None,
     since: str | None = None,
     until: str | None = None,
     limit: int | None = None,
     offset: int = 0,
 ) -> list[ErrorEvent]:
-    """Newest first, filtered by exact code/command/actor and day range."""
+    """Newest first, filtered by exact code/command/actor/exit and day range."""
+    if exit_code is not None and exit_code not in (1, 2):
+        raise ValidationError(f"exit_code must be 1 or 2, got {exit_code}")
     first = parse_date("since", since).isoformat() if since else None
     last = parse_date("until", until).isoformat() if until else None
     if first is not None and last is not None and last < first:
@@ -126,11 +129,24 @@ def list_error_events(
         ErrorEvent,
         f"SELECT {_COLUMNS} FROM error_events"
         " WHERE (? IS NULL OR code = ?) AND (? IS NULL OR command = ?)"
-        " AND (? IS NULL OR actor = ?)"
+        " AND (? IS NULL OR actor = ?) AND (? IS NULL OR exit_code = ?)"
         " AND (? IS NULL OR substr(occurred_at, 1, 10) >= ?)"
         " AND (? IS NULL OR substr(occurred_at, 1, 10) <= ?)"
         " ORDER BY id DESC",
-        (code, code, command, command, actor, actor, first, first, last, last),
+        (
+            code,
+            code,
+            command,
+            command,
+            actor,
+            actor,
+            exit_code,
+            exit_code,
+            first,
+            first,
+            last,
+            last,
+        ),
         page=(limit, offset),
     )
 

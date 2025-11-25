@@ -200,3 +200,21 @@ def test_cli_summary_dimensions(lab_db: Path, capsys: pytest.CaptureFixture[str]
     assert [(row["key"], row["events"]) for row in by_exit] == [("2", 1)]
     by_day = cli_json(lab_db, capsys, "error", "summary", "--by", "day")
     assert len(by_day) == 1 and by_day[0]["events"] == 1
+
+
+def test_list_filter_by_exit_code(store: Store) -> None:
+    _seed(store)
+    assert [event.code for event in list_error_events(store, exit_code=1)] == ["blocked"]
+    assert len(list_error_events(store, exit_code=2)) == 2
+    with pytest.raises(ValidationError):
+        list_error_events(store, exit_code=0)
+    with pytest.raises(ValidationError):
+        list_error_events(store, exit_code=3)
+
+
+def test_cli_list_exit_code_filter(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    rows = cli_json(lab_db, capsys, "error", "list", "--exit-code", "2")
+    assert [row["code"] for row in rows] == ["not_found"]
+    assert cli_json(lab_db, capsys, "error", "list", "--exit-code", "1") == []
