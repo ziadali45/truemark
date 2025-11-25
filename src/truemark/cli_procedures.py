@@ -12,7 +12,9 @@ from decimal import Decimal
 
 from truemark import budgets, capacity, procedure_revisions
 from truemark import cli_common as cc
+from truemark.budget_guard_bands import budget_guard_bands
 from truemark.environment_limits import set_limits
+from truemark.guard_band_advice import parse_alpha_choice
 from truemark.money import parse_cents
 from truemark.procedures import (
     add_procedure_point,
@@ -212,6 +214,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     cc.add_id_leaf(group, "remove-component", "remove an uncertainty component", remove, actor=True)
     parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget, procedure=True)
+    parser.add_argument("--coverage-factor", default="2", help="k, default 2")
+    guard_cols = "alpha label z_value combined_uncertainty expanded_uncertainty guard_width unit"
+    guard = cc.table_handler(
+        lambda store, args: budget_guard_bands(
+            store,
+            args.procedure,
+            alphas=parse_alpha_choice(args.alpha),
+            coverage_factor=parse_decimal("coverage_factor", args.coverage_factor),
+        ),
+        cc.cols(guard_cols),
+    )
+    parser = cc.add_leaf(
+        group, "guard-bands", "guard widths per alpha level", guard, procedure=True
+    )
+    parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
     env_limits = cc.fields_handler(
         lambda store, args: set_limits(

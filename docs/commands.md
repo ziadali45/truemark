@@ -406,6 +406,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure approve-revision`
 - `truemark procedure budget`
 - `truemark procedure components`
+- `truemark procedure guard-bands`
 - `truemark procedure create`
 - `truemark procedure deactivate`
 - `truemark procedure env-limits`
