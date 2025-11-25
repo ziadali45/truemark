@@ -154,3 +154,14 @@ def test_guard_band_calculator_cli_needs_no_database(
     assert len(one) == 1 and one[0]["alpha"] == "0.05"
     assert cli_exit(missing, capsys, *argv, "--alpha", "3%") == 2
     assert cli_exit(missing, capsys, *argv, "--measured", "soon") == 2
+
+
+def test_alpha_level_width_multiple_and_catalogue_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    multiples = [level.width_multiple_of_expanded for level in ALPHA_LEVELS]
+    assert multiples == sorted(multiples)
+    assert alpha_level(Decimal("0.025")).width_multiple_of_expanded == Decimal("0.98")
+    rows = cli_json(tmp_path / "absent.db", capsys, "measurement", "guard-band-levels")
+    assert [row["alpha"] for row in rows] == ["0.1", "0.05", "0.025", "0.01", "0.001"]
+    assert rows[2]["width_multiple_of_expanded"] == "0.98"

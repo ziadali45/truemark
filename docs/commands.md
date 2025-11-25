@@ -343,6 +343,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark loan summary`
 - `truemark measurement add`
 - `truemark measurement guard-band`
+- `truemark measurement guard-band-levels`
 - `truemark measurement list`
 - `truemark measurement record`
 - `truemark metrics prometheus`

@@ -6,7 +6,7 @@ from typing import Any
 from truemark import cli_common as cc
 from truemark.decisions import DecisionRule, decide_point, overall_decision
 from truemark.guard_band_advice import parse_alpha_choice
-from truemark.guard_bands import compare_reading
+from truemark.guard_bands import ALPHA_LEVELS, compare_reading
 from truemark.jobs import get_job
 from truemark.measurements import add_point, list_points, record_reading
 from truemark.render import render_table, to_jsonable
@@ -100,3 +100,19 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--measured", required=True)
     parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
     parser.add_argument("--coverage-factor", help="k behind expanded uncertainty (default 2)")
+
+    def levels(args: argparse.Namespace) -> tuple[object, str]:
+        rows = [
+            {
+                "alpha": level.alpha,
+                "z_value": level.z_value,
+                "width_multiple_of_expanded": level.width_multiple_of_expanded,
+                "label": level.label,
+            }
+            for level in ALPHA_LEVELS
+        ]
+        return cc.table_outcome(rows, cc.cols("alpha z_value width_multiple_of_expanded label"))
+
+    cc.add_leaf(
+        measurements, "guard-band-levels", "supported alpha levels", None, raw_handler=levels
+    )

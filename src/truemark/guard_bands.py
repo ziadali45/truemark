@@ -35,6 +35,11 @@ class AlphaLevel(NamedTuple):
     z_value: Decimal
     label: str
 
+    @property
+    def width_multiple_of_expanded(self) -> Decimal:
+        """Guard width as a multiple of ``U`` when ``U`` is at ``k = 2``."""
+        return self.z_value / DEFAULT_COVERAGE_FACTOR
+
 
 # One-sided standard-normal quantiles z(1 - alpha), four decimals.
 ALPHA_LEVELS: tuple[AlphaLevel, ...] = (
