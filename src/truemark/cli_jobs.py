@@ -44,21 +44,25 @@ def _create(store: Store, args: argparse.Namespace) -> object:
     )
 
 
-def _guard_bands(store: Store, args: argparse.Namespace) -> object:
+def _guard_bands(store: Store, args: argparse.Namespace) -> list[guard_band_report.GuardBandRow]:
     factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_report.job_guard_band_rows(
         store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
     )
 
 
-def _guard_band_summary(store: Store, args: argparse.Namespace) -> object:
+def _guard_band_summary(
+    store: Store, args: argparse.Namespace
+) -> list[guard_band_report.GuardBandSummary]:
     factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_report.job_guard_band_summary(
         store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
     )
 
 
-def _guard_band_headroom(store: Store, args: argparse.Namespace) -> object:
+def _guard_band_headroom(
+    store: Store, args: argparse.Namespace
+) -> list[guard_band_advice.HeadroomRow]:
     factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_advice.job_guard_band_headroom(
         store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
