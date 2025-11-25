@@ -110,7 +110,7 @@ docker compose run --rm truemark customer list
   inspect one with `error show <id>`, and treat any
   `unhandled_error` row as a defect to report with its command and
   message; the full traceback is in the structured log
-  (`command crashed`, `exc_info`). Prune only deliberately, as a
+  (the "command crashed" event, `exc_info`). Prune only deliberately, as a
   named actor: `error prune --actor <you> --before <date>`.
 
 ## Scheduled operations
