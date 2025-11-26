@@ -18,6 +18,7 @@ from truemark.schema_partners import PARTNER_MIGRATIONS
 from truemark.schema_quality import QUALITY_MIGRATIONS
 from truemark.schema_round6 import ROUND6_MIGRATIONS
 from truemark.schema_round7 import ROUND7_MIGRATIONS
+from truemark.schema_round8 import ROUND8_MIGRATIONS
 
 MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     *FOUNDATION_MIGRATIONS,
@@ -30,6 +31,7 @@ MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     *LATEST_MIGRATIONS,
     *ROUND6_MIGRATIONS,
     *ROUND7_MIGRATIONS,
+    *ROUND8_MIGRATIONS,
 )
 
 
