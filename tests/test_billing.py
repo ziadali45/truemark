@@ -13,15 +13,15 @@ def _customer_id_of(store: Store, job_id: int) -> int:
     return get_instrument(store, get_job(store, job_id).instrument_id).customer_id
 
 
+def _invoice(store: Store, job_id: int, number: str = "INV-1", customer_id: int | None = None):
+    """Invoice for one job, billed to its own customer unless stated."""
+    owner = _customer_id_of(store, job_id) if customer_id is None else customer_id
+    return create_invoice(store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id])
+
+
 def test_invoice_total_is_sum_of_job_prices(store: Store) -> None:
     job = make_completed_job(store)
-    invoice = create_invoice(
-        store,
-        actor=ACTOR,
-        customer_id=_customer_id_of(store, job.id),
-        number="INV-1",
-        job_ids=[job.id],
-    )
+    invoice = _invoice(store, job.id)
     assert invoice.status is InvoiceStatus.DRAFT
     assert invoice.total_cents == 15000
     assert invoice.lines[0].description == "Calibration JOB-1"
@@ -30,43 +30,26 @@ def test_invoice_total_is_sum_of_job_prices(store: Store) -> None:
 
 def test_job_cannot_be_billed_twice(store: Store) -> None:
     job = make_completed_job(store)
-    customer_id = _customer_id_of(store, job.id)
-    create_invoice(store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id])
+    _invoice(store, job.id)
     with pytest.raises(errors.ConflictError, match="already billed"):
-        create_invoice(
-            store, actor=ACTOR, customer_id=customer_id, number="INV-2", job_ids=[job.id]
-        )
+        _invoice(store, job.id, number="INV-2")
 
 
 def test_only_completed_jobs_of_that_customer(store: Store) -> None:
     open_job = make_job(store)
     with pytest.raises(errors.BlockedError, match="only completed"):
-        create_invoice(
-            store,
-            actor=ACTOR,
-            customer_id=_customer_id_of(store, open_job.id),
-            number="INV-1",
-            job_ids=[open_job.id],
-        )
+        _invoice(store, open_job.id)
     done = make_completed_job(store, code="JOB-2")
     stranger = make_customer(store, "OTHER")
     with pytest.raises(errors.BlockedError, match="different customer"):
-        create_invoice(
-            store, actor=ACTOR, customer_id=stranger.id, number="INV-2", job_ids=[done.id]
-        )
+        _invoice(store, done.id, number="INV-2", customer_id=stranger.id)
     with pytest.raises(errors.ValidationError, match="at least one job"):
         create_invoice(store, actor=ACTOR, customer_id=stranger.id, number="INV-3", job_ids=[])
 
 
 def test_invoice_lifecycle(store: Store) -> None:
     job = make_completed_job(store)
-    invoice = create_invoice(
-        store,
-        actor=ACTOR,
-        customer_id=_customer_id_of(store, job.id),
-        number="INV-1",
-        job_ids=[job.id],
-    )
+    invoice = _invoice(store, job.id)
     with pytest.raises(errors.InvalidTransitionError):
         transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
     with pytest.raises(errors.ValidationError, match="issued_on"):

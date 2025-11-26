@@ -8,20 +8,40 @@ Rules enforced here so domain code cannot bypass them:
 - every audit entry carries a required, non-blank actor.
 """
 
+import importlib
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from truemark.errors import BlockedError, ConflictError, DatabaseError
+from truemark.errors import ConflictError, DatabaseError
 from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.specs import AuditEntry
 from truemark.validation import page_clause, require_actor
 
 UTC = timezone.utc
+
+# The actor-registry rule lives in the actors domain module, which
+# builds on this store; importing it here at module load would be
+# circular. Instead the actors module registers its check as a
+# callback (see register_actor_check) and mutation() invokes it.
+ActorCheck = Callable[["Store", str], None]
+_actor_check: ActorCheck | None = None
+
+
+def register_actor_check(check: ActorCheck | None) -> ActorCheck | None:
+    """Install the mutation actor check; returns the previous one."""
+    global _actor_check
+    previous = _actor_check
+    _actor_check = check
+    return previous
+
+
+def actor_check_registered() -> bool:
+    return _actor_check is not None
 
 
 def migration_statements(sql: str) -> list[str]:
@@ -158,28 +178,30 @@ class Store:
         mutation passes through.
         """
         cleaned = require_actor(actor)
-        self._check_mutation_actor(cleaned)
+        self._run_actor_check(cleaned)
         with self.transaction():
             yield cleaned
 
-    def _check_mutation_actor(self, code: str) -> None:
-        """Refuse unregistered actors once the registry is in use.
+    def _run_actor_check(self, code: str) -> None:
+        """Invoke the registered actor-registry check, if any.
 
-        Queried here, at the persistence choke point, rather than
-        imported from the actor domain: the registry module builds
-        on this store, so importing it back would be circular.
-        An empty registry is the legacy single-operator mode.
+        The registry query itself lives in the actors module; this
+        layer only knows the callback protocol. If no callback has
+        registered yet (a direct domain caller who never imported
+        the actors module), load that module by name once so its
+        registration happens and enforcement cannot be skipped by
+        import order. An empty registry remains the legacy
+        single-operator mode, decided by the callback itself.
         """
-        row = self.query_one(
-            "SELECT active FROM actors WHERE code = ?"
-            " UNION ALL SELECT NULL WHERE NOT EXISTS (SELECT 1 FROM actors)"
-            " LIMIT 1",
-            (code,),
-        )
-        if row is None:
-            raise BlockedError(f"actor {code!r} is not registered")
-        if row["active"] is not None and not int(row["active"]):
-            raise BlockedError(f"actor {code!r} is inactive")
+        if _actor_check is None:
+            # Importing registers the callback; if the module was
+            # already loaded and the callback since cleared, fetch
+            # its check by name and register that.
+            module = importlib.import_module("truemark.actors")
+            if _actor_check is None:
+                register_actor_check(module.check_mutation_actor)
+        if _actor_check is not None:
+            _actor_check(self, code)
 
     @contextmanager
     def savepoint(self) -> Iterator[None]:

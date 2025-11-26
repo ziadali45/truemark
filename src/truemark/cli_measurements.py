@@ -5,11 +5,14 @@ from typing import Any
 
 from truemark import cli_common as cc
 from truemark.decisions import DecisionRule, decide_point, overall_decision
+from truemark.guard_band_advice import parse_alpha_choice
+from truemark.guard_bands import ALPHA_LEVELS, compare_reading
 from truemark.jobs import get_job
 from truemark.measurements import add_point, list_points, record_reading
 from truemark.render import render_table, to_jsonable
 from truemark.specs import MeasurementPoint
 from truemark.store import Store
+from truemark.validation import parse_decimal, parse_positive_decimal
 
 
 def _point_payload(point: MeasurementPoint, rule: DecisionRule) -> dict[str, Any]:
@@ -59,6 +62,21 @@ def _record(store: Store, args: argparse.Namespace) -> dict[str, Any]:
     return _point_payload(point, _job_rule(store, point.job_id))
 
 
+def _guard_band(args: argparse.Namespace) -> tuple[object, str]:
+    """Raw handler: a bare-reading calculator, no database opened."""
+    rows = compare_reading(
+        nominal=parse_decimal("nominal", args.nominal),
+        tolerance_plus=parse_decimal("tolerance-plus", args.tolerance_plus),
+        tolerance_minus=parse_decimal("tolerance-minus", args.tolerance_minus),
+        uncertainty=parse_decimal("uncertainty", args.uncertainty),
+        measured=parse_decimal("measured", args.measured),
+        alphas=parse_alpha_choice(args.alpha),
+        coverage_factor=parse_positive_decimal("coverage-factor", args.coverage_factor or "2"),
+    )
+    columns = cc.cols("alpha z_value guard_width acceptance_low acceptance_high decision")
+    return cc.table_outcome(rows, columns)
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     measurements = cc.add_group(subparsers, "measurement", "measurement points")
     parser = cc.add_leaf(
@@ -74,3 +92,27 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--phase", choices=["as_found", "as_left"], required=True)
     parser.add_argument("--value", required=True)
+    parser = cc.add_leaf(
+        measurements, "guard-band", "decide a bare reading per alpha", None, raw_handler=_guard_band
+    )
+    for flag in ("--nominal", "--tolerance-plus", "--tolerance-minus", "--uncertainty"):
+        parser.add_argument(flag, required=True)
+    parser.add_argument("--measured", required=True)
+    parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
+    parser.add_argument("--coverage-factor", help="k behind expanded uncertainty (default 2)")
+
+    def levels(args: argparse.Namespace) -> tuple[object, str]:
+        rows = [
+            {
+                "alpha": level.alpha,
+                "z_value": level.z_value,
+                "width_multiple_of_expanded": level.width_multiple_of_expanded,
+                "label": level.label,
+            }
+            for level in ALPHA_LEVELS
+        ]
+        return cc.table_outcome(rows, cc.cols("alpha z_value width_multiple_of_expanded label"))
+
+    cc.add_leaf(
+        measurements, "guard-band-levels", "supported alpha levels", None, raw_handler=levels
+    )

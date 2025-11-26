@@ -322,6 +322,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark job suggest-assignment`
 - `truemark job create`
 - `truemark job decision-rule`
+- `truemark job guard-band-advice`
+- `truemark job guard-band-headroom`
+- `truemark job guard-band-summary`
+- `truemark job guard-bands`
 - `truemark job list`
 - `truemark job margins`
 - `truemark job risk`
@@ -338,6 +342,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark loan show`
 - `truemark loan summary`
 - `truemark measurement add`
+- `truemark measurement guard-band`
+- `truemark measurement guard-band-levels`
 - `truemark measurement list`
 - `truemark measurement record`
 - `truemark metrics prometheus`
@@ -401,6 +407,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure approve-revision`
 - `truemark procedure budget`
 - `truemark procedure components`
+- `truemark procedure guard-bands`
 - `truemark procedure create`
 - `truemark procedure deactivate`
 - `truemark procedure env-limits`

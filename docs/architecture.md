@@ -32,15 +32,24 @@ Truemark is layered so each kind of knowledge has one home:
    identical. Renderers never derive values; decisions and totals come
    from the domain.
 
-Typed CLI failures are recorded in the database itself
-(`error_events.py`): every `TruemarkError` the CLI reports is stored
-with its stable code, command, message, the actor as named on the
-command line and the exit code, in the same database the command ran
-against. `error list`, `error show` and `error summary` (by code,
-command or actor) inspect the log; `error prune --before` deletes old
-events as an audited act by a named actor. Recording is best-effort
-and never masks the original error — a missing database simply leaves
-the failure unrecorded. No external error-tracking service is used.
+CLI failures are recorded in the database itself
+(`error_events.py`): every failure the CLI reports is stored with
+its stable code, command, message, the actor as named on the command
+line and the exit code, in the same database the command ran
+against. Typed `TruemarkError` refusals keep their own codes;
+an unexpected exception escaping a handler is wrapped at the CLI
+top level as `unhandled_error` (exit 2), its `Type: detail` summary
+recorded the same way and its traceback sent to the structured log
+as `exc_info`, so a crash is inspectable after the fact instead of
+scrolling away as a bare traceback. `error list`, `error show` and
+`error summary` (by code, command, actor, exit code or day)
+inspect the log;
+`error prune --before` deletes old events as an audited act by a
+named actor. Recording is best-effort and never masks the original
+error — a missing database simply leaves the failure unrecorded.
+Argument-parse errors happen before a command or database is known
+and are not recorded. No external error-tracking service is used;
+the log is local, in the lab's own database.
 
 Quantities are stored as canonical Decimal text; money is integer cents
 with an invoice currency and dated exchange rates. Due dates are

@@ -4,29 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, seeded_cli
+from helpers import cli_exit, cli_json, job_create_args, seeded_cli
 
 
 def test_analytics_commands_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     seeded_cli(db, capsys)
-    job = (
-        "job",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "JOB-1",
-        "--instrument",
-        "1",
-        "--received-on",
-        "2026-12-01",
-        "--promised-on",
-        "2026-12-15",
-        "--technician",
-        "1",
-        "--standard",
-        "1",
-    )
+    job = job_create_args(extra=("--promised-on", "2026-12-15"))
     assert cli_exit(db, capsys, *job) == 0
     period = ("--since", "2026-12-01", "--until", "2026-12-31")
     assert cli_json(db, capsys, "sla", "summary", *period)["completed_jobs"] == 0

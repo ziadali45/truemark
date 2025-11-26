@@ -308,12 +308,9 @@ def create_instrument_cli(
     )
 
 
-def seed_lab_cli(db: Path) -> None:
-    """One customer, technician, standard and instrument, ids all 1."""
-    run_cli(db, "init")
-    create_customer_cli(db)
-    run_cli(
-        db,
+def technician_create_args(*, level: str = "3") -> tuple[str, ...]:
+    """The one technician-create argv, shared by seeding and CLI tests."""
+    return (
         "technician",
         "create",
         "--actor",
@@ -323,8 +320,33 @@ def seed_lab_cli(db: Path) -> None:
         "--name",
         "Sam Rivera",
         "--level",
-        "3",
+        level,
     )
+
+
+def point_args() -> tuple[str, ...]:
+    """The one measurement-point argv tail (label P1, 10 mm, ±0.5)."""
+    return (
+        "--label",
+        "P1",
+        "--nominal",
+        "10",
+        "--unit",
+        "mm",
+        "--tolerance-plus",
+        "0.5",
+        "--tolerance-minus",
+        "0.5",
+        "--uncertainty",
+        "0.1",
+    )
+
+
+def seed_lab_cli(db: Path) -> None:
+    """One customer, technician, standard and instrument, ids all 1."""
+    run_cli(db, "init")
+    create_customer_cli(db)
+    run_cli(db, *technician_create_args())
     create_standard_cli(db)
     create_instrument_cli(db)
 
@@ -360,9 +382,14 @@ def create_procedure_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     )
 
 
-def create_job_cli(
-    db: Path, *, assigned: bool = True, code: str = "JOB-1", price: str | None = None
-) -> int:
+def job_create_args(
+    *,
+    assigned: bool = True,
+    code: str = "JOB-1",
+    price: str | None = None,
+    extra: tuple[str, ...] = (),
+) -> tuple[str, ...]:
+    """The one job-create argv; tests needing the payload reuse it too."""
     argv = [
         "job",
         "create",
@@ -379,31 +406,18 @@ def create_job_cli(
         argv += ["--technician", "1", "--standard", "1"]
     if price is not None:
         argv += ["--price", price]
-    return run_cli(db, *argv)
+    return (*argv, *extra)
+
+
+def create_job_cli(
+    db: Path, *, assigned: bool = True, code: str = "JOB-1", price: str | None = None
+) -> int:
+    return run_cli(db, *job_create_args(assigned=assigned, code=code, price=price))
 
 
 def add_point_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:
     return run_cli(
-        db,
-        "measurement",
-        "add",
-        "--actor",
-        "alice",
-        "--job",
-        "1",
-        "--label",
-        "P1",
-        "--nominal",
-        "10",
-        "--unit",
-        "mm",
-        "--tolerance-plus",
-        "0.5",
-        "--tolerance-minus",
-        "0.5",
-        "--uncertainty",
-        "0.1",
-        *extra,
+        db, "measurement", "add", "--actor", "alice", "--job", "1", *point_args(), *extra
     )
 
 
@@ -421,6 +435,14 @@ def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ())
         value,
         *extra,
     )
+
+
+def seed_borderline_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Job 1 with point P1 reading 10.43 as-left: guard-band borderline."""
+    quiet(capsys, create_job_cli(db))
+    quiet(capsys, add_point_cli(db))
+    quiet(capsys, record_cli(db, "as_found", "10.9"))
+    quiet(capsys, record_cli(db, "as_left", "10.43"))
 
 
 def create_invoice_cli(db: Path, *, extra: tuple[str, ...] = ()) -> int:

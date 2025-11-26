@@ -65,6 +65,43 @@ truemark --db lab.db job decision-rule 1 --actor alice --rule simple
 The rule can change while the job is open and is frozen at completion.
 Measurement listings decide under the job's recorded rule.
 
+### Guard-band alpha variants
+
+The recorded `guard_band` rule uses the whole expanded uncertainty
+`U` as its guard band. For review, the same readings can be decided
+at named false-accept risk levels `alpha` — 10%, 5%, 2.5%, 1% and
+0.1% — where the guard width is `z(1 - alpha) * U / k` (`k` defaults
+to 2; pass `--coverage-factor` when the point uncertainty was
+expanded at another factor). At 2.5% the width is `0.98 * U`, nearly
+the recorded rule; tighter alphas widen the indeterminate zone.
+These variants never rewrite the recorded rule or a certificate:
+
+```sh
+truemark --db lab.db job guard-bands 1
+truemark --db lab.db job guard-bands 1 --alpha 5%
+truemark --db lab.db job guard-band-summary 1
+truemark --db lab.db job guard-band-headroom 1 --alpha 0.1%
+truemark --db lab.db job guard-band-advice 1
+truemark measurement guard-band --nominal 10 --tolerance-plus 0.5 \
+  --tolerance-minus 0.5 --uncertainty 0.1 --measured 10.43
+truemark --db lab.db procedure guard-bands --procedure 1
+```
+
+`guard-bands` decides every point at every alpha (as-left, falling
+back to as-found); `guard-band-summary` gives the overall outcome
+per alpha. `guard-band-headroom` states, per point and alpha, the
+largest expanded uncertainty that would still pass and the action
+needed — reduce uncertainty, adjust a reading that sits outside
+tolerance (no uncertainty reduction can rescue it), or record the
+missing reading. `guard-band-advice` names the strictest alpha the
+whole job passes, the points that flip as alpha tightens, and the
+riskiest point. `measurement guard-band` is the same comparison for
+a bare reading and opens no database. `procedure guard-bands`
+states the width each alpha implies for a procedure's budget
+(`z * u_c`, from the unrounded combined uncertainty) when agreeing
+a rule with a customer. An alpha outside the supported set is
+refused with the list, never interpolated.
+
 ## Certificates
 
 Issuing a certificate freezes the decision rule and, when the job's

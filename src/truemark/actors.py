@@ -17,7 +17,7 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.store import Store
+from truemark.store import Store, register_actor_check
 from truemark.validation import require_choice, require_code, require_text
 
 ROLES = ("admin", "technician", "reviewer", "auditor")
@@ -56,6 +56,21 @@ def require_registered(store: Store, code: str) -> Actor:
     if not actor.active:
         raise BlockedError(f"actor {code!r} is inactive")
     return actor
+
+
+def check_mutation_actor(store: Store, code: str) -> None:
+    """The registry check behind ``Store.mutation``'s callback.
+
+    An empty registry is the legacy single-operator mode; once any
+    actor is registered, mutations need a registered, active actor.
+    Registered with the store at import (below) so the persistence
+    layer carries no actor-table query of its own.
+    """
+    if registry_active(store):
+        require_registered(store, code)
+
+
+register_actor_check(check_mutation_actor)
 
 
 def require_role(store: Store, code: str, roles: tuple[str, ...], action: str) -> Actor:

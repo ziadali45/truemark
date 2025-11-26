@@ -5,12 +5,15 @@ from pathlib import Path
 import pytest
 
 from helpers import cli_json, drain, run_cli
+from truemark import cli as cli_module
 from truemark.error_events import (
     error_summary,
     get_error_event,
     list_error_events,
     prune_error_events,
     record_error,
+    record_unhandled,
+    unhandled_message,
 )
 from truemark.errors import NotFoundError, ValidationError
 from truemark.store import Store
@@ -71,6 +74,26 @@ def test_record_rejects_untyped_exit_code(store: Store) -> None:
     assert len(event.message) == 500
 
 
+def test_record_unhandled_keeps_type_command_and_actor(store: Store) -> None:
+    event = record_unhandled(
+        store, command="job show", actor="alice", error=RuntimeError("index exploded")
+    )
+    assert (event.code, event.exit_code) == ("unhandled_error", 2)
+    assert event.message == "RuntimeError: index exploded"
+    assert (event.command, event.actor) == ("job show", "alice")
+    blank = record_unhandled(store, command="health", actor="", error=ValueError())
+    assert blank.message == "ValueError: (no message)"
+    assert unhandled_message(KeyError("k")) == "KeyError: 'k'"
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=ValidationError("x"))
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=KeyboardInterrupt())
+    with pytest.raises(ValidationError):
+        record_unhandled(store, command="job show", actor="alice", error=SystemExit(2))
+    summary = error_summary(store)
+    assert [(row.key, row.events) for row in summary] == [("unhandled_error", 2)]
+
+
 def test_summary_groups_by_dimension(store: Store) -> None:
     _seed(store)
     by_code = error_summary(store)
@@ -111,6 +134,38 @@ def test_cli_records_typed_failures(lab_db: Path, capsys: pytest.CaptureFixture[
     assert {row["key"] for row in summary} == {"job show", "customer show"}
 
 
+def test_cli_records_unhandled_exceptions(
+    lab_db: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def explode(store: Store) -> object:
+        raise RuntimeError("health probe exploded")
+
+    monkeypatch.setattr(cli_module, "check_health", explode)
+    assert run_cli(lab_db, "health", "--json") == 2
+    captured = capsys.readouterr()
+    assert '"unhandled_error"' in captured.out
+    assert "RuntimeError: health probe exploded" in captured.out
+    monkeypatch.undo()
+    rows = cli_json(lab_db, capsys, "error", "list", "--code", "unhandled_error")
+    assert [(row["command"], row["exit_code"]) for row in rows] == [("health", 2)]
+    shown = cli_json(lab_db, capsys, "error", "show", str(rows[0]["id"]))
+    assert shown["message"] == "RuntimeError: health probe exploded"
+    summary = cli_json(lab_db, capsys, "error", "summary")
+    assert summary[0]["key"] == "unhandled_error"
+
+
+def test_cli_unwritable_log_file_is_recorded(
+    lab_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = cli_module.main(["--db", str(lab_db), "--log-file", str(tmp_path), "health"])
+    assert code == 2
+    assert "unhandled_error" in capsys.readouterr().err
+    rows = cli_json(lab_db, capsys, "error", "list", "--code", "unhandled_error")
+    assert [row["command"] for row in rows] == ["health"]
+    shown = cli_json(lab_db, capsys, "error", "show", str(rows[0]["id"]))
+    assert "IsADirectoryError" in shown["message"] or "PermissionError" in shown["message"]
+
+
 def test_cli_prune_and_missing_database(
     lab_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -125,3 +180,41 @@ def test_cli_prune_and_missing_database(
     assert run_cli(missing, "job", "show", "1") == 2
     drain(capsys)
     assert not missing.exists()
+
+
+def test_summary_by_exit_code_and_day(store: Store) -> None:
+    _seed(store)
+    by_exit = error_summary(store, by="exit_code")
+    assert [(row.key, row.events) for row in by_exit] == [("2", 2), ("1", 1)]
+    by_day = error_summary(store, by="day")
+    assert [row.key for row in by_day] == ["2026-12-03", "2026-12-02", "2026-12-01"]
+    assert all(row.events == 1 for row in by_day)
+    recent_days = error_summary(store, by="day", since="2026-12-02")
+    assert [row.key for row in recent_days] == ["2026-12-03", "2026-12-02"]
+
+
+def test_cli_summary_dimensions(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    by_exit = cli_json(lab_db, capsys, "error", "summary", "--by", "exit_code")
+    assert [(row["key"], row["events"]) for row in by_exit] == [("2", 1)]
+    by_day = cli_json(lab_db, capsys, "error", "summary", "--by", "day")
+    assert len(by_day) == 1 and by_day[0]["events"] == 1
+
+
+def test_list_filter_by_exit_code(store: Store) -> None:
+    _seed(store)
+    assert [event.code for event in list_error_events(store, exit_code=1)] == ["blocked"]
+    assert len(list_error_events(store, exit_code=2)) == 2
+    with pytest.raises(ValidationError):
+        list_error_events(store, exit_code=0)
+    with pytest.raises(ValidationError):
+        list_error_events(store, exit_code=3)
+
+
+def test_cli_list_exit_code_filter(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "job", "show", "99") == 2
+    drain(capsys)
+    rows = cli_json(lab_db, capsys, "error", "list", "--exit-code", "2")
+    assert [row["code"] for row in rows] == ["not_found"]
+    assert cli_json(lab_db, capsys, "error", "list", "--exit-code", "1") == []

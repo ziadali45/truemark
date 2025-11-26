@@ -55,6 +55,18 @@ def seed_history(store: Store) -> int:
     return procedure.id
 
 
+def make_forecast(store: Store, code: str = "FC-1", horizon: int = 2, on: str = "2026-12-16"):
+    """The one forecast call: two history months from mid-December."""
+    return generate_forecast(
+        store,
+        actor=ACTOR,
+        code=code,
+        generated_on=on,
+        horizon_months=horizon,
+        history_months=2,
+    )
+
+
 def test_expected_for_trend_and_band() -> None:
     expected, low, high = expected_for([0, 2, 4], months_ahead=1)
     assert expected == Decimal("4.00")
@@ -70,14 +82,7 @@ def test_generate_and_approve_forecast(store: Store) -> None:
         1,
         2,
     ]
-    forecast = generate_forecast(
-        store,
-        actor=ACTOR,
-        code="FC-1",
-        generated_on="2026-12-16",
-        horizon_months=2,
-        history_months=2,
-    )
+    forecast = make_forecast(store)
     assert forecast.status == "draft"
     lines = forecast_lines(store, forecast.id, procedure_id=procedure_id)
     assert [line.period for line in lines] == ["2027-01", "2027-02"]
@@ -95,14 +100,7 @@ def test_generate_and_approve_forecast(store: Store) -> None:
     assert approved.status == "approved"
     with pytest.raises(BlockedError):
         approve_forecast(store, actor=ACTOR, forecast_id=forecast.id)
-    second = generate_forecast(
-        store,
-        actor=ACTOR,
-        code="FC-2",
-        generated_on="2026-12-17",
-        horizon_months=1,
-        history_months=2,
-    )
+    second = make_forecast(store, code="FC-2", horizon=1, on="2026-12-17")
     approve_forecast(store, actor=ACTOR, forecast_id=second.id)
     assert get_forecast(store, forecast.id).status == "superseded"
     assert [row.code for row in list_forecasts(store, status="approved")] == ["FC-2"]
