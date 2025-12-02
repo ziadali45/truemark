@@ -16,6 +16,7 @@ from truemark.jobs import create_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import add_point, record_reading
 from truemark.nonconformances import open_nonconformance
+from truemark.proficiency import PtRound, create_round, open_round
 from truemark.specs import (
     CalibrationJob,
     Customer,
@@ -177,6 +178,23 @@ def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
     return complete_job(store, job.id)
+
+
+def make_pt_round(store: Store, code: str = "PT-2026-1", opened_on: str = "2026-11-01") -> PtRound:
+    """An open PT round: assigned 100.00 g, sigma_pt 0.15."""
+    pt_round = create_round(
+        store,
+        actor=ACTOR,
+        code=code,
+        title="Mass comparison",
+        measurand="mass",
+        unit="g",
+        assigned_value="100.00",
+        assigned_uncertainty="0.04",
+        sigma_pt="0.15",
+        provider="National PT provider",
+    )
+    return open_round(store, actor=ACTOR, round_id=pt_round.id, opened_on=opened_on)
 
 
 def run_cli(db: Path, *argv: str) -> int:

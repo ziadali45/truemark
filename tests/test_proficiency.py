@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_job
+from helpers import ACTOR, make_job, make_pt_round
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
 from truemark.proficiency import close_round, create_round, list_rounds, open_round
 from truemark.proficiency_results import (
@@ -18,20 +18,7 @@ from truemark.store import Store
 
 
 def _round(store: Store, code: str = "PT-2026-1") -> int:
-    pt_round = create_round(
-        store,
-        actor=ACTOR,
-        code=code,
-        title="Mass comparison",
-        measurand="mass",
-        unit="g",
-        assigned_value="100.00",
-        assigned_uncertainty="0.04",
-        sigma_pt="0.15",
-        provider="National PT provider",
-    )
-    open_round(store, actor=ACTOR, round_id=pt_round.id, opened_on="2026-11-01")
-    return pt_round.id
+    return make_pt_round(store, code=code).id
 
 
 def _result(store: Store, round_id: int, participant: str, value: str, **kw: object) -> int:
