@@ -28,21 +28,14 @@ class IntervalAdvice(NamedTuple):
 def _worst_ratio(store: Store, instrument_id: int, jobs: int) -> tuple[Decimal, int]:
     worst = Decimal(0)
     considered_jobs: set[int] = set()
-    job_rows = store.query_all(
-        "SELECT id FROM calibration_jobs WHERE instrument_id = ?"
-        " AND status = 'completed' ORDER BY completed_on DESC LIMIT ?",
-        (instrument_id, jobs),
-    )
-    recent = {int(row["id"]) for row in job_rows}
     point_rows = store.query_all(
         "SELECT p.job_id, p.nominal, p.tolerance_plus, p.tolerance_minus, p.as_found"
-        " FROM measurement_points p JOIN calibration_jobs j ON j.id = p.job_id"
-        " WHERE j.instrument_id = ? AND p.as_found IS NOT NULL",
-        (instrument_id,),
+        " FROM measurement_points p WHERE p.as_found IS NOT NULL AND p.job_id IN"
+        " (SELECT id FROM calibration_jobs WHERE instrument_id = ?"
+        " AND status = 'completed' ORDER BY completed_on DESC LIMIT ?)",
+        (instrument_id, jobs),
     )
     for row in point_rows:
-        if int(row["job_id"]) not in recent:
-            continue
         considered_jobs.add(int(row["job_id"]))
         nominal = Decimal(str(row["nominal"]))
         error = Decimal(str(row["as_found"])) - nominal
