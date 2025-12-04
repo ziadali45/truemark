@@ -16,6 +16,8 @@ from truemark import (
     proficiency_results,
     pt_circulation,
     pt_participants,
+    pt_round_report,
+    pt_submissions,
 )
 from truemark.nonconformances import parse_severity
 from truemark.store import Store
@@ -272,6 +274,31 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 actor=True,
                 flags=("--reason",),
             ),
+            cc.leaf(
+                "deadline",
+                "set or extend a submission deadline",
+                cc.producer(pt_submissions.set_deadline, "actor participant_id:id deadline"),
+                actor=True,
+                flags=("--deadline",),
+            ),
+            cc.leaf(
+                "accept-late",
+                "accept a late participant result",
+                cc.producer(
+                    pt_submissions.accept_late, "actor participant_id:id accepted_on:on reason"
+                ),
+                actor=True,
+                on=True,
+                flags=("--reason",),
+            ),
+            cc.leaf(
+                "management-summary",
+                "round management totals",
+                lambda store, args: pt_round_report.management_summary(
+                    store, args.id, as_of=cc.as_of_date(args)
+                ),
+                as_of=True,
+            ),
         ],
         id_scoped=True,
     )
@@ -286,7 +313,41 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 ),
                 "id participant_code circulation_position status submission_deadline",
                 status=True,
-            )
+            ),
+            cc.table(
+                "submissions",
+                "submission window state per participant",
+                lambda store, args: pt_submissions.submission_board(
+                    store, args.id, as_of=cc.as_of_date(args)
+                ),
+                "participant_code position participant_status deadline reported_on"
+                " state days_late days_remaining",
+                as_of=True,
+            ),
+            cc.table(
+                "management",
+                "round management report",
+                lambda store, args: pt_round_report.management_report(
+                    store, args.id, as_of=cc.as_of_date(args)
+                ),
+                "position participant_code participant_status submission_state"
+                " deadline reported_on days_late verdict z_score holds_sample",
+                as_of=True,
+            ),
         ],
         id_scoped=True,
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "overdue",
+                "overdue participants across open rounds",
+                lambda store, args: pt_round_report.overdue_participants(
+                    store, as_of=cc.as_of_date(args)
+                ),
+                "participant_code submission_state deadline days_late verdict",
+                as_of=True,
+            )
+        ],
     )
