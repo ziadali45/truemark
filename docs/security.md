@@ -13,10 +13,11 @@
   parameter via `json_each`. No user input is interpolated into SQL text.
 - Money is parsed with `Decimal` and fractional cents are refused.
   Measurement quantities are exact Decimals, never floats.
-- Truemark makes no network calls. It reads three optional operator
+- Truemark makes no network calls. It reads optional operator
   environment variables — `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
-  `TRUEMARK_LOG_FILE` — and nothing else. Data leaves the machine only
-  if the operator copies the database file.
+  `TRUEMARK_LOG_FILE` and the two signing keys below — and nothing
+  else. Data leaves the machine only if the operator copies the
+  database file.
 - Invalid input fails loudly with a stable error code; nothing is silently
   clamped, defaulted or skipped. Exit codes: 0 answered, 1 negative or
   partial answer, 2 unusable input or environment.
@@ -26,3 +27,22 @@
   code. They detect transcription errors and mismatched reprints;
   they do not prove who issued the certificate. Revoked,
   superseded and void certificates report their status on verify.
+- Certificate signatures are the authenticated counterpart.
+  `certificate sign` seals a hash of the full certificate payload
+  — identity, result, decision rule, frozen uncertainty snapshot
+  and the amendment link to its predecessor — with HMAC-SHA256
+  under `TRUEMARK_CERTIFICATE_SIGNING_KEY`, read from the
+  environment only and never stored in the database; the row
+  keeps a short key fingerprint so rotation is recognisable.
+  Signing refuses without a key of at least 16 characters, and
+  void or already-signed certificates cannot be signed.
+  `certificate signature` and `certificate signature-chain`
+  recompute the payload from the live record, so any later edit
+  to a certificate, its budget snapshot or an earlier chain link
+  reports `tampered`; a seal made under a different key reports
+  `unverifiable` (hash chain intact), and unsigned links report
+  `unsigned`. `certificate signature-summary` shows signing
+  coverage, including current certificates still unsigned.
+  Whoever holds the key can forge a seal, so protect it like the
+  database file; rotating it leaves old seals unverifiable rather
+  than invalid, which is why the fingerprint is recorded.
