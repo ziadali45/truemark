@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import cli_custody, history, intervals
+from truemark import cli_custody, history, instrument_criticality, instrument_risk, intervals
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -26,6 +26,18 @@ def _create(store: Store, args: argparse.Namespace) -> object:
         manufacturer=args.manufacturer,
         model=args.model,
         last_calibrated_on=args.last_calibrated_on,
+    )
+
+
+def _assess(store: Store, args: argparse.Namespace) -> object:
+    return instrument_criticality.assess_criticality(
+        store,
+        actor=args.actor,
+        instrument_id=args.id,
+        criticality_class=args.criticality_class,
+        rationale=args.rationale,
+        assessed_on=args.on,
+        review_due_on=args.review_due_on,
     )
 
 
@@ -67,31 +79,81 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id),
         on=False,
     )
-    cc.add_id_table_leaf(
+    cc.register_tables(
         instruments,
-        "timeline",
-        "instrument service timeline",
-        lambda store, args: history.instrument_history(store, args.id),
-        cc.cols("occurred_on kind reference detail"),
+        [
+            cc.table(
+                "timeline",
+                "instrument service timeline",
+                lambda store, args: history.instrument_history(store, args.id),
+                "occurred_on kind reference detail",
+            ),
+            cc.table(
+                "gaps",
+                "gaps between calibrations",
+                lambda store, args: history.calibration_gaps(store, args.id),
+                "previous_on next_on gap_days interval_months late",
+            ),
+        ],
+        id_scoped=True,
     )
-    cc.add_id_table_leaf(
+    cc.register_leaves(
         instruments,
-        "gaps",
-        "gaps between calibrations",
-        lambda store, args: history.calibration_gaps(store, args.id),
-        cc.cols("previous_on next_on gap_days interval_months late"),
+        [
+            cc.leaf(
+                "interval-advice",
+                "interval adjustment advice",
+                lambda store, args: intervals.interval_advice(store, args.id),
+            ),
+            cc.leaf(
+                "criticality",
+                "assess instrument criticality",
+                _assess,
+                actor=True,
+                on=True,
+                flags=("--criticality-class", "--rationale"),
+                optional_flags=("--review-due-on",),
+            ),
+            cc.leaf(
+                "risk",
+                "instrument risk score and factors",
+                lambda store, args: instrument_risk.instrument_risk(
+                    store, args.id, as_of=cc.as_of_date(args)
+                ),
+                as_of=True,
+            ),
+        ],
+        id_scoped=True,
     )
-    cc.add_id_leaf(
+    cc.register_tables(
         instruments,
-        "interval-advice",
-        "interval adjustment advice",
-        cc.fields_handler(lambda store, args: intervals.interval_advice(store, args.id)),
-    )
-    cc.add_table_leaf(
-        instruments,
-        "interval-fleet",
-        "interval advice for all instruments",
-        lambda store, args: intervals.fleet_interval_advice(store),
-        cc.cols("instrument_code current_months recommended_months action worst_ratio rationale"),
+        [
+            cc.table(
+                "interval-fleet",
+                "interval advice for all instruments",
+                lambda store, args: intervals.fleet_interval_advice(store),
+                "instrument_code current_months recommended_months action worst_ratio rationale",
+            ),
+            cc.table(
+                "review-queue",
+                "instruments by descending risk score",
+                lambda store, args: instrument_risk.review_queue(
+                    store, as_of=cc.as_of_date(args), limit=args.limit
+                ),
+                "instrument_code criticality_class score band next_due_on overdue_days"
+                " review_due_on review_overdue factors",
+                as_of=True,
+                paged=True,
+            ),
+            cc.table(
+                "reviews-due",
+                "criticality reviews now due",
+                lambda store, args: instrument_criticality.reviews_due(
+                    store, as_of=cc.as_of_date(args)
+                ),
+                "instrument_id criticality_class assessed_on assessed_by review_due_on",
+                as_of=True,
+            ),
+        ],
     )
     cli_custody.register(instruments)

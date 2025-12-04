@@ -270,6 +270,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument check-in`
 - `truemark instrument check-out`
 - `truemark instrument create`
+- `truemark instrument criticality`
 - `truemark instrument custody`
 - `truemark instrument gaps`
 - `truemark instrument history`
@@ -280,6 +281,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument list`
 - `truemark instrument overdue`
 - `truemark instrument retire`
+- `truemark instrument review-queue`
+- `truemark instrument reviews-due`
+- `truemark instrument risk`
 - `truemark instrument show`
 - `truemark instrument timeline`
 - `truemark instrument transfer`
