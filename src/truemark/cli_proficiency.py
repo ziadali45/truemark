@@ -14,8 +14,11 @@ from truemark import (
     proficiency_performance,
     proficiency_report,
     proficiency_results,
+    pt_circulation,
+    pt_participants,
 )
 from truemark.nonconformances import parse_severity
+from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -113,6 +116,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         id_scoped=True,
     )
     _register_results(group)
+    _register_management(group)
 
 
 def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -200,4 +204,89 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
                 performance,
             ),
         ],
+    )
+
+
+def _enroll(store: Store, args: argparse.Namespace) -> object:
+    return pt_participants.enroll_participant(
+        store,
+        actor=args.actor,
+        round_id=args.id,
+        participant_code=args.participant,
+        participant_name=args.name or "",
+        is_own_lab=args.own_lab,
+        circulation_position=args.position,
+        submission_deadline=args.deadline,
+    )
+
+
+def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    parsers = cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "enroll",
+                "enrol a participant in a round",
+                _enroll,
+                actor=True,
+                flags=("--participant",),
+                optional_flags=("--name", "--deadline"),
+            )
+        ],
+        id_scoped=True,
+    )
+    parsers["enroll"].add_argument("--position", type=int)
+    parsers["enroll"].add_argument("--own-lab", action="store_true")
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "dispatch",
+                "dispatch the sample to a participant",
+                cc.producer(
+                    pt_circulation.dispatch_sample, "actor participant_id:id dispatched_on:on"
+                ),
+                actor=True,
+                on=True,
+            ),
+            cc.leaf(
+                "receive",
+                "record sample receipt by a participant",
+                cc.producer(
+                    pt_circulation.receive_sample, "actor participant_id:id received_on:on"
+                ),
+                actor=True,
+                on=True,
+            ),
+            cc.leaf(
+                "return",
+                "record sample return from a participant",
+                cc.producer(pt_circulation.return_sample, "actor participant_id:id returned_on:on"),
+                actor=True,
+                on=True,
+            ),
+            cc.leaf(
+                "withdraw",
+                "withdraw a participant from a round",
+                cc.producer(pt_circulation.withdraw_participant, "actor participant_id:id reason"),
+                actor=True,
+                flags=("--reason",),
+            ),
+        ],
+        id_scoped=True,
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "participants",
+                "participants in circulation order",
+                lambda store, args: pt_participants.list_participants(
+                    store, args.id, status=args.status
+                ),
+                "id participant_code circulation_position status submission_deadline",
+                status=True,
+            )
+        ],
+        id_scoped=True,
     )
