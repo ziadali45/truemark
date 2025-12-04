@@ -10,6 +10,8 @@ certificates to the one now in force.
 import argparse
 
 from truemark import (
+    certificate_signature_verify,
+    certificate_signing,
     certificates,
     certificates_amend,
     certificates_reissue,
@@ -95,6 +97,11 @@ def register(
                 "verification code and check totals",
                 cc.producer(verification_check.verification_summary, ""),
             ),
+            cc.leaf(
+                "signature-summary",
+                "certificate signing coverage totals",
+                cc.producer(certificate_signature_verify.signature_summary, ""),
+            ),
         ],
     )
     cc.add_leaf(
@@ -167,6 +174,12 @@ def _register_tables(
                 "position number issued_on status reissue_kind"
                 " supersedes_number superseded_by_number is_current",
             ),
+            cc.table(
+                "signature-chain",
+                "signature verdict for every chain link",
+                lambda store, args: certificate_signature_verify.verify_chain(store, args.id),
+                "number certificate_status verdict detail key_id signed_on signed_by",
+            ),
         ],
         id_scoped=True,
     )
@@ -175,51 +188,67 @@ def _register_tables(
 def _register_id_leaves(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
-    amend = cc.producer(
-        certificates_amend.amend_certificate, "actor certificate_id:id number issued_on reason"
-    )
-    reissue = cc.producer(
-        certificates_reissue.reissue_certificate,
-        "actor certificate_id:id kind~reissue number issued_on reason",
-    )
-    void = cc.producer(certificates_amend.void_certificate, "actor certificate_id:id reason")
-    issue_code = cc.producer(verification.issue_code, "actor certificate_id:id issued_on:on")
-    revoke = cc.producer(verification.revoke_code, "actor code_id:id revoked_on:on reason")
-    qr = cc.producer(verification_check.qr_payload, "code_id:id")
+    amend = "actor certificate_id:id number issued_on reason"
+    reissue = "actor certificate_id:id kind~reissue number issued_on reason"
     cc.register_leaves(
         group,
         [
             cc.leaf(
                 "amend",
                 "supersede with a corrected certificate",
-                amend,
+                cc.producer(certificates_amend.amend_certificate, amend),
                 actor=True,
                 flags=("--number", "--issued-on", "--reason"),
             ),
             cc.leaf(
                 "reissue",
                 "supersede with a reissued certificate",
-                reissue,
+                cc.producer(certificates_reissue.reissue_certificate, reissue),
                 actor=True,
                 flags=("--number", "--issued-on", "--reason"),
                 optional_flags=("--kind",),
             ),
-            cc.leaf("void", "void a certificate", void, actor=True, flags=("--reason",)),
+            cc.leaf(
+                "void",
+                "void a certificate",
+                cc.producer(certificates_amend.void_certificate, "actor certificate_id:id reason"),
+                actor=True,
+                flags=("--reason",),
+            ),
             cc.leaf(
                 "verification-code",
                 "issue a verification code",
-                issue_code,
+                cc.producer(verification.issue_code, "actor certificate_id:id issued_on:on"),
                 actor=True,
                 on=True,
             ),
-            cc.leaf("verification-qr", "QR payload for a verification code", qr),
+            cc.leaf(
+                "verification-qr",
+                "QR payload for a verification code",
+                cc.producer(verification_check.qr_payload, "code_id:id"),
+            ),
             cc.leaf(
                 "verification-revoke",
                 "revoke a verification code",
-                revoke,
+                cc.producer(verification.revoke_code, "actor code_id:id revoked_on:on reason"),
                 actor=True,
                 on=True,
                 flags=("--reason",),
+            ),
+            cc.leaf(
+                "sign",
+                "HMAC-sign a certificate payload",
+                cc.producer(
+                    certificate_signing.sign_certificate,
+                    "actor certificate_id:id signed_on:on",
+                ),
+                actor=True,
+                on=True,
+            ),
+            cc.leaf(
+                "signature",
+                "verify a certificate signature",
+                cc.producer(certificate_signature_verify.verify_certificate, "certificate_id:id"),
             ),
         ],
         id_scoped=True,

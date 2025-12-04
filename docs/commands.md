@@ -89,6 +89,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate list`
 - `truemark certificate reissue`
 - `truemark certificate show`
+- `truemark certificate sign`
+- `truemark certificate signature`
+- `truemark certificate signature-chain`
+- `truemark certificate signature-summary`
 - `truemark certificate verification-code`
 - `truemark certificate verification-codes`
 - `truemark certificate verification-qr`
