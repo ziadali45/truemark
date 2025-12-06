@@ -12,6 +12,7 @@ from typing import NamedTuple
 from truemark.instrument_criticality import CLASS_WEIGHT, get_criticality
 from truemark.instruments import get_instrument, list_instruments
 from truemark.intervals import interval_advice
+from truemark.records import count_where as _count
 from truemark.specs import Instrument
 from truemark.store import Store
 
@@ -39,11 +40,6 @@ def _band(score: int) -> str:
         if score >= threshold:
             return band
     return "low"
-
-
-def _count(store: Store, sql: str, params: tuple[object, ...]) -> int:
-    row = store.query_one(sql, params)
-    return int(row["n"]) if row is not None else 0
 
 
 def _history(store: Store, instrument: Instrument, *, as_of: date) -> tuple[int, int, int]:

@@ -9,16 +9,12 @@ notification acknowledgements), risks, resources and SLA.
 from typing import Any
 
 from truemark.dates import parse_date
+from truemark.records import count_where as _count
 from truemark.retention import retention_report
 from truemark.risks import overdue_reviews, risk_summary
 from truemark.sla import breach_forecast, sla_summary
 from truemark.snapshots import list_snapshots, snapshot_payload
 from truemark.store import Store
-
-
-def _count(store: Store, sql: str, params: tuple[object, ...] = ()) -> int:
-    row = store.query_one(sql, params)
-    return int(row["n"]) if row is not None else 0
 
 
 def management_review(store: Store, *, as_of: str) -> dict[str, Any]:
