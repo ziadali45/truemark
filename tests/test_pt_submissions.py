@@ -8,7 +8,7 @@ from helpers import ACTOR, make_pt_round
 from test_pt_management import enroll
 from truemark.errors import BlockedError, ValidationError
 from truemark.proficiency_results import record_result
-from truemark.pt_circulation import dispatch_sample
+from truemark.pt_circulation import dispatch_sample, withdraw_participant
 from truemark.pt_round_report import (
     management_report,
     management_summary,
@@ -70,6 +70,19 @@ def test_on_time_result_needs_no_late_acceptance(store: Store) -> None:
         _accept(store, participant, "2026-11-21")
     board = submission_board(store, pt_round.id, as_of=date(2026, 11, 25))
     assert board[0].state == "submitted_on_time"
+
+
+def test_window_states_awaiting_due_soon_withdrawn(store: Store) -> None:
+    pt_round = make_pt_round(store)
+    enroll(store, pt_round.id, "LAB-A", submission_deadline="2027-02-01")
+    enroll(store, pt_round.id, "LAB-B", submission_deadline="2026-12-05")
+    third = enroll(store, pt_round.id, "LAB-C", submission_deadline="2026-12-01")
+    withdraw_participant(store, actor=ACTOR, participant_id=third, reason="no capacity")
+    board = submission_board(store, pt_round.id, as_of=date(2026, 12, 1))
+    states = {row.participant_code: row.state for row in board}
+    assert states == {"LAB-A": "awaiting", "LAB-B": "due_soon", "LAB-C": "withdrawn"}
+    with pytest.raises(BlockedError, match="has withdrawn"):
+        set_deadline(store, actor=ACTOR, participant_id=third, deadline="2027-01-01")
 
 
 def test_management_report_and_overdue(store: Store) -> None:
