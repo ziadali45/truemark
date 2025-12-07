@@ -7,7 +7,7 @@ recorded resolution so the quality record explains itself.
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.jobs import get_job
-from truemark.records import audit_change, from_row, insert_fields, list_filtered
+from truemark.records import audit_change, count_where, from_row, insert_fields, list_filtered
 from truemark.specs import Nonconformance, NonconformanceStatus, Severity
 from truemark.store import Store
 from truemark.validation import parse_enum, require_code, require_text
@@ -111,8 +111,8 @@ def close_nonconformance(
 
 
 def open_count_for_job(store: Store, job_id: int) -> int:
-    row = store.query_one(
-        "SELECT COUNT(*) AS n FROM nonconformances WHERE job_id = ? AND status = 'open'",
+    return count_where(
+        store,
+        "SELECT COUNT(*) FROM nonconformances WHERE job_id = ? AND status = 'open'",
         (job_id,),
     )
-    return int(row["n"]) if row else 0

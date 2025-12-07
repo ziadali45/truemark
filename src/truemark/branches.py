@@ -87,15 +87,14 @@ def set_branch_active(store: Store, *, actor: str, branch_id: int, active: bool)
     with store.mutation(actor) as actor:
         branch = get_branch(store, branch_id)
         if not active:
-            open_jobs = store.query_one(
-                "SELECT COUNT(*) AS n FROM calibration_jobs WHERE branch_id = ?"
+            open_jobs = records.count_where(
+                store,
+                "SELECT COUNT(*) FROM calibration_jobs WHERE branch_id = ?"
                 " AND status NOT IN ('completed', 'cancelled')",
                 (branch_id,),
             )
-            if open_jobs is not None and int(open_jobs["n"]) > 0:
-                raise BlockedError(
-                    f"branch {branch.code} still has {int(open_jobs['n'])} open job(s)"
-                )
+            if open_jobs > 0:
+                raise BlockedError(f"branch {branch.code} still has {open_jobs} open job(s)")
         records.flip_active(
             store,
             actor=actor,
