@@ -323,7 +323,7 @@ def validate_status(label: str, status: str | None, allowed: tuple[str, ...]) ->
         raise ValidationError(f"unknown {label} status: {status}")
 
 
-def count_where(store: Store, sql: str, params: Sequence[Any]) -> int:
+def count_where(store: Store, sql: str, params: Sequence[Any] = ()) -> int:
     row = require_row(store, sql, params, "count query returned no row")
     return int(row[0])
 

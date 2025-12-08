@@ -57,7 +57,7 @@ def measure(roots: list[pathlib.Path]) -> dict[str, float]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     # Ceilings sit just above the measured level and only ratchet down.
-    parser.add_argument("--max-filtered-pct", type=float, default=24.9)
+    parser.add_argument("--max-filtered-pct", type=float, default=24.7)
     parser.add_argument("--max-blocks", type=int, default=50)
     parser.add_argument("roots", nargs="*", default=["src", "tests"])
     args = parser.parse_args()

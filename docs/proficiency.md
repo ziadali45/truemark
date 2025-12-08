@@ -42,6 +42,26 @@ provider and parameter, and `pt parameter-performance` ranks
 parameters by satisfactory rate, worst first; both report verdict
 counts, mean z, mean |En| and the worst |z| seen.
 
+## Round management
+
+Participants enrol with `pt enroll` at a fixed circulation
+position (the next free slot by default) and an optional
+submission deadline; `pt participants` lists them in circulation
+order. The sample travels in that order: `pt dispatch` sends it
+to a participant only once every earlier holder has returned it
+or withdrawn, `pt receive` records receipt, `pt return` records
+its return, and `pt withdraw` frees a position without
+renumbering the laboratories behind it. `pt deadline` sets or
+extends a submission deadline — never backwards — and a result
+reported after its deadline stays flagged late until
+`pt accept-late` accepts it with a named actor and a reason.
+`pt submissions` shows each participant's window state
+(on time, late, late-accepted, overdue, due soon, awaiting),
+`pt management` combines circulation, window state and score in
+one report, `pt management-summary` totals the round, and
+`pt overdue` lists overdue and unaccepted-late participants
+across all open rounds.
+
 ## Corrective action
 
 A questionable or unsatisfactory result needs follow-up:

@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark import records, validation
+from truemark import records
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError
 from truemark.nonconformances import open_nonconformance
@@ -11,13 +11,14 @@ from truemark.proficiency import _RESULT_COLUMNS, PtResult, get_round
 from truemark.proficiency_stats import outlier_flags, score_result
 from truemark.specs import Severity
 from truemark.store import Store
-
-decimal_text = validation.decimal_text
-optional_text = validation.optional_text
-parse_decimal = validation.parse_decimal
-parse_non_negative_decimal = validation.parse_non_negative_decimal
-require_code = validation.require_code
-require_text = validation.require_text
+from truemark.validation import (
+    decimal_text,
+    optional_text,
+    parse_decimal,
+    parse_non_negative_decimal,
+    require_code,
+    require_text,
+)
 
 
 class ScoredResult(NamedTuple):
