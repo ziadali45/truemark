@@ -168,15 +168,16 @@ class PointSpec(NamedTuple):
     tolerance_minus: Decimal
     uncertainty: Decimal
 
-    def storage_values(self) -> tuple[str, str, str, str, str, str]:
-        return (
-            self.label,
-            decimal_text(self.nominal),
-            self.unit,
-            decimal_text(self.tolerance_plus),
-            decimal_text(self.tolerance_minus),
-            decimal_text(self.uncertainty),
-        )
+    def storage_fields(self) -> dict[str, str]:
+        """Column-ready values keyed by column name, for insert_fields."""
+        return {
+            "label": self.label,
+            "nominal": decimal_text(self.nominal),
+            "unit": self.unit,
+            "tolerance_plus": decimal_text(self.tolerance_plus),
+            "tolerance_minus": decimal_text(self.tolerance_minus),
+            "uncertainty": decimal_text(self.uncertainty),
+        }
 
 
 def parse_point_spec(

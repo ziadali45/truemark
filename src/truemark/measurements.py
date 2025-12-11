@@ -52,20 +52,10 @@ def add_point(
         )
         if clash is not None:
             raise ConflictError(f"measurement label already exists on job {job.code}: {spec.label}")
-        label, nominal, unit, tol_plus, tol_minus, uncertainty = spec.storage_values()
         point_id = insert_fields(
             store,
             "measurement_points",
-            {
-                "job_id": job_id,
-                "label": label,
-                "nominal": nominal,
-                "unit": unit,
-                "tolerance_plus": tol_plus,
-                "tolerance_minus": tol_minus,
-                "uncertainty": uncertainty,
-                "parameter": parameter.strip(),
-            },
+            {"job_id": job_id, **spec.storage_fields(), "parameter": parameter.strip()},
         )
         audit_change(
             store, actor, "measurement.add", "measurement", point_id, f"{job.code}:{spec.label}"

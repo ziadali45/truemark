@@ -111,7 +111,14 @@ def test_point_spec_and_decimal_text() -> None:
         tolerance_minus="0.1",
         uncertainty="0.010",
     )
-    assert spec.storage_values() == ("10 mm", "10", "mm", "0.1", "0.1", "0.01")
+    assert spec.storage_fields() == {
+        "label": "10 mm",
+        "nominal": "10",
+        "unit": "mm",
+        "tolerance_plus": "0.1",
+        "tolerance_minus": "0.1",
+        "uncertainty": "0.01",
+    }
     assert decimal_text(Decimal("0.000")) == "0"
     assert decimal_text(Decimal("100.0")) == "100"
     assert decimal_text(Decimal("0.0010")) == "0.001"
