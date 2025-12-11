@@ -130,3 +130,92 @@ def classify_complaint(
             f"{complaint.code}:{root_cause_category}/{subcategory}",
         )
     return get_classification(store, complaint_id)
+
+
+class TrendRow(NamedTuple):
+    period: str
+    root_cause_category: str
+    subcategory: str
+    complaints: int
+    share_pct: float
+
+
+class UnclassifiedRow(NamedTuple):
+    complaint_id: int
+    complaint_code: str
+    status: str
+    severity: str
+    received_on: date
+
+
+def classification_trend(store: Store, *, since: date, until: date) -> list[TrendRow]:
+    """Classified complaints by receipt month, category and subcategory.
+
+    The period is the receipt month, not the classification month,
+    so a backlog classified late does not move causes between
+    periods. Share is of all classified complaints in the window.
+    """
+    if until < since:
+        raise ValidationError("until must not precede since")
+    rows = store.query_all(
+        "SELECT substr(c.received_on, 1, 7) AS period,"
+        " x.root_cause_category, x.subcategory, COUNT(*) AS n"
+        " FROM complaints c JOIN complaint_classifications x"
+        " ON x.complaint_id = c.id"
+        " WHERE c.received_on BETWEEN ? AND ?"
+        " GROUP BY period, x.root_cause_category, x.subcategory"
+        " ORDER BY period, n DESC, x.root_cause_category, x.subcategory",
+        (since.isoformat(), until.isoformat()),
+    )
+    total = sum(int(row["n"]) for row in rows)
+    return [
+        TrendRow(
+            period=str(row["period"]),
+            root_cause_category=str(row["root_cause_category"]),
+            subcategory=str(row["subcategory"]),
+            complaints=int(row["n"]),
+            share_pct=round(100.0 * int(row["n"]) / total, 1) if total else 0.0,
+        )
+        for row in rows
+    ]
+
+
+def unclassified_complaints(store: Store) -> list[UnclassifiedRow]:
+    """Investigating-or-later complaints still missing a classification."""
+    return records.list_records(
+        store,
+        UnclassifiedRow,
+        "SELECT c.id AS complaint_id, c.code AS complaint_code, c.status,"
+        " c.severity, c.received_on FROM complaints c"
+        " LEFT JOIN complaint_classifications x ON x.complaint_id = c.id"
+        " WHERE x.complaint_id IS NULL"
+        " AND c.status IN ('investigating', 'responded', 'closed')"
+        " ORDER BY c.received_on, c.code",
+    )
+
+
+def taxonomy_summary(store: Store, *, since: date, until: date) -> dict[str, object]:
+    """Category totals plus classification coverage for a period."""
+    trend = classification_trend(store, since=since, until=until)
+    by_category: dict[str, int] = {}
+    for row in trend:
+        by_category[row.root_cause_category] = (
+            by_category.get(row.root_cause_category, 0) + row.complaints
+        )
+    classified = sum(by_category.values())
+    eligible = records.count_where(
+        store,
+        "SELECT COUNT(*) FROM complaints WHERE received_on BETWEEN ? AND ?"
+        " AND status IN ('investigating', 'responded', 'closed')",
+        (since.isoformat(), until.isoformat()),
+    )
+    top = max(by_category, key=lambda name: by_category[name]) if by_category else None
+    return {
+        "since": since,
+        "until": until,
+        "classified": classified,
+        "eligible": eligible,
+        "coverage_pct": round(100.0 * classified / eligible, 1) if eligible else None,
+        "by_category": by_category,
+        "top_category": top,
+    }
