@@ -23,121 +23,105 @@ from truemark.complaints import (
     get_complaint,
     receive_complaint,
 )
+from truemark.store import Store
+
+
+def _summary(store: Store, args: argparse.Namespace) -> dict[str, object]:
+    start, end = cc.date_range(args)
+    return complaint_summary(store, since=start, until=end)
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "complaint", "customer complaints workflow")
-    receive = cc.fields_handler(
-        lambda store, args: receive_complaint(
-            store,
-            actor=args.actor,
-            code=args.code,
-            customer_id=args.customer,
-            received_on=args.on,
-            channel=args.channel,
-            category=args.category,
-            description=args.description,
-            severity=args.severity,
-            job_id=args.job,
-            certificate_id=args.certificate,
-            owner=args.owner,
-        )
-    )
-    parser = cc.add_leaf(
+    parsers = cc.register_leaves(
         group,
-        "receive",
-        "record a customer complaint",
-        receive,
-        actor=True,
-        on=True,
-        required_ids=("--customer",),
-        ids=("--job", "--certificate"),
-        flags=("--code", "--channel", "--category", "--description"),
+        [
+            cc.leaf(
+                "receive",
+                "record a customer complaint",
+                cc.producer(
+                    receive_complaint,
+                    "actor code customer_id:customer received_on:on channel category"
+                    " description severity job_id:job certificate_id:certificate owner",
+                ),
+                actor=True,
+                on=True,
+                required_ids=("--customer",),
+                ids=("--job", "--certificate"),
+                flags=("--code", "--channel", "--category", "--description"),
+            ),
+            cc.transition(
+                "acknowledge",
+                "acknowledge a complaint",
+                cc.producer(wf.acknowledge_complaint, "actor complaint_id:id on owner"),
+            ),
+            cc.transition(
+                "investigate",
+                "start investigating a complaint",
+                cc.producer(wf.investigate_complaint, "actor complaint_id:id on note"),
+                note=True,
+            ),
+            cc.transition(
+                "respond",
+                "respond to a complaint",
+                cc.producer(
+                    wf.respond_complaint,
+                    "actor complaint_id:id on response root_cause corrective_action",
+                ),
+                flags=("--response", "--root-cause"),
+            ),
+            cc.transition(
+                "close",
+                "close a responded complaint",
+                cc.producer(
+                    wf.close_complaint, "actor complaint_id:id on corrective_action satisfaction"
+                ),
+            ),
+            cc.transition(
+                "reject",
+                "reject a complaint",
+                cc.producer(wf.reject_complaint, "actor complaint_id:id on reason"),
+                flags=("--reason",),
+            ),
+            cc.leaf("summary", "complaint summary for a period", _summary),
+        ],
     )
-    parser.add_argument("--severity", default="minor")
-    parser.add_argument("--owner")
-    listing = cc.table_handler(
-        lambda store, args: wf.list_complaints(
-            store, status=args.status, customer_id=args.customer, **cc.page_kwargs(args)
-        ),
-        cc.cols("id code customer_id received_on category severity status response_due_on owner"),
-    )
-    cc.add_list_leaf(group, "list complaints", listing, status=True, ids=("--customer",))
+    parsers["receive"].add_argument("--severity", default="minor")
+    parsers["receive"].add_argument("--owner")
+    parsers["acknowledge"].add_argument("--owner")
+    parsers["respond"].add_argument("--corrective-action")
+    parsers["close"].add_argument("--corrective-action")
+    parsers["close"].add_argument("--satisfaction", type=int)
+    cc.add_date_range(parsers["summary"])
     cc.add_show_leaf(group, "show one complaint", get_complaint)
-    parser = cc.add_transition_leaf(
+    cc.register_tables(
         group,
-        "acknowledge",
-        "acknowledge a complaint",
-        lambda store, args: wf.acknowledge_complaint(
-            store, actor=args.actor, complaint_id=args.id, on=args.on, owner=args.owner
-        ),
+        [
+            cc.table(
+                "list",
+                "list complaints",
+                lambda store, args: wf.list_complaints(
+                    store, status=args.status, customer_id=args.customer, **cc.page_kwargs(args)
+                ),
+                "id code customer_id received_on category severity status response_due_on owner",
+                status=True,
+                paged=True,
+                ids=("--customer",),
+            ),
+            cc.table(
+                "events",
+                "complaint event history",
+                lambda store, args: wf.list_complaint_events(store, args.id),
+                "id kind occurred_on recorded_by note",
+                id_scoped=True,
+            ),
+            cc.table(
+                "ageing",
+                "open complaints by overdue days",
+                lambda store, args: complaint_ageing(store, as_of=cc.as_of_date(args)),
+                "complaint_code severity status received_on response_due_on"
+                " age_days days_overdue owner",
+                as_of=True,
+            ),
+        ],
     )
-    parser.add_argument("--owner")
-    cc.add_transition_leaf(
-        group,
-        "investigate",
-        "start investigating a complaint",
-        lambda store, args: wf.investigate_complaint(
-            store, actor=args.actor, complaint_id=args.id, on=args.on, note=args.note
-        ),
-        note=True,
-    )
-    parser = cc.add_transition_leaf(
-        group,
-        "respond",
-        "respond to a complaint",
-        lambda store, args: wf.respond_complaint(
-            store,
-            actor=args.actor,
-            complaint_id=args.id,
-            on=args.on,
-            response=args.response,
-            root_cause=args.root_cause,
-            corrective_action=args.corrective_action,
-        ),
-    )
-    cc.add_flags(parser, ("--response", "--root-cause"))
-    parser.add_argument("--corrective-action")
-    parser = cc.add_transition_leaf(
-        group,
-        "close",
-        "close a responded complaint",
-        lambda store, args: wf.close_complaint(
-            store,
-            actor=args.actor,
-            complaint_id=args.id,
-            on=args.on,
-            corrective_action=args.corrective_action,
-            satisfaction=args.satisfaction,
-        ),
-    )
-    parser.add_argument("--corrective-action")
-    parser.add_argument("--satisfaction", type=int)
-    parser = cc.add_transition_leaf(
-        group,
-        "reject",
-        "reject a complaint",
-        lambda store, args: wf.reject_complaint(
-            store, actor=args.actor, complaint_id=args.id, on=args.on, reason=args.reason
-        ),
-    )
-    cc.add_flags(parser, ("--reason",))
-    events = cc.table_handler(
-        lambda store, args: wf.list_complaint_events(store, args.id),
-        cc.cols("id kind occurred_on recorded_by note"),
-    )
-    cc.add_id_leaf(group, "events", "complaint event history", events)
-    ageing = cc.table_handler(
-        lambda store, args: complaint_ageing(store, as_of=cc.as_of_date(args)),
-        cc.cols(
-            "complaint_code severity status received_on response_due_on age_days days_overdue owner"
-        ),
-    )
-    cc.add_leaf(group, "ageing", "open complaints by overdue days", ageing, as_of=True)
-    summary = cc.fields_handler(
-        lambda store, args: complaint_summary(
-            store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
-        )
-    )
-    parser = cc.add_leaf(group, "summary", "complaint summary for a period", summary)
-    cc.add_date_range(parser)
