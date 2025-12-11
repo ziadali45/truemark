@@ -455,6 +455,15 @@ def record_cli(db: Path, phase: str, value: str, *, extra: tuple[str, ...] = ())
     )
 
 
+def make_borderline_job(store: Store) -> int:
+    """Domain-seeded twin of seed_borderline_cli; returns the job id."""
+    job = make_job(store)
+    point = make_point(store, job.id)
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
+    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value="10.43")
+    return job.id
+
+
 def seed_borderline_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Job 1 with point P1 reading 10.43 as-left: guard-band borderline."""
     quiet(capsys, create_job_cli(db))
