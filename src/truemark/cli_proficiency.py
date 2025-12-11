@@ -156,13 +156,8 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
                 lambda store, args: proficiency_results.scored_results(store, args.id),
                 "participant_code value uncertainty z_score en_number verdict"
                 " en_satisfactory outlier",
-            )
-        ],
-        id_scoped=True,
-    )
-    cc.register_tables(
-        group,
-        [
+                id_scoped=True,
+            ),
             cc.table(
                 "history",
                 "participant history across rounds",
@@ -233,15 +228,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 actor=True,
                 flags=("--participant",),
                 optional_flags=("--name", "--deadline"),
-            )
-        ],
-        id_scoped=True,
-    )
-    parsers["enroll"].add_argument("--position", type=int)
-    parsers["enroll"].add_argument("--own-lab", action="store_true")
-    cc.register_leaves(
-        group,
-        [
+            ),
             cc.leaf(
                 "dispatch",
                 "dispatch the sample to a participant",
@@ -302,6 +289,8 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
         ],
         id_scoped=True,
     )
+    parsers["enroll"].add_argument("--position", type=int)
+    parsers["enroll"].add_argument("--own-lab", action="store_true")
     cc.register_tables(
         group,
         [
@@ -313,6 +302,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 ),
                 "id participant_code circulation_position status submission_deadline",
                 status=True,
+                id_scoped=True,
             ),
             cc.table(
                 "submissions",
@@ -323,6 +313,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 "participant_code position participant_status deadline reported_on"
                 " state days_late days_remaining",
                 as_of=True,
+                id_scoped=True,
             ),
             cc.table(
                 "management",
@@ -333,13 +324,8 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 "position participant_code participant_status submission_state"
                 " deadline reported_on days_late verdict z_score holds_sample",
                 as_of=True,
+                id_scoped=True,
             ),
-        ],
-        id_scoped=True,
-    )
-    cc.register_tables(
-        group,
-        [
             cc.table(
                 "overdue",
                 "overdue participants across open rounds",
@@ -348,6 +334,6 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
                 ),
                 "participant_code submission_state deadline days_late verdict",
                 as_of=True,
-            )
+            ),
         ],
     )
