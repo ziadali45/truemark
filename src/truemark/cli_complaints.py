@@ -16,6 +16,7 @@ rather than to a description typed from memory days later.
 import argparse
 
 from truemark import cli_common as cc
+from truemark import complaints_taxonomy as tax
 from truemark import complaints_workflow as wf
 from truemark.complaints import (
     complaint_ageing,
@@ -84,8 +85,33 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--reason",),
             ),
             cc.leaf("summary", "complaint summary for a period", _summary),
+            cc.transition(
+                "classify",
+                "classify a complaint root cause",
+                cc.producer(
+                    tax.classify_complaint,
+                    "actor complaint_id:id root_cause_category:category subcategory"
+                    " classified_on:on rationale",
+                ),
+                flags=("--category", "--subcategory"),
+            ),
+            cc.leaf(
+                "classification",
+                "show a complaint root-cause classification",
+                lambda store, args: tax.get_classification(store, args.id),
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "taxonomy-summary",
+                "root-cause category totals for a period",
+                lambda store, args: tax.taxonomy_summary(
+                    store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
+                ),
+            ),
         ],
     )
+    parsers["classify"].add_argument("--rationale")
+    cc.add_date_range(parsers["taxonomy-summary"])
     parsers["receive"].add_argument("--severity", default="minor")
     parsers["receive"].add_argument("--owner")
     parsers["acknowledge"].add_argument("--owner")
@@ -94,7 +120,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parsers["close"].add_argument("--satisfaction", type=int)
     cc.add_date_range(parsers["summary"])
     cc.add_show_leaf(group, "show one complaint", get_complaint)
-    cc.register_tables(
+    tables = cc.register_tables(
         group,
         [
             cc.table(
@@ -123,5 +149,26 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 " age_days days_overdue owner",
                 as_of=True,
             ),
+            cc.table(
+                "taxonomy",
+                "root-cause categories and subcategories",
+                lambda store, args: tax.taxonomy_rows(),
+                "root_cause_category subcategory",
+            ),
+            cc.table(
+                "trend",
+                "root-cause trend by receipt month",
+                lambda store, args: tax.classification_trend(
+                    store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
+                ),
+                "period root_cause_category subcategory complaints share_pct",
+            ),
+            cc.table(
+                "unclassified",
+                "complaints missing a root-cause classification",
+                lambda store, args: tax.unclassified_complaints(store),
+                "complaint_id complaint_code status severity received_on",
+            ),
         ],
     )
+    cc.add_date_range(tables["trend"])
