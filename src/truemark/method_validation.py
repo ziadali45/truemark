@@ -15,10 +15,18 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import get_procedure
 from truemark.store import Store
-from truemark.validation import optional_text, require_code, require_text
+from truemark.validation import (
+    decimal_text,
+    optional_text,
+    parse_decimal,
+    parse_non_negative_decimal,
+    require_choice,
+    require_code,
+    require_text,
+)
 
 CRITERION_KINDS = ("max_bias", "max_rsd", "min_recovery", "max_uncertainty")
 STATUSES = ("planned", "running", "completed", "approved", "rejected")
@@ -120,4 +128,143 @@ def list_validations(
         [("status", status)],
         "planned_on, code",
         (limit, offset),
+    )
+
+
+def add_criterion(
+    store: Store,
+    *,
+    actor: str,
+    validation_id: int,
+    parameter: str,
+    criterion_kind: str,
+    limit_value: str,
+    unit: str | None = None,
+) -> ValidationCriterion:
+    """Add one acceptance criterion; refused once results exist."""
+    require_choice("criterion_kind", criterion_kind, CRITERION_KINDS)
+    limit = parse_non_negative_decimal("limit_value", limit_value)
+    cleaned_parameter = require_text("parameter", parameter, max_length=80)
+    with store.mutation(actor) as actor:
+        validation = get_validation(store, validation_id)
+        if validation.status not in ("planned", "running"):
+            raise BlockedError(f"validation {validation.code} is {validation.status}")
+        recorded = records.count_where(
+            store,
+            "SELECT COUNT(*) FROM validation_results r"
+            " JOIN validation_criteria c ON c.id = r.criterion_id"
+            " WHERE c.validation_id = ?",
+            (validation_id,),
+        )
+        if recorded:
+            raise BlockedError("criteria are frozen once results are recorded")
+        clash = store.query_one(
+            "SELECT id FROM validation_criteria WHERE validation_id = ?"
+            " AND parameter = ? AND criterion_kind = ?",
+            (validation_id, cleaned_parameter, criterion_kind),
+        )
+        if clash is not None:
+            raise ConflictError(
+                f"criterion already exists for {cleaned_parameter}/{criterion_kind}"
+            )
+        criterion_id = records.insert_fields(
+            store,
+            "validation_criteria",
+            {
+                "validation_id": validation_id,
+                "parameter": cleaned_parameter,
+                "criterion_kind": criterion_kind,
+                "limit_value": decimal_text(limit),
+                "unit": optional_text("unit", unit, max_length=32),
+            },
+        )
+        detail = f"{validation.code}:{cleaned_parameter}/{criterion_kind}"
+        records.audit_change(
+            store, actor, "method_validation.criterion", "method_validation", validation_id, detail
+        )
+    return _get_criterion(store, criterion_id)
+
+
+def _get_criterion(store: Store, criterion_id: int) -> ValidationCriterion:
+    return records.get_record(
+        store,
+        ValidationCriterion,
+        "validation_criteria",
+        _CRITERION_COLUMNS,
+        criterion_id,
+        "validation criterion",
+    )
+
+
+def list_criteria(store: Store, validation_id: int) -> list[ValidationCriterion]:
+    get_validation(store, validation_id)
+    return records.list_records(
+        store,
+        ValidationCriterion,
+        f"SELECT {_CRITERION_COLUMNS} FROM validation_criteria"
+        " WHERE validation_id = ? ORDER BY parameter, criterion_kind",
+        (validation_id,),
+    )
+
+
+def record_result(
+    store: Store,
+    *,
+    actor: str,
+    criterion_id: int,
+    observed_value: str,
+    measured_on: str,
+    note: str | None = None,
+) -> ValidationResult:
+    """Record one observed value against a criterion.
+
+    The first result moves a planned validation to running, so the
+    register shows work under way without a separate start step.
+    """
+    observed = parse_decimal("observed_value", observed_value)
+    day = parse_date("measured_on", measured_on)
+    with store.mutation(actor) as actor:
+        criterion = _get_criterion(store, criterion_id)
+        validation = get_validation(store, criterion.validation_id)
+        if validation.status not in ("planned", "running"):
+            raise BlockedError(f"validation {validation.code} is {validation.status}")
+        if day < validation.planned_on:
+            raise ValidationError("measured_on must not precede planned_on")
+        result_id = records.insert_fields(
+            store,
+            "validation_results",
+            {
+                "criterion_id": criterion_id,
+                "observed_value": decimal_text(observed),
+                "measured_on": day.isoformat(),
+                "recorded_by": actor,
+                "note": optional_text("note", note),
+            },
+        )
+        if validation.status == "planned":
+            records.update_fields(store, "method_validations", validation.id, {"status": "running"})
+        detail = f"{validation.code}:{criterion.parameter}={decimal_text(observed)}"
+        records.audit_change(
+            store, actor, "method_validation.result", "method_validation", validation.id, detail
+        )
+    return records.get_record(
+        store,
+        ValidationResult,
+        "validation_results",
+        _RESULT_COLUMNS,
+        result_id,
+        "validation result",
+    )
+
+
+def list_results(store: Store, validation_id: int) -> list[ValidationResult]:
+    get_validation(store, validation_id)
+    return records.list_records(
+        store,
+        ValidationResult,
+        "SELECT r.id, r.criterion_id, r.observed_value, r.measured_on,"
+        " r.recorded_by, r.note FROM validation_results r"
+        " JOIN validation_criteria c ON c.id = r.criterion_id"
+        " WHERE c.validation_id = ? ORDER BY r.measured_on, r.id",
+        (validation_id,),
     )
