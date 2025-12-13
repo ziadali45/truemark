@@ -340,7 +340,8 @@ def transition(
     verb: str, help_text: str, produce: Callable[[Store, argparse.Namespace], Any], **opts: Any
 ) -> LeafSpec:
     """Id + actor + --on leaf spec, the lifecycle-transition shape."""
-    return leaf(verb, help_text, produce, actor=True, on=True, id_scoped=True, **opts)
+    merged = {"actor": True, "on": True, "id_scoped": True, **opts}
+    return leaf(verb, help_text, produce, **merged)
 
 
 def table(
