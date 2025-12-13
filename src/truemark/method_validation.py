@@ -268,3 +268,140 @@ def list_results(store: Store, validation_id: int) -> list[ValidationResult]:
         " WHERE c.validation_id = ? ORDER BY r.measured_on, r.id",
         (validation_id,),
     )
+
+
+class CriterionVerdict(NamedTuple):
+    criterion_id: int
+    parameter: str
+    criterion_kind: str
+    limit_value: Decimal
+    unit: str
+    observed_value: Decimal | None
+    results: int
+    verdict: str
+
+
+def _passes(kind: str, limit: Decimal, observed: Decimal) -> bool:
+    if kind == "min_recovery":
+        return observed >= limit
+    if kind == "max_bias":
+        return abs(observed) <= limit
+    return observed <= limit
+
+
+def criterion_verdicts(store: Store, validation_id: int) -> list[CriterionVerdict]:
+    """Per-criterion verdict from the latest result recorded.
+
+    A re-measurement supersedes the earlier value for the verdict,
+    but the result count keeps the repetition visible.
+    """
+    results = list_results(store, validation_id)
+    verdicts = []
+    for criterion in list_criteria(store, validation_id):
+        own = [result for result in results if result.criterion_id == criterion.id]
+        latest = own[-1].observed_value if own else None
+        if latest is None:
+            verdict = "no_result"
+        elif _passes(criterion.criterion_kind, criterion.limit_value, latest):
+            verdict = "pass"
+        else:
+            verdict = "fail"
+        verdicts.append(
+            CriterionVerdict(
+                criterion_id=criterion.id,
+                parameter=criterion.parameter,
+                criterion_kind=criterion.criterion_kind,
+                limit_value=criterion.limit_value,
+                unit=criterion.unit,
+                observed_value=latest,
+                results=len(own),
+                verdict=verdict,
+            )
+        )
+    return verdicts
+
+
+def validation_verdict(store: Store, validation_id: int) -> dict[str, object]:
+    """Overall verdict: pass, fail, or incomplete with counts."""
+    validation = get_validation(store, validation_id)
+    verdicts = criterion_verdicts(store, validation_id)
+    counts = {
+        name: sum(1 for row in verdicts if row.verdict == name)
+        for name in ("pass", "fail", "no_result")
+    }
+    if not verdicts or counts["no_result"]:
+        overall = "incomplete"
+    elif counts["fail"]:
+        overall = "fail"
+    else:
+        overall = "pass"
+    return {
+        "validation_id": validation_id,
+        "code": validation.code,
+        "status": validation.status,
+        "verdict": overall,
+        "criteria": len(verdicts),
+        **counts,
+    }
+
+
+def _decide(
+    store: Store, actor: str, validation_id: int, on: str, conclusion: str, approve: bool
+) -> MethodValidation:
+    day = parse_date("on", on)
+    validation = get_validation(store, validation_id)
+    if validation.status not in ("planned", "running", "completed"):
+        raise BlockedError(f"validation {validation.code} is already {validation.status}")
+    if day < validation.planned_on:
+        raise ValidationError("decision date must not precede planned_on")
+    verdict = validation_verdict(store, validation_id)["verdict"]
+    if approve and verdict != "pass":
+        raise BlockedError(f"cannot approve validation {validation.code}: verdict is {verdict}")
+    status = "approved" if approve else "rejected"
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "method_validations",
+            validation_id,
+            {
+                "status": status,
+                "conclusion": require_text("conclusion", conclusion, max_length=1000),
+                "decided_on": day.isoformat(),
+                "decided_by": actor,
+            },
+        )
+        records.audit_change(
+            store,
+            actor,
+            f"method_validation.{status}",
+            "method_validation",
+            validation_id,
+            f"{validation.code}:{verdict}",
+        )
+    return get_validation(store, validation_id)
+
+
+def approve_validation(
+    store: Store, *, actor: str, validation_id: int, on: str, conclusion: str
+) -> MethodValidation:
+    """Approve only when every criterion's latest result passes."""
+    return _decide(store, actor, validation_id, on, conclusion, approve=True)
+
+
+def reject_validation(
+    store: Store, *, actor: str, validation_id: int, on: str, conclusion: str
+) -> MethodValidation:
+    """Reject a validation, recording why in the conclusion."""
+    return _decide(store, actor, validation_id, on, conclusion, approve=False)
+
+
+def validation_summary(store: Store, *, as_of: date) -> dict[str, object]:
+    """Register totals by status plus overdue open validations."""
+    rows = list_validations(store)
+    by_status = {status: sum(1 for row in rows if row.status == status) for status in STATUSES}
+    overdue = [
+        row.code
+        for row in rows
+        if row.status in ("planned", "running") and row.due_on is not None and row.due_on < as_of
+    ]
+    return {"as_of": as_of, "total": len(rows), "by_status": by_status, "overdue": overdue}
