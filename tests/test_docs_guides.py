@@ -38,7 +38,7 @@ def test_proficiency_guide_covers_pt_commands() -> None:
 
 def test_quality_guide_covers_audit_capa_document_commands() -> None:
     text = _guide("quality-system.md")
-    groups = ("internal-audit ", "capa ", "document ")
+    groups = ("internal-audit ", "capa ", "document ", "complaint ", "method-validation ")
     for prefix in groups:
         for leaf in _leaves(prefix):
             assert leaf in text, leaf
