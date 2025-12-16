@@ -135,6 +135,14 @@ def test_validation_refusals(store: Store) -> None:
     assert len(list_results(store, validation_id)) == 1
     with pytest.raises(ValidationError):
         list_validations(store, status="done")
+    _decide(store, validation_id, approve=False)
+    with pytest.raises(BlockedError):
+        _criterion(store, validation_id, "max_rsd", "2", "repeatability")
+    other = _plan(store, "VAL-4")
+    with pytest.raises(ValidationError):
+        approve_validation(
+            store, actor=ACTOR, validation_id=other, on="2026-11-01", conclusion="Early"
+        )
 
 
 def test_validation_summary_and_overdue(store: Store) -> None:
