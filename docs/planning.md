@@ -161,6 +161,12 @@ action, and every transition writes an event and an audit entry.
 - `complaint events` — complaint event history
 - `complaint ageing` — ageing against response deadlines
 - `complaint summary` — complaint summary for a period
+- `complaint classify` — classify the root cause from the taxonomy
+- `complaint classification` — show one root-cause classification
+- `complaint taxonomy` — root-cause categories and subcategories
+- `complaint trend` — root-cause trend by receipt month
+- `complaint unclassified` — complaints missing a classification
+- `complaint taxonomy-summary` — category totals for a period
 
 ## Metrics and health
 
