@@ -115,56 +115,25 @@ def add_id_leaf(
     name: str,
     help_text: str,
     handler: Handler,
-    *,
-    actor: bool = False,
-    as_of: bool = False,
-    on: bool = False,
-    status: bool = False,
-    note: bool = False,
-    flags: tuple[str, ...] = (),
-    optional_flags: tuple[str, ...] = (),
-    ids: tuple[str, ...] = (),
-    required_ids: tuple[str, ...] = (),
+    **opts: Any,
 ) -> argparse.ArgumentParser:
     """Leaf taking a positional integer id, the common show/act shape."""
-    parser = add_leaf(
-        subparsers,
-        name,
-        help_text,
-        handler,
-        actor=actor,
-        as_of=as_of,
-        on=on,
-        status=status,
-        note=note,
-        flags=flags,
-        optional_flags=optional_flags,
-        ids=ids,
-        required_ids=required_ids,
-    )
+    parser = add_leaf(subparsers, name, help_text, handler, **opts)
     parser.add_argument("id", type=int)
     return parser
 
 
+_POINT_FIELDS = ("label", "nominal", "unit", "tolerance_plus", "tolerance_minus", "uncertainty")
+
+
 def add_point_arguments(parser: argparse.ArgumentParser) -> None:
     """Point specification arguments shared by measurement and template points."""
-    parser.add_argument("--label", required=True)
-    parser.add_argument("--nominal", required=True)
-    parser.add_argument("--unit", required=True)
-    parser.add_argument("--tolerance-plus", required=True)
-    parser.add_argument("--tolerance-minus", required=True)
-    parser.add_argument("--uncertainty", required=True)
+    for field in _POINT_FIELDS:
+        parser.add_argument(f"--{field.replace('_', '-')}", required=True)
 
 
 def point_kwargs(args: argparse.Namespace) -> dict[str, str]:
-    return {
-        "label": args.label,
-        "nominal": args.nominal,
-        "unit": args.unit,
-        "tolerance_plus": args.tolerance_plus,
-        "tolerance_minus": args.tolerance_minus,
-        "uncertainty": args.uncertainty,
-    }
+    return {field: getattr(args, field) for field in _POINT_FIELDS}
 
 
 def page_kwargs(args: argparse.Namespace) -> dict[str, int]:
@@ -175,24 +144,10 @@ def add_list_leaf(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     help_text: str,
     handler: Handler,
-    *,
-    as_of: bool = False,
-    status: bool = False,
-    active_only: bool = False,
-    ids: tuple[str, ...] = (),
+    **opts: Any,
 ) -> argparse.ArgumentParser:
     """A ``list`` leaf with pagination arguments already registered."""
-    return add_leaf(
-        subparsers,
-        "list",
-        help_text,
-        handler,
-        as_of=as_of,
-        status=status,
-        paged=True,
-        active_only=active_only,
-        ids=ids,
-    )
+    return add_leaf(subparsers, "list", help_text, handler, paged=True, **opts)
 
 
 def add_group(
@@ -268,9 +223,7 @@ def add_create_leaf(
 ) -> argparse.ArgumentParser:
     """Actor create leaf whose required flags are plain value options."""
     parser = add_leaf(subparsers, "create", help_text, fields_handler(produce), actor=True)
-    for flag in required_flags:
-        parser.add_argument(flag, required=True)
-    return parser
+    return add_flags(parser, required_flags)
 
 
 def add_listing_leaf(
@@ -282,9 +235,7 @@ def add_listing_leaf(
 ) -> argparse.ArgumentParser:
     """Paginated table list leaf with optional plain filter flags."""
     parser = add_list_leaf(subparsers, help_text, table_handler(produce, columns))
-    for flag in filter_flags:
-        parser.add_argument(flag)
-    return parser
+    return add_flags(parser, (), filter_flags)
 
 
 def add_table_leaf(
@@ -293,37 +244,10 @@ def add_table_leaf(
     help_text: str,
     produce: Callable[[Store, argparse.Namespace], Any],
     columns: list[str],
-    *,
-    as_of: bool = False,
-    within_days: int | None = None,
-    paged: bool = False,
-    status: bool = False,
-    active_only: bool = False,
-    optional_flags: tuple[str, ...] = (),
-    flags: tuple[str, ...] = (),
-    ids: tuple[str, ...] = (),
-    required_ids: tuple[str, ...] = (),
+    **opts: Any,
 ) -> argparse.ArgumentParser:
-    """Named table-report leaf (not the paginated ``list`` verb).
-
-    Paginated, status-filtered and active-only variants share this
-    shape with report leaves, so callers state only what differs.
-    """
-    return add_leaf(
-        subparsers,
-        verb,
-        help_text,
-        table_handler(produce, columns),
-        as_of=as_of,
-        within_days=within_days,
-        paged=paged,
-        status=status,
-        active_only=active_only,
-        optional_flags=optional_flags,
-        flags=flags,
-        ids=ids,
-        required_ids=required_ids,
-    )
+    """Named table-report leaf; ``opts`` are add_leaf's keyword arguments."""
+    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), **opts)
 
 
 def add_id_table_leaf(
@@ -332,11 +256,10 @@ def add_id_table_leaf(
     help_text: str,
     produce: Callable[[Store, argparse.Namespace], Any],
     columns: list[str],
-    *,
-    as_of: bool = False,
+    **opts: Any,
 ) -> argparse.ArgumentParser:
     """Id-scoped table leaf, for child rows of one parent record."""
-    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns), as_of=as_of)
+    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns), **opts)
 
 
 def add_show_leaf(
@@ -359,6 +282,26 @@ LeafSpec = tuple[str, str, Callable[[Store, argparse.Namespace], Any], dict[str,
 TableSpec = tuple[str, str, Callable[[Store, argparse.Namespace], Any], str, dict[str, Any]]
 
 
+def _register(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    entries: list[tuple[str, str, Handler, dict[str, Any]]],
+    id_scoped: bool,
+) -> dict[str, argparse.ArgumentParser]:
+    """One registration loop for fields and table specs alike.
+
+    A spec may carry its own ``id_scoped=True`` option, so a group
+    mixing id-scoped and plain leaves registers in a single call
+    instead of repeating the call per scope.
+    """
+    parsers: dict[str, argparse.ArgumentParser] = {}
+    for verb, help_text, handler, raw_opts in entries:
+        opts = dict(raw_opts)
+        scoped = bool(opts.pop("id_scoped", id_scoped))
+        add = add_id_leaf if scoped else add_leaf
+        parsers[verb] = add(subparsers, verb, help_text, handler, **opts)
+    return parsers
+
+
 def register_leaves(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
     specs: list[LeafSpec],
@@ -366,14 +309,10 @@ def register_leaves(
     id_scoped: bool = False,
 ) -> dict[str, argparse.ArgumentParser]:
     """Register fields leaves from specs; returns parsers by verb."""
-    parsers: dict[str, argparse.ArgumentParser] = {}
-    for verb, help_text, produce, opts in specs:
-        handler = fields_handler(produce)
-        if id_scoped:
-            parsers[verb] = add_id_leaf(subparsers, verb, help_text, handler, **opts)
-        else:
-            parsers[verb] = add_leaf(subparsers, verb, help_text, handler, **opts)
-    return parsers
+    entries = [
+        (verb, help_text, fields_handler(produce), opts) for verb, help_text, produce, opts in specs
+    ]
+    return _register(subparsers, entries, id_scoped)
 
 
 def register_tables(
@@ -383,16 +322,11 @@ def register_tables(
     id_scoped: bool = False,
 ) -> dict[str, argparse.ArgumentParser]:
     """Register table leaves from specs; returns parsers by verb."""
-    parsers: dict[str, argparse.ArgumentParser] = {}
-    for verb, help_text, produce, columns, opts in specs:
-        if id_scoped:
-            parser = add_id_leaf(
-                subparsers, verb, help_text, table_handler(produce, cols(columns)), **opts
-            )
-        else:
-            parser = add_table_leaf(subparsers, verb, help_text, produce, cols(columns), **opts)
-        parsers[verb] = parser
-    return parsers
+    entries = [
+        (verb, help_text, table_handler(produce, cols(columns)), opts)
+        for verb, help_text, produce, columns, opts in specs
+    ]
+    return _register(subparsers, entries, id_scoped)
 
 
 def leaf(
@@ -400,6 +334,14 @@ def leaf(
 ) -> LeafSpec:
     """One fields-leaf spec for register_leaves."""
     return verb, help_text, produce, opts
+
+
+def transition(
+    verb: str, help_text: str, produce: Callable[[Store, argparse.Namespace], Any], **opts: Any
+) -> LeafSpec:
+    """Id + actor + --on leaf spec, the lifecycle-transition shape."""
+    merged = {"actor": True, "on": True, "id_scoped": True, **opts}
+    return leaf(verb, help_text, produce, **merged)
 
 
 def table(

@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from helpers import (
-    ACTOR,
     cli_exit,
     cli_json,
+    make_borderline_job,
     make_completed_job,
     make_job,
     make_point,
@@ -17,20 +17,16 @@ from helpers import (
 from truemark.errors import NotFoundError, ValidationError
 from truemark.guard_band_report import job_guard_band_rows, job_guard_band_summary
 from truemark.guard_bands import alpha_level
-from truemark.measurements import record_reading
 from truemark.store import Store
 
 
 def test_borderline_job_flips_as_alpha_tightens(store: Store) -> None:
-    job = make_job(store)
-    point = make_point(store, job.id)
-    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
-    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value="10.43")
-    rows = job_guard_band_rows(store, job.id)
+    job_id = make_borderline_job(store)
+    rows = job_guard_band_rows(store, job_id)
     assert len(rows) == 5
     assert [row.decision for row in rows] == ["pass"] + ["indeterminate"] * 4
     assert {row.phase for row in rows} == {"as_left"}
-    summary = job_guard_band_summary(store, job.id)
+    summary = job_guard_band_summary(store, job_id)
     assert [row.overall for row in summary] == ["pass"] + ["indeterminate"] * 4
     assert summary[0].passed == 1
     assert summary[-1].indeterminate == 1

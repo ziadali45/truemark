@@ -151,18 +151,12 @@ def add_procedure_point(
             raise ConflictError(
                 f"point label already exists on procedure {procedure.code}: {spec.label}"
             )
-        label, nominal, unit, tol_plus, tol_minus, uncertainty = spec.storage_values()
         point_id = insert_fields(
             store,
             "procedure_points",
             {
                 "procedure_id": procedure_id,
-                "label": label,
-                "nominal": nominal,
-                "unit": unit,
-                "tolerance_plus": tol_plus,
-                "tolerance_minus": tol_minus,
-                "uncertainty": uncertainty,
+                **spec.storage_fields(),
                 "sort_order": sort_order,
                 "parameter": parameter.strip(),
             },

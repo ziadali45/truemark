@@ -133,3 +133,37 @@ suspended and revoked authorizations block the job.
 `authorization status`, `authorization matrix` and
 `authorization gaps` maintain and report the matrix, including
 procedures nobody is authorized for.
+
+## Complaints and root-cause taxonomy
+
+`complaint receive` records a complaint with a severity-driven
+response deadline; `complaint acknowledge`,
+`complaint investigate`, `complaint respond`, `complaint close`
+and `complaint reject` walk it to an outcome, while
+`complaint list`, `complaint show`, `complaint events`,
+`complaint ageing` and `complaint summary` report the register.
+Once investigation is under way, `complaint classify` names the
+root cause from the closed taxonomy (`complaint taxonomy` lists
+every category and subcategory; classification before
+investigation, or of a rejected complaint, is refused).
+`complaint classification` shows one classification,
+`complaint unclassified` queues complaints still missing one,
+and `complaint trend` plus `complaint taxonomy-summary` trend
+causes by receipt month and category for management review.
+
+## Method validation
+
+`method-validation create` opens a validation plan for a method,
+optionally linked to a procedure. Acceptance criteria are stated
+before evidence exists with `method-validation add-criterion`
+(max bias, max RSD, min recovery, max uncertainty) and freeze
+once results arrive; `method-validation criteria` lists them.
+`method-validation record-result` records observed values and
+`method-validation results` shows them. The verdict is computed,
+never typed: `method-validation verdicts` judges each criterion
+by its latest result and `method-validation verdict` rolls that
+up to pass, fail or incomplete. `method-validation approve` is
+refused unless every criterion passes; `method-validation reject`
+records a negative conclusion instead. `method-validation list`,
+`method-validation show` and `method-validation summary` report
+the register, including overdue open validations.

@@ -79,24 +79,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: retire_instrument(store, actor=args.actor, instrument_id=args.id),
         on=False,
     )
-    cc.register_tables(
-        instruments,
-        [
-            cc.table(
-                "timeline",
-                "instrument service timeline",
-                lambda store, args: history.instrument_history(store, args.id),
-                "occurred_on kind reference detail",
-            ),
-            cc.table(
-                "gaps",
-                "gaps between calibrations",
-                lambda store, args: history.calibration_gaps(store, args.id),
-                "previous_on next_on gap_days interval_months late",
-            ),
-        ],
-        id_scoped=True,
-    )
     cc.register_leaves(
         instruments,
         [
@@ -128,6 +110,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.register_tables(
         instruments,
         [
+            cc.table(
+                "timeline",
+                "instrument service timeline",
+                lambda store, args: history.instrument_history(store, args.id),
+                "occurred_on kind reference detail",
+                id_scoped=True,
+            ),
+            cc.table(
+                "gaps",
+                "gaps between calibrations",
+                lambda store, args: history.calibration_gaps(store, args.id),
+                "previous_on next_on gap_days interval_months late",
+                id_scoped=True,
+            ),
             cc.table(
                 "interval-fleet",
                 "interval advice for all instruments",

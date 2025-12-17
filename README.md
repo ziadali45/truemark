@@ -82,7 +82,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Assets | `asset acquire/list/show/transition/dispose/events/register` |
 | Consumables | `consumable create/receive/issue/adjust/expire/stock/low-stock/expiring`, `customer-asset snapshot-create/declare/reconcile/resolve` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
-| Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary` |
+| Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary/classify/classification/taxonomy/trend/unclassified/taxonomy-summary` |
+| Method validation | `method-validation create/list/show/add-criterion/criteria/record-result/results/verdicts/verdict/approve/reject/summary` |
 | Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines/scenario-create/scenarios/scenario/simulate/runs/run-weeks/compare-runs/sensitivity` |
 | Roster | `roster holiday/holidays/leave-request/leave-list/leave-decide/availability/available/minutes` |
 | Pricing | `price-list create/list/show/set-price/items/activate/retire/resolve/changes` |

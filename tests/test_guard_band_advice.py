@@ -9,6 +9,7 @@ from helpers import (
     ACTOR,
     cli_exit,
     cli_json,
+    make_borderline_job,
     make_completed_job,
     make_job,
     make_point,
@@ -26,14 +27,6 @@ from truemark.measurements import record_reading
 from truemark.store import Store
 
 
-def _borderline(store: Store) -> int:
-    job = make_job(store)
-    point = make_point(store, job.id)
-    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
-    record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value="10.43")
-    return job.id
-
-
 def test_max_uncertainty_for_pass() -> None:
     level = alpha_level(Decimal("0.025"))
     ceiling = max_uncertainty_for_pass(Decimal("0.07"), level)
@@ -46,7 +39,7 @@ def test_max_uncertainty_for_pass() -> None:
 
 
 def test_headroom_rows_name_the_action(store: Store) -> None:
-    rows = job_guard_band_headroom(store, _borderline(store))
+    rows = job_guard_band_headroom(store, make_borderline_job(store))
     assert len(rows) == 5
     assert rows[0].action == "passes at this alpha"
     assert rows[0].headroom is not None and rows[0].headroom > 0
@@ -77,7 +70,7 @@ def test_headroom_completed_job_passes_everywhere(store: Store) -> None:
 
 
 def test_advice_for_borderline_job(store: Store) -> None:
-    advice = job_guard_band_advice(store, _borderline(store))
+    advice = job_guard_band_advice(store, make_borderline_job(store))
     assert advice.strictest_passing_alpha == Decimal("0.10")
     assert advice.first_nonpassing_alpha == Decimal("0.05")
     assert advice.flipping_points == 1
