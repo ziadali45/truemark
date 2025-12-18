@@ -15,10 +15,10 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import add_months, parse_date
-from truemark.errors import BlockedError
+from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 from truemark.subcontract import get_subcontractor
-from truemark.validation import require_code
+from truemark.validation import require_choice, require_code, require_text
 
 STATUSES = ("planned", "scheduled", "completed", "cancelled")
 OUTCOMES = ("pass", "conditional", "fail")
@@ -133,4 +133,144 @@ def plan_audit(
 def get_audit(store: Store, audit_id: int) -> SubcontractorAudit:
     return records.get_record(
         store, SubcontractorAudit, "subcontractor_audits", COLUMNS, audit_id, "subcontractor audit"
+    )
+
+
+def list_audits(
+    store: Store,
+    *,
+    subcontractor_id: int | None = None,
+    status: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[SubcontractorAudit]:
+    records.validate_status("subcontractor audit", status, STATUSES)
+    if subcontractor_id is not None:
+        get_subcontractor(store, subcontractor_id)
+    where, params = records.where_clause(
+        [("subcontractor_id", subcontractor_id), ("status", status)]
+    )
+    # Soonest due first: the list is a work queue, not a register.
+    sql = f"SELECT {COLUMNS} FROM subcontractor_audits{where} ORDER BY due_on, code"
+    return records.list_page(store, SubcontractorAudit, sql, params, limit=limit, offset=offset)
+
+
+def _audit(store: Store, actor: str, verb: str, audit: SubcontractorAudit, detail: str) -> None:
+    records.audit_change(
+        store, actor, f"subcontractor_audit.{verb}", "subcontractor_audit", audit.id, detail
+    )
+
+
+def _require_open(audit: SubcontractorAudit) -> None:
+    if audit.status not in OPEN_STATUSES:
+        raise BlockedError(f"subcontractor audit {audit.code} is {audit.status}, not open")
+
+
+def _visit_date(audit: SubcontractorAudit, scheduled_on: str) -> date:
+    visit = parse_date("scheduled_on", scheduled_on)
+    if visit < audit.planned_on:
+        raise ValidationError("scheduled_on must not be before planned_on")
+    return visit
+
+
+def _set_visit(
+    store: Store, audit: SubcontractorAudit, visit: date, extra: dict[str, object]
+) -> None:
+    fields: dict[str, object] = {"status": "scheduled", "scheduled_on": visit.isoformat()}
+    records.update_fields(store, "subcontractor_audits", audit.id, {**fields, **extra})
+
+
+def schedule_audit(
+    store: Store, *, actor: str, audit_id: int, scheduled_on: str, auditor: str
+) -> SubcontractorAudit:
+    """Fix the visit date and auditor on a planned audit.
+
+    Scheduling after the due date is allowed — the audit is then
+    visibly late rather than impossible — but a date before the
+    plan existed is a data error, not a schedule.
+    """
+    named = require_text("auditor", auditor)
+    with store.mutation(actor) as actor:
+        audit = get_audit(store, audit_id)
+        records.require_status("subcontractor audit", audit.code, audit.status, "planned")
+        _set_visit(store, audit, _visit_date(audit, scheduled_on), {"auditor": named})
+        _audit(store, actor, "schedule", audit, audit.code)
+    return get_audit(store, audit_id)
+
+
+def reschedule_audit(
+    store: Store, *, actor: str, audit_id: int, scheduled_on: str, reason: str
+) -> SubcontractorAudit:
+    """Move an open audit's visit, keeping count and reason.
+
+    The due date never moves with the visit: rescheduling is how
+    an audit becomes overdue, and the queue must keep saying so.
+    """
+    why = require_text("reason", reason)
+    with store.mutation(actor) as actor:
+        audit = get_audit(store, audit_id)
+        _require_open(audit)
+        visit = _visit_date(audit, scheduled_on)
+        if visit == audit.scheduled_on:
+            raise ValidationError(f"audit {audit.code} is already scheduled on {visit}")
+        moved = {"reschedule_count": audit.reschedule_count + 1, "last_reason": why}
+        _set_visit(store, audit, visit, moved)
+        _audit(store, actor, "reschedule", audit, f"{audit.code}: {why}")
+    return get_audit(store, audit_id)
+
+
+def complete_audit(
+    store: Store,
+    *,
+    actor: str,
+    audit_id: int,
+    completed_on: str,
+    outcome: str,
+    findings: str,
+) -> SubcontractorAudit:
+    """Close a scheduled audit with an outcome and findings.
+
+    Only a scheduled visit can complete: completing a merely
+    planned audit would record an outcome for a visit nobody
+    fixed a date or auditor for. Findings are required even on a
+    pass, so the record says what was actually looked at.
+    """
+    require_choice("outcome", outcome, OUTCOMES)
+    note = require_text("findings", findings, max_length=1000)
+    done = parse_date("completed_on", completed_on)
+    with store.mutation(actor) as actor:
+        audit = get_audit(store, audit_id)
+        records.require_status("subcontractor audit", audit.code, audit.status, "scheduled")
+        if audit.scheduled_on is not None and done < audit.scheduled_on:
+            raise ValidationError("completed_on must not be before scheduled_on")
+        records.update_fields(
+            store,
+            "subcontractor_audits",
+            audit_id,
+            {
+                "status": "completed",
+                "completed_on": done.isoformat(),
+                "outcome": outcome,
+                "findings": note,
+            },
+        )
+        _audit(store, actor, "complete", audit, f"{audit.code}: {outcome}")
+    return get_audit(store, audit_id)
+
+
+def overdue_audits(store: Store, *, as_of: str) -> list[SubcontractorAudit]:
+    """Open audits past their risk-based due date, most overdue first.
+
+    A scheduled visit after the due date stays in the queue until
+    it completes: booking a late visit does not cure the lateness,
+    it only bounds it.
+    """
+    day = parse_date("as_of", as_of)
+    return records.list_records(
+        store,
+        SubcontractorAudit,
+        f"SELECT {COLUMNS} FROM subcontractor_audits"
+        " WHERE status IN ('planned', 'scheduled') AND due_on < ?"
+        " ORDER BY due_on, code",
+        (day.isoformat(),),
     )
