@@ -258,6 +258,29 @@ def complete_audit(
     return get_audit(store, audit_id)
 
 
+def cancel_audit(
+    store: Store, *, actor: str, audit_id: int, reason: str
+) -> SubcontractorAudit:
+    """Cancel an open audit, recording why it will not happen.
+
+    Cancellation frees the subcontractor for a fresh plan; the
+    cancelled row stays as evidence that an audit was owed and
+    deliberately not done, with the reason attached.
+    """
+    why = require_text("reason", reason)
+    with store.mutation(actor) as actor:
+        audit = get_audit(store, audit_id)
+        _require_open(audit)
+        records.update_fields(
+            store,
+            "subcontractor_audits",
+            audit_id,
+            {"status": "cancelled", "last_reason": why},
+        )
+        _audit(store, actor, "cancel", audit, f"{audit.code}: {why}")
+    return get_audit(store, audit_id)
+
+
 def overdue_audits(store: Store, *, as_of: str) -> list[SubcontractorAudit]:
     """Open audits past their risk-based due date, most overdue first.
 
