@@ -580,6 +580,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark snapshot show`
 - `truemark standard-order cancel`
 - `truemark subcontract add-lab`
+- `truemark subcontract audit-cancel`
+- `truemark subcontract audit-complete`
+- `truemark subcontract audit-overdue`
+- `truemark subcontract audit-plan`
+- `truemark subcontract audit-reschedule`
+- `truemark subcontract audit-schedule`
+- `truemark subcontract audits`
 - `truemark subcontract evaluate`
 - `truemark subcontract evaluations`
 - `truemark subcontract evaluations-due`

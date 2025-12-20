@@ -4,6 +4,15 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import subcontract
+from truemark.subcontractor_audits import (
+    cancel_audit,
+    complete_audit,
+    list_audits,
+    overdue_audits,
+    plan_audit,
+    reschedule_audit,
+    schedule_audit,
+)
 from truemark.supplier_approval import evaluations_due, supplier_standing
 from truemark.supplier_evaluate import evaluate_supplier
 from truemark.supplier_evaluation import list_evaluations
@@ -124,3 +133,72 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
     )
     cc.add_id_arg(tables["evaluations"], "--lab")
+    audit_cols = (
+        "id code subcontractor_id risk_band interval_months due_on "
+        "scheduled_on auditor status outcome reschedule_count"
+    )
+    audits = cc.register_tables(
+        group,
+        [
+            cc.table(
+                "audits",
+                "list subcontractor audits by due date",
+                lambda store, args: list_audits(
+                    store, subcontractor_id=args.lab, status=args.status, **cc.page_kwargs(args)
+                ),
+                audit_cols,
+                status=True,
+                paged=True,
+            ),
+            cc.table(
+                "audit-overdue",
+                "subcontractor audits past their risk-based due date",
+                lambda store, args: overdue_audits(store, as_of=cc.as_of_text(args)),
+                audit_cols,
+                as_of=True,
+            ),
+        ],
+    )
+    cc.add_id_arg(audits["audits"], "--lab")
+    plan = cc.producer(plan_audit, "actor code subcontractor_id:lab planned_on:on")
+    schedule = cc.producer(schedule_audit, "actor audit_id:id scheduled_on:on auditor")
+    move = cc.producer(reschedule_audit, "actor audit_id:id scheduled_on:on reason")
+    finish = cc.producer(complete_audit, "actor audit_id:id completed_on:on outcome findings")
+    cancel = cc.producer(cancel_audit, "actor audit_id:id reason")
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "audit-plan",
+                "plan a subcontractor audit from evaluation risk",
+                plan,
+                actor=True,
+                on=True,
+                flags=("--code",),
+                required_ids=("--lab",),
+            ),
+            cc.transition(
+                "audit-schedule", "schedule a planned audit visit", schedule, flags=("--auditor",)
+            ),
+            cc.transition(
+                "audit-reschedule",
+                "move an audit visit, keeping due date",
+                move,
+                flags=("--reason",),
+            ),
+            cc.transition(
+                "audit-complete",
+                "complete a scheduled subcontractor audit",
+                finish,
+                flags=("--outcome", "--findings"),
+            ),
+            cc.leaf(
+                "audit-cancel",
+                "cancel an open subcontractor audit with a reason",
+                cancel,
+                actor=True,
+                id_scoped=True,
+                flags=("--reason",),
+            ),
+        ],
+    )
