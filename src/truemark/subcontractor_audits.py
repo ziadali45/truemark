@@ -8,6 +8,18 @@ the external laboratory itself is being watched. A subcontractor
 with no evaluation yet is unrated and planned on the yearly
 cycle. The band and interval are frozen on the plan, so a later
 evaluation never silently moves an audit that is already due.
+
+The intervals mirror the evaluation cadence itself. An approved
+laboratory is re-evaluated yearly and audited every second
+cycle, which keeps the on-site visit proportionate to a clean
+record. A conditional laboratory has open conditions, so the
+visit lands inside the same year those conditions run. A
+suspended laboratory may not receive new work at all; the
+six-month audit is the route back, checking corrective action
+where it happened rather than on paper. A rejected laboratory
+is audited within a quarter only if the relationship is being
+rebuilt, and cancelling that plan with a recorded reason is
+the honest alternative when it is not.
 """
 
 from datetime import date
@@ -258,9 +270,7 @@ def complete_audit(
     return get_audit(store, audit_id)
 
 
-def cancel_audit(
-    store: Store, *, actor: str, audit_id: int, reason: str
-) -> SubcontractorAudit:
+def cancel_audit(store: Store, *, actor: str, audit_id: int, reason: str) -> SubcontractorAudit:
     """Cancel an open audit, recording why it will not happen.
 
     Cancellation frees the subcontractor for a fresh plan; the

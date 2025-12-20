@@ -1,11 +1,13 @@
 """Subcontractor audit scheduling: risk-based due dates and refusals."""
 
+from collections.abc import Callable
 from datetime import date
+from typing import Any
 
 import pytest
 
 from helpers import ACTOR
-from truemark.errors import BlockedError
+from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.store import Store
 from truemark.subcontract import create_subcontractor
 from truemark.subcontractor_audits import (
@@ -130,3 +132,112 @@ def test_schedule_reschedule_complete_flow(store: Store) -> None:
     assert done.status == "completed"
     assert done.outcome == "conditional"
     assert get_audit(store, audit.id).completed_on == date(2027, 4, 1)
+
+
+def planned(store: Store, code: str = "AUD-R") -> int:
+    sub_id = make_lab(store, code)
+    audit = plan_audit(
+        store, actor=ACTOR, code=code, subcontractor_id=sub_id, planned_on="2027-01-10"
+    )
+    return audit.id
+
+
+def refuses(
+    error: type[Exception], match: str, call: Callable[..., Any], store: Store, **kwargs: Any
+) -> None:
+    with pytest.raises(error, match=match):
+        call(store, actor=ACTOR, **kwargs)
+
+
+def test_audit_refusals(store: Store) -> None:
+    audit_id = planned(store)
+    finish = {"audit_id": audit_id, "completed_on": "2027-02-01", "outcome": "pass"}
+    refuses(
+        InvalidTransitionError, "not scheduled", complete_audit, store, **finish, findings="looked"
+    )
+    refuses(
+        ValidationError,
+        "before planned_on",
+        schedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-01-01",
+        auditor="priya",
+    )
+    refuses(
+        ValidationError,
+        "auditor is required",
+        schedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-02-01",
+        auditor=" ",
+    )
+    schedule_audit(
+        store, actor=ACTOR, audit_id=audit_id, scheduled_on="2027-02-01", auditor="priya"
+    )
+    refuses(
+        InvalidTransitionError,
+        "not planned",
+        schedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-02-02",
+        auditor="priya",
+    )
+    refuses(
+        ValidationError,
+        "already scheduled",
+        reschedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-02-01",
+        reason="same",
+    )
+    refuses(
+        ValidationError,
+        "reason is required",
+        reschedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-02-03",
+        reason="",
+    )
+    early = {**finish, "completed_on": "2027-01-20", "findings": "looked"}
+    refuses(ValidationError, "before scheduled_on", complete_audit, store, **early)
+    bad_outcome = {**finish, "outcome": "fine", "findings": "looked"}
+    refuses(ValidationError, "outcome must be one of", complete_audit, store, **bad_outcome)
+    refuses(ValidationError, "findings is required", complete_audit, store, **finish, findings=" ")
+    complete_audit(store, actor=ACTOR, **finish, findings="records sampled")
+    refuses(BlockedError, "not open", cancel_audit, store, audit_id=audit_id, reason="too late")
+    refuses(
+        BlockedError,
+        "not open",
+        reschedule_audit,
+        store,
+        audit_id=audit_id,
+        scheduled_on="2027-03-01",
+        reason="again",
+    )
+
+
+def test_rejected_lab_plans_critical_quarterly_audit(store: Store) -> None:
+    sub_id = make_lab(store, "EXT-REJ")
+    evaluate(store, sub_id, 1, on="2026-11-30")
+    audit = plan_audit(
+        store, actor=ACTOR, code="AUD-REJ", subcontractor_id=sub_id, planned_on="2026-12-05"
+    )
+    assert audit.risk_band == "critical"
+    assert audit.interval_months == 3
+    # Month-end evaluation dates clamp: 30 Nov + 3 months is 28 Feb.
+    assert audit.due_on == date(2027, 2, 28)
+    entries = store.list_audit(entity_type="subcontractor_audit", entity_id=audit.id)
+    assert [entry.action for entry in entries] == ["subcontractor_audit.create"]
+
+
+def test_list_audits_validates_filters(store: Store) -> None:
+    planned(store, "AUD-F")
+    assert [row.code for row in list_audits(store, status="planned")] == ["AUD-F"]
+    assert list_audits(store, status="completed") == []
+    with pytest.raises(ValidationError, match="unknown subcontractor audit status"):
+        list_audits(store, status="pending")
