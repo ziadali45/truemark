@@ -161,6 +161,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract cancel`
 - `truemark contract create`
 - `truemark contract due`
+- `truemark contract escalation-apply`
+- `truemark contract escalation-create`
+- `truemark contract escalation-list`
+- `truemark contract escalation-preview`
+- `truemark contract escalation-retire`
 - `truemark contract expire`
 - `truemark contract generate`
 - `truemark contract list`

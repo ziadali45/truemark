@@ -15,6 +15,13 @@ from truemark.contracts_generate import due_items, expire_contracts, generate_du
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.customers import get_customer
 from truemark.money import parse_cents
+from truemark.price_escalation import (
+    apply_escalation,
+    create_clause,
+    list_clauses,
+    preview_escalation,
+    retire_clause,
+)
 from truemark.store import Store
 
 
@@ -143,6 +150,68 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 },
                 actor=True,
                 as_of=True,
+            ),
+        ],
+    )
+    clause = cc.producer(
+        create_clause,
+        "actor code contract_id:contract index_name percent cap_percent effective_on:on note",
+    )
+    preview = cc.producer(preview_escalation, "clause_id:id price_list_id:price_list")
+    apply = cc.producer(
+        apply_escalation, "actor clause_id:id price_list_id:price_list applied_on:on"
+    )
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "escalation-create",
+                "record a price escalation clause on a contract",
+                clause,
+                actor=True,
+                on=True,
+                required_ids=("--contract",),
+                flags=("--code", "--index-name", "--percent"),
+                optional_flags=("--cap-percent", "--note"),
+            ),
+            cc.leaf(
+                "escalation-retire",
+                "retire a price escalation clause",
+                cc.producer(retire_clause, "actor clause_id:id"),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "escalation-apply",
+                "apply an escalation clause to a draft price list",
+                apply,
+                actor=True,
+                on=True,
+                id_scoped=True,
+                required_ids=("--price-list",),
+            ),
+        ],
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "escalation-list",
+                "list price escalation clauses",
+                lambda store, args: list_clauses(
+                    store, contract_id=args.contract, status=args.status
+                ),
+                "id code contract_id index_name percent cap_percent effective_on status",
+                status=True,
+                ids=("--contract",),
+            ),
+            cc.table(
+                "escalation-preview",
+                "preview escalated prices without changing the list",
+                preview,
+                "procedure_id old_price_cents new_price_cents applied_percent capped",
+                id_scoped=True,
+                required_ids=("--price-list",),
             ),
         ],
     )
