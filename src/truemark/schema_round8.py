@@ -189,4 +189,22 @@ ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON escalation_application_items (application_id, procedure_id);
         """,
     ),
+    (
+        82,
+        "indexes for hot lookups proven by query plans",
+        """
+        CREATE INDEX certificates_job_status_idx
+            ON certificates (job_id, status);
+        CREATE INDEX invoices_customer_status_idx
+            ON invoices (customer_id, status);
+        CREATE INDEX subcontract_orders_lab_idx
+            ON subcontract_orders (subcontractor_id, status, returned_on);
+        CREATE INDEX price_lists_status_from_idx
+            ON price_lists (status, effective_from);
+        CREATE INDEX method_validations_due_idx
+            ON method_validations (status, due_on);
+        CREATE INDEX jobs_technician_status_idx
+            ON calibration_jobs (technician_id, status);
+        """,
+    ),
 )
