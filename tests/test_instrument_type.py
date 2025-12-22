@@ -30,6 +30,7 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         make_customer(store)
     conn = sqlite3.connect(str(old))
     newer = (  # noqa: SIM905 - compact table list, order matters for FK drops
+        "audit_programme_links customer_credit_holds promise_renegotiations "
         "escalation_application_items escalation_applications escalation_clauses "
         "subcontractor_audits validation_results validation_criteria method_validations "
         "complaint_classifications certificate_signatures pt_participants "

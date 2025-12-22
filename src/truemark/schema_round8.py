@@ -1,4 +1,4 @@
-"""Round 8 migrations (versions 79-82).
+"""Round 8 migrations (versions 79-83).
 
 Certificate signatures are stored apart from the certificate row so
 signing never edits an issued certificate; the payload hash and the
@@ -14,7 +14,12 @@ Subcontractor audits keep the risk band and interval that set
 their due date, so a reschedule never rewrites why the audit was
 due. Escalation clauses store the index, percent and cap apart
 from each application, whose item rows snapshot every price the
-application moved.
+application moved. Promise renegotiations keep every superseded
+date and amount, so a moved promise never erases the commitment
+it replaced. Credit holds are one active row per customer, placed
+manually or by the level-4 sweep and released with a reason.
+Programme links tie each planned date to the real audit scheduled
+for it, so outcomes read back from the audit itself.
 """
 
 ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
@@ -205,6 +210,57 @@ ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON method_validations (status, due_on);
         CREATE INDEX jobs_technician_status_idx
             ON calibration_jobs (technician_id, status);
+        """,
+    ),
+    (
+        83,
+        "promise renegotiations, credit holds, programme links",
+        """
+        CREATE TABLE promise_renegotiations (
+            id INTEGER PRIMARY KEY,
+            promise_id INTEGER NOT NULL REFERENCES invoice_promises(id),
+            old_promised_on TEXT NOT NULL,
+            new_promised_on TEXT NOT NULL,
+            old_amount_cents INTEGER NOT NULL CHECK (old_amount_cents > 0),
+            new_amount_cents INTEGER NOT NULL CHECK (new_amount_cents > 0),
+            reason TEXT NOT NULL,
+            renegotiated_by TEXT NOT NULL,
+            renegotiated_on TEXT NOT NULL,
+            CHECK (new_promised_on >= renegotiated_on)
+        );
+        CREATE INDEX promise_renegotiations_promise_idx
+            ON promise_renegotiations (promise_id, renegotiated_on);
+        CREATE TABLE customer_credit_holds (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            invoice_id INTEGER REFERENCES invoices(id),
+            source TEXT NOT NULL CHECK (source IN ('manual', 'level4')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'released')),
+            reason TEXT NOT NULL,
+            placed_by TEXT NOT NULL,
+            placed_on TEXT NOT NULL,
+            released_by TEXT NOT NULL DEFAULT '',
+            released_on TEXT,
+            release_reason TEXT NOT NULL DEFAULT '',
+            CHECK ((status = 'active') = (released_on IS NULL)),
+            CHECK (released_on IS NULL OR released_on >= placed_on)
+        );
+        CREATE UNIQUE INDEX customer_credit_holds_active_idx
+            ON customer_credit_holds (customer_id) WHERE status = 'active';
+        CREATE INDEX customer_credit_holds_customer_idx
+            ON customer_credit_holds (customer_id, placed_on);
+        CREATE TABLE audit_programme_links (
+            id INTEGER PRIMARY KEY,
+            entry_id INTEGER NOT NULL REFERENCES audit_programme_entries(id),
+            audit_id INTEGER NOT NULL UNIQUE REFERENCES internal_audits(id),
+            planned_on TEXT NOT NULL,
+            linked_by TEXT NOT NULL,
+            linked_on TEXT NOT NULL,
+            UNIQUE (entry_id, planned_on)
+        );
+        CREATE INDEX audit_programme_links_entry_idx
+            ON audit_programme_links (entry_id, planned_on);
         """,
     ),
 )
