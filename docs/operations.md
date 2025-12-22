@@ -40,6 +40,17 @@
   shows approval standing, and `subcontract evaluations-due`
   lists suppliers due for re-evaluation. Suspended, rejected or
   expired suppliers cannot receive new orders.
+- `subcontract audit-plan` plans an audit of a subcontractor; the
+  due date follows the latest evaluation risk (approved 24 months,
+  conditional or unrated 12, suspended 6, rejected 3, counted from
+  the evaluation date). `subcontract audit-schedule` fixes the
+  visit and auditor, `subcontract audit-reschedule` moves the
+  visit with a recorded reason while the due date stays put,
+  `subcontract audit-complete` closes it with outcome and
+  findings, and `subcontract audit-cancel` cancels it with a
+  reason. `subcontract audits` lists plans by due date and
+  `subcontract audit-overdue` is the queue past due. One open
+  audit per subcontractor.
 
 ## Retention, activity and portal
 
