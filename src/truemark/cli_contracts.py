@@ -15,6 +15,13 @@ from truemark.contracts_generate import due_items, expire_contracts, generate_du
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.customers import get_customer
 from truemark.money import parse_cents
+from truemark.price_escalation import (
+    apply_escalation,
+    create_clause,
+    list_clauses,
+    preview_escalation,
+    retire_clause,
+)
 from truemark.store import Store
 
 
@@ -43,93 +50,168 @@ def _transition(target: ContractStatus) -> cc.Handler:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "contract", "periodic service contracts")
-
-    def create(store: Store, args: argparse.Namespace) -> dict[str, object]:
-        contract = create_contract(
-            store,
-            actor=args.actor,
-            code=args.code,
-            customer_id=args.customer,
-            title=args.title,
-            starts_on=args.starts_on,
-            ends_on=args.ends_on,
-            notes=args.notes or "",
-        )
-        return dict(contract._asdict())
-
-    cc.add_leaf(
+    create = cc.producer(
+        create_contract, "actor code customer_id:customer title starts_on ends_on notes?"
+    )
+    leaves = cc.register_leaves(
         group,
-        "create",
-        "create a draft contract",
-        cc.fields_handler(create),
-        actor=True,
-        required_ids=("--customer",),
-        flags=("--code", "--title", "--starts-on", "--ends-on"),
-        optional_flags=("--notes",),
+        [
+            cc.leaf(
+                "create",
+                "create a draft contract",
+                create,
+                actor=True,
+                required_ids=("--customer",),
+                flags=("--code", "--title", "--starts-on", "--ends-on"),
+                optional_flags=("--notes",),
+            ),
+            cc.leaf(
+                "add-item",
+                "cover an instrument",
+                lambda store, args: add_item(
+                    store,
+                    actor=args.actor,
+                    contract_id=args.id,
+                    instrument_id=args.instrument,
+                    procedure_id=args.procedure,
+                    interval_months=args.interval_months or 12,
+                    price_cents=parse_cents("price", args.price) if args.price else None,
+                    next_due_on=args.next_due_on,
+                ),
+                actor=True,
+                id_scoped=True,
+                required_ids=("--instrument",),
+                ids=("--procedure",),
+                optional_flags=("--price", "--next-due-on"),
+            ),
+            cc.leaf("show", "show a contract with items", _show, id_scoped=True),
+        ],
     )
-    add = cc.fields_handler(
-        lambda store, args: add_item(
-            store,
-            actor=args.actor,
-            contract_id=args.id,
-            instrument_id=args.instrument,
-            procedure_id=args.procedure,
-            interval_months=args.interval_months or 12,
-            price_cents=parse_cents("price", args.price) if args.price else None,
-            next_due_on=args.next_due_on,
-        )
+    leaves["add-item"].add_argument(
+        "--interval-months", type=int, help="visit interval, default 12"
     )
-    parser = cc.add_id_leaf(
+    cc.register_tables(
         group,
-        "add-item",
-        "cover an instrument",
-        add,
-        actor=True,
-        optional_flags=("--price", "--next-due-on"),
+        [
+            cc.table(
+                "list",
+                "list contracts",
+                lambda store, args: list_contracts(
+                    store, customer_id=args.customer, status=args.status
+                ),
+                "id code customer_id title starts_on ends_on status",
+                status=True,
+                ids=("--customer",),
+            )
+        ],
     )
-    cc.add_id_arg(parser, "--instrument", required=True)
-    cc.add_id_arg(parser, "--procedure")
-    parser.add_argument("--interval-months", type=int, help="visit interval, default 12")
-    listing = cc.table_handler(
-        lambda store, args: list_contracts(store, customer_id=args.customer, status=args.status),
-        cc.cols("id code customer_id title starts_on ends_on status"),
-    )
-    cc.add_leaf(group, "list", "list contracts", listing, status=True, ids=("--customer",))
-    cc.add_id_leaf(group, "show", "show a contract with items", cc.fields_handler(_show))
     for name, target in (
         ("activate", ContractStatus.ACTIVE),
         ("suspend", ContractStatus.SUSPENDED),
         ("cancel", ContractStatus.CANCELLED),
     ):
         cc.add_id_leaf(group, name, f"{name} a contract", _transition(target), actor=True)
-    due = cc.table_handler(
-        lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
-        cc.cols("contract_code instrument_code next_due_on days_overdue price_cents"),
-    )
-    cc.add_leaf(group, "due", "contract items due for a visit", due, as_of=True)
-    generate = cc.fields_handler(
-        lambda store, args: {
-            "created": generate_due_jobs(
-                store,
-                actor=args.actor,
-                as_of=cc.as_of_text(args),
-                technician_id=args.technician,
-                standard_id=args.standard,
-            )
-        }
-    )
-    cc.add_leaf(
+    cc.register_tables(
         group,
-        "generate",
-        "create jobs for due items",
-        generate,
-        actor=True,
-        as_of=True,
-        ids=("--technician", "--standard"),
+        [
+            cc.table(
+                "due",
+                "contract items due for a visit",
+                lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
+                "contract_code instrument_code next_due_on days_overdue price_cents",
+                as_of=True,
+            )
+        ],
     )
-    expire = cc.fields_handler(
-        lambda store, args: {
-            "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
-        }
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "generate",
+                "create jobs for due items",
+                lambda store, args: {
+                    "created": generate_due_jobs(
+                        store,
+                        actor=args.actor,
+                        as_of=cc.as_of_text(args),
+                        technician_id=args.technician,
+                        standard_id=args.standard,
+                    )
+                },
+                actor=True,
+                as_of=True,
+                ids=("--technician", "--standard"),
+            ),
+            cc.leaf(
+                "expire",
+                "expire contracts past their end",
+                lambda store, args: {
+                    "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
+                },
+                actor=True,
+                as_of=True,
+            ),
+        ],
     )
-    cc.add_leaf(group, "expire", "expire contracts past their end", expire, actor=True, as_of=True)
+    clause = cc.producer(
+        create_clause,
+        "actor code contract_id:contract index_name percent cap_percent effective_on:on note",
+    )
+    preview = cc.producer(preview_escalation, "clause_id:id price_list_id:price_list")
+    apply = cc.producer(
+        apply_escalation, "actor clause_id:id price_list_id:price_list applied_on:on"
+    )
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "escalation-create",
+                "record a price escalation clause on a contract",
+                clause,
+                actor=True,
+                on=True,
+                required_ids=("--contract",),
+                flags=("--code", "--index-name", "--percent"),
+                optional_flags=("--cap-percent", "--note"),
+            ),
+            cc.leaf(
+                "escalation-retire",
+                "retire a price escalation clause",
+                cc.producer(retire_clause, "actor clause_id:id"),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "escalation-apply",
+                "apply an escalation clause to a draft price list",
+                apply,
+                actor=True,
+                on=True,
+                id_scoped=True,
+                required_ids=("--price-list",),
+            ),
+        ],
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "escalation-list",
+                "list price escalation clauses",
+                lambda store, args: list_clauses(
+                    store, contract_id=args.contract, status=args.status
+                ),
+                "id code contract_id index_name percent cap_percent effective_on status",
+                status=True,
+                ids=("--contract",),
+            ),
+            cc.table(
+                "escalation-preview",
+                "preview escalated prices without changing the list",
+                preview,
+                "procedure_id old_price_cents new_price_cents applied_percent capped",
+                id_scoped=True,
+                required_ids=("--price-list",),
+            ),
+        ],
+    )

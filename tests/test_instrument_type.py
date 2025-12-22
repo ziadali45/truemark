@@ -30,7 +30,8 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
         make_customer(store)
     conn = sqlite3.connect(str(old))
     newer = (  # noqa: SIM905 - compact table list, order matters for FK drops
-        "validation_results validation_criteria method_validations "
+        "escalation_application_items escalation_applications escalation_clauses "
+        "subcontractor_audits validation_results validation_criteria method_validations "
         "complaint_classifications certificate_signatures pt_participants "
         "instrument_criticality "
         "audit_programme_entries invoice_promises asset_write_offs "
@@ -109,6 +110,9 @@ def test_older_schema_backup_verifies_and_restores(tmp_path: Path) -> None:
     conn.execute("ALTER TABLE customers DROP COLUMN payment_terms_days")
     conn.execute("DROP TABLE technician_competencies")
     conn.execute("DROP TABLE standard_orders")
+    conn.execute("DROP INDEX invoices_customer_status_idx")
+    conn.execute("DROP INDEX jobs_technician_status_idx")
+    conn.execute("DROP INDEX certificates_job_status_idx")
     conn.execute("DROP INDEX certificates_current_job_idx")
     conn.execute("DROP INDEX certificates_supersedes_idx")
     conn.execute("DROP INDEX certificates_status_issued_idx")

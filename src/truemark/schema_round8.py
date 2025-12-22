@@ -1,4 +1,4 @@
-"""Round 8 migrations (versions 79-80).
+"""Round 8 migrations (versions 79-82).
 
 Certificate signatures are stored apart from the certificate row so
 signing never edits an issued certificate; the payload hash and the
@@ -10,6 +10,11 @@ reassessment rather than accumulated. Complaint classifications
 keep the root-cause taxonomy apart from the free-text root cause,
 and method validations store plan, criteria and results apart so
 the verdict is computed from evidence, never typed in.
+Subcontractor audits keep the risk band and interval that set
+their due date, so a reschedule never rewrites why the audit was
+due. Escalation clauses store the index, percent and cap apart
+from each application, whose item rows snapshot every price the
+application moved.
 """
 
 ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
@@ -114,6 +119,92 @@ ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         CREATE INDEX validation_results_criterion_idx
             ON validation_results (criterion_id, measured_on);
+        """,
+    ),
+    (
+        81,
+        "subcontractor audits and price escalation clauses",
+        """
+        CREATE TABLE subcontractor_audits (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            subcontractor_id INTEGER NOT NULL REFERENCES subcontractors(id),
+            evaluation_id INTEGER REFERENCES supplier_evaluations(id),
+            risk_band TEXT NOT NULL
+                CHECK (risk_band IN ('low', 'medium', 'high', 'critical')),
+            interval_months INTEGER NOT NULL CHECK (interval_months >= 1),
+            planned_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            scheduled_on TEXT,
+            auditor TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'scheduled', 'completed', 'cancelled')),
+            completed_on TEXT,
+            outcome TEXT NOT NULL DEFAULT ''
+                CHECK (outcome IN ('', 'pass', 'conditional', 'fail')),
+            findings TEXT NOT NULL DEFAULT '',
+            reschedule_count INTEGER NOT NULL DEFAULT 0,
+            last_reason TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX subcontractor_audits_sub_idx
+            ON subcontractor_audits (subcontractor_id, status);
+        CREATE INDEX subcontractor_audits_due_idx
+            ON subcontractor_audits (status, due_on);
+        CREATE TABLE escalation_clauses (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            contract_id INTEGER NOT NULL REFERENCES service_contracts(id),
+            index_name TEXT NOT NULL,
+            percent TEXT NOT NULL,
+            cap_percent TEXT,
+            effective_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX escalation_clauses_contract_idx
+            ON escalation_clauses (contract_id, status);
+        CREATE TABLE escalation_applications (
+            id INTEGER PRIMARY KEY,
+            clause_id INTEGER NOT NULL REFERENCES escalation_clauses(id),
+            price_list_id INTEGER NOT NULL REFERENCES price_lists(id),
+            applied_on TEXT NOT NULL,
+            applied_by TEXT NOT NULL,
+            applied_percent TEXT NOT NULL,
+            item_count INTEGER NOT NULL,
+            total_before_cents INTEGER NOT NULL,
+            total_after_cents INTEGER NOT NULL,
+            UNIQUE (clause_id, price_list_id)
+        );
+        CREATE TABLE escalation_application_items (
+            id INTEGER PRIMARY KEY,
+            application_id INTEGER NOT NULL
+                REFERENCES escalation_applications(id),
+            procedure_id INTEGER NOT NULL REFERENCES procedures(id),
+            old_price_cents INTEGER NOT NULL,
+            new_price_cents INTEGER NOT NULL
+        );
+        CREATE INDEX escalation_application_items_app_idx
+            ON escalation_application_items (application_id, procedure_id);
+        """,
+    ),
+    (
+        82,
+        "indexes for hot lookups proven by query plans",
+        """
+        CREATE INDEX certificates_job_status_idx
+            ON certificates (job_id, status);
+        CREATE INDEX invoices_customer_status_idx
+            ON invoices (customer_id, status);
+        CREATE INDEX subcontract_orders_lab_idx
+            ON subcontract_orders (subcontractor_id, status, returned_on);
+        CREATE INDEX price_lists_status_from_idx
+            ON price_lists (status, effective_from);
+        CREATE INDEX method_validations_due_idx
+            ON method_validations (status, due_on);
+        CREATE INDEX jobs_technician_status_idx
+            ON calibration_jobs (technician_id, status);
         """,
     ),
 )

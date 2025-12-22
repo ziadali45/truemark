@@ -4,7 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, create_procedure_cli, quiet, seeded_cli
+from helpers import (
+    cli_exit,
+    cli_json,
+    command_json,
+    create_contract_cli,
+    create_procedure_cli,
+    quiet,
+    seeded_cli,
+)
 
 
 def test_price_list_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -61,3 +69,33 @@ def test_price_list_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> No
     retired = cli_json(db, capsys, "price-list", "retire", "1", "--actor", "bob")
     assert retired["status"] == "retired"
     assert cli_exit(db, capsys, "price-list", "retire", "1", "--actor", "bob") == 1
+
+
+def test_escalation_clause_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    seeded_cli(db, capsys)
+    assert quiet(capsys, create_procedure_cli(db)) == 0
+    assert quiet(capsys, create_contract_cli(db)) == 0
+    clause = command_json(
+        db,
+        capsys,
+        "contract escalation-create --actor alice --code ESC-CLI --contract 1 "
+        "--index-name CPI --percent 8 --cap-percent 5 --on 2027-01-01",
+    )
+    assert clause["percent"] == "8"
+    assert clause["cap_percent"] == "5"
+    create_list = "price-list create --actor alice --code PL-ESC --name Draft"
+    command_json(db, capsys, create_list + " --effective-from 2027-01-01")
+    command_json(db, capsys, "price-list set-price 1 --actor alice --procedure 1 --price 100.00")
+    preview = command_json(db, capsys, "contract escalation-preview 1 --price-list 1")
+    assert preview[0]["new_price_cents"] == 10500
+    assert preview[0]["capped"] is True
+    items = command_json(db, capsys, "price-list items 1")
+    assert items[0]["price_cents"] == 10000
+    applied = command_json(
+        db, capsys, "contract escalation-apply 1 --actor alice --price-list 1 --on 2027-01-15"
+    )
+    assert applied["total_after_cents"] == 10500
+    listed = command_json(db, capsys, "contract escalation-list --contract 1")
+    assert [row["code"] for row in listed] == ["ESC-CLI"]
+    retired = command_json(db, capsys, "contract escalation-retire 1 --actor alice")
+    assert retired["status"] == "retired"

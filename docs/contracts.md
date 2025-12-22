@@ -33,3 +33,12 @@ Rules:
   work.
 - `contract expire` expires active or suspended contracts past
   their end date.
+- `contract escalation-create` records a price escalation clause
+  (index name, percent, optional cap, effective date inside the
+  contract term). `contract escalation-preview` shows every price
+  the clause would move in a price list without changing it; the
+  cap collars the percent in both directions.
+  `contract escalation-apply` escalates a draft price list once
+  per clause, snapshotting each moved price for audit; active
+  lists never move in place. `contract escalation-list` lists
+  clauses and `contract escalation-retire` retires one.

@@ -161,6 +161,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract cancel`
 - `truemark contract create`
 - `truemark contract due`
+- `truemark contract escalation-apply`
+- `truemark contract escalation-create`
+- `truemark contract escalation-list`
+- `truemark contract escalation-preview`
+- `truemark contract escalation-retire`
 - `truemark contract expire`
 - `truemark contract generate`
 - `truemark contract list`
@@ -580,6 +585,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark snapshot show`
 - `truemark standard-order cancel`
 - `truemark subcontract add-lab`
+- `truemark subcontract audit-cancel`
+- `truemark subcontract audit-complete`
+- `truemark subcontract audit-overdue`
+- `truemark subcontract audit-plan`
+- `truemark subcontract audit-reschedule`
+- `truemark subcontract audit-schedule`
+- `truemark subcontract audits`
 - `truemark subcontract evaluate`
 - `truemark subcontract evaluations`
 - `truemark subcontract evaluations-due`
