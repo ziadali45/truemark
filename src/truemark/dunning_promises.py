@@ -2,10 +2,11 @@
 
 A promise is the customer's commitment, after a reminder, to pay
 a stated amount by a stated date. Only one promise may be
-pending per invoice: a renegotiated date cancels the old promise
-first, so the trail shows each commitment and how it ended.
-While a promise is pending and not yet due, escalation pauses
-(see :func:`escalation_paused`); a broken promise resumes it.
+pending per invoice. A pending promise may be renegotiated a
+limited number of times and only so far past its original date;
+every superseded date and amount stays in the renegotiation
+history. While a promise is pending and not yet due, escalation
+pauses (see :func:`escalation_paused`); a broken promise resumes it.
 """
 
 from datetime import date
@@ -21,6 +22,12 @@ from truemark.store import Store
 from truemark.validation import require_choice, require_positive_int, require_text
 
 PROMISE_STATUSES = ("pending", "kept", "broken", "cancelled")
+MAX_RENEGOTIATIONS = 3
+MAX_EXTENSION_DAYS = 60
+_COLUMNS = (
+    "id, invoice_id, promised_on, amount_cents, status,"
+    " recorded_by, recorded_on, resolved_on, resolved_by, note"
+)
 
 
 class PromiseToPay(NamedTuple):
@@ -39,13 +46,20 @@ class PromiseToPay(NamedTuple):
 def list_promises(store: Store, invoice_id: int) -> list[PromiseToPay]:
     get_invoice(store, invoice_id)
     rows = store.query_all(
-        "SELECT id, invoice_id, promised_on, amount_cents, status,"
-        " recorded_by, recorded_on, resolved_on, resolved_by, note"
-        " FROM invoice_promises WHERE invoice_id = ?"
+        "SELECT " + _COLUMNS + " FROM invoice_promises WHERE invoice_id = ?"
         " ORDER BY promised_on, id",
         (invoice_id,),
     )
     return [from_row(PromiseToPay, row) for row in rows]
+
+
+def get_promise(store: Store, promise_id: int) -> PromiseToPay:
+    row = store.query_one(
+        "SELECT " + _COLUMNS + " FROM invoice_promises WHERE id = ?", (promise_id,)
+    )
+    if row is None:
+        raise ValidationError(f"promise {promise_id} does not exist")
+    return from_row(PromiseToPay, row)
 
 
 def pending_promise(store: Store, invoice_id: int) -> PromiseToPay | None:
@@ -150,15 +164,7 @@ def resolve_promise(
     require_choice("outcome", outcome, ("kept", "broken", "cancelled"))
     resolved = parse_date("resolved_on", resolved_on)
     with store.mutation(actor) as actor:
-        row = store.query_one(
-            "SELECT id, invoice_id, promised_on, amount_cents, status,"
-            " recorded_by, recorded_on, resolved_on, resolved_by, note"
-            " FROM invoice_promises WHERE id = ?",
-            (promise_id,),
-        )
-        if row is None:
-            raise ValidationError(f"promise {promise_id} does not exist")
-        promise = from_row(PromiseToPay, row)
+        promise = get_promise(store, promise_id)
         if promise.status != "pending":
             raise ConflictError(f"promise {promise_id} is already {promise.status}")
         if resolved < promise.recorded_on:
@@ -238,3 +244,113 @@ def promise_summary(store: Store) -> dict[str, object]:
     decided = counts["kept"] + counts["broken"]
     kept_rate = round(100.0 * counts["kept"] / decided, 1) if decided else 0.0
     return {"counts": counts, "amounts_cents": amounts, "kept_rate_percent": kept_rate}
+
+
+class Renegotiation(NamedTuple):
+    id: int
+    promise_id: int
+    old_promised_on: date
+    new_promised_on: date
+    old_amount_cents: int
+    new_amount_cents: int
+    reason: str
+    renegotiated_by: str
+    renegotiated_on: date
+
+
+def renegotiation_history(store: Store, invoice_id: int) -> list[Renegotiation]:
+    """Every renegotiation across the invoice's promises, in order."""
+    get_invoice(store, invoice_id)
+    rows = store.query_all(
+        "SELECT r.id, r.promise_id, r.old_promised_on, r.new_promised_on,"
+        " r.old_amount_cents, r.new_amount_cents, r.reason,"
+        " r.renegotiated_by, r.renegotiated_on"
+        " FROM promise_renegotiations r"
+        " JOIN invoice_promises p ON p.id = r.promise_id"
+        " WHERE p.invoice_id = ? ORDER BY r.renegotiated_on, r.id",
+        (invoice_id,),
+    )
+    return [from_row(Renegotiation, row) for row in rows]
+
+
+def renegotiate_promise(
+    store: Store,
+    *,
+    actor: str,
+    promise_id: int,
+    new_promised_on: str,
+    renegotiated_on: str,
+    reason: str,
+    amount_cents: int | None = None,
+) -> PromiseToPay:
+    """Move a pending promise, within count and extension limits.
+
+    At most ``MAX_RENEGOTIATIONS`` moves, and the new date may not
+    sit more than ``MAX_EXTENSION_DAYS`` past the date originally
+    promised, so renegotiation cannot defer collection forever.
+    Bringing the date forward is always allowed. The amount may
+    change but never above the invoice balance still outstanding.
+    """
+    new_date = parse_date("new_promised_on", new_promised_on)
+    moved_on = parse_date("renegotiated_on", renegotiated_on)
+    cleaned_reason = require_text("reason", reason, max_length=500)
+    if new_date < moved_on:
+        raise ValidationError("new_promised_on must not precede renegotiated_on")
+    if amount_cents is not None:
+        amount_cents = require_positive_int("amount_cents", amount_cents)
+    with store.mutation(actor) as actor:
+        promise = get_promise(store, promise_id)
+        if promise.status != "pending":
+            raise ConflictError(f"promise {promise_id} is already {promise.status}")
+        if moved_on < promise.recorded_on:
+            raise ValidationError("renegotiated_on must not precede recorded_on")
+        history = [
+            entry
+            for entry in renegotiation_history(store, promise.invoice_id)
+            if entry.promise_id == promise_id
+        ]
+        if len(history) >= MAX_RENEGOTIATIONS:
+            raise BlockedError(
+                f"promise {promise_id} already renegotiated {MAX_RENEGOTIATIONS} times"
+            )
+        original = history[0].old_promised_on if history else promise.promised_on
+        if (new_date - original).days > MAX_EXTENSION_DAYS:
+            raise BlockedError(
+                f"new date is more than {MAX_EXTENSION_DAYS} days past"
+                f" the original promise {original.isoformat()}"
+            )
+        new_amount = promise.amount_cents if amount_cents is None else amount_cents
+        if new_date == promise.promised_on and new_amount == promise.amount_cents:
+            raise ValidationError("renegotiation changes neither date nor amount")
+        balance = invoice_balance(store, promise.invoice_id).balance_cents
+        if new_amount > balance:
+            raise ValidationError(f"promise {new_amount} exceeds invoice balance {balance}")
+        insert_fields(
+            store,
+            "promise_renegotiations",
+            {
+                "promise_id": promise_id,
+                "old_promised_on": promise.promised_on.isoformat(),
+                "new_promised_on": new_date.isoformat(),
+                "old_amount_cents": promise.amount_cents,
+                "new_amount_cents": new_amount,
+                "reason": cleaned_reason,
+                "renegotiated_by": actor,
+                "renegotiated_on": moved_on.isoformat(),
+            },
+        )
+        update_fields(
+            store,
+            "invoice_promises",
+            promise_id,
+            {"promised_on": new_date.isoformat(), "amount_cents": new_amount},
+        )
+        audit_change(
+            store,
+            actor,
+            "invoice.promise_renegotiated",
+            "invoice",
+            promise.invoice_id,
+            f"promise {promise_id} moved to {new_date.isoformat()}: {cleaned_reason}",
+        )
+    return promise._replace(promised_on=new_date, amount_cents=new_amount)
