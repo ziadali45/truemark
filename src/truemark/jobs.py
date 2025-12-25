@@ -10,6 +10,7 @@ certificate gate (measurements, nonconformances) lives in certificates.py.
 from truemark.authorizations import require_authorized
 from truemark.checklists import start_for_procedure
 from truemark.competencies import require_competent
+from truemark.credit_holds import require_no_credit_hold
 from truemark.dates import optional_date, parse_date
 from truemark.decisions import DecisionRule
 from truemark.errors import (
@@ -81,6 +82,7 @@ def create_job(
     notes = optional_text("notes", notes)
     with store.mutation(actor) as actor:
         instrument = get_instrument(store, instrument_id)
+        require_no_credit_hold(store, instrument.customer_id)
         if instrument.status is InstrumentStatus.RETIRED:
             raise ConflictError(f"instrument {instrument.code} is retired")
         if technician_id is not None:
