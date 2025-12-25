@@ -1,4 +1,4 @@
-"""Round 8 migrations (versions 79-83).
+"""Round 8 migrations (versions 79-84).
 
 Certificate signatures are stored apart from the certificate row so
 signing never edits an issued certificate; the payload hash and the
@@ -19,7 +19,10 @@ date and amount, so a moved promise never erases the commitment
 it replaced. Credit holds are one active row per customer, placed
 manually or by the level-4 sweep and released with a reason.
 Programme links tie each planned date to the real audit scheduled
-for it, so outcomes read back from the audit itself.
+for it, so outcomes read back from the audit itself. Version 84
+rebuilds invoice_reminders: its level check still capped at 3
+from before the four-level policy existed, so a level-4 reminder
+could never be recorded.
 """
 
 ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
@@ -261,6 +264,31 @@ ROUND8_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         CREATE INDEX audit_programme_links_entry_idx
             ON audit_programme_links (entry_id, planned_on);
+        """,
+    ),
+    (
+        84,
+        "allow level-4 invoice reminders",
+        """
+        CREATE TABLE invoice_reminders_new (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 4),
+            sent_on TEXT NOT NULL,
+            sent_by TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'email'
+                CHECK (channel IN ('email', 'phone', 'letter', 'other')),
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (invoice_id, level)
+        );
+        INSERT INTO invoice_reminders_new
+            (id, invoice_id, level, sent_on, sent_by, channel, note)
+            SELECT id, invoice_id, level, sent_on, sent_by, channel, note
+            FROM invoice_reminders;
+        DROP TABLE invoice_reminders;
+        ALTER TABLE invoice_reminders_new RENAME TO invoice_reminders;
+        CREATE INDEX invoice_reminders_invoice_idx
+            ON invoice_reminders (invoice_id);
         """,
     ),
 )
