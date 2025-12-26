@@ -139,3 +139,106 @@ def schedule_entry(
             store, actor=actor, entry=entry, audit=audit, planned=planned, linked_on=linked_on
         )
     return link
+
+
+def link_audit(
+    store: Store,
+    *,
+    actor: str,
+    entry_id: int,
+    audit_id: int,
+    planned_on: str,
+    linked_on: str,
+) -> ProgrammeLink:
+    """Link an existing audit to a planned date it covers.
+
+    The audit's scope must name the entry's area and its branch
+    must match a branched entry, so a link never claims coverage
+    the audit does not provide.
+    """
+    planned = parse_date("planned_on", planned_on)
+    when = parse_date("linked_on", linked_on)
+    with store.mutation(actor) as actor:
+        entry = get_entry(store, entry_id)
+        _require_schedulable(entry, planned)
+        audit = get_audit(store, audit_id)
+        if audit.status == "cancelled":
+            raise BlockedError(f"audit {audit.code} is cancelled")
+        if audit.scope != entry.area:
+            raise ValidationError(f"audit {audit.code} scope {audit.scope!r} is not {entry.area!r}")
+        if entry.branch_id is not None and audit.branch_id != entry.branch_id:
+            raise ValidationError(f"audit {audit.code} is not at the entry's branch")
+        clash = store.query_one(
+            "SELECT entry_id FROM audit_programme_links WHERE audit_id = ?", (audit_id,)
+        )
+        if clash is not None:
+            raise ConflictError(f"audit {audit.code} is already linked to a programme entry")
+        link = _record_link(
+            store, actor=actor, entry=entry, audit=audit, planned=planned, linked_on=when
+        )
+    return link
+
+
+class ProgrammeOutcome(NamedTuple):
+    planned_on: date
+    audit_id: int | None
+    audit_code: str
+    status: str
+    conclusion: str
+    completed_on: date | None
+
+
+def programme_outcomes(store: Store, entry_id: int) -> list[ProgrammeOutcome]:
+    """One row per planned date, outcome read from the linked audit."""
+    entry = get_entry(store, entry_id)
+    links = {link.planned_on: link for link in list_links(store, entry_id)}
+    outcomes: list[ProgrammeOutcome] = []
+    for planned in planned_dates(entry):
+        link = links.get(planned)
+        if link is None:
+            outcomes.append(ProgrammeOutcome(planned, None, "", "unscheduled", "", None))
+            continue
+        audit = get_audit(store, link.audit_id)
+        outcomes.append(
+            ProgrammeOutcome(
+                planned_on=planned,
+                audit_id=audit.id,
+                audit_code=audit.code,
+                status=audit.status,
+                conclusion=audit.conclusion,
+                completed_on=audit.completed_on,
+            )
+        )
+    return outcomes
+
+
+def sync_entry(store: Store, *, actor: str, entry_id: int) -> ProgrammeEntry:
+    """Re-derive entry status from its linked audits' outcomes.
+
+    Completed when every planned date has a completed audit,
+    scheduled when any date is linked, planned otherwise. A
+    cancelled entry stays cancelled.
+    """
+    with store.mutation(actor) as actor:
+        entry = get_entry(store, entry_id)
+        if entry.status == "cancelled":
+            return entry
+        outcomes = programme_outcomes(store, entry_id)
+        if all(row.status == "completed" for row in outcomes):
+            derived = "completed"
+        elif any(row.audit_id is not None for row in outcomes):
+            derived = "scheduled"
+        else:
+            derived = "planned"
+        if derived != entry.status:
+            update_fields(store, "audit_programme_entries", entry_id, {"status": derived})
+            audit_change(
+                store,
+                actor,
+                "audit.programme_status",
+                "audit_programme",
+                entry_id,
+                f"{entry.area} {entry.status} -> {derived}",
+            )
+            entry = entry._replace(status=derived)
+    return entry
