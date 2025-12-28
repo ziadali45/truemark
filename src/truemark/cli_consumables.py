@@ -54,6 +54,35 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ("expiring", "lots expiring soon", expiring, "code expires_on days_left", soon),
     ]
     cc.register_tables(group, [cc.table(v, h, fn, cols, **o) for v, h, fn, cols, o in rows])
+    cc.add_show_leaf(group, "show one item", items.get_item)
+    movements = lambda s, a: stock.list_movements(s, a.id, kind=a.kind)  # noqa: E731
+    cc.add_id_table_leaf(
+        group,
+        "movements",
+        "stock movements for an item",
+        movements,
+        cc.cols("id kind quantity occurred_on reason job_id expires_on"),
+        optional_flags=("--kind",),
+    )
+
+    def reorder(s: Store, a: Args) -> Any:
+        return report.reorder_report(
+            s, as_of=cc.as_of_text(a), window_days=a.window_days, lead_days=a.lead_days
+        )
+
+    parser = cc.add_table_leaf(
+        group,
+        "reorder",
+        "items to reorder by usage rate",
+        reorder,
+        cc.cols(
+            "code balance reorder_level issued_in_window days_of_cover"
+            " suggested_qty estimated_cost_cents"
+        ),
+        as_of=True,
+    )
+    parser.add_argument("--window-days", type=int, default=90)
+    parser.add_argument("--lead-days", type=int, default=14)
     group = cc.add_group(subparsers, "customer-asset", "customer asset register")
     opts = {"actor": True, "on": True, "note": True, "flags": ("--code",)}
     opts.update(required_ids=("--customer",), optional_flags=("--source",))

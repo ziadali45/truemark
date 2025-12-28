@@ -18,7 +18,7 @@ def leaf_commands(parser: argparse.ArgumentParser, prefix: str = "") -> list[str
 
 def test_leaf_command_surface() -> None:
     leaves = leaf_commands(build_parser())
-    assert len(leaves) == 651
+    assert len(leaves) == 660
     for expected in (
         "init",
         "customer create",

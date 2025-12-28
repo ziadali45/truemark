@@ -2,15 +2,18 @@
 
 import argparse
 
+from truemark import credit_holds
 from truemark.capacity import set_weekly_capacity
 from truemark.cli_common import (
     Handler,
     add_flags,
     add_group,
     add_id_leaf,
+    add_id_table_leaf,
     add_leaf,
     add_list_leaf,
     add_show_leaf,
+    cols,
     fields_handler,
     page_kwargs,
     table_handler,
@@ -85,6 +88,53 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--credit-limit", help="amount, e.g. 5000.00")
     parser.add_argument("--no-limit", action="store_true", help="remove the credit limit")
     parser.add_argument("--terms-days", type=int, default=30)
+    hold = fields_handler(
+        lambda store, args: credit_holds.place_hold(
+            store,
+            actor=args.actor,
+            customer_id=args.id,
+            reason=args.reason,
+            placed_on=args.on,
+            invoice_id=args.invoice,
+        )
+    )
+    add_id_leaf(
+        customers,
+        "credit-hold",
+        "place a credit hold on a customer",
+        hold,
+        actor=True,
+        on=True,
+        flags=("--reason",),
+        ids=("--invoice",),
+    )
+    release = fields_handler(
+        lambda store, args: credit_holds.release_hold(
+            store,
+            actor=args.actor,
+            hold_id=args.id,
+            reason=args.reason,
+            released_on=args.on,
+            force=args.force,
+        )
+    )
+    parser = add_id_leaf(
+        customers,
+        "credit-hold-release",
+        "release a credit hold by hold id",
+        release,
+        actor=True,
+        on=True,
+        flags=("--reason",),
+    )
+    parser.add_argument("--force", action="store_true", help="override a level-4 qualification")
+    add_id_table_leaf(
+        customers,
+        "credit-holds",
+        "credit hold history for a customer",
+        lambda store, args: credit_holds.list_holds(store, args.id),
+        cols("id invoice_id source status reason placed_on released_on release_reason"),
+    )
 
     technicians = add_group(subparsers, "technician", "laboratory technicians")
     create_tech = fields_handler(

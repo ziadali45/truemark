@@ -8,13 +8,14 @@ money trail for one invoice is readable in one place.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import dunning, dunning_promises, dunning_report
+from truemark import credit_holds, dunning, dunning_promises, dunning_report
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
 from truemark.money import format_cents, parse_cents
 from truemark.payments import invoice_balance, list_payments, record_payment
 from truemark.payments_credit import issue_credit_note, list_credit_notes
 from truemark.render import to_jsonable
 from truemark.specs import Invoice, InvoiceStatus
+from truemark.store import Store
 from truemark.validation import parse_enum
 
 
@@ -213,4 +214,54 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "reminder response by level",
         lambda store, args: dunning_report.effectiveness(store),
         cc.cols("level reminders invoices responded response_percent collected_cents"),
+    )
+    renegotiate = cc.fields_handler(
+        lambda store, args: dunning_promises.renegotiate_promise(
+            store,
+            actor=args.actor,
+            promise_id=args.promise,
+            new_promised_on=args.promised_on,
+            renegotiated_on=args.on,
+            reason=args.reason,
+            amount_cents=parse_cents("amount", args.amount) if args.amount else None,
+        )
+    )
+    cc.add_leaf(
+        group,
+        "promise-renegotiate",
+        "renegotiate a promise to pay",
+        renegotiate,
+        actor=True,
+        on=True,
+        required_ids=("--promise",),
+        flags=("--promised-on", "--reason"),
+        optional_flags=("--amount",),
+    )
+    cc.add_id_table_leaf(
+        group,
+        "promise-history",
+        "promise renegotiation history",
+        lambda store, args: dunning_promises.renegotiation_history(store, args.id),
+        cc.cols(
+            "promise_id old_promised_on new_promised_on old_amount_cents"
+            " new_amount_cents reason renegotiated_on"
+        ),
+    )
+
+    def sweep(store: Store, args: argparse.Namespace) -> dict[str, object]:
+        result = credit_holds.sweep_holds(store, actor=args.actor, as_of=cc.as_of_text(args))
+        return {
+            "placed": [hold.id for hold in result.placed],
+            "released": [hold.id for hold in result.released],
+            "placed_customers": [hold.customer_id for hold in result.placed],
+            "released_customers": [hold.customer_id for hold in result.released],
+        }
+
+    cc.add_leaf(
+        group,
+        "credit-hold-sweep",
+        "place and release level-4 credit holds",
+        cc.fields_handler(sweep),
+        actor=True,
+        as_of=True,
     )
