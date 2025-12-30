@@ -1,5 +1,6 @@
 """Guides cover the branch, PT and quality-system command groups."""
 
+import re
 from pathlib import Path
 
 from test_cli_surface import leaf_commands
@@ -87,3 +88,13 @@ def test_command_reference_links_new_guides() -> None:
     for name in ("branches.md", "proficiency.md", "quality-system.md"):
         assert (ROOT / "docs" / name).is_file()
         assert len(_guide(name).splitlines()) >= 25
+
+
+def test_handbook_commands_all_exist() -> None:
+    text = _guide("handbook.md")
+    leaves = set(leaf_commands(build_parser()))
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", text)
+    assert len(named) >= 20
+    for command in named:
+        assert command in leaves, command
+    assert "60 days" in text and "three" in text

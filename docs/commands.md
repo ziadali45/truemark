@@ -674,6 +674,7 @@ adding or removing a command without updating this page fails the suite.
 - `docs/branches.md` — multi-branch scoping, transfers, consolidation.
 - `docs/proficiency.md` — PT rounds, z-scores, En numbers, outliers.
 - `docs/quality-system.md` — audits, CAPA, documents, certifications.
+- `docs/handbook.md` — operator procedures: collections, programme, consumables.
 - `docs/notifications.md` — due reminders, certificate notices, digests.
 - `docs/operations.md` — snapshots, SLA, currency, subcontracting, retention.
 - `docs/architecture.md` — module layout and design rules.
