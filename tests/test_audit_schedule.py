@@ -34,6 +34,11 @@ def _schedule(store: Store, entry_id: int, planned: str = "2027-02-15", code: st
     )
 
 
+def _link(store: Store, entry_id: int, audit_id: int, planned: str, on: str) -> object:
+    fields = {"actor": ACTOR, "entry_id": entry_id, "audit_id": audit_id}
+    return link_audit(store, planned_on=planned, linked_on=on, **fields)
+
+
 def test_schedule_creates_audit_and_outcome_reads_back(store: Store) -> None:
     entry_id = _entry(store)
     link = _schedule(store, entry_id)
@@ -83,57 +88,14 @@ def test_link_existing_audit_validates_scope_and_clash(store: Store) -> None:
     audit_fields = {"actor": ACTOR, "lead_auditor": "qm", "planned_on": "2027-02-15"}
     stray = create_audit(store, code="IA-X1", title="Mass audit", scope="Mass lab", **audit_fields)
     with pytest.raises(ValidationError, match="scope"):
-        link_audit(
-            store,
-            actor=ACTOR,
-            entry_id=entry_id,
-            audit_id=stray.id,
-            planned_on="2027-02-15",
-            linked_on="2027-01-10",
-        )
-    matching = create_audit(
-        store,
-        actor=ACTOR,
-        code="IA-X2",
-        title="Torque audit",
-        scope="Torque calibration",
-        lead_auditor="qm",
-        planned_on="2027-02-20",
-    )
-    link = link_audit(
-        store,
-        actor=ACTOR,
-        entry_id=entry_id,
-        audit_id=matching.id,
-        planned_on="2027-02-15",
-        linked_on="2027-01-10",
-    )
-    assert link.audit_id == matching.id
+        _link(store, entry_id, stray.id, "2027-02-15", "2027-01-10")
+    torque = {"title": "Torque audit", "scope": "Torque calibration", "lead_auditor": "qm"}
+    matching = create_audit(store, actor=ACTOR, code="IA-X2", planned_on="2027-02-20", **torque)
+    link = _link(store, entry_id, matching.id, "2027-02-15", "2027-01-10")
+    assert link.audit_id == matching.id  # type: ignore[attr-defined]
     with pytest.raises(ConflictError, match="already linked"):
-        link_audit(
-            store,
-            actor=ACTOR,
-            entry_id=entry_id,
-            audit_id=matching.id,
-            planned_on="2027-08-15",
-            linked_on="2027-01-11",
-        )
-    cancelled = create_audit(
-        store,
-        actor=ACTOR,
-        code="IA-X3",
-        title="Torque audit",
-        scope="Torque calibration",
-        lead_auditor="qm",
-        planned_on="2027-08-15",
-    )
+        _link(store, entry_id, matching.id, "2027-08-15", "2027-01-11")
+    cancelled = create_audit(store, actor=ACTOR, code="IA-X3", planned_on="2027-08-15", **torque)
     cancel_audit(store, actor=ACTOR, audit_id=cancelled.id)
     with pytest.raises(BlockedError, match="cancelled"):
-        link_audit(
-            store,
-            actor=ACTOR,
-            entry_id=entry_id,
-            audit_id=cancelled.id,
-            planned_on="2027-08-15",
-            linked_on="2027-01-11",
-        )
+        _link(store, entry_id, cancelled.id, "2027-08-15", "2027-01-11")

@@ -5,15 +5,11 @@ from pathlib import Path
 import pytest
 
 from helpers import ACTOR, cli_json, command_json, run_cli
-from test_credit import draft_invoice
+from test_dunning_promises import issued_promise
 from truemark import consumables as items
 from truemark import consumables_report as report
 from truemark import consumables_stock as stock
-from truemark.billing import transition_invoice
-from truemark.dunning_promises import record_promise
 from truemark.errors import ValidationError
-from truemark.payments import invoice_balance
-from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
 Capsys = pytest.CaptureFixture[str]
@@ -30,22 +26,17 @@ def test_reorder_report_flags_low_and_fast_moving(store: Store) -> None:
         store, actor=ACTOR, code="CALM", name="Labels", unit="roll", reorder_level=1
     )
     for item, received, issued in ((wipe, 20, 16), (glove, 30, 27), (calm, 50, 1)):
+        move = {"actor": ACTOR, "item_id": item.id}
         stock.record_movement(
             store,
-            actor=ACTOR,
-            item_id=item.id,
             kind="receive",
             quantity=received,
             occurred_on="2026-12-01",
             unit_cost_cents=100,
+            **move,
         )
         stock.record_movement(
-            store,
-            actor=ACTOR,
-            item_id=item.id,
-            kind="issue",
-            quantity=issued,
-            occurred_on="2026-12-20",
+            store, kind="issue", quantity=issued, occurred_on="2026-12-20", **move
         )
     rows = report.reorder_report(store, as_of="2026-12-31", window_days=30, lead_days=14)
     assert [row.code for row in rows] == ["GLOVE", "WIPE"]
@@ -82,22 +73,10 @@ def test_hold_and_consumable_cli(db: Path, capsys: Capsys) -> None:
 
 def test_programme_and_promise_cli(db: Path, capsys: Capsys) -> None:
     with Store.open(db, create=True) as store:
-        _customer_id, invoice_id = draft_invoice(store, "INV-C5")
-        transition_invoice(
-            store, actor=ACTOR, invoice_id=invoice_id, target=InvoiceStatus.ISSUED, on="2026-11-01"
-        )
-        balance = invoice_balance(store, invoice_id).balance_cents
-        promise = record_promise(
-            store,
-            actor=ACTOR,
-            invoice_id=invoice_id,
-            promised_on="2026-12-20",
-            amount_cents=balance,
-            recorded_on="2026-12-10",
-        )
+        invoice_id, promise_id, _balance = issued_promise(store, "INV-C5")
     run = lambda command: command_json(db, capsys, command)  # noqa: E731
     moved = run(
-        f"invoice promise-renegotiate --promise {promise.id} --actor alice"
+        f"invoice promise-renegotiate --promise {promise_id} --actor alice"
         " --on 2026-12-15 --promised-on 2027-01-05 --reason 'more time'"
     )
     assert moved["promised_on"] == "2027-01-05"

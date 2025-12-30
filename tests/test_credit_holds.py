@@ -6,6 +6,7 @@ from helpers import ACTOR, make_customer, make_instrument
 from test_credit import draft_invoice
 from truemark.billing import transition_invoice
 from truemark.credit_holds import (
+    CreditHold,
     active_hold,
     get_hold,
     level4_invoices,
@@ -24,12 +25,20 @@ from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
 
+def _place(store: Store, customer_id: int, reason: str, on: str, **extra: object) -> CreditHold:
+    fields = {"actor": ACTOR, "customer_id": customer_id, "reason": reason, "placed_on": on}
+    return place_hold(store, **fields, **extra)  # type: ignore[arg-type]
+
+
+def _release(store: Store, hold_id: int, reason: str, on: str, **extra: object) -> CreditHold:
+    fields = {"actor": ACTOR, "hold_id": hold_id, "reason": reason, "released_on": on}
+    return release_hold(store, **fields, **extra)  # type: ignore[arg-type]
+
+
 def test_manual_hold_blocks_new_jobs_until_released(store: Store) -> None:
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
-    hold = place_hold(
-        store, actor=ACTOR, customer_id=customer.id, reason="dispute", placed_on="2026-12-20"
-    )
+    hold = _place(store, customer.id, "dispute", "2026-12-20")
     assert hold.status == "active" and hold.source == "manual"
     assert active_hold(store, customer.id) == hold
     with pytest.raises(BlockedError, match="credit hold"):
@@ -42,9 +51,7 @@ def test_manual_hold_blocks_new_jobs_until_released(store: Store) -> None:
             instrument_id=instrument.id,
             received_on="2026-12-21",
         )
-    released = release_hold(
-        store, actor=ACTOR, hold_id=hold.id, reason="dispute settled", released_on="2026-12-22"
-    )
+    released = _release(store, hold.id, "dispute settled", "2026-12-22")
     assert released.status == "released" and released.release_reason == "dispute settled"
     assert active_hold(store, customer.id) is None
     job = create_job(
@@ -58,42 +65,22 @@ def test_hold_placement_refusals(store: Store) -> None:
     customer = make_customer(store)
     _other_id, invoice_id = draft_invoice(store, "INV-H1")
     with pytest.raises(ValidationError, match="reason"):
-        place_hold(store, actor=ACTOR, customer_id=customer.id, reason=" ", placed_on="2026-12-20")
+        _place(store, customer.id, " ", "2026-12-20")
     with pytest.raises(ValidationError, match="is not"):
-        place_hold(
-            store,
-            actor=ACTOR,
-            customer_id=customer.id,
-            reason="wrong invoice",
-            placed_on="2026-12-20",
-            invoice_id=invoice_id,
-        )
+        _place(store, customer.id, "wrong invoice", "2026-12-20", invoice_id=invoice_id)
     with pytest.raises(ValidationError, match="is not"):
-        place_hold(
-            store,
-            actor=ACTOR,
-            customer_id=customer.id,
-            reason="ghost invoice",
-            placed_on="2026-12-20",
-            invoice_id=9999,
-        )
-    hold = place_hold(
-        store, actor=ACTOR, customer_id=customer.id, reason="late payer", placed_on="2026-12-20"
-    )
+        _place(store, customer.id, "ghost invoice", "2026-12-20", invoice_id=9999)
+    hold = _place(store, customer.id, "late payer", "2026-12-20")
     with pytest.raises(ConflictError, match="already has an active"):
-        place_hold(
-            store, actor=ACTOR, customer_id=customer.id, reason="again", placed_on="2026-12-21"
-        )
+        _place(store, customer.id, "again", "2026-12-21")
     with pytest.raises(ValidationError, match="must not precede placed_on"):
-        release_hold(store, actor=ACTOR, hold_id=hold.id, reason="early", released_on="2026-12-19")
-    release_hold(store, actor=ACTOR, hold_id=hold.id, reason="paid", released_on="2026-12-23")
+        _release(store, hold.id, "early", "2026-12-19")
+    _release(store, hold.id, "paid", "2026-12-23")
     with pytest.raises(ConflictError, match="already released"):
-        release_hold(store, actor=ACTOR, hold_id=hold.id, reason="again", released_on="2026-12-24")
+        _release(store, hold.id, "again", "2026-12-24")
     with pytest.raises(ValidationError, match="does not exist"):
         get_hold(store, 9999)
-    second = place_hold(
-        store, actor=ACTOR, customer_id=customer.id, reason="relapsed", placed_on="2026-12-25"
-    )
+    second = _place(store, customer.id, "relapsed", "2026-12-25")
     assert [row.status for row in list_holds(store, customer.id)] == ["released", "active"]
     assert second.id != hold.id
 
@@ -122,16 +109,10 @@ def test_sweep_places_at_level4_and_releases_when_paid(store: Store) -> None:
     again = sweep_holds(store, actor=ACTOR, as_of="2027-01-31")
     assert again.placed == () and again.released == ()
     with pytest.raises(BlockedError, match="still qualifies"):
-        release_hold(store, actor=ACTOR, hold_id=hold.id, reason="please", released_on="2027-02-01")
+        _release(store, hold.id, "please", "2027-02-01")
     balance = invoice_balance(store, invoice_id).balance_cents
-    record_payment(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice_id,
-        amount_cents=balance,
-        method="bank_transfer",
-        received_on="2027-02-02",
-    )
+    payment = {"actor": ACTOR, "invoice_id": invoice_id, "amount_cents": balance}
+    record_payment(store, method="bank_transfer", received_on="2027-02-02", **payment)
     freed = sweep_holds(store, actor=ACTOR, as_of="2027-02-03")
     assert [row.id for row in freed.released] == [hold.id]
     assert active_hold(store, customer_id) is None
@@ -149,19 +130,10 @@ def test_sweep_respects_pending_promise_and_manual_holds(store: Store) -> None:
         recorded_on="2027-01-30",
     )
     assert sweep_holds(store, actor=ACTOR, as_of="2027-02-01").placed == ()
-    manual = place_hold(
-        store, actor=ACTOR, customer_id=customer_id, reason="watch", placed_on="2027-02-02"
-    )
+    manual = _place(store, customer_id, "watch", "2027-02-02")
     swept = sweep_holds(store, actor=ACTOR, as_of="2027-02-20")
     assert swept.placed == () and swept.released == ()
     assert active_hold(store, customer_id) == manual
-    forced = release_hold(
-        store,
-        actor=ACTOR,
-        hold_id=manual.id,
-        reason="director override",
-        released_on="2027-02-21",
-        force=True,
-    )
+    forced = _release(store, manual.id, "director override", "2027-02-21", force=True)
     assert forced.status == "released"
     assert len(sweep_holds(store, actor=ACTOR, as_of="2027-02-22").placed) == 1

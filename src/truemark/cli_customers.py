@@ -16,6 +16,7 @@ from truemark.cli_common import (
     cols,
     fields_handler,
     page_kwargs,
+    producer,
     table_handler,
 )
 from truemark.credit import set_credit_terms
@@ -88,16 +89,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--credit-limit", help="amount, e.g. 5000.00")
     parser.add_argument("--no-limit", action="store_true", help="remove the credit limit")
     parser.add_argument("--terms-days", type=int, default=30)
-    hold = fields_handler(
-        lambda store, args: credit_holds.place_hold(
-            store,
-            actor=args.actor,
-            customer_id=args.id,
-            reason=args.reason,
-            placed_on=args.on,
-            invoice_id=args.invoice,
-        )
-    )
+    hold_spec = "actor customer_id:id reason placed_on:on invoice_id:invoice"
+    hold = fields_handler(producer(credit_holds.place_hold, hold_spec))
     add_id_leaf(
         customers,
         "credit-hold",

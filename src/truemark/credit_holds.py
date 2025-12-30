@@ -44,31 +44,25 @@ class CreditHold(NamedTuple):
     release_reason: str
 
 
+def _select(tail: str) -> str:
+    return "SELECT " + _COLUMNS + " FROM customer_credit_holds " + tail
+
+
 def get_hold(store: Store, hold_id: int) -> CreditHold:
-    row = store.query_one(
-        "SELECT " + _COLUMNS + " FROM customer_credit_holds WHERE id = ?", (hold_id,)
-    )
+    row = store.query_one(_select("WHERE id = ?"), (hold_id,))
     if row is None:
         raise ValidationError(f"credit hold {hold_id} does not exist")
     return from_row(CreditHold, row)
 
 
 def active_hold(store: Store, customer_id: int) -> CreditHold | None:
-    row = store.query_one(
-        "SELECT " + _COLUMNS + " FROM customer_credit_holds"
-        " WHERE customer_id = ? AND status = 'active'",
-        (customer_id,),
-    )
+    row = store.query_one(_select("WHERE customer_id = ? AND status = 'active'"), (customer_id,))
     return from_row(CreditHold, row) if row is not None else None
 
 
 def list_holds(store: Store, customer_id: int) -> list[CreditHold]:
     get_customer(store, customer_id)
-    rows = store.query_all(
-        "SELECT " + _COLUMNS + " FROM customer_credit_holds"
-        " WHERE customer_id = ? ORDER BY placed_on, id",
-        (customer_id,),
-    )
+    rows = store.query_all(_select("WHERE customer_id = ? ORDER BY placed_on, id"), (customer_id,))
     return [from_row(CreditHold, row) for row in rows]
 
 
@@ -272,10 +266,7 @@ def sweep_holds(store: Store, *, actor: str, as_of: str) -> SweepResult:
                         placed_on=when,
                     )
                 )
-        rows = store.query_all(
-            "SELECT " + _COLUMNS + " FROM customer_credit_holds"
-            " WHERE status = 'active' AND source = 'level4' ORDER BY id"
-        )
+        rows = store.query_all(_select("WHERE status = 'active' AND source = 'level4' ORDER BY id"))
         for row in rows:
             hold = from_row(CreditHold, row)
             if hold.customer_id not in triggers and when >= hold.placed_on:

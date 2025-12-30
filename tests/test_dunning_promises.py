@@ -27,6 +27,15 @@ def _issued(store: Store, number: str) -> int:
     return invoice_id
 
 
+def issued_promise(store: Store, number: str) -> tuple[int, int, int]:
+    """Issued invoice with a pending promise for its full balance."""
+    invoice_id = _issued(store, number)
+    balance = invoice_balance(store, invoice_id).balance_cents
+    fields = {"actor": ACTOR, "invoice_id": invoice_id, "amount_cents": balance}
+    promise = record_promise(store, promised_on="2026-12-20", recorded_on="2026-12-10", **fields)
+    return invoice_id, promise.id, balance
+
+
 def test_promise_kept_only_when_payment_covers_it(store: Store) -> None:
     invoice_id = _issued(store, "INV-P1")
     balance = invoice_balance(store, invoice_id).balance_cents
