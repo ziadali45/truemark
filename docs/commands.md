@@ -154,7 +154,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark consumable expiring`
 - `truemark consumable issue`
 - `truemark consumable low-stock`
+- `truemark consumable movements`
 - `truemark consumable receive`
+- `truemark consumable reorder`
+- `truemark consumable show`
 - `truemark consumable stock`
 - `truemark contract activate`
 - `truemark contract add-item`
@@ -172,6 +175,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract show`
 - `truemark contract suspend`
 - `truemark customer activate`
+- `truemark customer credit-hold`
+- `truemark customer credit-hold-release`
+- `truemark customer credit-holds`
 - `truemark customer credit-terms`
 - `truemark customer create`
 - `truemark customer deactivate`
@@ -311,12 +317,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark internal-audit list`
 - `truemark internal-audit plan-entry`
 - `truemark internal-audit programme`
+- `truemark internal-audit programme-link`
+- `truemark internal-audit programme-outcomes`
+- `truemark internal-audit programme-schedule`
+- `truemark internal-audit programme-sync`
 - `truemark internal-audit raise-finding`
 - `truemark internal-audit start`
 - `truemark internal-audit summary`
 - `truemark internal-audit upcoming`
 - `truemark invoice balance`
 - `truemark invoice create`
+- `truemark invoice credit-hold-sweep`
 - `truemark invoice credit-note`
 - `truemark invoice credit-notes`
 - `truemark invoice dunning-effectiveness`
@@ -325,6 +336,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark invoice pay`
 - `truemark invoice payments`
 - `truemark invoice promise`
+- `truemark invoice promise-history`
+- `truemark invoice promise-renegotiate`
 - `truemark invoice promises`
 - `truemark invoice remind`
 - `truemark invoice reminders`
