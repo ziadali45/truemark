@@ -155,6 +155,23 @@ def export_audit(
     if existing is not None:
         raise ConflictError(f"audit export batch code already exists: {code}")
     filters = _clean_filter(filter_actor, action, entity_type, since, until, from_id, to_id)
+    entries, chain_head = _chained_entries(store, code, filters)
+    exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    payload = _export_payload(code, actor, filters, entries, chain_head, exported_at)
+    payload["seal"] = seal(payload, key)
+    write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
+    try:
+        _record_batch(store, actor, code, filters, payload, bool(key), output, exported_at)
+    except BaseException:
+        output.unlink(missing_ok=True)  # never leave a file with no batch record
+        raise
+    return AuditExportResult(batch=get_audit_batch(store, code), path=str(output))
+
+
+def _chained_entries(
+    store: Store, code: str, filters: dict[str, object]
+) -> tuple[list[dict[str, object]], str]:
+    """Snapshot the filtered entries and chain each hash to its predecessor."""
     rows = store.query_all(
         "SELECT id, actor, action, entity_type, entity_id, detail, created_at"
         " FROM audit_entries WHERE (? IS NULL OR actor = ?)"
@@ -176,8 +193,19 @@ def export_audit(
         entry["hash"] = entry_hash(prev_hash, entry)
         prev_hash = str(entry["hash"])
         entries.append(entry)
-    exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    payload: dict[str, object] = {
+    return entries, prev_hash
+
+
+def _export_payload(
+    code: str,
+    actor: str,
+    filters: dict[str, object],
+    entries: list[dict[str, object]],
+    chain_head: str,
+    exported_at: str,
+) -> dict[str, object]:
+    """Header plus entries; the seal is added by the caller."""
+    return {
         "format": FORMAT,
         "version": VERSION,
         "batch_code": code,
@@ -187,41 +215,47 @@ def export_audit(
         "entry_count": len(entries),
         "first_id": entries[0]["id"] if entries else None,
         "last_id": entries[-1]["id"] if entries else None,
-        "chain_head": prev_hash,
+        "chain_head": chain_head,
         "entries": entries,
     }
-    payload["seal"] = seal(payload, key)
-    write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
-    try:
-        with store.mutation(actor) as cleaned_actor:
-            batch_id = store.insert(
-                "INSERT INTO audit_export_batches (code, filter_json, entry_count,"
-                " first_entry_id, last_entry_id, chain_head, signed, output_name,"
-                " created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    code,
-                    canonical(filters),
-                    len(entries),
-                    payload["first_id"],
-                    payload["last_id"],
-                    prev_hash,
-                    1 if key else 0,
-                    output.name,
-                    cleaned_actor,
-                    exported_at,
-                ),
-            )
-            store.audit(
-                actor=cleaned_actor,
-                action="audit_export.create",
-                entity_type="audit_export_batch",
-                entity_id=batch_id,
-                detail=f"{code}:{len(entries)} entries",
-            )
-    except BaseException:
-        output.unlink(missing_ok=True)  # never leave a file with no batch record
-        raise
-    return AuditExportResult(batch=get_audit_batch(store, code), path=str(output))
+
+
+def _record_batch(
+    store: Store,
+    actor: str,
+    code: str,
+    filters: dict[str, object],
+    payload: dict[str, object],
+    signed: bool,
+    output: Path,
+    exported_at: str,
+) -> None:
+    """Persist the batch row and its audit entry after the snapshot."""
+    with store.mutation(actor) as cleaned_actor:
+        batch_id = store.insert(
+            "INSERT INTO audit_export_batches (code, filter_json, entry_count,"
+            " first_entry_id, last_entry_id, chain_head, signed, output_name,"
+            " created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                code,
+                canonical(filters),
+                payload["entry_count"],
+                payload["first_id"],
+                payload["last_id"],
+                payload["chain_head"],
+                1 if signed else 0,
+                output.name,
+                cleaned_actor,
+                exported_at,
+            ),
+        )
+        store.audit(
+            actor=cleaned_actor,
+            action="audit_export.create",
+            entity_type="audit_export_batch",
+            entity_id=batch_id,
+            detail=f"{code}:{payload['entry_count']} entries",
+        )
 
 
 def verify_and_record(
