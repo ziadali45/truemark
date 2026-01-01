@@ -2,7 +2,14 @@
 
 import argparse
 
-from truemark import audit_findings, audit_planning, audit_programme, audit_report, audits
+from truemark import (
+    audit_findings,
+    audit_planning,
+    audit_programme,
+    audit_report,
+    audit_schedule,
+    audits,
+)
 from truemark import cli_common as cc
 from truemark.store import Store
 
@@ -109,6 +116,64 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         as_of=True,
     )
     parser.add_argument("--year", type=int, required=True)
+    schedule = cc.fields_handler(
+        lambda store, args: audit_schedule.schedule_entry(
+            store,
+            actor=args.actor,
+            entry_id=args.id,
+            planned_on=args.planned_on,
+            code=args.code,
+            lead_auditor=args.lead_auditor,
+            scheduled_on=args.on,
+            title=args.title or "",
+        )
+    )
+    cc.add_id_leaf(
+        group,
+        "programme-schedule",
+        "schedule a programme date into an audit",
+        schedule,
+        actor=True,
+        on=True,
+        flags=("--planned-on", "--code", "--lead-auditor"),
+        optional_flags=("--title",),
+    )
+    link = cc.fields_handler(
+        lambda store, args: audit_schedule.link_audit(
+            store,
+            actor=args.actor,
+            entry_id=args.id,
+            audit_id=args.audit,
+            planned_on=args.planned_on,
+            linked_on=args.on,
+        )
+    )
+    cc.add_id_leaf(
+        group,
+        "programme-link",
+        "link an existing audit to a programme date",
+        link,
+        actor=True,
+        on=True,
+        required_ids=("--audit",),
+        flags=("--planned-on",),
+    )
+    cc.add_id_table_leaf(
+        group,
+        "programme-outcomes",
+        "programme date outcomes",
+        lambda store, args: audit_schedule.programme_outcomes(store, args.id),
+        ["planned_on", "audit_code", "status", "conclusion", "completed_on"],
+    )
+    cc.add_id_leaf(
+        group,
+        "programme-sync",
+        "sync programme entry status from outcomes",
+        cc.fields_handler(
+            lambda store, args: audit_schedule.sync_entry(store, actor=args.actor, entry_id=args.id)
+        ),
+        actor=True,
+    )
     _register_findings(group)
 
 

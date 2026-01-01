@@ -20,6 +20,10 @@ from truemark.validation import optional_text, require_choice, require_text
 
 RISK_FREQUENCY_MONTHS = {"critical": 1, "high": 3, "medium": 6, "low": 12}
 ENTRY_STATUSES = ("planned", "scheduled", "completed", "cancelled")
+_ENTRY_COLUMNS = (
+    "id, year, area, clause, branch_id, risk, frequency_months,"
+    " owner, status, first_planned_on, created_by"
+)
 
 
 class ProgrammeEntry(NamedTuple):
@@ -128,11 +132,19 @@ def create_entry(
     )
 
 
+def get_entry(store: Store, entry_id: int) -> ProgrammeEntry:
+    row = store.query_one(
+        "SELECT " + _ENTRY_COLUMNS + " FROM audit_programme_entries WHERE id = ?",
+        (entry_id,),
+    )
+    if row is None:
+        raise ValidationError(f"programme entry {entry_id} does not exist")
+    return from_row(ProgrammeEntry, row)
+
+
 def list_entries(store: Store, *, year: int) -> list[ProgrammeEntry]:
     rows = store.query_all(
-        "SELECT id, year, area, clause, branch_id, risk, frequency_months,"
-        " owner, status, first_planned_on, created_by"
-        " FROM audit_programme_entries WHERE year = ?"
+        "SELECT " + _ENTRY_COLUMNS + " FROM audit_programme_entries WHERE year = ?"
         " ORDER BY first_planned_on, area, clause",
         (year,),
     )
@@ -150,26 +162,21 @@ class AreaCoverage(NamedTuple):
 
 
 def _completed_for(store: Store, entry: ProgrammeEntry) -> int:
-    """Completed audits whose scope names the entry's area.
+    """Completed audits covering the entry, counted once each.
 
-    Scope is the audit's own text; the programme convention is
-    that an audit covering an area carries that area as its
-    scope, optionally narrowed to the entry's branch.
+    An audit counts when it is linked to the entry (the explicit
+    programme trail) or, for audits planned outside the
+    programme, when its scope names the entry's area, narrowed
+    to the entry's branch when the entry has one.
     """
-    if entry.branch_id is None:
-        row = store.query_one(
-            "SELECT COUNT(*) AS total FROM internal_audits"
-            " WHERE status = 'completed' AND scope = ?"
-            " AND substr(planned_on, 1, 4) = ?",
-            (entry.area, f"{entry.year:04d}"),
-        )
-    else:
-        row = store.query_one(
-            "SELECT COUNT(*) AS total FROM internal_audits"
-            " WHERE status = 'completed' AND scope = ? AND branch_id = ?"
-            " AND substr(planned_on, 1, 4) = ?",
-            (entry.area, entry.branch_id, f"{entry.year:04d}"),
-        )
+    row = store.query_one(
+        "SELECT COUNT(*) AS total FROM internal_audits a"
+        " WHERE a.status = 'completed' AND substr(a.planned_on, 1, 4) = ?"
+        " AND (EXISTS (SELECT 1 FROM audit_programme_links l"
+        "   WHERE l.entry_id = ? AND l.audit_id = a.id)"
+        "  OR (a.scope = ? AND (? IS NULL OR a.branch_id = ?)))",
+        (f"{entry.year:04d}", entry.id, entry.area, entry.branch_id, entry.branch_id),
+    )
     return int(row["total"]) if row is not None else 0
 
 

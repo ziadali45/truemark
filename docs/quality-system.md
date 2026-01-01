@@ -14,6 +14,15 @@ open findings have waited. The annual programme is planned by
 risk with `internal-audit plan-entry` (critical areas monthly,
 low-risk areas yearly), and `internal-audit coverage` shows
 planned-to-date versus completed audits per area and clause.
+Each planned date becomes a real audit with
+`internal-audit programme-schedule`, or an existing audit is
+attached with `internal-audit programme-link` (its scope must
+name the area). `internal-audit programme-outcomes` reads each
+date's status and conclusion back from the linked audit, and
+`internal-audit programme-sync` re-derives the entry status —
+scheduled once any date is linked, completed when every date's
+audit has completed. Cancelling a linked audit frees its date
+for a replacement.
 
 Corrective and preventive actions live under CAPA: `capa create`
 links an action to a finding, a nonconformance, or both, with an

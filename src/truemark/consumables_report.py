@@ -1,7 +1,10 @@
-"""Stock reports: low stock, expiry lots, valuation at last cost.
+"""Stock reports: low stock, expiry lots, valuation, reordering.
 
 Expiry lots are netted FEFO: issues consume the earliest-expiring
 receipt first, so a lot only reports what is still on the shelf.
+The reorder report projects recent issue rates forward, so an
+item that is not yet low but will run out inside the supplier
+lead time is flagged before the shelf is empty.
 """
 
 from datetime import date, timedelta
@@ -124,3 +127,79 @@ def expiring_lots(store: Store, *, as_of: str, within_days: int = 30) -> list[Ex
             if expiry is not None and expiry <= horizon:
                 found.append(ExpiryLot(item.code, expiry, (expiry - on).days, remaining))
     return sorted(found, key=lambda lot: (lot.expires_on, lot.code))
+
+
+class ReorderLine(NamedTuple):
+    code: str
+    name: str
+    unit: str
+    balance: int
+    reorder_level: int
+    issued_in_window: int
+    days_of_cover: float | None
+    suggested_qty: int
+    estimated_cost_cents: int | None
+
+
+def _issued_in_window(store: Store, *, start: date, end: date) -> dict[int, int]:
+    rows = store.query_all(
+        "SELECT item_id, SUM(-quantity) AS issued FROM consumable_movements"
+        " WHERE kind = 'issue' AND occurred_on > ? AND occurred_on <= ?"
+        " GROUP BY item_id",
+        (start.isoformat(), end.isoformat()),
+    )
+    return {int(row["item_id"]): int(row["issued"]) for row in rows}
+
+
+def reorder_report(
+    store: Store,
+    *,
+    as_of: str,
+    window_days: int = 90,
+    lead_days: int = 14,
+    branch_id: int | None = None,
+) -> list[ReorderLine]:
+    """Items to reorder now, most urgent (least cover) first.
+
+    An item appears when it is at or below its reorder level, or
+    when its recent issue rate would empty the shelf within the
+    supplier lead time. The suggested quantity restores twice
+    the reorder level or one lead time of usage, whichever is
+    larger; cost uses the last receipt cost when known.
+    """
+    on = parse_date("as_of", as_of)
+    if window_days < 1:
+        raise ValidationError("window_days must be at least 1")
+    if lead_days < 0:
+        raise ValidationError("lead_days must not be negative")
+    issued = _issued_in_window(store, start=on - timedelta(days=window_days), end=on)
+    items = {item.code: item for item in list_items(store, branch_id=branch_id, active_only=True)}
+    lines: list[ReorderLine] = []
+    for stock in stock_report(store, branch_id=branch_id):
+        used = issued.get(items[stock.code].id, 0)
+        cover = round(stock.balance * window_days / used, 1) if used > 0 else None
+        urgent = stock.low or (cover is not None and cover <= lead_days)
+        if not urgent:
+            continue
+        lead_usage = -(-used * lead_days // window_days)
+        suggested = max(2 * stock.reorder_level - stock.balance, lead_usage, 0)
+        lines.append(
+            ReorderLine(
+                code=stock.code,
+                name=stock.name,
+                unit=stock.unit,
+                balance=stock.balance,
+                reorder_level=stock.reorder_level,
+                issued_in_window=used,
+                days_of_cover=cover,
+                suggested_qty=suggested,
+                estimated_cost_cents=(
+                    suggested * stock.last_unit_cost_cents
+                    if stock.last_unit_cost_cents is not None
+                    else None
+                ),
+            )
+        )
+    return sorted(
+        lines, key=lambda line: (line.days_of_cover is None, line.days_of_cover, line.code)
+    )
