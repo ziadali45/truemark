@@ -180,6 +180,28 @@ class PointSpec(NamedTuple):
         }
 
 
+class RawPointSpec(NamedTuple):
+    """Unvalidated point quantities as presented, before parsing."""
+
+    label: str
+    nominal: str
+    unit: str
+    tolerance_plus: str
+    tolerance_minus: str
+    uncertainty: str
+
+    def parse(self) -> PointSpec:
+        """Validate every field, refusing the first unusable one."""
+        return PointSpec(
+            label=require_text("label", self.label, max_length=64),
+            nominal=parse_decimal("nominal", self.nominal),
+            unit=require_text("unit", self.unit, max_length=32),
+            tolerance_plus=parse_positive_decimal("tolerance_plus", self.tolerance_plus),
+            tolerance_minus=parse_positive_decimal("tolerance_minus", self.tolerance_minus),
+            uncertainty=parse_non_negative_decimal("uncertainty", self.uncertainty),
+        )
+
+
 def parse_point_spec(
     *,
     label: str,
@@ -189,14 +211,7 @@ def parse_point_spec(
     tolerance_minus: str,
     uncertainty: str,
 ) -> PointSpec:
-    return PointSpec(
-        label=require_text("label", label, max_length=64),
-        nominal=parse_decimal("nominal", nominal),
-        unit=require_text("unit", unit, max_length=32),
-        tolerance_plus=parse_positive_decimal("tolerance_plus", tolerance_plus),
-        tolerance_minus=parse_positive_decimal("tolerance_minus", tolerance_minus),
-        uncertainty=parse_non_negative_decimal("uncertainty", uncertainty),
-    )
+    return RawPointSpec(label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty).parse()
 
 
 def decimal_text(value: Decimal) -> str:
