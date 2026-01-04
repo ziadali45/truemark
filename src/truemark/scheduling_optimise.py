@@ -120,8 +120,60 @@ def optimisation_report(store: Store, *, as_of: str, max_moves: int = 5) -> Opti
         )
     )
     imbalance = queues[0].backlog_weeks - queues[-1].backlog_weeks if queues else Decimal(0)
+    moves = _suggest_moves(store, technicians, jobs, minutes, on, max_moves)
     unassigned = _unassigned(store, technicians, jobs, minutes, on)
-    return OptimisationReport(queues, (), unassigned, imbalance)
+    return OptimisationReport(queues, moves, unassigned, imbalance)
+
+
+def _suggest_moves(
+    store: Store,
+    technicians: list[Technician],
+    jobs: list[_JobRow],
+    minutes: dict[int, int],
+    on: date,
+    max_moves: int,
+) -> tuple[MoveSuggestion, ...]:
+    """Latest-promised jobs from the deepest queue, while moves help."""
+    if len(technicians) < 2 or max_moves == 0:
+        return ()
+    by_id = {tech.id: tech for tech in technicians}
+    load = dict(minutes)
+    suggestions: list[MoveSuggestion] = []
+    movable = sorted(
+        (job for job in jobs if job.technician_id in load),
+        key=lambda job: (job.promised_on or date.max, job.code),
+        reverse=True,
+    )
+    for job in movable:
+        if len(suggestions) >= max_moves or job.technician_id is None:
+            break
+        deepest = max(load.values())
+        if load[job.technician_id] < deepest:
+            continue
+        targets = [
+            tech
+            for tech in technicians
+            if tech.id != job.technician_id
+            and load[tech.id] + job.minutes < deepest
+            and _may_take(store, tech.id, job.instrument_type, on)
+        ]
+        if not targets:
+            continue
+        target = min(targets, key=lambda tech: (load[tech.id], tech.code))
+        source = by_id[job.technician_id]
+        load[job.technician_id] -= job.minutes
+        load[target.id] += job.minutes
+        suggestions.append(
+            MoveSuggestion(
+                job.code,
+                source.code,
+                target.code,
+                job.minutes,
+                job.promised_on,
+                Decimal(job.minutes) / Decimal(max(source.weekly_capacity_minutes, 1)),
+            )
+        )
+    return tuple(suggestions)
 
 
 def _unassigned(
