@@ -17,6 +17,7 @@ from truemark import (
     certificates_reissue,
     verification,
     verification_check,
+    verification_public,
 )
 from truemark import cli_common as cc
 from truemark.dates import parse_date
@@ -68,6 +69,10 @@ def _verify(store: Store, args: argparse.Namespace) -> object:
     )
 
 
+def _public_lookup(store: Store, args: argparse.Namespace) -> object:
+    return verification_public.public_lookup(store, number=args.number, as_of=cc.as_of_text(args))
+
+
 def register(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
@@ -91,6 +96,13 @@ def register(
                 as_of=True,
                 flags=("--code",),
                 optional_flags=("--channel",),
+            ),
+            cc.leaf(
+                "public-lookup",
+                "public-safe certificate status by number",
+                _public_lookup,
+                as_of=True,
+                flags=("--number",),
             ),
             cc.leaf(
                 "verification-summary",
