@@ -573,8 +573,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope status`
 - `truemark schedule escalation`
 - `truemark schedule forecast`
+- `truemark schedule moves`
+- `truemark schedule optimise`
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
+- `truemark schedule unassigned`
 - `truemark schedule workload`
 - `truemark shift acknowledge`
 - `truemark shift add-item`

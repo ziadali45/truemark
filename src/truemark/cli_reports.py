@@ -21,6 +21,7 @@ from truemark.scheduling import (
     promised_risk,
     technician_workload,
 )
+from truemark.scheduling_optimise import optimisation_report
 from truemark.store import Store
 from truemark.workload import workload_forecast
 
@@ -107,6 +108,27 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_leaf(schedule, "forecast", "forward workload by week", forecast, as_of=True).add_argument(
         "--weeks", type=int, default=8
     )
+    optimise = table_handler(
+        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).queues,
+        cols(
+            "technician_code open_jobs estimated_minutes weekly_capacity_minutes "
+            "backlog_weeks overdue_jobs"
+        ),
+    )
+    add_leaf(schedule, "optimise", "queues in backlog weeks", optimise, as_of=True)
+    moves = table_handler(
+        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).moves,
+        cols(
+            "job_code from_technician to_technician estimated_minutes promised_on "
+            "backlog_weeks_saved"
+        ),
+    )
+    add_leaf(schedule, "moves", "moves that cut the deepest backlog", moves, as_of=True)
+    unassigned = table_handler(
+        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned,
+        cols("job_code instrument_type promised_on days_to_promise suggested_technician"),
+    )
+    add_leaf(schedule, "unassigned", "unassigned jobs by urgency", unassigned, as_of=True)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)
