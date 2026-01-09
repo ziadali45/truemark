@@ -503,6 +503,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark quotation send`
 - `truemark quotation show`
 - `truemark report actor-activity`
+- `truemark report budget-sensitivity`
 - `truemark report certificates`
 - `truemark report capacity`
 - `truemark report credit-exposure`

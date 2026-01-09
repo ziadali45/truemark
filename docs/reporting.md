@@ -133,6 +133,11 @@ truemark --db lab.db report invoices --as-of 2026-12-20
   Issuing an invoice that would exceed the limit is refused, and the
   due date is stamped from the customer's payment terms.
 
+- `report budget-sensitivity --procedure ID` ranks a procedure
+  budget's components by variance share, with the expanded
+  uncertainty each component would give if halved, so improvement
+  effort goes where it actually moves the result.
+
 Every report accepts `--json`. Invalid ranges, horizons and filter
 values are refused with exit code `2`; unknown instrument or job ids
 are refused rather than returning an empty timeline.
