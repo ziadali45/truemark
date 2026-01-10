@@ -98,3 +98,85 @@ def test_handbook_commands_all_exist() -> None:
     for command in named:
         assert command in leaves, command
     assert "60 days" in text and "three" in text
+
+
+def test_handbook_chapter_two_structure() -> None:
+    text = _guide("handbook.md")
+    chapter = text.split("## Chapter 2", 1)
+    assert len(chapter) == 2, "handbook chapter 2 heading missing"
+    body = chapter[1]
+    for phrase in (
+        "scheduling",
+        "competency cover",
+        "certificate lookup",
+        "uncertainty review",
+    ):
+        assert phrase in text, phrase
+    assert len(body.splitlines()) >= 40
+
+
+def test_handbook_chapter_two_commands_named() -> None:
+    text = _guide("handbook.md")
+    body = text.split("## Chapter 2", 1)[1]
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
+    expected = {
+        "schedule optimise",
+        "schedule moves",
+        "schedule unassigned",
+        "schedule workload",
+        "schedule risk",
+        "schedule escalation",
+        "competency cliffs",
+        "competency renewals",
+        "competency gaps",
+        "competency record",
+        "certificate verify",
+        "certificate public-lookup",
+        "certificate verification-summary",
+        "report budget-sensitivity",
+    }
+    assert expected <= set(named), expected - set(named)
+    leaves = set(leaf_commands(build_parser()))
+    for command in named:
+        assert command in leaves, command
+
+
+def test_handbook_chapter_two_guidance_pinned() -> None:
+    text = _guide("handbook.md")
+    body = text.split("## Chapter 2", 1)[1]
+    # The operational claims chapter 2 makes, pinned so a rewrite
+    # cannot quietly drop the sole-holder or forgery guidance.
+    assert "sole holders first" in body
+    assert "below one" in body
+    assert "forgery signal" in body
+    assert "public-safe" in body
+    assert "variance share" in body
+    assert "deepest backlog" in body
+
+
+def test_handbook_chapters_both_present_in_order() -> None:
+    text = _guide("handbook.md")
+    headings = [line for line in text.splitlines() if line.startswith("## ")]
+    assert headings[0].startswith("## Collections")
+    assert any(heading.startswith("## Chapter 2") for heading in headings)
+    chapter_two = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 2")
+    )
+    assert chapter_two == len(headings) - 1
+
+
+def test_handbook_named_commands_grew_with_chapter_two() -> None:
+    text = _guide("handbook.md")
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", text)
+    # Chapter 1 named at least 20; chapter 2 adds its own surface.
+    assert len(named) >= 34
+    assert len(set(named)) >= 30
+    for command in ("schedule optimise", "competency cliffs", "certificate public-lookup"):
+        assert command in named
+
+
+def test_handbook_intro_names_both_chapters() -> None:
+    intro = _guide("handbook.md").split("## Collections", 1)[0]
+    assert "chapter 1" in intro
+    assert "chapter 2" in intro
+    assert "pins the handbook" in intro
