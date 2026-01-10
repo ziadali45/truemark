@@ -1,7 +1,9 @@
-"""Money as integer USD cents, parsed exactly with Decimal.
+"""Money as integer minor units (cents), parsed exactly with Decimal.
 
-Fractional cents are refused rather than rounded: a price of 10.005 dollars
-is a data error, not 1000 or 1001 cents.
+Amounts are currency-agnostic here; the invoice carries its
+currency (EGP by default). Fractional cents are refused rather
+than rounded: a price of 10.005 is a data error, not 1000 or
+1001 cents.
 """
 
 from decimal import Decimal, InvalidOperation

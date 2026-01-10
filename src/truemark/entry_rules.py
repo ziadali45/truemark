@@ -116,8 +116,16 @@ def list_rules(
 
 def find_rule(store: Store, parameter: str, unit: str) -> EntryRule | None:
     """The active rule for a parameter/unit pair, if one exists."""
-    rows = list_rules(store, parameter=parameter.strip(), active_only=True)
-    return next((rule for rule in rows if rule.unit == unit.strip()), None)
+    rows = list_filtered(
+        store,
+        EntryRule,
+        "entry_rules",
+        _COLUMNS,
+        [("parameter", parameter.strip()), ("unit", unit.strip()), ("active", 1)],
+        "code",
+        (1, 0),
+    )
+    return rows[0] if rows else None
 
 
 def set_rule_active(store: Store, *, actor: str, rule_id: int, active: bool) -> EntryRule:

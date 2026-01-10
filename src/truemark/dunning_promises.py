@@ -63,10 +63,13 @@ def get_promise(store: Store, promise_id: int) -> PromiseToPay:
 
 
 def pending_promise(store: Store, invoice_id: int) -> PromiseToPay | None:
-    for promise in list_promises(store, invoice_id):
-        if promise.status == "pending":
-            return promise
-    return None
+    get_invoice(store, invoice_id)
+    row = store.query_one(
+        "SELECT " + _COLUMNS + " FROM invoice_promises"
+        " WHERE invoice_id = ? AND status = 'pending' ORDER BY promised_on, id LIMIT 1",
+        (invoice_id,),
+    )
+    return from_row(PromiseToPay, row) if row is not None else None
 
 
 def record_promise(
