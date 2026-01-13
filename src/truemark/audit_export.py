@@ -30,8 +30,9 @@ from truemark.audit_verify import AuditVerifyResult, verify_audit_export
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.exporting import write_text_atomic
+from truemark.records import from_row
 from truemark.store import Store
-from truemark.validation import require_actor, require_code
+from truemark.validation import page_clause, require_actor, require_code
 
 
 class AuditExportBatch(NamedTuple):
@@ -63,9 +64,7 @@ _BATCH_COLUMNS = (
 
 
 def _batch_from_row(row: sqlite3.Row) -> AuditExportBatch:
-    values = {name: row[name] for name in _BATCH_COLUMNS.replace(" ", "").split(",")}
-    values["signed"] = bool(values["signed"])
-    return AuditExportBatch(**values)
+    return from_row(AuditExportBatch, row)
 
 
 def list_audit_batches(
@@ -73,10 +72,11 @@ def list_audit_batches(
 ) -> list[AuditExportBatch]:
     if status is not None and status not in ("exported", "verified", "failed"):
         raise ValidationError(f"status must be exported, verified or failed, got {status!r}")
+    clause, page_params = page_clause(limit, offset)
     rows = store.query_all(
         f"SELECT {_BATCH_COLUMNS} FROM audit_export_batches"
-        " WHERE (? IS NULL OR status = ?) ORDER BY id DESC LIMIT ? OFFSET ?",
-        (status, status, max(1, min(limit, 500)), max(0, offset)),
+        f" WHERE (? IS NULL OR status = ?) ORDER BY id DESC{clause}",
+        (status, status, *page_params),
     )
     return [_batch_from_row(row) for row in rows]
 
