@@ -5,6 +5,32 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.8.0] - 2024-12-25
+
+### Added
+
+- Promise renegotiation with limits and history, customer credit
+  holds (manual placement, level-4 sweep, guarded release; holds
+  block new jobs), and audit programme scheduling into real audits
+  with link, outcomes and sync. Consumable reorder report from
+  issue rates, and an operator handbook pinned to the command
+  surface.
+- Uncertainty budget sensitivity ranking (variance shares, dominant
+  set, halving what-ifs, required shrink factor), job scheduling
+  optimisation report (backlog weeks, improving move suggestions,
+  unassigned urgency), public certificate lookup by number with a
+  forgery signal from the check log, and competency coverage
+  cliffs with renewal forecasting. Handbook chapter 2 covers the
+  weekly scheduling, cover, lookup and uncertainty routines.
+
+### Changed
+
+- Duplication ceilings ratcheted down to the measured level
+  (24.5% filtered, 35 repeated blocks); shared raw point-spec and
+  week-figure types factored out.
+- Rule, promise and audit-batch lookups filter in SQL through the
+  shared row mapper and page clause.
+
 ## [0.7.0] - 2024-12-25
 
 ### Added
