@@ -175,7 +175,7 @@ def register_registers(
     )
     add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
     ranking = table_handler(
-        lambda store, args: (
+        lambda store, args: list(
             sensitivity.sensitivity_report(
                 budget_store.procedure_budget(store, args.procedure).result
             ).rows

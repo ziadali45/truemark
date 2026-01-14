@@ -109,7 +109,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--weeks", type=int, default=8
     )
     optimise = table_handler(
-        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).queues,
+        lambda store, args: list(optimisation_report(store, as_of=_as_of(args).isoformat()).queues),
         cols(
             "technician_code open_jobs estimated_minutes weekly_capacity_minutes "
             "backlog_weeks overdue_jobs"
@@ -117,7 +117,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_leaf(schedule, "optimise", "queues in backlog weeks", optimise, as_of=True)
     moves = table_handler(
-        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).moves,
+        lambda store, args: list(optimisation_report(store, as_of=_as_of(args).isoformat()).moves),
         cols(
             "job_code from_technician to_technician estimated_minutes promised_on "
             "backlog_weeks_saved"
@@ -125,7 +125,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_leaf(schedule, "moves", "moves that cut the deepest backlog", moves, as_of=True)
     unassigned = table_handler(
-        lambda store, args: optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned,
+        lambda store, args: list(
+            optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned
+        ),
         cols("job_code instrument_type promised_on days_to_promise suggested_technician"),
     )
     add_leaf(schedule, "unassigned", "unassigned jobs by urgency", unassigned, as_of=True)
