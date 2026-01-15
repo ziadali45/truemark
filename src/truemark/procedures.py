@@ -21,12 +21,7 @@ from truemark.records import (
 )
 from truemark.specs import Procedure, ProcedurePoint
 from truemark.store import Store
-from truemark.validation import (
-    parse_point_spec,
-    require_code,
-    require_positive_int,
-    require_text,
-)
+from truemark.validation import RawPointSpec, require_code, require_positive_int, require_text
 
 _COLUMNS = (
     "id, code, name, instrument_type, required_competency, active, price_cents, "
@@ -129,14 +124,7 @@ def add_procedure_point(
     sort_order: int = 0,
     parameter: str = "",
 ) -> ProcedurePoint:
-    spec = parse_point_spec(
-        label=label,
-        nominal=nominal,
-        unit=unit,
-        tolerance_plus=tolerance_plus,
-        tolerance_minus=tolerance_minus,
-        uncertainty=uncertainty,
-    )
+    spec = RawPointSpec(label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty).parse()
     if isinstance(sort_order, bool) or not isinstance(sort_order, int) or sort_order < 0:
         raise ValidationError(f"sort_order must be a non-negative integer, got {sort_order!r}")
     with store.mutation(actor) as actor:

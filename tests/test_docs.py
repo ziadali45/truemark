@@ -46,8 +46,11 @@ def test_scheduling_guide_covers_every_schedule_command() -> None:
     assert sorted(schedule_leaves) == [
         "schedule escalation",
         "schedule forecast",
+        "schedule moves",
+        "schedule optimise",
         "schedule risk",
         "schedule standard-impact",
+        "schedule unassigned",
         "schedule workload",
     ]
     for leaf in schedule_leaves:

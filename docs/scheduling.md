@@ -34,5 +34,13 @@ truemark --db lab.db schedule escalation
 - `schedule forecast` buckets instruments coming due by week so
   staffing can be planned before the queue forms; overdue
   instruments are carried into the first week explicitly.
+- `schedule optimise` expresses each active technician's open queue
+  as estimated minutes and weeks of their own weekly capacity, so a
+  deep queue beside an idle colleague is visible as imbalance.
+- `schedule moves` suggests latest-promised jobs to move from the
+  deepest queue to a competent colleague, only where the move
+  actually reduces the deepest backlog.
+- `schedule unassigned` lists unassigned open jobs by promise
+  urgency with the least-loaded competent technician suggested.
 
 A negative `--within-days` is refused with exit code `2`.

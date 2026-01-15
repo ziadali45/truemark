@@ -10,7 +10,7 @@ from truemark.jobs import get_job
 from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
 from truemark.specs import JobStatus, MeasurementPoint
 from truemark.store import Store
-from truemark.validation import decimal_text, parse_decimal, parse_point_spec
+from truemark.validation import RawPointSpec, decimal_text, parse_decimal
 
 _COLUMNS = (
     "id, job_id, label, nominal, unit, tolerance_plus, tolerance_minus, "
@@ -32,14 +32,7 @@ def add_point(
     uncertainty: str,
     parameter: str = "",
 ) -> MeasurementPoint:
-    spec = parse_point_spec(
-        label=label,
-        nominal=nominal,
-        unit=unit,
-        tolerance_plus=tolerance_plus,
-        tolerance_minus=tolerance_minus,
-        uncertainty=uncertainty,
-    )
+    spec = RawPointSpec(label, nominal, unit, tolerance_plus, tolerance_minus, uncertainty).parse()
     with store.mutation(actor) as actor:
         job = get_job(store, job_id)
         if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):

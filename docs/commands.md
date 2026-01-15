@@ -87,6 +87,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate issue`
 - `truemark certificate lineage`
 - `truemark certificate list`
+- `truemark certificate public-lookup`
 - `truemark certificate reissue`
 - `truemark certificate show`
 - `truemark certificate sign`
@@ -143,11 +144,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark complaint trend`
 - `truemark complaint unclassified`
 - `truemark competency at-risk`
+- `truemark competency cliffs`
 - `truemark competency expiring`
 - `truemark competency gaps`
 - `truemark competency list`
 - `truemark competency matrix`
 - `truemark competency record`
+- `truemark competency renewals`
 - `truemark consumable adjust`
 - `truemark consumable create`
 - `truemark consumable expire`
@@ -500,6 +503,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark quotation send`
 - `truemark quotation show`
 - `truemark report actor-activity`
+- `truemark report budget-sensitivity`
 - `truemark report certificates`
 - `truemark report capacity`
 - `truemark report credit-exposure`
@@ -570,8 +574,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope status`
 - `truemark schedule escalation`
 - `truemark schedule forecast`
+- `truemark schedule moves`
+- `truemark schedule optimise`
 - `truemark schedule risk`
 - `truemark schedule standard-impact`
+- `truemark schedule unassigned`
 - `truemark schedule workload`
 - `truemark shift acknowledge`
 - `truemark shift add-item`

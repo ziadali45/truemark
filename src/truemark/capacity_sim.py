@@ -72,15 +72,22 @@ class CapacityRun(NamedTuple):
     required_extra_fte: Decimal
 
 
-class CapacityRunWeek(NamedTuple):
-    id: int
-    run_id: int
+class WeekFigures(NamedTuple):
+    """One simulated week's demand, capacity and backlog figures."""
+
     week_start: _date
     demand_minutes: int
     available_minutes: int
     backlog_minutes: int
     utilisation_pct: Decimal | None
     breach: bool
+
+
+class CapacityRunWeek(WeekFigures):
+    """A simulated week as stored against a saved run."""
+
+    id: int
+    run_id: int
 
 
 def create_scenario(
@@ -148,13 +155,8 @@ def list_scenarios(
     )
 
 
-class SimulatedWeek(NamedTuple):
-    week_start: _date
-    demand_minutes: int
-    available_minutes: int
-    backlog_minutes: int
-    utilisation_pct: Decimal | None
-    breach: bool
+class SimulatedWeek(WeekFigures):
+    """A simulated week before it is stored against a run."""
 
 
 def _round_minutes(value: Decimal) -> int:

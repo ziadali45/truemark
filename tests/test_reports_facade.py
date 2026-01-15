@@ -1,23 +1,11 @@
 """The reports facade re-exports the split modules' public names."""
 
-from truemark import (
-    reports,
-    reports_aging,
-    reports_forecast,
-    reports_people,
-    reports_registers,
-    reports_revenue,
-    reports_summary,
-)
+import importlib
 
-MODULES = (
-    reports_aging,
-    reports_forecast,
-    reports_people,
-    reports_registers,
-    reports_revenue,
-    reports_summary,
-)
+from truemark import reports
+
+_MODULE_NAMES = ["aging", "forecast", "people", "registers", "revenue", "summary"]
+MODULES = tuple(importlib.import_module(f"truemark.reports_{name}") for name in _MODULE_NAMES)
 
 EXPECTED = {
     "lab_summary",

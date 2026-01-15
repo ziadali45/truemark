@@ -9,6 +9,8 @@ import argparse
 from typing import Any
 
 from truemark import analytics, capacity, credit, drift_watchlist, dunning, reports, tax
+from truemark import budgets as budget_store
+from truemark import uncertainty_sensitivity as sensitivity
 from truemark.cli_common import (
     add_date_range,
     add_leaf,
@@ -172,6 +174,23 @@ def register_registers(
         ),
     )
     add_leaf(report, "uncertainty", "uncertainty budget per procedure", budgets)
+    ranking = table_handler(
+        lambda store, args: list(
+            sensitivity.sensitivity_report(
+                budget_store.procedure_budget(store, args.procedure).result
+            ).rows
+        ),
+        cols(
+            "rank name kind contribution variance_share_pct cumulative_share_pct expanded_if_halved"
+        ),
+    )
+    add_leaf(
+        report,
+        "budget-sensitivity",
+        "budget components ranked by variance share",
+        ranking,
+        required_ids=("--procedure",),
+    )
     understated = table_handler(
         lambda store, args: reports.understated_points(store),
         cols(
