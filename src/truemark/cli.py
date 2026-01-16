@@ -7,6 +7,8 @@ so scripts never parse prose. Every reported failure — typed or
 unexpected — is also recorded in the database error log
 (``error list``/``show``/``summary``); unexpected exceptions surface
 as ``unhandled_error`` with their traceback in the structured log.
+When ``TRUEMARK_SENTRY_DSN`` is set, unhandled exceptions are also
+captured to Sentry (see ``error_tracking``); typed refusals are not.
 """
 
 import argparse
@@ -81,6 +83,11 @@ from truemark import (
 )
 from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
 from truemark.error_events import record_error, record_unhandled, unhandled_message
+from truemark.error_tracking import (
+    capture_unhandled,
+    flush_error_tracking,
+    init_error_tracking,
+)
 from truemark.errors import InternalError, PartialError, TruemarkError
 from truemark.health import check_health
 from truemark.logsetup import configure as configure_logging
@@ -311,6 +318,10 @@ def _report_unhandled(
         error=wrapped.code,
         exc_info=True,
     )
+    # External tracking is opt-in (TRUEMARK_SENTRY_DSN) and a no-op
+    # otherwise; the local error log below is written either way.
+    capture_unhandled(error, command=label)
+    flush_error_tracking()
     _record_unhandled(args, label, error)
     _finish(logger, label, started, ok=False, message="command crashed", error_code=wrapped.code)
     return wrapped.exit_code
@@ -323,6 +334,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw_handler: RawHandler | None = args.raw_handler
     label = _command_label(args)
     try:
+        init_error_tracking()
+    except TruemarkError as error:
+        # A malformed DSN is an environment failure: refusing to
+        # run beats silently losing the tracking the operator set.
+        print(f"error [{error.code}]: {error.message}", file=sys.stderr)
+        _record_failure(args, label, error)
+        return error.exit_code
+    try:
         logger = configure_logging(args.log_level, args.log_file)
     except TruemarkError as error:
         print(f"error [{error.code}]: {error.message}", file=sys.stderr)
@@ -333,6 +352,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         # and recorded like any other instead of a traceback.
         wrapped = InternalError(unhandled_message(exc))
         print(f"error [{wrapped.code}]: {wrapped.message}", file=sys.stderr)
+        capture_unhandled(exc, command=label)
+        flush_error_tracking()
         _record_unhandled(args, label, exc)
         return wrapped.exit_code
     started = time.monotonic()
