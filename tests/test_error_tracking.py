@@ -7,6 +7,7 @@ import pytest
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
+from truemark import cli as cli_module
 from truemark import error_tracking
 from truemark.error_tracking import (
     capture_unhandled,
@@ -123,3 +124,42 @@ def test_shutdown_disables_capture() -> None:
     assert error_tracking_enabled() is False
     assert capture_unhandled(RuntimeError("boom"), command="health") is None
     assert transport.events() == []
+
+
+def test_cli_crash_is_captured_and_typed_refusal_is_not(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    captured: list[tuple[str, str]] = []
+
+    def record(error: BaseException, *, command: str) -> str:
+        captured.append((type(error).__name__, command))
+        return "event-1"
+
+    monkeypatch.setattr(cli_module, "capture_unhandled", record)
+    monkeypatch.setattr(cli_module, "flush_error_tracking", lambda: None)
+
+    def explode(store: object) -> object:
+        raise RuntimeError("health probe exploded")
+
+    monkeypatch.setattr(cli_module, "check_health", explode)
+    assert cli_module.main(["--db", ":memory:", "health"]) == 2
+    capsys.readouterr()
+    assert captured == [("RuntimeError", "health")]
+
+    monkeypatch.undo()
+    monkeypatch.setattr(cli_module, "capture_unhandled", record)
+    # A typed refusal (missing job) is an ordinary answer: recorded
+    # locally by the CLI, never sent to Sentry.
+    assert cli_module.main(["--db", ":memory:", "job", "show", "99"]) == 2
+    capsys.readouterr()
+    assert captured == [("RuntimeError", "health")]
+
+
+def test_cli_malformed_dsn_refuses_to_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(error_tracking.DSN_ENV, "https://example.com/nope")
+    assert cli_module.main(["--db", ":memory:", "health"]) == 2
+    err = capsys.readouterr().err
+    assert "TRUEMARK_SENTRY_DSN" in err
+    assert "example.com/nope" not in err
