@@ -13,11 +13,17 @@
   parameter via `json_each`. No user input is interpolated into SQL text.
 - Money is parsed with `Decimal` and fractional cents are refused.
   Measurement quantities are exact Decimals, never floats.
-- Truemark makes no network calls. It reads optional operator
-  environment variables — `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
-  `TRUEMARK_LOG_FILE` and the two signing keys below — and nothing
-  else. Data leaves the machine only if the operator copies the
-  database file.
+- Truemark makes no network calls unless the operator opts in to
+  Sentry error tracking. It reads optional operator environment
+  variables — `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
+  `TRUEMARK_LOG_FILE`, the two signing keys below and
+  `TRUEMARK_SENTRY_DSN` / `TRUEMARK_SENTRY_ENVIRONMENT` — and
+  nothing else. With no DSN set, data leaves the machine only if
+  the operator copies the database file. With a DSN set, unhandled
+  CLI exceptions (type, message, stack trace, command tag) are
+  sent to that Sentry project; typed refusals are not sent, and
+  stack-frame locals, user identity and host name are stripped
+  before sending. A malformed DSN is refused at startup.
 - Invalid input fails loudly with a stable error code; nothing is silently
   clamped, defaulted or skipped. Exit codes: 0 answered, 1 negative or
   partial answer, 2 unusable input or environment.
