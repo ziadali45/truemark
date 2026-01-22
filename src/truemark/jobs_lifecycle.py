@@ -14,6 +14,7 @@ from truemark.decisions import DecisionRule
 from truemark.environment_limits import assess
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import TRANSITIONS, get_job, require_competency
+from truemark.outlier_review import require_no_open_reviews
 from truemark.procedures import get_procedure
 from truemark.records import audit_change, update_fields
 from truemark.specs import CalibrationJob, JobStatus
@@ -56,6 +57,7 @@ def transition_job(
                 )
             require_competency(store, job, job.technician_id)
             require_usable_standard(store, job.standard_id, on=completion_day)
+            require_no_open_reviews(store, job)
             env_note = _environment_gate(store, job, completion_day)
             env_note += _data_review_gate(store, job, completion_day)
             env_note += require_checklists_complete(store, job.id, job.code)

@@ -17,12 +17,19 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.dixon import dixon_test
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.grubbs import grubbs_test
 from truemark.jobs import get_job
-from truemark.measurements import get_point
-from truemark.records import audit_change, get_record, insert_fields
+from truemark.measurements import get_point, list_points
+from truemark.records import (
+    audit_change,
+    get_record,
+    insert_fields,
+    list_records,
+    validate_status,
+)
 from truemark.replicates import PHASES, replicate_values
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 from truemark.validation import decimal_text, require_choice
 
@@ -141,3 +148,102 @@ def review_point(
             f"{job.code}:{point.label} {chosen} n={len(values)} flagged={flagged}",
         )
     return [get_review(store, review_id) for review_id in review_ids]
+
+
+class JobReviewSummary(NamedTuple):
+    job_id: int
+    phase: str
+    points_reviewed: int
+    skipped_insufficient: int
+    skipped_identical: int
+    skipped_open: int
+    flagged: int
+    clear: int
+
+
+def review_job(
+    store: Store, *, actor: str, job_id: int, phase: str, reviewed_on: str
+) -> JobReviewSummary:
+    """Review every point of a job for one phase, counting skips.
+
+    Points with too few replicates, identical replicates or an
+    already-open review are skipped and counted by reason, never
+    silently passed: the summary says exactly what was not tested.
+    """
+    chosen = require_choice("phase", phase, PHASES)
+    parse_date("reviewed_on", reviewed_on)
+    job = get_job(store, job_id)
+    reviewed = insufficient = identical = open_skipped = flagged = clear = 0
+    for point in list_points(store, job.id):
+        values = replicate_values(store, point.id, phase=chosen)
+        if len(values) < 3:
+            insufficient += 1
+        elif len(set(values)) == 1:
+            identical += 1
+        elif _open_review_exists(store, point.id, chosen):
+            open_skipped += 1
+        elif not _method_outcomes(values):
+            insufficient += 1
+        else:
+            rows = review_point(
+                store, actor=actor, point_id=point.id, phase=chosen, reviewed_on=reviewed_on
+            )
+            reviewed += 1
+            flagged += sum(1 for row in rows if row.status == "flagged")
+            clear += sum(1 for row in rows if row.status == "clear")
+    return JobReviewSummary(
+        job_id=job.id,
+        phase=chosen,
+        points_reviewed=reviewed,
+        skipped_insufficient=insufficient,
+        skipped_identical=identical,
+        skipped_open=open_skipped,
+        flagged=flagged,
+        clear=clear,
+    )
+
+
+def list_reviews(
+    store: Store,
+    *,
+    job_id: int | None = None,
+    point_id: int | None = None,
+    status: str | None = None,
+) -> list[OutlierReview]:
+    """Reviews newest first, filtered by job, point and status."""
+    validate_status("outlier review", status, STATUSES)
+    return list_records(
+        store,
+        OutlierReview,
+        f"SELECT {_COLUMNS} FROM outlier_reviews"
+        " WHERE (? IS NULL OR job_id = ?) AND (? IS NULL OR point_id = ?)"
+        " AND (? IS NULL OR status = ?) ORDER BY id DESC",
+        (job_id, job_id, point_id, point_id, status, status),
+    )
+
+
+def open_reviews(store: Store, job_id: int) -> list[OutlierReview]:
+    """Flagged or held reviews of a job, oldest first."""
+    return list_records(
+        store,
+        OutlierReview,
+        f"SELECT {_COLUMNS} FROM outlier_reviews"
+        " WHERE job_id = ? AND status IN ('flagged', 'held') ORDER BY id",
+        (job_id,),
+    )
+
+
+def require_no_open_reviews(store: Store, job: CalibrationJob) -> None:
+    """Completion gate: an undecided flagged reading blocks the job."""
+    rows = open_reviews(store, job.id)
+    if not rows:
+        return
+    detail = "; ".join(
+        f"review {row.id} point {row.point_id} {row.phase} {row.method}"
+        f" suspect {row.suspect_value} ({row.status})"
+        for row in rows
+    )
+    raise BlockedError(
+        f"job {job.code} cannot complete: open outlier reviews must be "
+        f"released or confirmed first: {detail}"
+    )
