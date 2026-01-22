@@ -27,7 +27,6 @@ from truemark.validation import require_text
 
 def _decide(
     store: Store,
-    *,
     actor: str,
     review_id: int,
     decided_on: str,
@@ -113,27 +112,11 @@ def release_review(
     store: Store, *, actor: str, review_id: int, decided_on: str, note: str
 ) -> OutlierReview:
     """Accept the suspect reading as honest scatter (second person)."""
-    return _decide(
-        store,
-        actor=actor,
-        review_id=review_id,
-        decided_on=decided_on,
-        note=note,
-        target="released",
-        second_person=True,
-    )
+    return _decide(store, actor, review_id, decided_on, note, "released", True)
 
 
 def confirm_review(
     store: Store, *, actor: str, review_id: int, decided_on: str, note: str
 ) -> OutlierReview:
     """Confirm the suspect reading as an outlier to exclude."""
-    return _decide(
-        store,
-        actor=actor,
-        review_id=review_id,
-        decided_on=decided_on,
-        note=note,
-        target="confirmed",
-        second_person=False,
-    )
+    return _decide(store, actor, review_id, decided_on, note, "confirmed", False)
