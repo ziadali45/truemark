@@ -4,6 +4,7 @@ import argparse
 from typing import Any
 
 from truemark import cli_common as cc
+from truemark import cli_outliers
 from truemark.decisions import DecisionRule, decide_point, overall_decision
 from truemark.guard_band_advice import parse_alpha_choice
 from truemark.guard_bands import ALPHA_LEVELS, compare_reading
@@ -116,3 +117,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_leaf(
         measurements, "guard-band-levels", "supported alpha levels", None, raw_handler=levels
     )
+    cli_outliers.register(measurements)

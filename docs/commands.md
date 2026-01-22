@@ -380,7 +380,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark measurement guard-band`
 - `truemark measurement guard-band-levels`
 - `truemark measurement list`
+- `truemark measurement outlier-confirm`
+- `truemark measurement outlier-hold`
+- `truemark measurement outlier-list`
+- `truemark measurement outlier-release`
+- `truemark measurement outlier-review`
+- `truemark measurement outlier-review-job`
 - `truemark measurement record`
+- `truemark measurement replicate-add`
+- `truemark measurement replicate-list`
+- `truemark measurement replicate-summary`
 - `truemark method-validation add-criterion`
 - `truemark method-validation approve`
 - `truemark method-validation create`
