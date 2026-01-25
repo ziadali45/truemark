@@ -15,8 +15,10 @@ import math
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from truemark import records
 from truemark.dates import parse_date
 from truemark.store import Store
+from truemark.validation import optional_text, require_code
 
 HISTORY_DAYS = 180
 THROUGHPUT_DAYS = 90
@@ -215,4 +217,102 @@ def customer_risk(store: Store, *, as_of: str) -> list[CustomerRisk]:
             -item.max_projected_late_days,
             item.customer_code,
         ),
+    )
+
+
+class ForecastRun(NamedTuple):
+    id: int
+    code: str
+    as_of: date
+    recorded_by: str
+    open_jobs: int
+    critical_jobs: int
+    note: str
+
+
+class ForecastLine(NamedTuple):
+    id: int
+    run_id: int
+    job_id: int
+    customer_code: str
+    promised_on: date | None
+    projected_on: date
+    projected_p90_on: date
+    risk: str
+    queue_position: int
+    expected_days: int
+
+
+_RUN_COLUMNS = "id, code, as_of, recorded_by, open_jobs, critical_jobs, note"
+_LINE_COLUMNS = (
+    "id, run_id, job_id, customer_code, promised_on, projected_on,"
+    " projected_p90_on, risk, queue_position, expected_days"
+)
+
+
+def record_forecast(
+    store: Store, *, actor: str, code: str, as_of: str, note: str | None = None
+) -> ForecastRun:
+    """Freeze today's projections as a coded, audited snapshot."""
+    cleaned = require_code("code", code)
+    day = parse_date("as_of", as_of)
+    projections = job_projections(store, as_of=as_of)
+    critical = sum(1 for item in projections if item.risk in ("breached", "critical"))
+    with store.mutation(actor) as actor:
+        run_id = records.create_coded(
+            store,
+            actor,
+            "sla_forecast_runs",
+            "forecast run",
+            "sla_forecast",
+            cleaned,
+            {
+                "as_of": day.isoformat(),
+                "recorded_by": actor,
+                "open_jobs": len(projections),
+                "critical_jobs": critical,
+                "note": optional_text("note", note),
+            },
+        )
+        for item in projections:
+            records.insert_fields(
+                store,
+                "sla_forecast_lines",
+                {
+                    "run_id": run_id,
+                    "job_id": item.job_id,
+                    "customer_code": item.customer_code,
+                    "promised_on": item.promised_on.isoformat() if item.promised_on else None,
+                    "projected_on": item.projected_on.isoformat(),
+                    "projected_p90_on": item.projected_p90_on.isoformat(),
+                    "risk": item.risk,
+                    "queue_position": item.queue_position,
+                    "expected_days": item.expected_days,
+                },
+            )
+    return get_forecast_run(store, run_id)
+
+
+def get_forecast_run(store: Store, run_id: int) -> ForecastRun:
+    return records.get_record(
+        store, ForecastRun, "sla_forecast_runs", _RUN_COLUMNS, run_id, "forecast run"
+    )
+
+
+def list_forecast_runs(
+    store: Store, *, limit: int | None = None, offset: int = 0
+) -> list[ForecastRun]:
+    return records.list_filtered(
+        store, ForecastRun, "sla_forecast_runs", _RUN_COLUMNS, [], "as_of, code", (limit, offset)
+    )
+
+
+def forecast_lines(store: Store, run_id: int) -> list[ForecastLine]:
+    get_forecast_run(store, run_id)
+    return records.list_records(
+        store,
+        ForecastLine,
+        f"SELECT {_LINE_COLUMNS} FROM sla_forecast_lines"
+        " WHERE run_id = ? ORDER BY projected_on, job_id",
+        (run_id,),
     )
