@@ -5,6 +5,26 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Optional Sentry error tracking: with `TRUEMARK_SENTRY_DSN` set,
+  unhandled CLI exceptions are captured to that project (frame
+  locals, user and host name stripped); without it, no network
+  calls are made. A malformed DSN refuses to run.
+- Measurement replicates with summary statistics, and statistical
+  outlier review of replicate sets: Grubbs and Dixon Q together,
+  per point or job-wide, with flag/hold/release/confirm decisions.
+  Open reviews block job completion; releasing needs a second
+  person. Schema migration 85.
+- Traceability lineage graph export as Graphviz DOT or JSON, for
+  all standards or one standard's chain plus descendants, with
+  node health judged on the as-of day.
+
+### Changed
+
+- Round-7 schema migrations 76–78 split into their own module so
+  no source file exceeds 500 lines; SQL unchanged.
+
 ## [0.8.0] - 2024-12-25
 
 ### Added

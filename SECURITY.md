@@ -1,11 +1,22 @@
 # Security policy
 
 Truemark is a local command-line tool over a single SQLite database
-file. It makes no network calls. Its one runtime dependency is
-structlog, for structured logging. It reads only the `TRUEMARK_DB`,
-`TRUEMARK_LOG_LEVEL`, `TRUEMARK_LOG_FILE` and
-`TRUEMARK_AUDIT_SIGNING_KEY` environment variables; the signing key
-is never stored.
+file. It makes no network calls unless the operator opts in to
+Sentry error tracking (below). Its runtime dependencies are
+structlog, for structured logging, and sentry-sdk, for that
+optional error tracking. It reads only the `TRUEMARK_DB`,
+`TRUEMARK_LOG_LEVEL`, `TRUEMARK_LOG_FILE`,
+`TRUEMARK_AUDIT_SIGNING_KEY`, `TRUEMARK_SENTRY_DSN` and
+`TRUEMARK_SENTRY_ENVIRONMENT` environment variables; the signing
+key is never stored.
+
+Error tracking is off by default. Setting `TRUEMARK_SENTRY_DSN`
+to a Sentry project DSN sends unhandled CLI exceptions — type,
+message and stack trace, tagged with the command — to that
+project. Typed refusals are not sent. Stack-frame local
+variables, user identity and the host name are stripped before
+sending. A malformed DSN refuses to run rather than silently
+disabling the tracking the operator configured.
 
 ## Trust boundary
 

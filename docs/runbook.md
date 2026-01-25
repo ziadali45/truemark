@@ -80,6 +80,15 @@ TRUEMARK_LOG_LEVEL=INFO TRUEMARK_LOG_FILE=/var/log/truemark.log truemark custome
 Configuration by environment: `TRUEMARK_DB`, `TRUEMARK_LOG_LEVEL`,
 `TRUEMARK_LOG_FILE` (see `.env.example`); flags override environment.
 
+Optional error tracking: set `TRUEMARK_SENTRY_DSN` to a Sentry
+project DSN and unhandled CLI exceptions are captured there
+(type, message, stack trace, command tag; frame locals, user and
+host name stripped), in addition to the local `error` log. Typed
+refusals are never sent. `TRUEMARK_SENTRY_ENVIRONMENT` names the
+deployment (default `production`). Without a DSN nothing leaves
+the machine; a malformed DSN refuses to run (exit 2) instead of
+silently disabling tracking.
+
 The Docker image runs as a non-root user with the database on the
 `/data` volume; its structlog runtime dependency is baked in:
 

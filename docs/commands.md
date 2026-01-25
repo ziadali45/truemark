@@ -380,7 +380,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark measurement guard-band`
 - `truemark measurement guard-band-levels`
 - `truemark measurement list`
+- `truemark measurement outlier-confirm`
+- `truemark measurement outlier-hold`
+- `truemark measurement outlier-list`
+- `truemark measurement outlier-release`
+- `truemark measurement outlier-review`
+- `truemark measurement outlier-review-job`
 - `truemark measurement record`
+- `truemark measurement replicate-add`
+- `truemark measurement replicate-list`
+- `truemark measurement replicate-summary`
 - `truemark method-validation add-criterion`
 - `truemark method-validation approve`
 - `truemark method-validation create`
@@ -632,6 +641,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark standard create`
 - `truemark standard finding`
 - `truemark standard findings`
+- `truemark standard graph-dot`
+- `truemark standard graph-json`
+- `truemark standard graph-summary`
 - `truemark standard impact`
 - `truemark standard list`
 - `truemark standard raise-recall`
@@ -682,7 +694,8 @@ adding or removing a command without updating this page fails the suite.
 - `docs/backup-restore.md` — verified backup and atomic restore.
 - `docs/procedures.md` — procedure templates and competency gates.
 - `docs/uncertainty.md` — uncertainty budgets and decision rules.
-- `docs/traceability.md` — traceability chains and recall impact.
+- `docs/traceability.md` — traceability chains, lineage graph, recall.
+- `docs/statistical-review.md` — replicates, Grubbs/Dixon outlier review.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/quotations.md` — quotations, payments and credit notes.
 - `docs/contracts.md` — periodic service contracts.

@@ -15,8 +15,9 @@ required actor.
 
 ## Install
 
-Requires Python 3.10 or newer and structlog (structured logging),
-installed with the package.
+Requires Python 3.10 or newer, structlog (structured logging) and
+sentry-sdk (optional error tracking, off unless
+`TRUEMARK_SENTRY_DSN` is set), installed with the package.
 
 ```sh
 pip install -e .
