@@ -53,4 +53,38 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON outlier_reviews (point_id, phase, id);
         """,
     ),
+    (
+        86,
+        "sla breach forecast snapshots",
+        """
+        CREATE TABLE sla_forecast_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            as_of TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            open_jobs INTEGER NOT NULL CHECK (open_jobs >= 0),
+            critical_jobs INTEGER NOT NULL CHECK (critical_jobs >= 0),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE sla_forecast_lines (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES sla_forecast_runs(id),
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            customer_code TEXT NOT NULL,
+            promised_on TEXT,
+            projected_on TEXT NOT NULL,
+            projected_p90_on TEXT NOT NULL,
+            risk TEXT NOT NULL
+                CHECK (risk IN ('breached', 'critical', 'watch',
+                                'comfortable', 'unpromised')),
+            queue_position INTEGER NOT NULL CHECK (queue_position >= 1),
+            expected_days INTEGER NOT NULL CHECK (expected_days >= 0),
+            UNIQUE (run_id, job_id)
+        );
+        CREATE INDEX sla_forecast_lines_run_idx
+            ON sla_forecast_lines (run_id, risk, projected_on);
+        CREATE INDEX sla_forecast_lines_job_idx
+            ON sla_forecast_lines (job_id, run_id);
+        """,
+    ),
 )
