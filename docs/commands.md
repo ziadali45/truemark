@@ -641,6 +641,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark standard create`
 - `truemark standard finding`
 - `truemark standard findings`
+- `truemark standard graph-dot`
+- `truemark standard graph-json`
+- `truemark standard graph-summary`
 - `truemark standard impact`
 - `truemark standard list`
 - `truemark standard raise-recall`

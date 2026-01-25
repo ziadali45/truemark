@@ -1,8 +1,11 @@
 """Traceability graph: scope, health, DOT and JSON export."""
 
 from datetime import date
+from pathlib import Path
 
-from helpers import ACTOR, make_standard
+import pytest
+
+from helpers import ACTOR, cli_json, make_standard, run_cli
 from truemark.standards import retire_standard, set_parent_standard
 from truemark.store import Store
 from truemark.traceability_graph import build_graph
@@ -98,3 +101,20 @@ def test_json_export_shape(store: Store) -> None:
         "retired": 0,
         "not_yet_calibrated": 0,
     }
+
+
+def test_graph_cli_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    summary = cli_json(lab_db, capsys, "standard", "graph-summary", "--as-of", "2026-12-25")
+    assert summary["standards"] == 1
+    assert summary["roots"] == 1
+    payload = cli_json(lab_db, capsys, "standard", "graph-json", "--as-of", "2026-12-25")
+    assert payload["nodes"][0]["code"] == "STD-1"
+    assert payload["edges"] == []
+    assert run_cli(lab_db, "standard", "graph-dot", "--as-of", "2026-12-25") == 0
+    out = capsys.readouterr().out
+    assert out.startswith("digraph traceability {")
+    assert "STD-1" in out
+    scoped = cli_json(
+        lab_db, capsys, "standard", "graph-summary", "--standard", "1", "--as-of", "2026-12-25"
+    )
+    assert scoped["scope"] == "STD-1"

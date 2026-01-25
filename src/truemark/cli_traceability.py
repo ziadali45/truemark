@@ -16,6 +16,8 @@ from truemark import (
     recall_impact,
     recall_workflow,
     traceability,
+    traceability_graph,
+    traceability_graph_export,
 )
 from truemark.nonconformances import parse_severity
 from truemark.standards import set_parent_standard
@@ -31,6 +33,30 @@ def _impact(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         f"(window {report.window_start} to {report.window_end})"
     )
     return report, text
+
+
+def _graph(store: Store, args: argparse.Namespace) -> traceability_graph.TraceabilityGraph:
+    return traceability_graph.build_graph(
+        store, standard_id=args.standard, as_of=cc.as_of_date(args)
+    )
+
+
+def _graph_dot(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    graph = _graph(store, args)
+    dot = traceability_graph_export.to_dot(graph)
+    return {"scope": graph.scope, "as_of": graph.as_of.isoformat(), "dot": dot}, dot
+
+
+def _graph_json(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    payload = traceability_graph_export.to_dict(_graph(store, args))
+    summary = payload["summary"]
+    text = (
+        f"scope {payload['scope']} as of {payload['as_of']}: "
+        f"{summary['standards']} standard(s), {summary['roots']} root(s), "
+        f"max depth {payload['max_depth']}, expired {summary['expired']}, "
+        f"retired {summary['retired']}"
+    )
+    return payload, text
 
 
 def _raise(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -115,6 +141,34 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
     )
     parsers["findings"].add_argument(
         "--open-only", action="store_true", help="hide closed findings"
+    )
+    cc.add_leaf(
+        standards,
+        "graph-dot",
+        "traceability lineage as Graphviz DOT",
+        _graph_dot,
+        as_of=True,
+        ids=("--standard",),
+    )
+    cc.add_leaf(
+        standards,
+        "graph-json",
+        "traceability lineage as JSON",
+        _graph_json,
+        as_of=True,
+        ids=("--standard",),
+    )
+    cc.register_leaves(
+        standards,
+        [
+            cc.leaf(
+                "graph-summary",
+                "traceability lineage counts by health",
+                lambda store, args: traceability_graph_export.graph_summary(_graph(store, args)),
+                as_of=True,
+                ids=("--standard",),
+            )
+        ],
     )
     cc.add_id_leaf(standards, "impact", "recall impact of a finding", _impact)
     cc.add_id_leaf(
