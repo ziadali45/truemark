@@ -115,3 +115,104 @@ def _risk(day: date, promised: date | None, projected: date, projected_p90: date
     if projected_p90 > promised or (promised - projected).days <= 2:
         return "watch"
     return "comfortable"
+
+
+def job_projections(store: Store, *, as_of: str) -> list[JobProjection]:
+    """Projected completion for every open job, worst risk first.
+
+    The projection is the later of two honest dates: received plus
+    the customer's median turnaround, and today plus the queue
+    wait implied by the jobs received earlier at the laboratory's
+    recent throughput. The p90 projection swaps in the p90
+    turnaround, so watch means "fine on a typical run, late on a
+    slow one".
+    """
+    day = parse_date("as_of", as_of)
+    history = _turnaround_history(store, day)
+    throughput = _throughput_per_day(store, day)
+    placeholders = ", ".join("?" for _ in OPEN_STATUSES)
+    rows = store.query_all(
+        "SELECT j.id, j.code, j.status, j.received_on, j.promised_on,"
+        " c.code AS customer_code"
+        " FROM calibration_jobs j"
+        " JOIN instruments i ON i.id = j.instrument_id"
+        " JOIN customers c ON c.id = i.customer_id"
+        f" WHERE j.status IN ({placeholders}) ORDER BY j.received_on, j.code",
+        OPEN_STATUSES,
+    )
+    bases: dict[str, TurnaroundBasis] = {}
+    projections: list[JobProjection] = []
+    for position, row in enumerate(rows, start=1):
+        customer_code = str(row["customer_code"])
+        if customer_code not in bases:
+            bases[customer_code] = _basis_for(customer_code, history)
+        basis = bases[customer_code]
+        received = date.fromisoformat(str(row["received_on"]))
+        promised = (
+            date.fromisoformat(str(row["promised_on"])) if row["promised_on"] is not None else None
+        )
+        queue_wait = math.ceil((position - 1) / throughput)
+        projected = max(received + timedelta(days=basis.median_days), day + timedelta(queue_wait))
+        projected_p90 = max(received + timedelta(days=basis.p90_days), day + timedelta(queue_wait))
+        projections.append(
+            JobProjection(
+                job_id=int(row["id"]),
+                job_code=str(row["code"]),
+                customer_code=customer_code,
+                status=str(row["status"]),
+                received_on=received,
+                promised_on=promised,
+                queue_position=position,
+                expected_days=basis.median_days,
+                projected_on=projected,
+                projected_p90_on=projected_p90,
+                projected_late_days=max(0, (projected - promised).days) if promised else 0,
+                risk=_risk(day, promised, projected, projected_p90),
+            )
+        )
+    return sorted(
+        projections,
+        key=lambda item: (RISK_ORDER[item.risk], item.promised_on or date.max, item.job_code),
+    )
+
+
+class CustomerRisk(NamedTuple):
+    customer_code: str
+    open_jobs: int
+    breached_jobs: int
+    critical_jobs: int
+    watch_jobs: int
+    worst_risk: str
+    earliest_promised_on: date | None
+    max_projected_late_days: int
+
+
+def customer_risk(store: Store, *, as_of: str) -> list[CustomerRisk]:
+    """Open-job breach risk rolled up per customer, worst first."""
+    grouped: dict[str, list[JobProjection]] = {}
+    for projection in job_projections(store, as_of=as_of):
+        grouped.setdefault(projection.customer_code, []).append(projection)
+    rollup: list[CustomerRisk] = []
+    for customer_code, jobs in grouped.items():
+        promised = [job.promised_on for job in jobs if job.promised_on is not None]
+        rollup.append(
+            CustomerRisk(
+                customer_code=customer_code,
+                open_jobs=len(jobs),
+                breached_jobs=sum(1 for job in jobs if job.risk == "breached"),
+                critical_jobs=sum(1 for job in jobs if job.risk == "critical"),
+                watch_jobs=sum(1 for job in jobs if job.risk == "watch"),
+                worst_risk=min(jobs, key=lambda job: RISK_ORDER[job.risk]).risk,
+                earliest_promised_on=min(promised) if promised else None,
+                max_projected_late_days=max(job.projected_late_days for job in jobs),
+            )
+        )
+    return sorted(
+        rollup,
+        key=lambda item: (
+            RISK_ORDER[item.worst_risk],
+            -item.critical_jobs,
+            -item.max_projected_late_days,
+            item.customer_code,
+        ),
+    )
