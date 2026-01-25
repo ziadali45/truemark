@@ -694,7 +694,8 @@ adding or removing a command without updating this page fails the suite.
 - `docs/backup-restore.md` — verified backup and atomic restore.
 - `docs/procedures.md` — procedure templates and competency gates.
 - `docs/uncertainty.md` — uncertainty budgets and decision rules.
-- `docs/traceability.md` — traceability chains and recall impact.
+- `docs/traceability.md` — traceability chains, lineage graph, recall.
+- `docs/statistical-review.md` — replicates, Grubbs/Dixon outlier review.
 - `docs/custody.md` — check-in, transfers, overdue returns, labels.
 - `docs/quotations.md` — quotations, payments and credit notes.
 - `docs/contracts.md` — periodic service contracts.

@@ -17,6 +17,26 @@ that was not in calibration on the day the child standard was
 calibrated. The chain command lists links from the working standard
 up to the root.
 
+## Lineage graph export
+
+For an audit pack or a wall chart, the whole lineage exports as a
+graph — every standard, the standard it was calibrated against,
+and node health (in calibration, expired, retired, not yet
+calibrated) judged on the as-of day:
+
+```sh
+truemark --db lab.db standard graph-dot --as-of 2026-12-25 > lineage.dot
+truemark --db lab.db standard graph-json --standard 2 --as-of 2026-12-25
+truemark --db lab.db standard graph-summary --as-of 2026-12-25
+```
+
+DOT output is deterministic (nodes in depth/code order, edges
+child-to-parent, roots double-circled, health as node colour), so
+diffing two exports shows exactly which link changed. Scoping to
+one standard with `--standard` keeps its chain to the root plus
+every descendant calibrated against it. The JSON form carries the
+same nodes and edges plus summary counts for other tooling.
+
 ## Certification gate
 
 Issuing a certificate validates the whole chain on the issue date,
