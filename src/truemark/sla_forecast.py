@@ -316,3 +316,60 @@ def forecast_lines(store: Store, run_id: int) -> list[ForecastLine]:
         " WHERE run_id = ? ORDER BY projected_on, job_id",
         (run_id,),
     )
+
+
+class ForecastAccuracy(NamedTuple):
+    run_code: str
+    snapshot_jobs: int
+    evaluated_jobs: int
+    within_two_days: int
+    mean_absolute_error_days: str
+    projected_breaches: int
+    actual_breaches: int
+    breaches_caught: int
+
+
+def forecast_accuracy(store: Store, run_id: int) -> ForecastAccuracy:
+    """Judge a frozen forecast against jobs that have since completed.
+
+    Only snapshot lines whose job is now completed are evaluated;
+    a projected breach is a critical or breached line with a
+    promise, an actual breach is completion after that promise.
+    """
+    run = get_forecast_run(store, run_id)
+    rows = store.query_all(
+        "SELECT l.promised_on, l.projected_on, l.risk, j.completed_on"
+        " FROM sla_forecast_lines l"
+        " JOIN calibration_jobs j ON j.id = l.job_id"
+        " WHERE l.run_id = ? AND j.status = 'completed' AND j.completed_on IS NOT NULL",
+        (run_id,),
+    )
+    errors: list[int] = []
+    projected_breaches = 0
+    actual_breaches = 0
+    caught = 0
+    for row in rows:
+        projected = date.fromisoformat(str(row["projected_on"]))
+        completed = date.fromisoformat(str(row["completed_on"]))
+        errors.append(abs((completed - projected).days))
+        if row["promised_on"] is None:
+            continue
+        promised = date.fromisoformat(str(row["promised_on"]))
+        flagged = str(row["risk"]) in ("breached", "critical")
+        late = completed > promised
+        projected_breaches += 1 if flagged else 0
+        actual_breaches += 1 if late else 0
+        caught += 1 if flagged and late else 0
+    mean_error = format(round(sum(errors) / len(errors), 1), "f") if errors else "0"
+    if mean_error.endswith(".0"):
+        mean_error = mean_error[:-2]
+    return ForecastAccuracy(
+        run_code=run.code,
+        snapshot_jobs=run.open_jobs,
+        evaluated_jobs=len(rows),
+        within_two_days=sum(1 for error in errors if error <= 2),
+        mean_absolute_error_days=mean_error,
+        projected_breaches=projected_breaches,
+        actual_breaches=actual_breaches,
+        breaches_caught=caught,
+    )
