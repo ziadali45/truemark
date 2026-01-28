@@ -127,6 +127,14 @@ def _register_forecast(group: "argparse._SubParsersAction[argparse.ArgumentParse
                 "id code as_of recorded_by open_jobs critical_jobs note",
                 paged=True,
             ),
+            cc.table(
+                "forecast-lines",
+                "frozen projection lines of one snapshot",
+                lambda store, args: sla_forecast.forecast_lines(store, args.id),
+                "id job_id customer_code promised_on projected_on"
+                " projected_p90_on risk queue_position expected_days",
+                id_scoped=True,
+            ),
         ],
     )
     cc.register_leaves(
@@ -140,30 +148,12 @@ def _register_forecast(group: "argparse._SubParsersAction[argparse.ArgumentParse
                 on=True,
                 note=True,
                 flags=("--code",),
-            )
-        ],
-    )
-    cc.register_tables(
-        group,
-        [
-            cc.table(
-                "forecast-lines",
-                "frozen projection lines of one snapshot",
-                lambda store, args: sla_forecast.forecast_lines(store, args.id),
-                "id job_id customer_code promised_on projected_on"
-                " projected_p90_on risk queue_position expected_days",
-            )
-        ],
-        id_scoped=True,
-    )
-    cc.register_leaves(
-        group,
-        [
+            ),
             cc.leaf(
                 "forecast-accuracy",
                 "score a frozen forecast against completed jobs",
                 lambda store, args: sla_forecast.forecast_accuracy(store, args.id),
-            )
+                id_scoped=True,
+            ),
         ],
-        id_scoped=True,
     )
