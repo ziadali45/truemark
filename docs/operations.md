@@ -16,7 +16,13 @@
   `snapshot compare` freeze headline figures for period review.
 - `sla summary`, `sla technicians`, `sla branches` measure
   on-time completion; `sla forecast` ranks open jobs by breach
-  risk against their promised dates.
+  risk against their promised dates. `sla breach-projection`
+  projects each open job's completion from the customer's own
+  turnaround history and queue position, `sla customer-risk`
+  rolls that risk up per customer, and `sla forecast-record`
+  freezes a projection snapshot (`sla forecast-runs`,
+  `sla forecast-lines`) so `sla forecast-accuracy` can score it
+  once those jobs complete.
 - `sla terms` records contract credit terms; `sla assess-credit`
   assesses a period, `sla list` lists credits, `sla settle-credit`
   issues, applies or waives one, and `sla credit-balance`

@@ -606,6 +606,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark sla settle-credit`
 - `truemark sla terms`
 - `truemark sla forecast`
+- `truemark sla breach-projection`
+- `truemark sla customer-risk`
+- `truemark sla forecast-record`
+- `truemark sla forecast-runs`
+- `truemark sla forecast-lines`
+- `truemark sla forecast-accuracy`
 - `truemark sla summary`
 - `truemark sla technicians`
 - `truemark snapshot capture`

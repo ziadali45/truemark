@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import sla
+from truemark import sla, sla_forecast
 from truemark.money import parse_cents
 from truemark.sla_assess import assess_credit, credit_balance, settle_credit
 from truemark.sla_credits import list_credits, set_terms
@@ -94,3 +94,76 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_flags(parser, ("--status",))
     balance = cc.fields_handler(lambda store, args: credit_balance(store, args.id))
     cc.add_id_leaf(group, "credit-balance", "credit totals for a contract", balance)
+    _register_forecast(group)
+
+
+def _register_forecast(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Breach projection leaves: report, rollup, snapshot, accuracy."""
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "breach-projection",
+                "projected completion and breach risk per open job",
+                lambda store, args: sla_forecast.job_projections(store, as_of=cc.as_of_text(args)),
+                "job_code customer_code status promised_on queue_position"
+                " expected_days projected_on projected_p90_on"
+                " projected_late_days risk",
+                as_of=True,
+            ),
+            cc.table(
+                "customer-risk",
+                "breach risk rolled up per customer",
+                lambda store, args: sla_forecast.customer_risk(store, as_of=cc.as_of_text(args)),
+                "customer_code open_jobs breached_jobs critical_jobs"
+                " watch_jobs worst_risk earliest_promised_on"
+                " max_projected_late_days",
+                as_of=True,
+            ),
+            cc.table(
+                "forecast-runs",
+                "frozen breach forecast snapshots",
+                lambda store, args: sla_forecast.list_forecast_runs(store, **cc.page_kwargs(args)),
+                "id code as_of recorded_by open_jobs critical_jobs note",
+                paged=True,
+            ),
+        ],
+    )
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "forecast-record",
+                "freeze today's breach projections as a snapshot",
+                cc.producer(sla_forecast.record_forecast, "actor code as_of:on note?"),
+                actor=True,
+                on=True,
+                note=True,
+                flags=("--code",),
+            )
+        ],
+    )
+    cc.register_tables(
+        group,
+        [
+            cc.table(
+                "forecast-lines",
+                "frozen projection lines of one snapshot",
+                lambda store, args: sla_forecast.forecast_lines(store, args.id),
+                "id job_id customer_code promised_on projected_on"
+                " projected_p90_on risk queue_position expected_days",
+            )
+        ],
+        id_scoped=True,
+    )
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "forecast-accuracy",
+                "score a frozen forecast against completed jobs",
+                lambda store, args: sla_forecast.forecast_accuracy(store, args.id),
+            )
+        ],
+        id_scoped=True,
+    )
