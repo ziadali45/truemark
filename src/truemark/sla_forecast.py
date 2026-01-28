@@ -360,7 +360,7 @@ def forecast_accuracy(store: Store, run_id: int) -> ForecastAccuracy:
         projected_breaches += 1 if flagged else 0
         actual_breaches += 1 if late else 0
         caught += 1 if flagged and late else 0
-    mean_error = format(round(sum(errors) / len(errors), 1), "f") if errors else "0"
+    mean_error = format(sum(errors) / len(errors), ".1f") if errors else "0"
     if mean_error.endswith(".0"):
         mean_error = mean_error[:-2]
     return ForecastAccuracy(
