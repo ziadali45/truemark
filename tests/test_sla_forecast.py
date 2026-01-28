@@ -4,14 +4,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from helpers import (
-    ACTOR,
-    complete_job,
-    make_customer,
-    make_instrument,
-    make_standard,
-    make_technician,
-)
+from helpers import ACTOR, complete_job, make_customer, make_instrument, make_standard
+from helpers import make_technician as make_tech
 from truemark.errors import ConflictError, NotFoundError
 from truemark.jobs import assign_job, create_job
 from truemark.sla_forecast import (
@@ -43,7 +37,7 @@ def _history_lab(store: Store) -> int:
     """ACME with turnarounds 4, 6, 8, 20 days; returns instrument id."""
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
-    technician = make_technician(store)
+    technician = make_tech(store)
     standard = make_standard(store)
     for index, days in enumerate((4, 6, 8, 20)):
         job = create_job(
