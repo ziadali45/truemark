@@ -87,4 +87,32 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON sla_forecast_lines (job_id, run_id);
         """,
     ),
+    (
+        87,
+        "technician workload rebalance moves",
+        """
+        CREATE TABLE rebalance_moves (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            from_technician_id INTEGER REFERENCES technicians(id),
+            to_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            moved_by TEXT NOT NULL,
+            moved_on TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes >= 0),
+            source_backlog_minutes INTEGER NOT NULL
+                CHECK (source_backlog_minutes >= 0),
+            target_backlog_minutes INTEGER NOT NULL
+                CHECK (target_backlog_minutes >= 0),
+            override_guard INTEGER NOT NULL DEFAULT 0
+                CHECK (override_guard IN (0, 1)),
+            CHECK (from_technician_id IS NULL
+                   OR from_technician_id <> to_technician_id)
+        );
+        CREATE INDEX rebalance_moves_job_idx
+            ON rebalance_moves (job_id, moved_on, id);
+        CREATE INDEX rebalance_moves_target_idx
+            ON rebalance_moves (to_technician_id, moved_on, id);
+        """,
+    ),
 )
