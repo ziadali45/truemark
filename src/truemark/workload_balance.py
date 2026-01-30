@@ -228,3 +228,82 @@ def get_rebalance_move(store: Store, move_id: int) -> RebalanceMove:
     return records.get_record(
         store, RebalanceMove, "rebalance_moves", _MOVE_COLUMNS, move_id, "rebalance move"
     )
+
+
+class RebalanceOutcome(NamedTuple):
+    job_code: str
+    to_technician: str
+    applied: bool
+    detail: str
+
+
+class RebalanceBatch(NamedTuple):
+    applied: int
+    skipped: int
+    outcomes: tuple[RebalanceOutcome, ...]
+
+
+def apply_suggestions(
+    store: Store, *, actor: str, as_of: str, reason: str, max_moves: int = 5
+) -> RebalanceBatch:
+    """Apply the current suggestions in order, skipping refusals.
+
+    Each move is guarded on its own: a suggestion that no longer
+    helps by the time its turn comes is skipped with the refusal
+    recorded in the outcome, and the rest still apply.
+    """
+    parse_date("as_of", as_of)
+    require_text("reason", reason)
+    suggestions = rebalance_suggestions(store, as_of=as_of, max_moves=max_moves)
+    outcomes: list[RebalanceOutcome] = []
+    for suggestion in suggestions:
+        job = records.get_by_code(
+            store, _JobRef, "calibration_jobs", "id, code", suggestion.job_code, "job"
+        )
+        target = records.get_by_code(
+            store, _JobRef, "technicians", "id, code", suggestion.to_technician, "technician"
+        )
+        try:
+            apply_rebalance(
+                store,
+                actor=actor,
+                job_id=job.id,
+                to_technician_id=target.id,
+                moved_on=as_of,
+                reason=reason,
+            )
+        except (BlockedError, ConflictError) as refusal:
+            outcomes.append(
+                RebalanceOutcome(suggestion.job_code, suggestion.to_technician, False, str(refusal))
+            )
+        else:
+            outcomes.append(
+                RebalanceOutcome(suggestion.job_code, suggestion.to_technician, True, "applied")
+            )
+    applied = sum(1 for outcome in outcomes if outcome.applied)
+    return RebalanceBatch(
+        applied=applied, skipped=len(outcomes) - applied, outcomes=tuple(outcomes)
+    )
+
+
+class _JobRef(NamedTuple):
+    id: int
+    code: str
+
+
+def list_rebalance_moves(
+    store: Store,
+    *,
+    to_technician_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[RebalanceMove]:
+    return records.list_filtered(
+        store,
+        RebalanceMove,
+        "rebalance_moves",
+        _MOVE_COLUMNS,
+        [("to_technician_id", to_technician_id)],
+        "moved_on, id",
+        (limit, offset),
+    )
