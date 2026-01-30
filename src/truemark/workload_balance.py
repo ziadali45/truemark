@@ -31,12 +31,12 @@ MOVABLE_STATUSES = ("received", "scheduled", "on_hold")
 
 class TechnicianBalance(NamedTuple):
     technician_code: str
+    tier: str
     open_jobs: int
     estimated_minutes: int
     weekly_capacity_minutes: int
-    backlog_weeks: Decimal
     overdue_jobs: int
-    tier: str
+    backlog_weeks: Decimal
 
 
 class RebalanceSuggestion(NamedTuple):
@@ -67,12 +67,12 @@ def balance_report(store: Store, *, as_of: str) -> list[TechnicianBalance]:
     return [
         TechnicianBalance(
             technician_code=queue.technician_code,
+            tier=_tier(queue.backlog_weeks, queue.open_jobs),
             open_jobs=queue.open_jobs,
             estimated_minutes=queue.estimated_minutes,
             weekly_capacity_minutes=queue.weekly_capacity_minutes,
-            backlog_weeks=queue.backlog_weeks,
             overdue_jobs=queue.overdue_jobs,
-            tier=_tier(queue.backlog_weeks, queue.open_jobs),
+            backlog_weeks=queue.backlog_weeks,
         )
         for queue in report.queues
     ]
