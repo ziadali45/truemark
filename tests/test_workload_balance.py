@@ -7,7 +7,8 @@ import pytest
 from helpers import ACTOR, make_customer, make_instrument
 from helpers import make_technician as make_tech
 from truemark.capacity import set_weekly_capacity
-from truemark.errors import ConflictError
+from truemark.competencies import record_competency
+from truemark.errors import BlockedError, CompetencyError, ConflictError
 from truemark.jobs import create_job, get_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.specs import JobStatus
@@ -15,6 +16,7 @@ from truemark.store import Store
 from truemark.technicians import set_technician_active
 from truemark.workload_balance import (
     apply_rebalance,
+    apply_suggestions,
     balance_report,
     list_rebalance_moves,
     rebalance_suggestions,
@@ -120,3 +122,70 @@ def test_apply_rebalance_guards(store: Store) -> None:
             moved_on="2026-12-19",
             reason="away",
         )
+
+
+def test_churn_guard_and_override(store: Store) -> None:
+    loaded_id, idle_id, job_ids = _lab(store)
+    apply_rebalance(
+        store,
+        actor=ACTOR,
+        job_id=job_ids[2],
+        to_technician_id=idle_id,
+        moved_on="2026-12-19",
+        reason="level the queues",
+    )
+    # Sending it back would leave T-A at 180 from a 60-minute queue.
+    with pytest.raises(BlockedError, match="deeper than the source"):
+        apply_rebalance(
+            store,
+            actor=ACTOR,
+            job_id=job_ids[2],
+            to_technician_id=loaded_id,
+            moved_on="2026-12-19",
+            reason="changed my mind",
+        )
+    forced = apply_rebalance(
+        store,
+        actor=ACTOR,
+        job_id=job_ids[2],
+        to_technician_id=loaded_id,
+        moved_on="2026-12-19",
+        reason="customer asked for T-A",
+        override_guard=True,
+    )
+    assert forced.override_guard is True
+    assert get_job(store, job_ids[2]).technician_id == loaded_id
+
+
+def test_competency_guard_on_apply(store: Store) -> None:
+    _loaded_id, idle_id, job_ids = _lab(store)
+    record_competency(
+        store,
+        actor=ACTOR,
+        technician_id=idle_id,
+        instrument_type="micrometer",
+        level=3,
+        assessed_on="2026-01-01",
+        expires_on="2027-01-01",
+    )
+    with pytest.raises(CompetencyError, match="no current caliper competency"):
+        apply_rebalance(
+            store,
+            actor=ACTOR,
+            job_id=job_ids[2],
+            to_technician_id=idle_id,
+            moved_on="2026-12-19",
+            reason="level the queues",
+        )
+
+
+def test_apply_suggestions_batch(store: Store) -> None:
+    _loaded_id, idle_id, job_ids = _lab(store)
+    batch = apply_suggestions(store, actor=ACTOR, as_of="2026-12-19", reason="weekly level")
+    assert (batch.applied, batch.skipped) == (1, 0)
+    assert batch.outcomes[0].job_code == "JOB-2"
+    assert batch.outcomes[0].applied is True
+    assert get_job(store, job_ids[2]).technician_id == idle_id
+    again = apply_suggestions(store, actor=ACTOR, as_of="2026-12-19", reason="weekly level")
+    assert (again.applied, again.skipped) == (0, 0)
+    assert len(list_rebalance_moves(store, to_technician_id=idle_id)) == 1
