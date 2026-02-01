@@ -115,4 +115,34 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON rebalance_moves (to_technician_id, moved_on, id);
         """,
     ),
+    (
+        88,
+        "equipment replacement plans",
+        """
+        CREATE TABLE replacement_plans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            asset_id INTEGER NOT NULL REFERENCES equipment_assets(id),
+            planned_on TEXT NOT NULL,
+            budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+            score_at_plan INTEGER NOT NULL
+                CHECK (score_at_plan BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'approved', 'deferred',
+                                  'completed', 'cancelled')),
+            created_by TEXT NOT NULL,
+            created_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (planned_on >= created_on),
+            CHECK (decided_on IS NULL OR decided_on >= created_on)
+        );
+        CREATE UNIQUE INDEX replacement_plans_open_idx
+            ON replacement_plans (asset_id)
+            WHERE status IN ('planned', 'approved');
+        CREATE INDEX replacement_plans_due_idx
+            ON replacement_plans (status, planned_on, id);
+        """,
+    ),
 )
