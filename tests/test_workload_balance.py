@@ -15,12 +15,15 @@ from truemark.specs import JobStatus
 from truemark.store import Store
 from truemark.technicians import set_technician_active
 from truemark.workload_balance import (
+    RebalanceMove,
     apply_rebalance,
     apply_suggestions,
     balance_report,
     list_rebalance_moves,
     rebalance_suggestions,
 )
+
+ON = "2026-12-19"
 
 
 def _lab(store: Store) -> tuple[int, int, list[int]]:
@@ -45,9 +48,23 @@ def _lab(store: Store) -> tuple[int, int, list[int]]:
     return loaded.id, idle.id, job_ids
 
 
+def _move(
+    store: Store, job_id: int, technician_id: int, reason: str, *, override: bool = False
+) -> RebalanceMove:
+    return apply_rebalance(
+        store,
+        actor=ACTOR,
+        job_id=job_id,
+        to_technician_id=technician_id,
+        moved_on=ON,
+        reason=reason,
+        override_guard=override,
+    )
+
+
 def test_balance_report_tiers(store: Store) -> None:
     _lab(store)
-    report = balance_report(store, as_of="2026-12-19")
+    report = balance_report(store, as_of=ON)
     assert [row.technician_code for row in report] == ["T-A", "T-B"]
     loaded, idle = report
     assert (loaded.open_jobs, loaded.estimated_minutes) == (3, 180)
@@ -58,7 +75,7 @@ def test_balance_report_tiers(store: Store) -> None:
 
 def test_rebalance_suggestions_before_after(store: Store) -> None:
     _lab(store)
-    suggestions = rebalance_suggestions(store, as_of="2026-12-19")
+    suggestions = rebalance_suggestions(store, as_of=ON)
     assert len(suggestions) == 1
     move = suggestions[0]
     assert (move.job_code, move.from_technician, move.to_technician) == ("JOB-2", "T-A", "T-B")
@@ -71,14 +88,7 @@ def test_rebalance_suggestions_before_after(store: Store) -> None:
 
 def test_apply_rebalance_records_and_audits(store: Store) -> None:
     loaded_id, idle_id, job_ids = _lab(store)
-    move = apply_rebalance(
-        store,
-        actor=ACTOR,
-        job_id=job_ids[2],
-        to_technician_id=idle_id,
-        moved_on="2026-12-19",
-        reason="level the queues",
-    )
+    move = _move(store, job_ids[2], idle_id, "level the queues")
     assert move.from_technician_id == loaded_id
     assert move.to_technician_id == idle_id
     assert (move.source_backlog_minutes, move.target_backlog_minutes) == (180, 0)
@@ -93,66 +103,23 @@ def test_apply_rebalance_records_and_audits(store: Store) -> None:
 def test_apply_rebalance_guards(store: Store) -> None:
     loaded_id, idle_id, job_ids = _lab(store)
     with pytest.raises(ConflictError, match="already sits"):
-        apply_rebalance(
-            store,
-            actor=ACTOR,
-            job_id=job_ids[0],
-            to_technician_id=loaded_id,
-            moved_on="2026-12-19",
-            reason="same bench",
-        )
+        _move(store, job_ids[0], loaded_id, "same bench")
     transition_job(store, actor=ACTOR, job_id=job_ids[0], target=JobStatus.SCHEDULED)
     transition_job(store, actor=ACTOR, job_id=job_ids[0], target=JobStatus.IN_PROGRESS)
     with pytest.raises(ConflictError, match="in_progress"):
-        apply_rebalance(
-            store,
-            actor=ACTOR,
-            job_id=job_ids[0],
-            to_technician_id=idle_id,
-            moved_on="2026-12-19",
-            reason="on the bench",
-        )
+        _move(store, job_ids[0], idle_id, "on the bench")
     set_technician_active(store, actor=ACTOR, technician_id=idle_id, active=False)
     with pytest.raises(ConflictError, match="inactive"):
-        apply_rebalance(
-            store,
-            actor=ACTOR,
-            job_id=job_ids[1],
-            to_technician_id=idle_id,
-            moved_on="2026-12-19",
-            reason="away",
-        )
+        _move(store, job_ids[1], idle_id, "away")
 
 
 def test_churn_guard_and_override(store: Store) -> None:
     loaded_id, idle_id, job_ids = _lab(store)
-    apply_rebalance(
-        store,
-        actor=ACTOR,
-        job_id=job_ids[2],
-        to_technician_id=idle_id,
-        moved_on="2026-12-19",
-        reason="level the queues",
-    )
+    _move(store, job_ids[2], idle_id, "level the queues")
     # Sending it back would leave T-A at 180 from a 60-minute queue.
     with pytest.raises(BlockedError, match="deeper than the source"):
-        apply_rebalance(
-            store,
-            actor=ACTOR,
-            job_id=job_ids[2],
-            to_technician_id=loaded_id,
-            moved_on="2026-12-19",
-            reason="changed my mind",
-        )
-    forced = apply_rebalance(
-        store,
-        actor=ACTOR,
-        job_id=job_ids[2],
-        to_technician_id=loaded_id,
-        moved_on="2026-12-19",
-        reason="customer asked for T-A",
-        override_guard=True,
-    )
+        _move(store, job_ids[2], loaded_id, "changed my mind")
+    forced = _move(store, job_ids[2], loaded_id, "customer asked for T-A", override=True)
     assert forced.override_guard is True
     assert get_job(store, job_ids[2]).technician_id == loaded_id
 
@@ -169,23 +136,16 @@ def test_competency_guard_on_apply(store: Store) -> None:
         expires_on="2027-01-01",
     )
     with pytest.raises(CompetencyError, match="no current caliper competency"):
-        apply_rebalance(
-            store,
-            actor=ACTOR,
-            job_id=job_ids[2],
-            to_technician_id=idle_id,
-            moved_on="2026-12-19",
-            reason="level the queues",
-        )
+        _move(store, job_ids[2], idle_id, "level the queues")
 
 
 def test_apply_suggestions_batch(store: Store) -> None:
     _loaded_id, idle_id, job_ids = _lab(store)
-    batch = apply_suggestions(store, actor=ACTOR, as_of="2026-12-19", reason="weekly level")
+    batch = apply_suggestions(store, actor=ACTOR, as_of=ON, reason="weekly level")
     assert (batch.applied, batch.skipped) == (1, 0)
     assert batch.outcomes[0].job_code == "JOB-2"
     assert batch.outcomes[0].applied is True
     assert get_job(store, job_ids[2]).technician_id == idle_id
-    again = apply_suggestions(store, actor=ACTOR, as_of="2026-12-19", reason="weekly level")
+    again = apply_suggestions(store, actor=ACTOR, as_of=ON, reason="weekly level")
     assert (again.applied, again.skipped) == (0, 0)
     assert len(list_rebalance_moves(store, to_technician_id=idle_id)) == 1
