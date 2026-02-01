@@ -2,6 +2,7 @@
 
 import argparse
 
+from truemark import cli_common as cc
 from truemark import reports
 from truemark.cli_common import (
     add_group,
@@ -68,69 +69,87 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--offset", type=int, default=0)
     schedule = add_group(subparsers, "schedule", "scheduling reports")
-    risk = table_handler(
-        lambda store, args: promised_risk(store, as_of=_as_of(args), within_days=args.within_days),
-        cols("code status customer_code technician_code promised_on days_until_promised overdue"),
-    )
-    add_leaf(schedule, "risk", "jobs at promised-date risk", risk, as_of=True, within_days=7)
-    workload = table_handler(
-        lambda store, args: technician_workload(
-            store, as_of=_as_of(args), active_only=args.active_only
-        ),
-        cols("code name active open_jobs overdue_jobs unpromised_jobs next_promised_on"),
-    )
-    add_leaf(schedule, "workload", "technician workload", workload, as_of=True, active_only=True)
-    impact = table_handler(
-        lambda store, args: expiring_standard_impact(
-            store, as_of=_as_of(args), within_days=args.within_days
-        ),
-        cols("code expires_on days_until_expiry expired open_jobs earliest_promised_on"),
-    )
-    add_leaf(
+    tables = cc.register_tables(
         schedule,
-        "standard-impact",
-        "expiring standards affecting open jobs",
-        impact,
-        as_of=True,
-        within_days=30,
+        [
+            cc.table(
+                "risk",
+                "jobs at promised-date risk",
+                lambda store, args: promised_risk(
+                    store, as_of=_as_of(args), within_days=args.within_days
+                ),
+                "code status customer_code technician_code promised_on days_until_promised overdue",
+                as_of=True,
+                within_days=7,
+            ),
+            cc.table(
+                "workload",
+                "technician workload",
+                lambda store, args: technician_workload(
+                    store, as_of=_as_of(args), active_only=args.active_only
+                ),
+                "code name active open_jobs overdue_jobs unpromised_jobs next_promised_on",
+                as_of=True,
+                active_only=True,
+            ),
+            cc.table(
+                "standard-impact",
+                "expiring standards affecting open jobs",
+                lambda store, args: expiring_standard_impact(
+                    store, as_of=_as_of(args), within_days=args.within_days
+                ),
+                "code expires_on days_until_expiry expired open_jobs earliest_promised_on",
+                as_of=True,
+                within_days=30,
+            ),
+            cc.table(
+                "escalation",
+                "overdue job escalations",
+                lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
+                "code status customer_code technician_code promised_on days_overdue level",
+                as_of=True,
+            ),
+            cc.table(
+                "forecast",
+                "forward workload by week",
+                lambda store, args: workload_forecast(
+                    store, as_of=_as_of(args).isoformat(), weeks=args.weeks
+                ),
+                "week_start instruments_due customers overdue_carried",
+                as_of=True,
+            ),
+            cc.table(
+                "optimise",
+                "queues in backlog weeks",
+                lambda store, args: list(
+                    optimisation_report(store, as_of=_as_of(args).isoformat()).queues
+                ),
+                "technician_code open_jobs estimated_minutes"
+                " weekly_capacity_minutes backlog_weeks overdue_jobs",
+                as_of=True,
+            ),
+            cc.table(
+                "moves",
+                "moves that cut the deepest backlog",
+                lambda store, args: list(
+                    optimisation_report(store, as_of=_as_of(args).isoformat()).moves
+                ),
+                "job_code from_technician to_technician estimated_minutes"
+                " promised_on backlog_weeks_saved",
+                as_of=True,
+            ),
+            cc.table(
+                "unassigned",
+                "unassigned jobs by urgency",
+                lambda store, args: list(
+                    optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned
+                ),
+                "job_code instrument_type promised_on days_to_promise suggested_technician",
+                as_of=True,
+            ),
+        ],
     )
-    escalation = table_handler(
-        lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
-        cols("code status customer_code technician_code promised_on days_overdue level"),
-    )
-    add_leaf(schedule, "escalation", "overdue job escalations", escalation, as_of=True)
-    forecast = table_handler(
-        lambda store, args: workload_forecast(
-            store, as_of=_as_of(args).isoformat(), weeks=args.weeks
-        ),
-        cols("week_start instruments_due customers overdue_carried"),
-    )
-    add_leaf(schedule, "forecast", "forward workload by week", forecast, as_of=True).add_argument(
-        "--weeks", type=int, default=8
-    )
-    optimise = table_handler(
-        lambda store, args: list(optimisation_report(store, as_of=_as_of(args).isoformat()).queues),
-        cols(
-            "technician_code open_jobs estimated_minutes weekly_capacity_minutes "
-            "backlog_weeks overdue_jobs"
-        ),
-    )
-    add_leaf(schedule, "optimise", "queues in backlog weeks", optimise, as_of=True)
-    moves = table_handler(
-        lambda store, args: list(optimisation_report(store, as_of=_as_of(args).isoformat()).moves),
-        cols(
-            "job_code from_technician to_technician estimated_minutes promised_on "
-            "backlog_weeks_saved"
-        ),
-    )
-    add_leaf(schedule, "moves", "moves that cut the deepest backlog", moves, as_of=True)
-    unassigned = table_handler(
-        lambda store, args: list(
-            optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned
-        ),
-        cols("job_code instrument_type promised_on days_to_promise suggested_technician"),
-    )
-    add_leaf(schedule, "unassigned", "unassigned jobs by urgency", unassigned, as_of=True)
+    tables["forecast"].add_argument("--weeks", type=int, default=8)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)
