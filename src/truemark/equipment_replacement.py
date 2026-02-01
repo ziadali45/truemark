@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 from truemark.assets import ASSET_COLUMNS, EquipmentAsset
 from truemark.dates import add_months, parse_date
+from truemark.errors import ValidationError
 from truemark.records import list_records
 from truemark.store import Store
 
@@ -94,16 +95,7 @@ def _score_asset(
 def replacement_scores(store: Store, *, as_of: str) -> list[ReplacementScore]:
     """Every in-service or maintenance asset scored, worst first."""
     day = parse_date("as_of", as_of)
-    placeholders = ", ".join("?" for _ in SCORED_STATUSES)
-    assets = list_records(
-        store,
-        EquipmentAsset,
-        f"SELECT {ASSET_COLUMNS} FROM equipment_assets"
-        f" WHERE status IN ({placeholders}) ORDER BY code",
-        SCORED_STATUSES,
-    )
-    maintenance = _maintenance_12m(store, day)
-    scores = [_score_asset(asset, day, *maintenance.get(asset.id, (0, 0))) for asset in assets]
+    scores = [score for _asset, score in _scored_assets(store, day)]
     return sorted(scores, key=lambda item: (-item.score, item.asset_code))
 
 
@@ -120,3 +112,108 @@ def projected_replacement_on(asset: EquipmentAsset, score: ReplacementScore, day
     if score.tier == "replace_now" and end_of_life < day:
         return day
     return end_of_life
+
+
+class ReplacementDue(NamedTuple):
+    asset_code: str
+    category: str
+    tier: str
+    score: int
+    replace_on: date
+    estimated_cost_cents: int
+    book_value_cents: int
+
+
+class BudgetYear(NamedTuple):
+    year: int
+    assets_due: int
+    estimated_cents: int
+    cumulative_cents: int
+
+
+class BudgetCategory(NamedTuple):
+    category: str
+    assets_due: int
+    estimated_cents: int
+
+
+def _scored_assets(store: Store, day: date) -> list[tuple[EquipmentAsset, ReplacementScore]]:
+    placeholders = ", ".join("?" for _ in SCORED_STATUSES)
+    assets = list_records(
+        store,
+        EquipmentAsset,
+        f"SELECT {ASSET_COLUMNS} FROM equipment_assets"
+        f" WHERE status IN ({placeholders}) ORDER BY code",
+        SCORED_STATUSES,
+    )
+    maintenance = _maintenance_12m(store, day)
+    return [
+        (asset, _score_asset(asset, day, *maintenance.get(asset.id, (0, 0)))) for asset in assets
+    ]
+
+
+def replacement_schedule(
+    store: Store, *, as_of: str, horizon_months: int = 36
+) -> list[ReplacementDue]:
+    """Assets due inside the horizon (or already overdue), by date.
+
+    The estimate is like-for-like at acquisition cost: the honest
+    placeholder until a quotation replaces it in a plan.
+    """
+    day = parse_date("as_of", as_of)
+    if isinstance(horizon_months, bool) or not 1 <= horizon_months <= 240:
+        raise ValidationError(f"horizon_months must be between 1 and 240, got {horizon_months!r}")
+    horizon = add_months(day, horizon_months)
+    due: list[ReplacementDue] = []
+    for asset, score in _scored_assets(store, day):
+        replace_on = projected_replacement_on(asset, score, day)
+        if replace_on > horizon:
+            continue
+        due.append(
+            ReplacementDue(
+                asset_code=asset.code,
+                category=asset.category,
+                tier=score.tier,
+                score=score.score,
+                replace_on=replace_on,
+                estimated_cost_cents=asset.cost_cents,
+                book_value_cents=score.book_value_cents,
+            )
+        )
+    return sorted(due, key=lambda item: (item.replace_on, -item.score, item.asset_code))
+
+
+def budget_rollup(store: Store, *, as_of: str, horizon_months: int = 36) -> list[BudgetYear]:
+    """Replacement spend by calendar year, with a running total."""
+    schedule = replacement_schedule(store, as_of=as_of, horizon_months=horizon_months)
+    by_year: dict[int, list[int]] = {}
+    for item in schedule:
+        bucket = by_year.setdefault(item.replace_on.year, [0, 0])
+        bucket[0] += 1
+        bucket[1] += item.estimated_cost_cents
+    rollup: list[BudgetYear] = []
+    cumulative = 0
+    for year in sorted(by_year):
+        count, cents = by_year[year]
+        cumulative += cents
+        rollup.append(BudgetYear(year, count, cents, cumulative))
+    return rollup
+
+
+def budget_by_category(
+    store: Store, *, as_of: str, horizon_months: int = 36
+) -> list[BudgetCategory]:
+    """Replacement spend inside the horizon, grouped by category."""
+    schedule = replacement_schedule(store, as_of=as_of, horizon_months=horizon_months)
+    by_category: dict[str, list[int]] = {}
+    for item in schedule:
+        bucket = by_category.setdefault(item.category, [0, 0])
+        bucket[0] += 1
+        bucket[1] += item.estimated_cost_cents
+    return sorted(
+        (
+            BudgetCategory(category, count, cents)
+            for category, (count, cents) in by_category.items()
+        ),
+        key=lambda item: (-item.estimated_cents, item.category),
+    )
