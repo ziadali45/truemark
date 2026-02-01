@@ -589,6 +589,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule standard-impact`
 - `truemark schedule unassigned`
 - `truemark schedule workload`
+- `truemark schedule balance`
+- `truemark schedule rebalance-suggestions`
+- `truemark schedule rebalance-apply`
+- `truemark schedule rebalance-apply-suggested`
+- `truemark schedule rebalance-moves`
 - `truemark shift acknowledge`
 - `truemark shift add-item`
 - `truemark shift close`

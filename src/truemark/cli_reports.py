@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import reports
+from truemark import reports, workload_balance
 from truemark.cli_common import (
     add_group,
     add_leaf,
@@ -147,9 +147,81 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 "job_code instrument_type promised_on days_to_promise suggested_technician",
                 as_of=True,
             ),
+            cc.table(
+                "balance",
+                "technician load tiers in backlog weeks",
+                lambda store, args: workload_balance.balance_report(
+                    store, as_of=cc.as_of_text(args)
+                ),
+                "technician_code tier open_jobs estimated_minutes"
+                " weekly_capacity_minutes overdue_jobs backlog_weeks",
+                as_of=True,
+            ),
+            cc.table(
+                "rebalance-suggestions",
+                "rebalance moves with before and after backlog",
+                lambda store, args: workload_balance.rebalance_suggestions(
+                    store, as_of=cc.as_of_text(args), max_moves=args.max_moves
+                ),
+                "job_code from_technician to_technician estimated_minutes"
+                " source_backlog_weeks_before source_backlog_weeks_after"
+                " target_backlog_weeks_before target_backlog_weeks_after",
+                as_of=True,
+            ),
+            cc.table(
+                "rebalance-moves",
+                "applied rebalance moves with reasons",
+                lambda store, args: workload_balance.list_rebalance_moves(
+                    store, to_technician_id=args.to, **cc.page_kwargs(args)
+                ),
+                "id job_id from_technician_id to_technician_id moved_by"
+                " moved_on reason estimated_minutes override_guard",
+                paged=True,
+                ids=("--to",),
+            ),
         ],
     )
     tables["forecast"].add_argument("--weeks", type=int, default=8)
+    tables["rebalance-suggestions"].add_argument("--max-moves", type=int, default=5)
+    leaves = cc.register_leaves(
+        schedule,
+        [
+            cc.leaf(
+                "rebalance-apply",
+                "move one job to another technician, guarded",
+                lambda store, args: workload_balance.apply_rebalance(
+                    store,
+                    actor=args.actor,
+                    job_id=args.id,
+                    to_technician_id=args.to,
+                    moved_on=args.on,
+                    reason=args.note or "",
+                    override_guard=args.override_guard,
+                ),
+                actor=True,
+                on=True,
+                note=True,
+                id_scoped=True,
+                required_ids=("--to",),
+            ),
+            cc.leaf(
+                "rebalance-apply-suggested",
+                "apply current rebalance suggestions in order",
+                lambda store, args: workload_balance.apply_suggestions(
+                    store,
+                    actor=args.actor,
+                    as_of=cc.as_of_text(args),
+                    reason=args.note or "",
+                    max_moves=args.max_moves,
+                ),
+                actor=True,
+                as_of=True,
+                note=True,
+            ),
+        ],
+    )
+    leaves["rebalance-apply"].add_argument("--override-guard", action="store_true")
+    leaves["rebalance-apply-suggested"].add_argument("--max-moves", type=int, default=5)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)
