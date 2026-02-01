@@ -16,11 +16,14 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import NamedTuple
 
-from truemark.assets import ASSET_COLUMNS, EquipmentAsset
+from truemark import records
+from truemark.assets import ASSET_COLUMNS, EquipmentAsset, get_asset
 from truemark.dates import add_months, parse_date
-from truemark.errors import ValidationError
+from truemark.errors import ConflictError, ValidationError
+from truemark.money import require_cents
 from truemark.records import list_records
 from truemark.store import Store
+from truemark.validation import optional_text, require_code
 
 SCORED_STATUSES = ("in_service", "maintenance")
 
@@ -217,3 +220,116 @@ def budget_by_category(
         ),
         key=lambda item: (-item.estimated_cents, item.category),
     )
+
+
+PLAN_STATUSES = ("planned", "approved", "deferred", "completed", "cancelled")
+_PLAN_TRANSITIONS = {
+    "planned": ("approved", "deferred", "cancelled"),
+    "approved": ("completed", "deferred", "cancelled"),
+    "deferred": ("planned", "cancelled"),
+    "completed": (),
+    "cancelled": (),
+}
+
+
+class ReplacementPlan(NamedTuple):
+    id: int
+    code: str
+    asset_id: int
+    planned_on: date
+    budget_cents: int
+    score_at_plan: int
+    status: str
+    created_by: str
+    created_on: date
+    decided_by: str
+    decided_on: date | None
+    note: str
+
+
+_PLAN_COLUMNS = (
+    "id, code, asset_id, planned_on, budget_cents, score_at_plan, status,"
+    " created_by, created_on, decided_by, decided_on, note"
+)
+
+
+def create_plan(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    asset_id: int,
+    planned_on: str,
+    budget_cents: int,
+    created_on: str,
+    note: str | None = None,
+) -> ReplacementPlan:
+    """Plan one asset's replacement, freezing today's score.
+
+    One open (planned or approved) plan per asset: a second plan
+    would double-count the same replacement in the budget.
+    """
+    cleaned = require_code("code", code)
+    planned = parse_date("planned_on", planned_on)
+    created = parse_date("created_on", created_on)
+    if planned < created:
+        raise ValidationError(f"planned_on {planned} is before created_on {created}")
+    budget = require_cents("budget", budget_cents)
+    with store.mutation(actor) as actor:
+        asset = get_asset(store, asset_id)
+        if asset.status == "disposed":
+            raise ConflictError(f"asset {asset.code} is disposed; nothing to replace")
+        open_row = store.query_one(
+            "SELECT code FROM replacement_plans WHERE asset_id = ?"
+            " AND status IN ('planned', 'approved')",
+            (asset_id,),
+        )
+        if open_row is not None:
+            raise ConflictError(
+                f"asset {asset.code} already has open replacement plan {open_row['code']}"
+            )
+        score = score_asset(store, asset, as_of=created_on)
+        plan_id = records.create_coded(
+            store,
+            actor,
+            "replacement_plans",
+            "replacement plan",
+            "replacement_plan",
+            cleaned,
+            {
+                "asset_id": asset_id,
+                "planned_on": planned.isoformat(),
+                "budget_cents": budget,
+                "score_at_plan": score.score,
+                "created_by": actor,
+                "created_on": created.isoformat(),
+                "note": optional_text("note", note),
+            },
+        )
+    return get_plan(store, plan_id)
+
+
+def get_plan(store: Store, plan_id: int) -> ReplacementPlan:
+    return records.get_record(
+        store, ReplacementPlan, "replacement_plans", _PLAN_COLUMNS, plan_id, "replacement plan"
+    )
+
+
+def list_plans(
+    store: Store,
+    *,
+    status: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[ReplacementPlan]:
+    records.validate_status("replacement plan", status, PLAN_STATUSES)
+    return records.list_filtered(
+        store,
+        ReplacementPlan,
+        "replacement_plans",
+        _PLAN_COLUMNS,
+        [("status", status)],
+        "planned_on, code",
+        (limit, offset),
+    )
+
