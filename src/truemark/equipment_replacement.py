@@ -23,7 +23,7 @@ from truemark.errors import ConflictError, ValidationError
 from truemark.money import require_cents
 from truemark.records import list_records
 from truemark.store import Store
-from truemark.validation import optional_text, require_code
+from truemark.validation import optional_text, require_choice, require_code
 
 SCORED_STATUSES = ("in_service", "maintenance")
 
@@ -333,3 +333,42 @@ def list_plans(
         (limit, offset),
     )
 
+
+
+def transition_plan(
+    store: Store,
+    *,
+    actor: str,
+    plan_id: int,
+    target: str,
+    on: str,
+    note: str | None = None,
+) -> ReplacementPlan:
+    """Approve, defer, complete or cancel a plan, with the decision kept."""
+    require_choice("target", target, PLAN_STATUSES)
+    day = parse_date("on", on)
+    with store.mutation(actor) as actor:
+        plan = get_plan(store, plan_id)
+        if target not in _PLAN_TRANSITIONS[plan.status]:
+            allowed = ", ".join(_PLAN_TRANSITIONS[plan.status]) or "none (terminal)"
+            raise ConflictError(
+                f"replacement plan {plan.code} is {plan.status}; cannot move to "
+                f"{target}; allowed: {allowed}"
+            )
+        if day < plan.created_on:
+            raise ConflictError(f"on {day} is before created_on {plan.created_on}")
+        records.update_fields(
+            store,
+            "replacement_plans",
+            plan_id,
+            {
+                "status": target,
+                "decided_by": actor,
+                "decided_on": day.isoformat(),
+                "note": optional_text("note", note) or plan.note,
+            },
+        )
+        records.audit_change(
+            store, actor, f"replacement_plan.{target}", "replacement_plan", plan_id, plan.code
+        )
+    return get_plan(store, plan_id)
