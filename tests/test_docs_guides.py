@@ -158,11 +158,13 @@ def test_handbook_chapters_both_present_in_order() -> None:
     text = _guide("handbook.md")
     headings = [line for line in text.splitlines() if line.startswith("## ")]
     assert headings[0].startswith("## Collections")
-    assert any(heading.startswith("## Chapter 2") for heading in headings)
     chapter_two = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 2")
     )
-    assert chapter_two == len(headings) - 1
+    chapter_three = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 3")
+    )
+    assert chapter_two < chapter_three == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -179,4 +181,44 @@ def test_handbook_intro_names_both_chapters() -> None:
     intro = _guide("handbook.md").split("## Collections", 1)[0]
     assert "chapter 1" in intro
     assert "chapter 2" in intro
+    assert "chapter 3" in intro
     assert "pins the handbook" in intro
+
+
+def test_handbook_chapter_three_commands_named() -> None:
+    text = _guide("handbook.md")
+    body = text.split("## Chapter 3", 1)[1]
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
+    expected = {
+        "sla breach-projection",
+        "sla customer-risk",
+        "sla forecast-record",
+        "sla forecast-accuracy",
+        "schedule balance",
+        "schedule rebalance-suggestions",
+        "schedule rebalance-apply",
+        "schedule rebalance-apply-suggested",
+        "schedule rebalance-moves",
+        "asset replacement-scores",
+        "asset replacement-schedule",
+        "asset replacement-budget",
+        "asset replacement-plan",
+        "asset replacement-plan-transition",
+    }
+    assert expected <= set(named), expected - set(named)
+    leaves = set(leaf_commands(build_parser()))
+    for command in named:
+        assert command in leaves, command
+    assert len(body.splitlines()) >= 40
+
+
+def test_handbook_chapter_three_guidance_pinned() -> None:
+    body = _guide("handbook.md").split("## Chapter 3", 1)[1]
+    # The operational claims chapter 3 makes, pinned so a rewrite
+    # cannot quietly drop the guard or single-plan guidance.
+    assert "median projection already misses the promise" in body
+    assert "crying wolf" in body
+    assert "churn" in body
+    assert "only one open plan per asset" in body
+    assert "freezes the score" in body
+    assert "never budgeted twice" in body
