@@ -10,6 +10,7 @@ to service until a second person's recheck releases it.
 import argparse
 
 from truemark import cli_common as cc
+from truemark import equipment_replacement as replacement
 from truemark.assets import acquire_asset, get_asset
 from truemark.assets_depreciation import asset_schedule, get_policy, set_policy
 from truemark.assets_depreciation_report import (
@@ -133,6 +134,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         id_scoped=True,
     )
     _register_depreciation(group)
+    _register_replacement(group)
 
 
 def _required(store: Store, asset_id: int, kind: str) -> object:
@@ -217,3 +219,103 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
         ],
     )
     annual["depreciation-annual"].add_argument("--year", type=int, required=True)
+
+
+def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Replacement score, schedule, budget and plan leaves."""
+    tables = cc.register_tables(
+        group,
+        [
+            cc.table(
+                "replacement-scores",
+                "replacement score per asset, worst first",
+                lambda store, args: replacement.replacement_scores(
+                    store, as_of=cc.as_of_text(args)
+                ),
+                "asset_code category status age_months age_ratio_pct"
+                " maintenance_events_12m maintenance_cost_12m_cents"
+                " book_value_cents score tier",
+                as_of=True,
+            ),
+            cc.table(
+                "replacement-schedule",
+                "assets due for replacement inside the horizon",
+                lambda store, args: replacement.replacement_schedule(
+                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
+                ),
+                "asset_code category tier score replace_on estimated_cost_cents book_value_cents",
+                as_of=True,
+            ),
+            cc.table(
+                "replacement-budget",
+                "replacement spend by year with running total",
+                lambda store, args: replacement.budget_rollup(
+                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
+                ),
+                "year assets_due estimated_cents cumulative_cents",
+                as_of=True,
+            ),
+            cc.table(
+                "replacement-budget-categories",
+                "replacement spend grouped by category",
+                lambda store, args: replacement.budget_by_category(
+                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
+                ),
+                "category assets_due estimated_cents",
+                as_of=True,
+            ),
+            cc.table(
+                "replacement-plans",
+                "equipment replacement plans",
+                lambda store, args: replacement.list_plans(
+                    store, status=args.status, **cc.page_kwargs(args)
+                ),
+                "id code asset_id planned_on budget_cents score_at_plan status",
+                status=True,
+                paged=True,
+            ),
+        ],
+    )
+    for verb in ("replacement-schedule", "replacement-budget", "replacement-budget-categories"):
+        tables[verb].add_argument("--horizon-months", type=int, default=36)
+    cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "replacement-plan",
+                "plan one asset's replacement, freezing its score",
+                lambda store, args: replacement.create_plan(
+                    store,
+                    actor=args.actor,
+                    code=args.code,
+                    asset_id=args.asset,
+                    planned_on=args.planned_on,
+                    budget_cents=parse_cents("budget", args.budget),
+                    created_on=args.on,
+                    note=args.note,
+                ),
+                actor=True,
+                on=True,
+                note=True,
+                flags=("--code", "--planned-on", "--budget"),
+                required_ids=("--asset",),
+            ),
+            cc.leaf(
+                "replacement-plan-transition",
+                "approve, defer, complete or cancel a plan",
+                lambda store, args: replacement.transition_plan(
+                    store,
+                    actor=args.actor,
+                    plan_id=args.id,
+                    target=args.target,
+                    on=args.on,
+                    note=args.note,
+                ),
+                actor=True,
+                on=True,
+                note=True,
+                id_scoped=True,
+                flags=("--target",),
+            ),
+        ],
+    )

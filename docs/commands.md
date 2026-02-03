@@ -35,6 +35,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark asset show`
 - `truemark asset transition`
 - `truemark asset write-off`
+- `truemark asset replacement-scores`
+- `truemark asset replacement-schedule`
+- `truemark asset replacement-budget`
+- `truemark asset replacement-budget-categories`
+- `truemark asset replacement-plans`
+- `truemark asset replacement-plan`
+- `truemark asset replacement-plan-transition`
 - `truemark audit`
 - `truemark authorization gaps`
 - `truemark authorization grant`

@@ -65,7 +65,7 @@ def test_planning_guide_covers_scope_commands() -> None:
 
 
 def test_planning_guide_covers_asset_commands() -> None:
-    _assert_group_covered("asset ", 13)
+    _assert_group_covered("asset ", 20)
     text = _guide()
     assert "straight-line depreciation floored at salvage value" in text
     assert "disposal is refused while an asset is in maintenance" in text
