@@ -17,79 +17,69 @@ from truemark.store import Store
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "retention", "record retention and legal holds")
-    report = cc.table_handler(
-        lambda store, args: retention.retention_report(
-            store, as_of=cc.as_of_text(args), retention_years=args.years or 7
-        ),
-        cc.cols("record_type total within_retention eligible_for_archive oldest_on"),
-    )
-    parser = cc.add_leaf(group, "report", "archival eligibility by record type", report, as_of=True)
-    parser.add_argument("--years", type=int, help="retention years, default 7")
-
-    def policy(store: Store, args: argparse.Namespace) -> object:
-        return retention_policy.set_policy(
-            store,
-            actor=args.actor,
-            record_type=args.record_type,
-            retention_years=args.years,
-            basis=args.basis,
-            on=args.on,
-        )
-
-    parser = cc.add_leaf(
+    tables = cc.register_tables(
         group,
-        "policy",
-        "set retention policy",
-        cc.fields_handler(policy),
-        actor=True,
-        on=True,
-        flags=("--record-type",),
-        optional_flags=("--basis",),
+        [
+            cc.table(
+                "report",
+                "archival eligibility by record type",
+                lambda store, args: retention.retention_report(
+                    store, as_of=cc.as_of_text(args), retention_years=args.years or 7
+                ),
+                "record_type total within_retention eligible_for_archive oldest_on",
+                as_of=True,
+            ),
+            cc.table(
+                "policies",
+                "list retention policies",
+                lambda store, args: retention_policy.list_policies(store),
+                "record_type retention_years basis updated_on updated_by",
+            ),
+            cc.table(
+                "holds",
+                "list legal holds",
+                lambda store, args: legal_holds.list_holds(
+                    store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
+                ),
+                "id code record_type record_id customer_id reason placed_on status",
+                status=True,
+                paged=True,
+                optional_flags=("--record-type",),
+            ),
+        ],
     )
-    parser.add_argument("--years", type=int, required=True)
-    policies = cc.table_handler(
-        lambda store, args: retention_policy.list_policies(store),
-        cc.cols("record_type retention_years basis updated_on updated_by"),
-    )
-    cc.add_leaf(group, "policies", "list retention policies", policies)
-
-    def hold(store: Store, args: argparse.Namespace) -> object:
-        return legal_holds.place_hold(
-            store,
-            actor=args.actor,
-            code=args.code,
-            record_type=args.record_type,
-            reason=args.reason,
-            placed_on=args.on,
-            record_id=args.record,
-            customer_id=args.customer,
-        )
-
-    cc.add_leaf(
+    tables["report"].add_argument("--years", type=int, help="retention years, default 7")
+    leaves = cc.register_leaves(
         group,
-        "hold",
-        "place a legal hold",
-        cc.fields_handler(hold),
-        actor=True,
-        on=True,
-        flags=("--code", "--record-type", "--reason"),
-        ids=("--record", "--customer"),
+        [
+            cc.leaf(
+                "policy",
+                "set retention policy",
+                cc.producer(
+                    retention_policy.set_policy,
+                    "actor record_type retention_years:years basis? on",
+                ),
+                actor=True,
+                on=True,
+                flags=("--record-type",),
+                optional_flags=("--basis",),
+            ),
+            cc.leaf(
+                "hold",
+                "place a legal hold",
+                cc.producer(
+                    legal_holds.place_hold,
+                    "actor code record_type reason placed_on:on"
+                    " record_id:record customer_id:customer",
+                ),
+                actor=True,
+                on=True,
+                flags=("--code", "--record-type", "--reason"),
+                ids=("--record", "--customer"),
+            ),
+        ],
     )
-    holds = cc.table_handler(
-        lambda store, args: legal_holds.list_holds(
-            store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
-        ),
-        cc.cols("id code record_type record_id customer_id reason placed_on status"),
-    )
-    cc.add_leaf(
-        group,
-        "holds",
-        "list legal holds",
-        holds,
-        status=True,
-        paged=True,
-        optional_flags=("--record-type",),
-    )
+    leaves["policy"].add_argument("--years", type=int, required=True)
 
     def release(store: Store, args: argparse.Namespace) -> object:
         return legal_holds.release_hold(
