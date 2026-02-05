@@ -152,6 +152,26 @@ See `docs/architecture.md`, `docs/security.md`, `docs/import-export.md`,
 full leaf reference is `docs/commands.md`. List commands accept
 `--limit`/`--offset` pagination.
 
+## Development
+
+The checks CI enforces, runnable locally with the pinned dev
+tools (`uv sync --locked --extra dev`):
+
+```sh
+ruff check src tests scripts
+ruff format --check src tests scripts
+mypy src/truemark
+python scripts/check_duplication.py
+coverage run -m pytest
+coverage report
+```
+
+Schema changes are append-only migrations, never edits to a
+released one. Duplication and coverage ceilings only ratchet in
+the stricter direction. Conventions in full are in
+`CONTRIBUTING.md`; the operator procedures are in
+`docs/handbook.md` and the weekly cadence in `docs/runbook.md`.
+
 ## Exit codes
 
 - `0` — the command answered successfully.
