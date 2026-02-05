@@ -334,7 +334,6 @@ def list_plans(
     )
 
 
-
 def transition_plan(
     store: Store,
     *,
