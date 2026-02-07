@@ -228,54 +228,77 @@ def _job_ids(raw: str) -> list[int]:
         raise ValidationError(f"jobs must be comma-separated ids; got {raw!r}") from None
 
 
-def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    def create(store: Store, args: argparse.Namespace) -> object:
-        return create_batch(
-            store,
-            actor=args.actor,
-            code=args.code,
-            operation=args.operation,
-            job_ids=_job_ids(args.jobs),
-            created_on=args.on,
-            target_status=args.target_status,
-            technician_id=args.technician,
-            promised_on=args.promised_on,
-            note=args.note,
-        )
+def _create_batch(store: Store, args: argparse.Namespace) -> object:
+    return create_batch(
+        store,
+        actor=args.actor,
+        code=args.code,
+        operation=args.operation,
+        job_ids=_job_ids(args.jobs),
+        created_on=args.on,
+        target_status=args.target_status,
+        technician_id=args.technician,
+        promised_on=args.promised_on,
+        note=args.note,
+    )
 
-    parser = cc.add_leaf(
+
+def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    cc.register_tables(
         jobs,
-        "batch-create",
-        "create a batch job operation",
-        cc.fields_handler(create),
-        actor=True,
-        on=True,
-        flags=("--code", "--operation", "--jobs"),
-        optional_flags=("--target-status", "--promised-on"),
-        note=True,
+        [
+            cc.table(
+                "batch-list",
+                "list job batches",
+                lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
+                "id code operation target_status technician_id promised_on status succeeded failed",
+                status=True,
+                paged=True,
+            ),
+            cc.table(
+                "batch-items",
+                "per-job batch outcomes",
+                lambda store, args: list_items(store, args.id),
+                "id batch_id job_id position outcome error_code error_detail",
+                id_scoped=True,
+            ),
+        ],
     )
-    parser.add_argument("--technician", type=int, help="technician id for assign batches")
-    listing = cc.table_handler(
-        lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
-        cc.cols(
-            "id code operation target_status technician_id promised_on status succeeded failed"
-        ),
-    )
-    cc.add_leaf(jobs, "batch-list", "list job batches", listing, status=True, paged=True)
-    cc.add_id_leaf(
+    leaves = cc.register_leaves(
         jobs,
-        "batch-show",
-        "show one job batch",
-        cc.fields_handler(lambda store, args: get_batch(store, args.id)),
+        [
+            cc.leaf(
+                "batch-create",
+                "create a batch job operation",
+                _create_batch,
+                actor=True,
+                on=True,
+                note=True,
+                flags=("--code", "--operation", "--jobs"),
+                optional_flags=("--target-status", "--promised-on"),
+            ),
+            cc.leaf(
+                "batch-show",
+                "show one job batch",
+                lambda store, args: get_batch(store, args.id),
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "batch-run",
+                "run a draft job batch",
+                cc.producer(run_batch, "actor batch_id:id run_on:on"),
+                actor=True,
+                on=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "batch-summary",
+                "batch outcome totals",
+                lambda store, args: batch_summary(store, args.id),
+                id_scoped=True,
+            ),
+        ],
     )
-    items = cc.table_handler(
-        lambda store, args: list_items(store, args.id),
-        cc.cols("id batch_id job_id position outcome error_code error_detail"),
+    leaves["batch-create"].add_argument(
+        "--technician", type=int, help="technician id for assign batches"
     )
-    cc.add_id_leaf(jobs, "batch-items", "per-job batch outcomes", items)
-    run = cc.fields_handler(
-        lambda store, args: run_batch(store, actor=args.actor, batch_id=args.id, run_on=args.on)
-    )
-    cc.add_id_leaf(jobs, "batch-run", "run a draft job batch", run, actor=True, on=True)
-    summary = cc.fields_handler(lambda store, args: batch_summary(store, args.id))
-    cc.add_id_leaf(jobs, "batch-summary", "batch outcome totals", summary)
