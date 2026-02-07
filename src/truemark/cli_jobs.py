@@ -7,6 +7,7 @@ at creation and assignment by the domain, not by this layer.
 """
 
 import argparse
+from decimal import Decimal
 
 from truemark import capacity, decision_detail, guard_band_advice, guard_band_report
 from truemark import cli_common as cc
@@ -44,34 +45,34 @@ def _create(store: Store, args: argparse.Namespace) -> object:
     )
 
 
+def _factor(args: argparse.Namespace) -> Decimal:
+    return parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
+
+
 def _guard_bands(store: Store, args: argparse.Namespace) -> list[guard_band_report.GuardBandRow]:
-    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_report.job_guard_band_rows(
-        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
+        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=_factor(args)
     )
 
 
 def _guard_band_summary(
     store: Store, args: argparse.Namespace
 ) -> list[guard_band_report.GuardBandSummary]:
-    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_report.job_guard_band_summary(
-        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
+        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=_factor(args)
     )
 
 
 def _guard_band_headroom(
     store: Store, args: argparse.Namespace
 ) -> list[guard_band_advice.HeadroomRow]:
-    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
     return guard_band_advice.job_guard_band_headroom(
-        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=factor
+        store, args.id, alphas=parse_alpha_choice(args.alpha), coverage_factor=_factor(args)
     )
 
 
 def _guard_band_advice(store: Store, args: argparse.Namespace) -> object:
-    factor = parse_positive_decimal("coverage-factor", args.coverage_factor or "2")
-    return guard_band_advice.job_guard_band_advice(store, args.id, coverage_factor=factor)
+    return guard_band_advice.job_guard_band_advice(store, args.id, coverage_factor=_factor(args))
 
 
 def _add_guard_args(parser: argparse.ArgumentParser, *, alpha: bool = True) -> None:
@@ -83,100 +84,140 @@ def _add_guard_args(parser: argparse.ArgumentParser, *, alpha: bool = True) -> N
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     jobs = cc.add_group(subparsers, "job", "calibration jobs")
-    cc.add_leaf(
+    tables = cc.register_tables(
         jobs,
-        "create",
-        "open a calibration job",
-        cc.fields_handler(_create),
-        actor=True,
-        required_ids=("--instrument",),
-        ids=("--technician", "--standard"),
-        flags=("--code", "--received-on"),
-        optional_flags=("--promised-on", "--price", "--notes", "--decision-rule"),
+        [
+            cc.table(
+                "list",
+                "list calibration jobs",
+                lambda store, args: list_jobs(
+                    store,
+                    status=parse_status(args.status) if args.status else None,
+                    instrument_id=args.instrument,
+                    **cc.page_kwargs(args),
+                ),
+                "id code instrument_id status received_on promised_on",
+                status=True,
+                paged=True,
+                ids=("--instrument",),
+            ),
+            cc.table(
+                "suggest-assignment",
+                "rank technicians for a job",
+                lambda store, args: capacity.suggest_assignment(
+                    store, args.id, week_of=args.week_of
+                ),
+                "technician_code headroom_minutes fits competent",
+                id_scoped=True,
+                flags=("--week-of",),
+            ),
+            cc.table(
+                "margins",
+                "per-point decision margins",
+                lambda store, args: decision_detail.job_margins(store, args.id),
+                "label phase decision measured error margin margin_pct tur risk",
+                id_scoped=True,
+            ),
+            cc.table(
+                "guard-bands",
+                "decisions per guard-band alpha",
+                _guard_bands,
+                "label phase alpha decision measured guard_width acceptance_low acceptance_high",
+                id_scoped=True,
+            ),
+            cc.table(
+                "guard-band-summary",
+                "overall per alpha level",
+                _guard_band_summary,
+                "alpha z_value points passed indeterminate failed overall",
+                id_scoped=True,
+            ),
+            cc.table(
+                "guard-band-headroom",
+                "uncertainty headroom per alpha",
+                _guard_band_headroom,
+                "label phase alpha decision uncertainty max_uncertainty headroom action",
+                id_scoped=True,
+            ),
+        ],
     )
-    listing = cc.table_handler(
-        lambda store, args: list_jobs(
-            store,
-            status=parse_status(args.status) if args.status else None,
-            instrument_id=args.instrument,
-            **cc.page_kwargs(args),
-        ),
-        cc.cols("id code instrument_id status received_on promised_on"),
+    for verb in ("guard-bands", "guard-band-summary", "guard-band-headroom"):
+        _add_guard_args(tables[verb])
+    leaves = cc.register_leaves(
+        jobs,
+        [
+            cc.leaf(
+                "create",
+                "open a calibration job",
+                _create,
+                actor=True,
+                required_ids=("--instrument",),
+                ids=("--technician", "--standard"),
+                flags=("--code", "--received-on"),
+                optional_flags=("--promised-on", "--price", "--notes", "--decision-rule"),
+            ),
+            cc.leaf(
+                "show", "show one job", lambda store, args: get_job(store, args.id), id_scoped=True
+            ),
+            cc.leaf(
+                "assign",
+                "assign technician/standard",
+                cc.producer(
+                    assign_job, "actor job_id:id technician_id:technician standard_id:standard"
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "risk",
+                "decision risk summary",
+                lambda store, args: decision_detail.job_risk_summary(store, args.id),
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "guard-band-advice",
+                "strictest passing alpha",
+                _guard_band_advice,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "transition",
+                "move a job to a new status",
+                lambda store, args: transition_job(
+                    store,
+                    actor=args.actor,
+                    job_id=args.id,
+                    target=parse_status(args.target),
+                    on=optional_date("on", args.on),
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "apply-procedure",
+                "apply a procedure template to this job",
+                cc.producer(apply_procedure, "actor job_id:id procedure_id:procedure"),
+                actor=True,
+                id_scoped=True,
+                required_ids=("--procedure",),
+            ),
+            cc.leaf(
+                "decision-rule",
+                "set the job decision rule",
+                lambda store, args: set_decision_rule(
+                    store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
+                ),
+                actor=True,
+                id_scoped=True,
+                flags=("--rule",),
+            ),
+        ],
     )
-    cc.add_list_leaf(jobs, "list calibration jobs", listing, status=True, ids=("--instrument",))
-    cc.add_show_leaf(jobs, "show one job", get_job)
-    assign = cc.fields_handler(
-        lambda store, args: assign_job(
-            store,
-            actor=args.actor,
-            job_id=args.id,
-            technician_id=args.technician,
-            standard_id=args.standard,
-        )
-    )
-    parser = cc.add_id_leaf(jobs, "assign", "assign technician/standard", assign, actor=True)
-    parser.add_argument("--technician", type=int, help="technician id to assign")
-    parser.add_argument("--standard", type=int, help="reference standard id to assign")
-    suggest = cc.table_handler(
-        lambda store, args: capacity.suggest_assignment(store, args.id, week_of=args.week_of),
-        cc.cols("technician_code headroom_minutes fits competent"),
-    )
-    cc.add_id_leaf(
-        jobs, "suggest-assignment", "rank technicians for a job", suggest, flags=("--week-of",)
-    )
-    margins = cc.table_handler(
-        lambda store, args: decision_detail.job_margins(store, args.id),
-        cc.cols("label phase decision measured error margin margin_pct tur risk"),
-    )
-    cc.add_id_leaf(jobs, "margins", "per-point decision margins", margins)
-    risk = cc.fields_handler(lambda store, args: decision_detail.job_risk_summary(store, args.id))
-    cc.add_id_leaf(jobs, "risk", "decision risk summary", risk)
-    guard_cols = "label phase alpha decision measured guard_width acceptance_low"
-    guard = cc.table_handler(_guard_bands, cc.cols(guard_cols + " acceptance_high"))
-    parser = cc.add_id_leaf(jobs, "guard-bands", "decisions per guard-band alpha", guard)
-    _add_guard_args(parser)
-    summary_cols = "alpha z_value points passed indeterminate failed overall"
-    guard_summary = cc.table_handler(_guard_band_summary, cc.cols(summary_cols))
-    parser = cc.add_id_leaf(jobs, "guard-band-summary", "overall per alpha level", guard_summary)
-    _add_guard_args(parser)
-    headroom_cols = "label phase alpha decision uncertainty max_uncertainty headroom action"
-    headroom = cc.table_handler(_guard_band_headroom, cc.cols(headroom_cols))
-    parser = cc.add_id_leaf(jobs, "guard-band-headroom", "uncertainty headroom per alpha", headroom)
-    _add_guard_args(parser)
-    advice = cc.fields_handler(_guard_band_advice)
-    parser = cc.add_id_leaf(jobs, "guard-band-advice", "strictest passing alpha", advice)
-    _add_guard_args(parser, alpha=False)
-    transition = cc.fields_handler(
-        lambda store, args: transition_job(
-            store,
-            actor=args.actor,
-            job_id=args.id,
-            target=parse_status(args.target),
-            on=optional_date("on", args.on),
-        )
-    )
-    parser = cc.add_id_leaf(
-        jobs, "transition", "move a job to a new status", transition, actor=True
-    )
-    parser.add_argument("--to", dest="target", required=True)
-    parser.add_argument("--on", help="completion date YYYY-MM-DD")
-    apply = cc.fields_handler(
-        lambda store, args: apply_procedure(
-            store, actor=args.actor, job_id=args.id, procedure_id=args.procedure
-        )
-    )
-    parser = cc.add_id_leaf(
-        jobs, "apply-procedure", "apply a procedure template to this job", apply, actor=True
-    )
-    cc.add_id_arg(parser, "--procedure", required=True)
-    rule = cc.fields_handler(
-        lambda store, args: set_decision_rule(
-            store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
-        )
-    )
-    cc.add_id_leaf(
-        jobs, "decision-rule", "set the job decision rule", rule, actor=True, flags=("--rule",)
-    )
+    leaves["assign"].add_argument("--technician", type=int, help="technician id to assign")
+    leaves["assign"].add_argument("--standard", type=int, help="reference standard id to assign")
+    _add_guard_args(leaves["guard-band-advice"], alpha=False)
+    leaves["transition"].add_argument("--to", dest="target", required=True)
+    leaves["transition"].add_argument("--on", help="completion date YYYY-MM-DD")
     _register_batches(jobs)
 
 
