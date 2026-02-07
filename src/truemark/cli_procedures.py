@@ -123,70 +123,99 @@ def _budget(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "procedure", "calibration procedure templates")
-    parser = cc.add_leaf(
+    tables = cc.register_tables(
         group,
-        "create",
-        "create a procedure template",
-        cc.fields_handler(_create),
-        actor=True,
-        flags=("--code", "--name", "--type"),
-        optional_flags=("--price",),
+        [
+            cc.table(
+                "list",
+                "list procedure templates",
+                lambda store, args: list_procedures(
+                    store,
+                    instrument_type=args.type,
+                    active_only=args.active_only,
+                    **cc.page_kwargs(args),
+                ),
+                "id code name instrument_type required_competency price_cents active",
+                paged=True,
+                active_only=True,
+            ),
+            cc.table(
+                "points",
+                "list template points",
+                lambda store, args: list_procedure_points(store, args.procedure),
+                "id label nominal unit tolerance_plus tolerance_minus uncertainty",
+                procedure=True,
+            ),
+        ],
     )
-    parser.add_argument("--required-level", type=int, required=True, help="competency 1-5")
-    listing = cc.table_handler(
-        lambda store, args: list_procedures(
-            store, instrument_type=args.type, active_only=args.active_only, **cc.page_kwargs(args)
-        ),
-        cc.cols("id code name instrument_type required_competency price_cents active"),
-    )
-    parser = cc.add_list_leaf(group, "list procedure templates", listing, active_only=True)
-    parser.add_argument("--type", help="only this instrument type")
+    tables["list"].add_argument("--type", help="only this instrument type")
     cc.add_id_leaf(group, "show", "show a procedure and its points", _show)
-    deactivate = cc.fields_handler(
-        lambda store, args: set_procedure_active(
-            store, actor=args.actor, procedure_id=args.id, active=False
-        )
+    leaves = cc.register_leaves(
+        group,
+        [
+            cc.leaf(
+                "create",
+                "create a procedure template",
+                _create,
+                actor=True,
+                flags=("--code", "--name", "--type"),
+                optional_flags=("--price",),
+            ),
+            cc.leaf(
+                "deactivate",
+                "deactivate a procedure",
+                lambda store, args: set_procedure_active(
+                    store, actor=args.actor, procedure_id=args.id, active=False
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "price",
+                "set the procedure list price",
+                lambda store, args: set_procedure_price(
+                    store,
+                    actor=args.actor,
+                    procedure_id=args.id,
+                    price_cents=parse_cents("price", args.price),
+                ),
+                actor=True,
+                id_scoped=True,
+                flags=("--price",),
+            ),
+            cc.leaf(
+                "estimate",
+                "set estimated duration",
+                cc.producer(
+                    capacity.set_estimated_minutes,
+                    "actor procedure_id:id estimated_minutes:minutes",
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "add-point",
+                "add a template point",
+                lambda store, args: add_procedure_point(
+                    store,
+                    actor=args.actor,
+                    procedure_id=args.procedure,
+                    sort_order=args.sort_order,
+                    parameter=args.parameter or "",
+                    **cc.point_kwargs(args),
+                ),
+                actor=True,
+                procedure=True,
+            ),
+        ],
     )
-    cc.add_id_leaf(group, "deactivate", "deactivate a procedure", deactivate, actor=True)
-    price = cc.fields_handler(
-        lambda store, args: set_procedure_price(
-            store,
-            actor=args.actor,
-            procedure_id=args.id,
-            price_cents=parse_cents("price", args.price),
-        )
+    leaves["create"].add_argument(
+        "--required-level", type=int, required=True, help="competency 1-5"
     )
-    cc.add_id_leaf(
-        group, "price", "set the procedure list price", price, actor=True, flags=("--price",)
-    )
-    estimate = cc.fields_handler(
-        lambda store, args: capacity.set_estimated_minutes(
-            store, actor=args.actor, procedure_id=args.id, estimated_minutes=args.minutes
-        )
-    )
-    parser = cc.add_id_leaf(group, "estimate", "set estimated duration", estimate, actor=True)
-    parser.add_argument("--minutes", type=int, required=True)
-    add_point = cc.fields_handler(
-        lambda store, args: add_procedure_point(
-            store,
-            actor=args.actor,
-            procedure_id=args.procedure,
-            sort_order=args.sort_order,
-            parameter=args.parameter or "",
-            **cc.point_kwargs(args),
-        )
-    )
-    parser = cc.add_leaf(
-        group, "add-point", "add a template point", add_point, actor=True, procedure=True
-    )
-    cc.add_point_arguments(parser)
-    parser.add_argument("--sort-order", type=int, default=0)
-    parser.add_argument("--parameter", help="entry-rule parameter for readings")
-    points = cc.table_handler(
-        lambda store, args: list_procedure_points(store, args.procedure),
-        cc.cols("id label nominal unit tolerance_plus tolerance_minus uncertainty"),
-    )
-    cc.add_leaf(group, "points", "list template points", points, procedure=True)
+    leaves["estimate"].add_argument("--minutes", type=int, required=True)
+    cc.add_point_arguments(leaves["add-point"])
+    leaves["add-point"].add_argument("--sort-order", type=int, default=0)
+    leaves["add-point"].add_argument("--parameter", help="entry-rule parameter for readings")
     parser = cc.add_leaf(
         group,
         "add-component",
