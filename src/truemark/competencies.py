@@ -123,11 +123,16 @@ def has_any_records(store: Store, technician_id: int) -> bool:
     return row is not None
 
 
+def may_take(store: Store, technician_id: int, instrument_type: str, *, on: date) -> bool:
+    """True when no competency records exist or one covers the type."""
+    if not has_any_records(store, technician_id):
+        return True
+    return current_competency(store, technician_id, instrument_type, on=on) is not None
+
+
 def require_competent(store: Store, technician_id: int, instrument_type: str, *, on: date) -> None:
     """Refuse assignment when records exist but none covers the type."""
-    if not has_any_records(store, technician_id):
-        return
-    if current_competency(store, technician_id, instrument_type, on=on) is None:
+    if not may_take(store, technician_id, instrument_type, on=on):
         technician = get_technician(store, technician_id)
         raise CompetencyError(
             f"technician {technician.code} has no current {instrument_type} competency on {on}"

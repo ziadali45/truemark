@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from truemark import records
-from truemark.competencies import current_competency, has_any_records
+from truemark.competencies import may_take
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.scheduling import OPEN_STATUSES
@@ -78,12 +78,6 @@ def _open_jobs(store: Store) -> list[_JobRow]:
         f" WHERE j.status IN ({_OPEN}) ORDER BY j.promised_on, j.code",
         (DEFAULT_JOB_MINUTES, *OPEN_STATUSES),
     )
-
-
-def _may_take(store: Store, technician_id: int, instrument_type: str, on: date) -> bool:
-    if not has_any_records(store, technician_id):
-        return True
-    return current_competency(store, technician_id, instrument_type, on=on) is not None
 
 
 def optimisation_report(store: Store, *, as_of: str, max_moves: int = 5) -> OptimisationReport:
@@ -155,7 +149,7 @@ def _suggest_moves(
             for tech in technicians
             if tech.id != job.technician_id
             and load[tech.id] + job.minutes < deepest
-            and _may_take(store, tech.id, job.instrument_type, on)
+            and may_take(store, tech.id, job.instrument_type, on=on)
         ]
         if not targets:
             continue
@@ -189,7 +183,7 @@ def _unassigned(
         if job.technician_id is not None:
             continue
         eligible = [
-            tech for tech in technicians if _may_take(store, tech.id, job.instrument_type, on)
+            tech for tech in technicians if may_take(store, tech.id, job.instrument_type, on=on)
         ]
         suggested = min(eligible, key=lambda tech: (minutes[tech.id], tech.code), default=None)
         rows.append(
