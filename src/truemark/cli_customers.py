@@ -5,18 +5,7 @@ import argparse
 from truemark import cli_common as cc
 from truemark import credit_holds
 from truemark.capacity import set_weekly_capacity
-from truemark.cli_common import (
-    add_flags,
-    add_group,
-    add_id_leaf,
-    add_leaf,
-    add_list_leaf,
-    add_show_leaf,
-    fields_handler,
-    page_kwargs,
-    producer,
-    table_handler,
-)
+from truemark.cli_common import add_group, page_kwargs, producer
 from truemark.credit import set_credit_terms
 from truemark.customers import (
     create_customer,
@@ -147,42 +136,71 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     leaves["credit-hold-release"].add_argument(
         "--force", action="store_true", help="override a level-4 qualification"
     )
+    _register_technicians(subparsers)
 
+
+def _register_technicians(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
     technicians = add_group(subparsers, "technician", "laboratory technicians")
-    create_tech = fields_handler(
-        lambda store, args: create_technician(
-            store,
-            actor=args.actor,
-            code=args.code,
-            name=args.name,
-            competency_level=args.level,
-            email=args.email,
-        )
+    cc.register_tables(
+        technicians,
+        [
+            cc.table(
+                "list",
+                "list technicians",
+                lambda store, args: list_technicians(
+                    store, active_only=args.active_only, **page_kwargs(args)
+                ),
+                "id code name competency_level active",
+                paged=True,
+                active_only=True,
+            )
+        ],
     )
-    parser = add_leaf(technicians, "create", "create a technician", create_tech, actor=True)
-    add_flags(parser, ("--code", "--name"), ("--email",))
-    parser.add_argument("--level", type=int, required=True, help="competency level 1-5")
-    tech_listing = table_handler(
-        lambda store, args: list_technicians(
-            store, active_only=args.active_only, **page_kwargs(args)
-        ),
-        ["id", "code", "name", "competency_level", "active"],
+    leaves = cc.register_leaves(
+        technicians,
+        [
+            cc.leaf(
+                "create",
+                "create a technician",
+                lambda store, args: create_technician(
+                    store,
+                    actor=args.actor,
+                    code=args.code,
+                    name=args.name,
+                    competency_level=args.level,
+                    email=args.email,
+                ),
+                actor=True,
+                flags=("--code", "--name"),
+                optional_flags=("--email",),
+            ),
+            cc.leaf(
+                "show",
+                "show one technician",
+                lambda store, args: get_technician(store, args.id),
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "deactivate",
+                "deactivate a technician",
+                lambda store, args: set_technician_active(
+                    store, actor=args.actor, technician_id=args.id, active=False
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "capacity",
+                "set weekly capacity",
+                producer(
+                    set_weekly_capacity, "actor technician_id:id weekly_capacity_minutes:minutes"
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+        ],
     )
-    add_list_leaf(technicians, "list technicians", tech_listing, active_only=True)
-    add_show_leaf(technicians, "show one technician", get_technician)
-    deactivate = fields_handler(
-        lambda store, args: set_technician_active(
-            store, actor=args.actor, technician_id=args.id, active=False
-        )
-    )
-    add_id_leaf(technicians, "deactivate", "deactivate a technician", deactivate, actor=True)
-    capacity = fields_handler(
-        lambda store, args: set_weekly_capacity(
-            store,
-            actor=args.actor,
-            technician_id=args.id,
-            weekly_capacity_minutes=args.minutes,
-        )
-    )
-    parser = add_id_leaf(technicians, "capacity", "set weekly capacity", capacity, actor=True)
-    parser.add_argument("--minutes", type=int, required=True, help="minutes per week")
+    leaves["create"].add_argument("--level", type=int, required=True, help="competency level 1-5")
+    leaves["capacity"].add_argument("--minutes", type=int, required=True, help="minutes per week")
