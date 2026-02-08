@@ -216,89 +216,113 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_point_arguments(leaves["add-point"])
     leaves["add-point"].add_argument("--sort-order", type=int, default=0)
     leaves["add-point"].add_argument("--parameter", help="entry-rule parameter for readings")
-    parser = cc.add_leaf(
+    _register_budget(group)
+
+
+def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Uncertainty budget, env-limit and revision leaves as specs."""
+    tables = cc.register_tables(
         group,
-        "add-component",
-        "add an uncertainty budget component",
-        cc.fields_handler(_add_component),
-        actor=True,
-        procedure=True,
-        flags=("--name", "--kind", "--distribution", "--estimate"),
-        optional_flags=("--sensitivity", "--source"),
-    )
-    parser.add_argument("--degrees-of-freedom", type=int)
-    components = cc.table_handler(
-        lambda store, args: [
-            _component_payload(item) for item in budgets.list_components(store, args.procedure)
+        [
+            cc.table(
+                "components",
+                "list uncertainty budget components",
+                lambda store, args: [
+                    _component_payload(item)
+                    for item in budgets.list_components(store, args.procedure)
+                ],
+                "id name kind distribution estimate standard_uncertainty contribution",
+                procedure=True,
+            ),
+            cc.table(
+                "guard-bands",
+                "guard widths per alpha level",
+                lambda store, args: budget_guard_bands(
+                    store,
+                    args.procedure,
+                    alphas=parse_alpha_choice(args.alpha),
+                    coverage_factor=parse_decimal("coverage_factor", args.coverage_factor),
+                ),
+                "alpha label z_value combined_uncertainty expanded_uncertainty guard_width unit",
+                procedure=True,
+            ),
+            cc.table(
+                "revisions",
+                "list procedure revisions",
+                lambda store, args: procedure_revisions.list_revisions(store, args.id),
+                "id revision_no summary effective_on approved_by status",
+                id_scoped=True,
+            ),
         ],
-        cc.cols("id name kind distribution estimate standard_uncertainty contribution"),
     )
-    cc.add_leaf(
-        group, "components", "list uncertainty budget components", components, procedure=True
+    tables["guard-bands"].add_argument(
+        "--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)"
     )
-    remove = cc.fields_handler(
-        lambda store, args: _component_payload(
-            budgets.remove_component(store, actor=args.actor, component_id=args.id)
-        )
-    )
-    cc.add_id_leaf(group, "remove-component", "remove an uncertainty component", remove, actor=True)
+    tables["guard-bands"].add_argument("--coverage-factor", default="2", help="k, default 2")
     parser = cc.add_leaf(group, "budget", "compute the uncertainty budget", _budget, procedure=True)
     parser.add_argument("--coverage-factor", default="2", help="k, default 2")
-    guard_cols = "alpha label z_value combined_uncertainty expanded_uncertainty guard_width unit"
-    guard = cc.table_handler(
-        lambda store, args: budget_guard_bands(
-            store,
-            args.procedure,
-            alphas=parse_alpha_choice(args.alpha),
-            coverage_factor=parse_decimal("coverage_factor", args.coverage_factor),
-        ),
-        cc.cols(guard_cols),
-    )
-    parser = cc.add_leaf(
-        group, "guard-bands", "guard widths per alpha level", guard, procedure=True
-    )
-    parser.add_argument("--alpha", help="one alpha level, e.g. 0.05 or 5% (default: all)")
-    parser.add_argument("--coverage-factor", default="2", help="k, default 2")
-    env_limits = cc.fields_handler(
-        lambda store, args: set_limits(
-            store,
-            actor=args.actor,
-            procedure_id=args.id,
-            temp_min_c=args.temp_min,
-            temp_max_c=args.temp_max,
-            humidity_min_pct=args.humidity_min,
-            humidity_max_pct=args.humidity_max,
-            policy=args.policy or "warn",
-        )
-    )
-    cc.add_id_leaf(
+    leaves = cc.register_leaves(
         group,
-        "env-limits",
-        "set environmental limits and policy",
-        env_limits,
-        actor=True,
-        optional_flags=("--temp-min", "--temp-max", "--humidity-min", "--humidity-max", "--policy"),
+        [
+            cc.leaf(
+                "add-component",
+                "add an uncertainty budget component",
+                _add_component,
+                actor=True,
+                procedure=True,
+                flags=("--name", "--kind", "--distribution", "--estimate"),
+                optional_flags=("--sensitivity", "--source"),
+            ),
+            cc.leaf(
+                "remove-component",
+                "remove an uncertainty component",
+                lambda store, args: _component_payload(
+                    budgets.remove_component(store, actor=args.actor, component_id=args.id)
+                ),
+                actor=True,
+                id_scoped=True,
+            ),
+            cc.leaf(
+                "env-limits",
+                "set environmental limits and policy",
+                lambda store, args: set_limits(
+                    store,
+                    actor=args.actor,
+                    procedure_id=args.id,
+                    temp_min_c=args.temp_min,
+                    temp_max_c=args.temp_max,
+                    humidity_min_pct=args.humidity_min,
+                    humidity_max_pct=args.humidity_max,
+                    policy=args.policy or "warn",
+                ),
+                actor=True,
+                id_scoped=True,
+                optional_flags=(
+                    "--temp-min",
+                    "--temp-max",
+                    "--humidity-min",
+                    "--humidity-max",
+                    "--policy",
+                ),
+            ),
+            cc.leaf(
+                "revise",
+                "draft a procedure revision",
+                cc.producer(procedure_revisions.draft_revision, "actor procedure_id:id summary"),
+                actor=True,
+                id_scoped=True,
+                flags=("--summary",),
+            ),
+            cc.leaf(
+                "approve-revision",
+                "approve a draft revision",
+                cc.producer(
+                    procedure_revisions.approve_revision, "actor revision_id:id effective_on:on"
+                ),
+                actor=True,
+                on=True,
+                id_scoped=True,
+            ),
+        ],
     )
-    draft = cc.fields_handler(
-        lambda store, args: procedure_revisions.draft_revision(
-            store, actor=args.actor, procedure_id=args.id, summary=args.summary
-        )
-    )
-    cc.add_id_leaf(
-        group, "revise", "draft a procedure revision", draft, actor=True, flags=("--summary",)
-    )
-    approve = cc.fields_handler(
-        lambda store, args: procedure_revisions.approve_revision(
-            store, actor=args.actor, revision_id=args.id, effective_on=args.on
-        )
-    )
-    cc.add_id_leaf(
-        group, "approve-revision", "approve a draft revision", approve, actor=True, on=True
-    )
-    cc.add_id_table_leaf(
-        group,
-        "revisions",
-        "list procedure revisions",
-        lambda store, args: procedure_revisions.list_revisions(store, args.id),
-        cc.cols("id revision_no summary effective_on approved_by status"),
-    )
+    leaves["add-component"].add_argument("--degrees-of-freedom", type=int)
