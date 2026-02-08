@@ -376,3 +376,21 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
         return fn(store, **fields)
 
     return produce
+
+
+def tables(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    *specs: TableSpec,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Variadic register_tables: specs as arguments, not a list."""
+    return register_tables(subparsers, list(specs), id_scoped=id_scoped)
+
+
+def leaves(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    *specs: LeafSpec,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Variadic register_leaves: specs as arguments, not a list."""
+    return register_leaves(subparsers, list(specs), id_scoped=id_scoped)
