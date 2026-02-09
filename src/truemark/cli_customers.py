@@ -21,111 +21,108 @@ from truemark.technicians import (
     set_technician_active,
 )
 
+# Customer and technician creation take the same identity flags.
+_CREATE_OPTS = {"actor": True, "flags": ("--code", "--name"), "optional_flags": ("--email",)}
+
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     customers = add_group(subparsers, "customer", "customer accounts")
-    cc.register_tables(
+    cc.tables(
         customers,
-        [
-            cc.table(
-                "list",
-                "list customers",
-                lambda store, args: list_customers(
-                    store, active_only=args.active_only, **page_kwargs(args)
-                ),
-                "id code name email active",
-                paged=True,
-                active_only=True,
+        cc.table(
+            "list",
+            "list customers",
+            lambda store, args: list_customers(
+                store, active_only=args.active_only, **page_kwargs(args)
             ),
-            cc.table(
-                "credit-holds",
-                "credit hold history for a customer",
-                lambda store, args: credit_holds.list_holds(store, args.id),
-                "id invoice_id source status reason placed_on released_on release_reason",
-                id_scoped=True,
-            ),
-        ],
+            "id code name email active",
+            paged=True,
+            active_only=True,
+        ),
+        cc.table(
+            "credit-holds",
+            "credit hold history for a customer",
+            lambda store, args: credit_holds.list_holds(store, args.id),
+            "id invoice_id source status reason placed_on released_on release_reason",
+            id_scoped=True,
+        ),
     )
-    leaves = cc.register_leaves(
+    leaves = cc.leaves(
         customers,
-        [
-            cc.leaf(
-                "create",
-                "create a customer",
-                lambda store, args: create_customer(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    name=args.name,
-                    email=args.email,
-                    address=args.address or "",
+        cc.leaf(
+            "create",
+            "create a customer",
+            lambda store, args: create_customer(
+                store,
+                actor=args.actor,
+                code=args.code,
+                name=args.name,
+                email=args.email,
+                address=args.address or "",
+            ),
+            **_CREATE_OPTS,
+        ),
+        cc.leaf(
+            "show",
+            "show one customer",
+            lambda store, args: get_customer(store, args.id),
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "deactivate",
+            "deactivate a customer",
+            lambda store, args: set_customer_active(
+                store, actor=args.actor, customer_id=args.id, active=False
+            ),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "activate",
+            "activate a customer",
+            lambda store, args: set_customer_active(
+                store, actor=args.actor, customer_id=args.id, active=True
+            ),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "credit-terms",
+            "set credit limit and terms",
+            lambda store, args: set_credit_terms(
+                store,
+                actor=args.actor,
+                customer_id=args.id,
+                credit_limit_cents=(
+                    None if args.no_limit else parse_cents("credit_limit", args.credit_limit)
                 ),
-                actor=True,
-                flags=("--code", "--name"),
-                optional_flags=("--email",),
+                payment_terms_days=args.terms_days,
             ),
-            cc.leaf(
-                "show",
-                "show one customer",
-                lambda store, args: get_customer(store, args.id),
-                id_scoped=True,
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "credit-hold",
+            "place a credit hold on a customer",
+            producer(
+                credit_holds.place_hold,
+                "actor customer_id:id reason placed_on:on invoice_id:invoice",
             ),
-            cc.leaf(
-                "deactivate",
-                "deactivate a customer",
-                lambda store, args: set_customer_active(
-                    store, actor=args.actor, customer_id=args.id, active=False
-                ),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "activate",
-                "activate a customer",
-                lambda store, args: set_customer_active(
-                    store, actor=args.actor, customer_id=args.id, active=True
-                ),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "credit-terms",
-                "set credit limit and terms",
-                lambda store, args: set_credit_terms(
-                    store,
-                    actor=args.actor,
-                    customer_id=args.id,
-                    credit_limit_cents=(
-                        None if args.no_limit else parse_cents("credit_limit", args.credit_limit)
-                    ),
-                    payment_terms_days=args.terms_days,
-                ),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "credit-hold",
-                "place a credit hold on a customer",
-                producer(
-                    credit_holds.place_hold,
-                    "actor customer_id:id reason placed_on:on invoice_id:invoice",
-                ),
-                actor=True,
-                on=True,
-                id_scoped=True,
-                flags=("--reason",),
-                ids=("--invoice",),
-            ),
-            cc.leaf(
-                "credit-hold-release",
-                "release a credit hold by hold id",
-                producer(credit_holds.release_hold, "actor hold_id:id reason released_on:on force"),
-                actor=True,
-                on=True,
-                id_scoped=True,
-                flags=("--reason",),
-            ),
-        ],
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--reason",),
+            ids=("--invoice",),
+        ),
+        cc.leaf(
+            "credit-hold-release",
+            "release a credit hold by hold id",
+            producer(credit_holds.release_hold, "actor hold_id:id reason released_on:on force"),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--reason",),
+        ),
     )
     leaves["create"].add_argument("--address", help="postal address for shipping labels")
     leaves["credit-terms"].add_argument("--credit-limit", help="amount, e.g. 5000.00")
