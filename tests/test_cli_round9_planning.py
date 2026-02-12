@@ -7,6 +7,15 @@ import pytest
 from helpers import command_json, create_job_cli, quiet, run_command
 
 
+def _seed_job_and_technician(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Seeded job plus a second technician for the balance leaves."""
+    assert quiet(capsys, create_job_cli(db)) == 0
+    code, _out = run_command(
+        db, capsys, "technician create --actor alice --code T02 --name Jo --level 3"
+    )
+    assert code == 0
+
+
 def test_sla_forecast_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
     assert quiet(capsys, create_job_cli(db)) == 0
@@ -29,11 +38,7 @@ def test_sla_forecast_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -
 
 def test_schedule_balance_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    assert quiet(capsys, create_job_cli(db)) == 0
-    code, _out = run_command(
-        db, capsys, "technician create --actor alice --code T02 --name Jo --level 3"
-    )
-    assert code == 0
+    _seed_job_and_technician(db, capsys)
     balance = command_json(db, capsys, "schedule balance --as-of 2026-12-20")
     assert {row["technician_code"] for row in balance} == {"T01", "T02"}
     suggestions = command_json(db, capsys, "schedule rebalance-suggestions --as-of 2026-12-20")
@@ -50,11 +55,7 @@ def test_schedule_balance_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str
 
 def test_schedule_rebalance_apply_leaf(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db = lab_db
-    assert quiet(capsys, create_job_cli(db)) == 0
-    code, _out = run_command(
-        db, capsys, "technician create --actor alice --code T02 --name Jo --level 3"
-    )
-    assert code == 0
+    _seed_job_and_technician(db, capsys)
     move = command_json(
         db,
         capsys,
