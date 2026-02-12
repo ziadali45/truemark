@@ -1,11 +1,10 @@
 """Due-item listing and periodic job generation for contracts."""
 
-import calendar
 from datetime import date
 from typing import NamedTuple
 
 from truemark.contracts import ContractStatus
-from truemark.dates import parse_date
+from truemark.dates import add_months, parse_date
 from truemark.jobs import apply_procedure, create_job
 from truemark.records import audit_change, list_records
 from truemark.store import Store
@@ -34,15 +33,6 @@ JOIN instruments inst ON inst.id = i.instrument_id
 WHERE c.status = 'active' AND i.next_due_on <= ? AND i.next_due_on <= c.ends_on
 ORDER BY i.next_due_on, c.code, i.id
 """
-
-
-def add_months(day: date, months: int) -> date:
-    """Calendar month addition, clamping to the target month's end."""
-    total = day.year * 12 + (day.month - 1) + months
-    year, month = divmod(total, 12)
-    month += 1
-    last_day = calendar.monthrange(year, month)[1]
-    return date(year, month, min(day.day, last_day))
 
 
 def due_items(store: Store, *, as_of: str) -> list[DueItem]:

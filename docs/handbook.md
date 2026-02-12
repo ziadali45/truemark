@@ -1,10 +1,11 @@
 # Operator handbook
 
 Day-to-day procedures for collections, the audit programme and
-consumables (chapter 1), and for scheduling, competency cover,
-certificate lookup and uncertainty review (chapter 2). Every
-command named here exists in the CLI; a test pins the handbook
-to the real command surface.
+consumables (chapter 1), for scheduling, competency cover,
+certificate lookup and uncertainty review (chapter 2), and for
+breach forecasting, workload balancing and equipment replacement
+(chapter 3). Every command named here exists in the CLI; a test
+pins the handbook to the real command surface.
 
 ## Collections: promises and credit holds
 
@@ -111,3 +112,51 @@ halved figure per component so the review can see that before
 spending effort. If no single component dominates, the budget is
 balanced and further reduction means a better standard or a
 different method, not more repetitions.
+
+## Chapter 3: breach forecasting, balancing and replacement
+
+A promise is breached long before the promised date: the queue
+decides it. Run `sla breach-projection` every morning. Each open
+job is projected from that customer's own turnaround history —
+median and p90 of the last 180 days — and its place in the open
+queue at the laboratory's recent throughput. Critical means the
+median projection already misses the promise: call the customer
+that day, not on the promised date. Watch means a typical run
+makes it and a slow run does not; those jobs get the experienced
+technician and no new work ahead of them. `sla customer-risk`
+rolls the same projection up per customer, so the account with
+three critical jobs is one conversation, not three surprises.
+Freeze the week with `sla forecast-record` every Monday, and
+read `sla forecast-accuracy` monthly: if projected breaches are
+not becoming actual breaches, the forecast is crying wolf and
+the turnaround basis needs a look before anyone trusts it less.
+
+Balancing is a weekly habit, not a rescue. `schedule balance`
+tiers every queue idle, balanced, loaded or overloaded in weeks
+of that technician's own capacity. When one queue is overloaded
+beside a balanced one, `schedule rebalance-suggestions` names
+the moves that actually help, with both queues' backlog before
+and after. Apply them with
+`schedule rebalance-apply-suggested` and a reason, or move a
+single job with `schedule rebalance-apply`. The guards refuse
+work already in progress, an inactive or not-yet-competent
+target, and churn — a move that leaves the target deeper than
+the source was. Overriding the churn guard needs a reason
+someone senior would sign. `schedule rebalance-moves` is the
+audit list: who moved what, when, and why.
+
+Equipment replacement is planned from evidence.
+`asset replacement-scores` weighs age against useful life,
+maintenance spend and frequency over the last twelve months,
+and whether the asset is sitting in maintenance now. A
+replace_now asset is failing, not merely old: get the quotation
+this quarter. `asset replacement-schedule` projects end-of-life
+dates inside the horizon and `asset replacement-budget` prices
+them by year at like-for-like cost, which is the number finance
+plans against until a quotation replaces it. Record the decision
+with `asset replacement-plan` — it freezes the score that
+justified it, and only one open plan per asset is allowed, so
+the same replacement is never budgeted twice. Approve, defer or
+complete it with `asset replacement-plan-transition`; a deferred
+plan keeps its frozen score, so next year's review sees why it
+was raised and why it waited.

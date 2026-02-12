@@ -42,5 +42,15 @@ truemark --db lab.db schedule escalation
   actually reduces the deepest backlog.
 - `schedule unassigned` lists unassigned open jobs by promise
   urgency with the least-loaded competent technician suggested.
+- `schedule balance` tiers each queue idle, balanced, loaded or
+  overloaded by backlog weeks. `schedule rebalance-suggestions`
+  shows improving moves with both queues' backlog before and
+  after; `schedule rebalance-apply` moves one job under guard
+  (movable status, active competent target, and the move must
+  not leave the target deeper than the source was, unless
+  `--override-guard` is passed with its `--note` reason), and
+  `schedule rebalance-apply-suggested` applies the suggestion
+  list in order, skipping any move a guard refuses.
+  `schedule rebalance-moves` is the audit list of applied moves.
 
 A negative `--within-days` is refused with exit code `2`.

@@ -238,28 +238,30 @@ def add_listing_leaf(
     return add_flags(parser, (), filter_flags)
 
 
-def add_table_leaf(
-    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
-    verb: str,
-    help_text: str,
-    produce: Callable[[Store, argparse.Namespace], Any],
-    columns: list[str],
-    **opts: Any,
-) -> argparse.ArgumentParser:
-    """Named table-report leaf; ``opts`` are add_leaf's keyword arguments."""
-    return add_leaf(subparsers, verb, help_text, table_handler(produce, columns), **opts)
+def _table_leaf_factory(
+    add: Callable[..., argparse.ArgumentParser],
+) -> Callable[..., argparse.ArgumentParser]:
+    """Table-report leaf over one registration helper.
+
+    The plain and id-scoped variants differ only in which helper
+    registers the leaf; ``opts`` are add_leaf's keyword arguments.
+    """
+
+    def add_table(
+        subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+        verb: str,
+        help_text: str,
+        produce: Callable[[Store, argparse.Namespace], Any],
+        columns: list[str],
+        **opts: Any,
+    ) -> argparse.ArgumentParser:
+        return add(subparsers, verb, help_text, table_handler(produce, columns), **opts)
+
+    return add_table
 
 
-def add_id_table_leaf(
-    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
-    verb: str,
-    help_text: str,
-    produce: Callable[[Store, argparse.Namespace], Any],
-    columns: list[str],
-    **opts: Any,
-) -> argparse.ArgumentParser:
-    """Id-scoped table leaf, for child rows of one parent record."""
-    return add_id_leaf(subparsers, verb, help_text, table_handler(produce, columns), **opts)
+add_table_leaf = _table_leaf_factory(add_leaf)
+add_id_table_leaf = _table_leaf_factory(add_id_leaf)
 
 
 def add_show_leaf(
@@ -376,3 +378,21 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
         return fn(store, **fields)
 
     return produce
+
+
+def tables(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    *specs: TableSpec,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Variadic register_tables: specs as arguments, not a list."""
+    return register_tables(subparsers, list(specs), id_scoped=id_scoped)
+
+
+def leaves(
+    subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    *specs: LeafSpec,
+    id_scoped: bool = False,
+) -> dict[str, argparse.ArgumentParser]:
+    """Variadic register_leaves: specs as arguments, not a list."""
+    return register_leaves(subparsers, list(specs), id_scoped=id_scoped)

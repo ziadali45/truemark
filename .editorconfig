@@ -1,0 +1,27 @@
+# Editor settings matching the enforced toolchain: ruff formats
+# Python at 100 columns with 4-space indent, and every text file
+# ends with a newline so diffs stay clean.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.py]
+indent_style = space
+indent_size = 4
+max_line_length = 100
+
+[*.{md,yml,yaml,toml,txt}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+# Markdown hard breaks are two trailing spaces; keep them.
+trim_trailing_whitespace = false
+
+[Dockerfile]
+indent_style = space
+indent_size = 4

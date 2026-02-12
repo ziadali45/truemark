@@ -12,7 +12,7 @@ capacity, preferring the technician with the most headroom.
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from truemark.competencies import current_competency, has_any_records
+from truemark.competencies import may_take
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import get_instrument
@@ -87,6 +87,17 @@ class TechnicianLoad(NamedTuple):
     utilisation_pct: float | None
 
 
+def _load(code: str, capacity: int, booked: int, open_jobs: int) -> TechnicianLoad:
+    return TechnicianLoad(
+        technician_code=code,
+        capacity_minutes=capacity,
+        booked_minutes=booked,
+        headroom_minutes=capacity - booked,
+        open_jobs=open_jobs,
+        utilisation_pct=round(100.0 * booked / capacity, 1) if capacity else None,
+    )
+
+
 def technician_load(store: Store, technician_id: int, *, week_of: str) -> TechnicianLoad:
     technician = get_technician(store, technician_id)
     monday, sunday = week_bounds(parse_date("week_of", week_of))
@@ -105,15 +116,7 @@ def technician_load(store: Store, technician_id: int, *, week_of: str) -> Techni
         else max(30, 15 * int(row["points"]))
         for row in rows
     )
-    capacity = technician.weekly_capacity_minutes
-    return TechnicianLoad(
-        technician_code=technician.code,
-        capacity_minutes=capacity,
-        booked_minutes=booked,
-        headroom_minutes=capacity - booked,
-        open_jobs=len(rows),
-        utilisation_pct=round(100.0 * booked / capacity, 1) if capacity else None,
-    )
+    return _load(technician.code, technician.weekly_capacity_minutes, booked, len(rows))
 
 
 def capacity_report(store: Store, *, week_of: str) -> list[TechnicianLoad]:
@@ -141,18 +144,7 @@ def capacity_report(store: Store, *, week_of: str) -> list[TechnicianLoad]:
         (*OPEN_STATUSES, monday.isoformat(), sunday.isoformat()),
     )
     loads = [
-        TechnicianLoad(
-            technician_code=str(row["code"]),
-            capacity_minutes=int(row["capacity"]),
-            booked_minutes=int(row["booked"]),
-            headroom_minutes=int(row["capacity"]) - int(row["booked"]),
-            open_jobs=int(row["open_jobs"]),
-            utilisation_pct=(
-                round(100.0 * int(row["booked"]) / int(row["capacity"]), 1)
-                if int(row["capacity"])
-                else None
-            ),
-        )
+        _load(str(row["code"]), int(row["capacity"]), int(row["booked"]), int(row["open_jobs"]))
         for row in rows
     ]
     return sorted(loads, key=lambda load: load.headroom_minutes)
@@ -172,10 +164,7 @@ def suggest_assignment(store: Store, job_id: int, *, week_of: str) -> list[Assig
     estimate = job_estimate_minutes(store, job_id)
     suggestions: list[AssignmentSuggestion] = []
     for technician in list_technicians(store, active_only=True):
-        competent = not has_any_records(store, technician.id) or (
-            current_competency(store, technician.id, instrument.instrument_type, on=job.received_on)
-            is not None
-        )
+        competent = may_take(store, technician.id, instrument.instrument_type, on=job.received_on)
         load = technician_load(store, technician.id, week_of=week_of)
         suggestions.append(
             AssignmentSuggestion(

@@ -53,4 +53,96 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON outlier_reviews (point_id, phase, id);
         """,
     ),
+    (
+        86,
+        "sla breach forecast snapshots",
+        """
+        CREATE TABLE sla_forecast_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            as_of TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            open_jobs INTEGER NOT NULL CHECK (open_jobs >= 0),
+            critical_jobs INTEGER NOT NULL CHECK (critical_jobs >= 0),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE sla_forecast_lines (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES sla_forecast_runs(id),
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            customer_code TEXT NOT NULL,
+            promised_on TEXT,
+            projected_on TEXT NOT NULL,
+            projected_p90_on TEXT NOT NULL,
+            risk TEXT NOT NULL
+                CHECK (risk IN ('breached', 'critical', 'watch',
+                                'comfortable', 'unpromised')),
+            queue_position INTEGER NOT NULL CHECK (queue_position >= 1),
+            expected_days INTEGER NOT NULL CHECK (expected_days >= 0),
+            UNIQUE (run_id, job_id)
+        );
+        CREATE INDEX sla_forecast_lines_run_idx
+            ON sla_forecast_lines (run_id, risk, projected_on);
+        CREATE INDEX sla_forecast_lines_job_idx
+            ON sla_forecast_lines (job_id, run_id);
+        """,
+    ),
+    (
+        87,
+        "technician workload rebalance moves",
+        """
+        CREATE TABLE rebalance_moves (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            from_technician_id INTEGER REFERENCES technicians(id),
+            to_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            moved_by TEXT NOT NULL,
+            moved_on TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes >= 0),
+            source_backlog_minutes INTEGER NOT NULL
+                CHECK (source_backlog_minutes >= 0),
+            target_backlog_minutes INTEGER NOT NULL
+                CHECK (target_backlog_minutes >= 0),
+            override_guard INTEGER NOT NULL DEFAULT 0
+                CHECK (override_guard IN (0, 1)),
+            CHECK (from_technician_id IS NULL
+                   OR from_technician_id <> to_technician_id)
+        );
+        CREATE INDEX rebalance_moves_job_idx
+            ON rebalance_moves (job_id, moved_on, id);
+        CREATE INDEX rebalance_moves_target_idx
+            ON rebalance_moves (to_technician_id, moved_on, id);
+        """,
+    ),
+    (
+        88,
+        "equipment replacement plans",
+        """
+        CREATE TABLE replacement_plans (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            asset_id INTEGER NOT NULL REFERENCES equipment_assets(id),
+            planned_on TEXT NOT NULL,
+            budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+            score_at_plan INTEGER NOT NULL
+                CHECK (score_at_plan BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'approved', 'deferred',
+                                  'completed', 'cancelled')),
+            created_by TEXT NOT NULL,
+            created_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (planned_on >= created_on),
+            CHECK (decided_on IS NULL OR decided_on >= created_on)
+        );
+        CREATE UNIQUE INDEX replacement_plans_open_idx
+            ON replacement_plans (asset_id)
+            WHERE status IN ('planned', 'approved');
+        CREATE INDEX replacement_plans_due_idx
+            ON replacement_plans (status, planned_on, id);
+        """,
+    ),
 )

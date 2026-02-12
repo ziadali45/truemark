@@ -40,3 +40,6 @@ coverage report
   migration.
 - Duplication and coverage ceilings only ratchet in the stricter direction.
 - English only in code, comments, documentation and commit messages.
+- `.editorconfig` mirrors the ruff settings (100 columns, 4-space
+  Python indent, final newline) so editors agree with CI before the
+  format check runs; change both together or neither.

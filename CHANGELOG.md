@@ -19,11 +19,29 @@ Keep a Changelog and versions follow Semantic Versioning.
 - Traceability lineage graph export as Graphviz DOT or JSON, for
   all standards or one standard's chain plus descendants, with
   node health judged on the as-of day.
+- Customer SLA breach forecasting: per-job completion projections
+  from customer turnaround history and queue position, risk tiers,
+  per-customer rollup, frozen forecast snapshots and accuracy
+  scoring against completed jobs. Schema migration 86.
+- Technician workload balancing: load tiers in backlog weeks,
+  rebalance suggestions with before/after queues, and guarded
+  apply (single or suggested list) recorded with reasons.
+  Schema migration 87.
+- Equipment replacement planning: age/condition/cost scoring,
+  replacement schedule, budget rollup by year and category, and
+  replacement plans that freeze the justifying score.
+  Schema migration 88.
+- Operator handbook chapter 3: breach forecasting, workload
+  balancing and equipment replacement procedure.
 
 ### Changed
 
 - Round-7 schema migrations 76–78 split into their own module so
   no source file exceeds 500 lines; SQL unchanged.
+- SLA and schedule CLI leaves registered table-driven from spec
+  rows; command surface and flags unchanged apart from the new
+  leaves above. An `.editorconfig` now mirrors the ruff settings
+  so editors agree with CI before the format check runs.
 
 ## [0.8.0] - 2024-12-25
 

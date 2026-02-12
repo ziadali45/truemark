@@ -130,6 +130,17 @@ and the gain or loss against proceeds — in the same transaction.
 - `asset depreciation-annual` — depreciation charged in a calendar year
 - `asset book-values` — book values under each asset's policy
 - `asset write-off` — disposal book value and gain/loss
+- `asset replacement-scores` — replacement score from age, condition
+  and maintenance cost, tiered replace_now to healthy
+- `asset replacement-schedule` — assets due inside a horizon,
+  like-for-like at acquisition cost
+- `asset replacement-budget` — replacement spend by year, cumulative
+- `asset replacement-budget-categories` — replacement spend by category
+- `asset replacement-plan` — plan a replacement, freezing its score;
+  one open plan per asset
+- `asset replacement-plans` — list replacement plans by status
+- `asset replacement-plan-transition` — approve, defer, complete or
+  cancel a plan with the decision recorded
 
 ## Interval reviews
 

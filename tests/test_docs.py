@@ -44,10 +44,15 @@ def test_scheduling_guide_covers_every_schedule_command() -> None:
     leaves = leaf_commands(build_parser())
     schedule_leaves = [leaf for leaf in leaves if leaf.startswith("schedule ")]
     assert sorted(schedule_leaves) == [
+        "schedule balance",
         "schedule escalation",
         "schedule forecast",
         "schedule moves",
         "schedule optimise",
+        "schedule rebalance-apply",
+        "schedule rebalance-apply-suggested",
+        "schedule rebalance-moves",
+        "schedule rebalance-suggestions",
         "schedule risk",
         "schedule standard-impact",
         "schedule unassigned",

@@ -35,6 +35,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark asset show`
 - `truemark asset transition`
 - `truemark asset write-off`
+- `truemark asset replacement-scores`
+- `truemark asset replacement-schedule`
+- `truemark asset replacement-budget`
+- `truemark asset replacement-budget-categories`
+- `truemark asset replacement-plans`
+- `truemark asset replacement-plan`
+- `truemark asset replacement-plan-transition`
 - `truemark audit`
 - `truemark authorization gaps`
 - `truemark authorization grant`
@@ -589,6 +596,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule standard-impact`
 - `truemark schedule unassigned`
 - `truemark schedule workload`
+- `truemark schedule balance`
+- `truemark schedule rebalance-suggestions`
+- `truemark schedule rebalance-apply`
+- `truemark schedule rebalance-apply-suggested`
+- `truemark schedule rebalance-moves`
 - `truemark shift acknowledge`
 - `truemark shift add-item`
 - `truemark shift close`
@@ -606,6 +618,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark sla settle-credit`
 - `truemark sla terms`
 - `truemark sla forecast`
+- `truemark sla breach-projection`
+- `truemark sla customer-risk`
+- `truemark sla forecast-record`
+- `truemark sla forecast-runs`
+- `truemark sla forecast-lines`
+- `truemark sla forecast-accuracy`
 - `truemark sla summary`
 - `truemark sla technicians`
 - `truemark snapshot capture`
