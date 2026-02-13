@@ -79,94 +79,90 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
 def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Legal-hold release and archive batch leaves as spec rows."""
-    cc.register_tables(
+    cc.tables(
         group,
-        [
-            cc.table(
-                "archive-batches",
-                "list archive batches",
-                lambda store, args: approval.list_batches(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
-                "id code record_type as_of retention_years eligible held archived status",
-                status=True,
-                paged=True,
+        cc.table(
+            "archive-batches",
+            "list archive batches",
+            lambda store, args: approval.list_batches(
+                store, status=args.status, **cc.page_kwargs(args)
             ),
-            cc.table(
-                "archive-search",
-                "search archive batches by text, status or record type",
-                lambda store, args: drills.search_archive(
-                    store,
-                    query=args.query,
-                    status=args.status,
-                    record_type=args.record_type,
-                    **cc.page_kwargs(args),
-                ),
-                "id code record_type as_of eligible held archived status note",
-                status=True,
-                paged=True,
-                optional_flags=("--query", "--record-type"),
+            "id code record_type as_of retention_years eligible held archived status",
+            status=True,
+            paged=True,
+        ),
+        cc.table(
+            "archive-search",
+            "search archive batches by text, status or record type",
+            lambda store, args: drills.search_archive(
+                store,
+                query=args.query,
+                status=args.status,
+                record_type=args.record_type,
+                **cc.page_kwargs(args),
             ),
-        ],
+            "id code record_type as_of eligible held archived status note",
+            status=True,
+            paged=True,
+            optional_flags=("--query", "--record-type"),
+        ),
     )
-    leaves = cc.register_leaves(
+    leaves = cc.leaves(
         group,
-        [
-            cc.leaf(
-                "release-hold",
-                "release a legal hold",
-                cc.producer(legal_holds.release_hold, "actor hold_id:id released_on:on reason"),
-                actor=True,
-                on=True,
-                id_scoped=True,
-                flags=("--reason",),
+        cc.leaf(
+            "release-hold",
+            "release a legal hold",
+            cc.producer(legal_holds.release_hold, "actor hold_id:id released_on:on reason"),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--reason",),
+        ),
+        cc.leaf(
+            "archive-assess",
+            "assess an archive batch",
+            lambda store, args: assess_archive(
+                store,
+                actor=args.actor,
+                code=args.code,
+                record_type=args.record_type,
+                as_of=cc.as_of_text(args),
+                retention_years=args.years,
+                note=args.note,
             ),
-            cc.leaf(
-                "archive-assess",
-                "assess an archive batch",
-                lambda store, args: assess_archive(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    record_type=args.record_type,
-                    as_of=cc.as_of_text(args),
-                    retention_years=args.years,
-                    note=args.note,
-                ),
-                actor=True,
-                as_of=True,
-                flags=("--code", "--record-type"),
-                optional_flags=("--note",),
-            ),
-            cc.leaf(
-                "archive-approve",
-                "approve an archive batch",
-                cc.producer(approval.approve_batch, "actor batch_id:id"),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "archive-reject",
-                "reject an archive batch",
-                cc.producer(approval.reject_batch, "actor batch_id:id"),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "archive-complete",
-                "complete an archive batch",
-                cc.producer(approval.complete_batch, "actor batch_id:id completed_on:on archived"),
-                actor=True,
-                on=True,
-                id_scoped=True,
-                required_ids=("--archived",),
-            ),
-            cc.leaf(
-                "archive-summary",
-                "archive batch and hold totals",
-                cc.producer(approval.archive_summary, ""),
-            ),
-        ],
+            actor=True,
+            as_of=True,
+            flags=("--code", "--record-type"),
+            optional_flags=("--note",),
+        ),
+        cc.leaf(
+            "archive-approve",
+            "approve an archive batch",
+            cc.producer(approval.approve_batch, "actor batch_id:id"),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "archive-reject",
+            "reject an archive batch",
+            cc.producer(approval.reject_batch, "actor batch_id:id"),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "archive-complete",
+            "complete an archive batch",
+            cc.producer(approval.complete_batch, "actor batch_id:id completed_on:on archived"),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            required_ids=("--archived",),
+        ),
+        cc.leaf(
+            "archive-summary",
+            "archive batch and hold totals",
+            cc.producer(approval.archive_summary, ""),
+        ),
     )
     leaves["archive-assess"].add_argument("--years", type=int)
     _register_drills(group)
