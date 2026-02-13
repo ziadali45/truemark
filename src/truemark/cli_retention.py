@@ -170,72 +170,68 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
 
 def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Restore-drill leaves as spec rows."""
-    cc.register_tables(
+    cc.tables(
         group,
-        [
-            cc.table(
-                "drills",
-                "list restore drills",
-                lambda store, args: drills.list_drills(
-                    store, batch_id=args.batch, status=args.status, **cc.page_kwargs(args)
-                ),
-                "id code batch_id scope status due_on performed_on duration_minutes failures",
-                status=True,
-                paged=True,
-                ids=("--batch",),
+        cc.table(
+            "drills",
+            "list restore drills",
+            lambda store, args: drills.list_drills(
+                store, batch_id=args.batch, status=args.status, **cc.page_kwargs(args)
             ),
-            cc.table(
-                "drills-overdue",
-                "restore drills past due",
-                lambda store, args: drills.overdue_drills(store, as_of=cc.as_of_text(args)),
-                "code batch_code record_type scope due_on days_overdue",
-                as_of=True,
-            ),
-        ],
+            "id code batch_id scope status due_on performed_on duration_minutes failures",
+            status=True,
+            paged=True,
+            ids=("--batch",),
+        ),
+        cc.table(
+            "drills-overdue",
+            "restore drills past due",
+            lambda store, args: drills.overdue_drills(store, as_of=cc.as_of_text(args)),
+            "code batch_code record_type scope due_on days_overdue",
+            as_of=True,
+        ),
     )
-    leaves = cc.register_leaves(
+    leaves = cc.leaves(
         group,
-        [
-            cc.leaf(
-                "drill-schedule",
-                "schedule a restore drill for a completed batch",
-                cc.producer(
-                    drills.schedule_drill,
-                    "actor code batch_id:batch scope scheduled_on:on due_on note?",
-                ),
-                actor=True,
-                on=True,
-                note=True,
-                flags=("--code", "--scope", "--due-on"),
-                required_ids=("--batch",),
+        cc.leaf(
+            "drill-schedule",
+            "schedule a restore drill for a completed batch",
+            cc.producer(
+                drills.schedule_drill,
+                "actor code batch_id:batch scope scheduled_on:on due_on note?",
             ),
-            cc.leaf(
-                "drill-complete",
-                "record a performed restore drill",
-                cc.producer(
-                    drills.complete_drill,
-                    "actor drill_id:id performed_on:on duration_minutes"
-                    " records_checked checksum_verified failures failure_detail?",
-                ),
-                actor=True,
-                on=True,
-                id_scoped=True,
-                optional_flags=("--failure-detail",),
-                required_ids=("--duration-minutes", "--records-checked"),
+            actor=True,
+            on=True,
+            note=True,
+            flags=("--code", "--scope", "--due-on"),
+            required_ids=("--batch",),
+        ),
+        cc.leaf(
+            "drill-complete",
+            "record a performed restore drill",
+            cc.producer(
+                drills.complete_drill,
+                "actor drill_id:id performed_on:on duration_minutes"
+                " records_checked checksum_verified failures failure_detail?",
             ),
-            cc.leaf(
-                "drill-cancel",
-                "cancel a scheduled drill",
-                cc.producer(drills.cancel_drill, "actor drill_id:id"),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "drill-summary",
-                "restore drill totals",
-                cc.producer(drills.drill_summary, ""),
-            ),
-        ],
+            actor=True,
+            on=True,
+            id_scoped=True,
+            optional_flags=("--failure-detail",),
+            required_ids=("--duration-minutes", "--records-checked"),
+        ),
+        cc.leaf(
+            "drill-cancel",
+            "cancel a scheduled drill",
+            cc.producer(drills.cancel_drill, "actor drill_id:id"),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "drill-summary",
+            "restore drill totals",
+            cc.producer(drills.drill_summary, ""),
+        ),
     )
     leaves["drill-complete"].add_argument("--checksum-verified", action="store_true")
     leaves["drill-complete"].add_argument("--failures", type=int, default=0)
