@@ -1,0 +1,124 @@
+"""Finding recurrence, clause history, trend and escalation."""
+
+import pytest
+
+from helpers import ACTOR
+from truemark.audit_findings import close_finding, raise_finding
+from truemark.audit_trends import clause_history, clause_key, recurrence_report, trend_report
+from truemark.audits import create_audit, start_audit
+from truemark.errors import ValidationError
+from truemark.store import Store
+
+
+def _audit(store: Store, code: str, planned_on: str) -> int:
+    audit = create_audit(
+        store,
+        actor=ACTOR,
+        code=code,
+        title=f"Audit {code}",
+        scope="QMS",
+        lead_auditor="qm",
+        planned_on=planned_on,
+    )
+    start_audit(store, actor=ACTOR, audit_id=audit.id, started_on=planned_on)
+    return audit.id
+
+
+def _finding(
+    store: Store, audit_id: int, code: str, clause: str, severity: str, raised_on: str
+) -> int:
+    finding = raise_finding(
+        store,
+        actor=ACTOR,
+        audit_id=audit_id,
+        code=code,
+        severity=severity,
+        description=f"Finding {code}",
+        raised_on=raised_on,
+        clause=clause,
+    )
+    return finding.id
+
+
+def _seed_recurrence(store: Store) -> None:
+    first = _audit(store, "IA-25-1", "2025-02-01")
+    closed = _finding(store, first, "F-1", "7.1.3", "minor", "2025-02-10")
+    close_finding(
+        store,
+        actor=ACTOR,
+        finding_id=closed,
+        closed_on="2025-03-01",
+        closure_note="Replaced worn seals",
+    )
+    second = _audit(store, "IA-25-2", "2025-09-01")
+    _finding(store, second, "F-2", "7.1.3", "major", "2025-09-15")
+    _finding(store, second, "F-3", "8.5", "minor", "2025-09-16")
+    third = _audit(store, "IA-26-1", "2026-01-10")
+    _finding(store, third, "F-4", " 7.1.3 ", "minor", "2026-01-20")
+    _finding(store, third, "F-5", "8.5", "minor", "2026-01-21")
+
+
+def test_clause_key_normalises_spacing_and_case() -> None:
+    assert clause_key("  ISO   17025 7.1 ") == "iso 17025 7.1"
+    assert clause_key("") == ""
+
+
+def test_recurrence_flags_repeat_after_closure_as_critical(store: Store) -> None:
+    _seed_recurrence(store)
+    report = recurrence_report(store, as_of="2026-02-01")
+    assert [entry.clause for entry in report] == ["7.1.3", "8.5"]
+    worst = report[0]
+    assert worst.occurrences == 3
+    assert worst.audits_spanned == 3
+    assert worst.open_count == 2
+    assert worst.closed_count == 1
+    assert worst.major_count == 1
+    assert worst.repeat_after_closure is True
+    assert worst.level == "critical"
+    assert str(worst.first_raised_on) == "2025-02-10"
+    assert str(worst.last_raised_on) == "2026-01-20"
+    assert report[1].level == "watch"
+    assert report[1].repeat_after_closure is False
+
+
+def test_recurrence_window_and_minimum_filter(store: Store) -> None:
+    _seed_recurrence(store)
+    narrow = recurrence_report(store, as_of="2026-02-01", window_days=120)
+    assert narrow == []
+    strict = recurrence_report(store, as_of="2026-02-01", min_occurrences=3)
+    assert [entry.clause for entry in strict] == ["7.1.3"]
+    with pytest.raises(ValidationError, match="window_days"):
+        recurrence_report(store, as_of="2026-02-01", window_days=10)
+    with pytest.raises(ValidationError, match="min_occurrences"):
+        recurrence_report(store, as_of="2026-02-01", min_occurrences=1)
+
+
+def test_clause_history_is_chronological_with_days_open(store: Store) -> None:
+    _seed_recurrence(store)
+    history = clause_history(store, clause="7.1.3", as_of="2026-02-01")
+    assert [entry.finding_code for entry in history] == ["F-1", "F-2", "F-4"]
+    assert history[0].audit_code == "IA-25-1"
+    assert history[0].days_open == 19
+    assert history[1].closed_on is None
+    assert history[1].days_open == 139
+    assert clause_history(store, clause="9.9", as_of="2026-02-01") == []
+    with pytest.raises(ValidationError, match="blank"):
+        clause_history(store, clause="  ", as_of="2026-02-01")
+
+
+def test_trend_report_quarters_flow_and_open_balance(store: Store) -> None:
+    _seed_recurrence(store)
+    trend = trend_report(store, as_of="2026-02-01", quarters=4)
+    assert [entry.period for entry in trend] == ["2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1"]
+    assert [entry.raised for entry in trend] == [0, 2, 0, 2]
+    assert trend[1].majors == 1
+    assert trend[1].major_share_pct == 50.0
+    assert trend[1].open_at_period_end == 2
+    assert trend[3].open_at_period_end == 4
+    assert trend[0].median_days_to_close is None
+    early = trend_report(store, as_of="2025-03-31", quarters=1)
+    assert early[0].period == "2025-Q1"
+    assert early[0].closed == 1
+    assert early[0].median_days_to_close == 19.0
+    with pytest.raises(ValidationError, match="quarters"):
+        trend_report(store, as_of="2026-02-01", quarters=0)
