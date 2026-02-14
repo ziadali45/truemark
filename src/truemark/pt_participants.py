@@ -43,6 +43,18 @@ class PtParticipant(NamedTuple):
     late_reason: str = ""
 
 
+def participant_fields(
+    round_id: int, code: str, participant_name: str, is_own_lab: bool
+) -> dict[str, object]:
+    """The identity columns enrolment and result rows share verbatim."""
+    return {
+        "round_id": round_id,
+        "participant_code": code,
+        "participant_name": optional_text("participant_name", participant_name, max_length=160),
+        "is_own_lab": 1 if is_own_lab else 0,
+    }
+
+
 def get_participant(store: Store, participant_id: int) -> PtParticipant:
     return records.get_record(
         store, PtParticipant, "pt_participants", _COLUMNS, participant_id, "PT participant"
@@ -113,12 +125,7 @@ def enroll_participant(
             store,
             "pt_participants",
             {
-                "round_id": round_id,
-                "participant_code": code,
-                "participant_name": optional_text(
-                    "participant_name", participant_name, max_length=160
-                ),
-                "is_own_lab": 1 if is_own_lab else 0,
+                **participant_fields(round_id, code, participant_name, is_own_lab),
                 "circulation_position": position,
                 "submission_deadline": deadline.isoformat() if deadline else None,
             },
