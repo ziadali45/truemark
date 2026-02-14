@@ -94,3 +94,121 @@ def recurrence_report(
         )
     rank = {"critical": 0, "escalate": 1, "watch": 2}
     return sorted(report, key=lambda entry: (rank[entry.level], -entry.occurrences, entry.clause))
+
+
+class ClauseOccurrence(NamedTuple):
+    finding_code: str
+    audit_code: str
+    severity: str
+    status: str
+    raised_on: date
+    closed_on: date | None
+    days_open: int
+
+
+def clause_history(store: Store, *, clause: str, as_of: str) -> list[ClauseOccurrence]:
+    """Every finding ever raised on one clause, oldest first."""
+    key = clause_key(clause)
+    if not key:
+        raise ValidationError("clause must not be blank")
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT f.code, f.clause, f.severity, f.status, f.raised_on, f.closed_on,"
+        " a.code AS audit_code"
+        " FROM audit_findings f JOIN internal_audits a ON a.id = f.audit_id"
+        " ORDER BY f.raised_on, f.code",
+        (),
+    )
+    history: list[ClauseOccurrence] = []
+    for row in rows:
+        if clause_key(str(row["clause"])) != key:
+            continue
+        raised = date.fromisoformat(str(row["raised_on"]))
+        closed = date.fromisoformat(str(row["closed_on"])) if row["closed_on"] else None
+        history.append(
+            ClauseOccurrence(
+                str(row["code"]),
+                str(row["audit_code"]),
+                str(row["severity"]),
+                str(row["status"]),
+                raised,
+                closed,
+                max(0, ((closed or day) - raised).days),
+            )
+        )
+    return history
+
+
+class TrendQuarter(NamedTuple):
+    period: str
+    raised: int
+    majors: int
+    closed: int
+    median_days_to_close: float | None
+    open_at_period_end: int
+    major_share_pct: float
+
+
+def _quarter_start(day: date) -> date:
+    return date(day.year, 3 * ((day.month - 1) // 3) + 1, 1)
+
+
+def _shift_quarter(start: date, quarters: int) -> date:
+    month_index = start.year * 12 + (start.month - 1) + 3 * quarters
+    return date(month_index // 12, month_index % 12 + 1, 1)
+
+
+def _median(values: list[int]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def trend_report(store: Store, *, as_of: str, quarters: int = 8) -> list[TrendQuarter]:
+    """Quarterly finding flow ending with the quarter containing as_of."""
+    if not 1 <= quarters <= 20:
+        raise ValidationError("quarters must be between 1 and 20")
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT severity, status, raised_on, closed_on FROM audit_findings"
+        " WHERE raised_on <= ? ORDER BY raised_on",
+        (day.isoformat(),),
+    )
+    findings = [
+        (
+            str(row["severity"]),
+            date.fromisoformat(str(row["raised_on"])),
+            date.fromisoformat(str(row["closed_on"])) if row["closed_on"] else None,
+        )
+        for row in rows
+    ]
+    current = _quarter_start(day)
+    trend: list[TrendQuarter] = []
+    for back in range(quarters - 1, -1, -1):
+        start = _shift_quarter(current, -back)
+        end = _shift_quarter(start, 1) - timedelta(days=1)
+        raised_here = [item for item in findings if start <= item[1] <= end]
+        closed_here = [
+            (item[2] - item[1]).days
+            for item in findings
+            if item[2] is not None and start <= item[2] <= end
+        ]
+        majors = sum(1 for item in raised_here if item[0] == "major")
+        trend.append(
+            TrendQuarter(
+                period=f"{start.year}-Q{(start.month - 1) // 3 + 1}",
+                raised=len(raised_here),
+                majors=majors,
+                closed=len(closed_here),
+                median_days_to_close=_median(closed_here),
+                open_at_period_end=sum(
+                    1 for item in findings if item[1] <= end and (item[2] is None or item[2] > end)
+                ),
+                major_share_pct=round(100.0 * majors / len(raised_here), 1) if raised_here else 0.0,
+            )
+        )
+    return trend
