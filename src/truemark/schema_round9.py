@@ -145,4 +145,38 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON replacement_plans (status, planned_on, id);
         """,
     ),
+    (
+        89,
+        "audit finding recurrence escalations",
+        """
+        CREATE TABLE finding_escalations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clause TEXT NOT NULL,
+            clause_key TEXT NOT NULL,
+            level TEXT NOT NULL
+                CHECK (level IN ('watch', 'escalate', 'critical')),
+            occurrences INTEGER NOT NULL CHECK (occurrences >= 2),
+            audits_spanned INTEGER NOT NULL CHECK (audits_spanned >= 1),
+            repeat_after_closure INTEGER NOT NULL DEFAULT 0
+                CHECK (repeat_after_closure IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'closed')),
+            raised_by TEXT NOT NULL,
+            raised_on TEXT NOT NULL,
+            acknowledged_by TEXT NOT NULL DEFAULT '',
+            acknowledged_on TEXT,
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (acknowledged_on IS NULL OR acknowledged_on >= raised_on),
+            CHECK (closed_on IS NULL OR closed_on >= raised_on)
+        );
+        CREATE UNIQUE INDEX finding_escalations_open_idx
+            ON finding_escalations (clause_key)
+            WHERE status IN ('open', 'acknowledged');
+        CREATE INDEX finding_escalations_status_idx
+            ON finding_escalations (status, raised_on, id);
+        """,
+    ),
 )
