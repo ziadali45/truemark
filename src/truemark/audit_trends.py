@@ -11,9 +11,11 @@ evidence into a tracked record management review owns.
 from datetime import date, timedelta
 from typing import NamedTuple
 
+from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
+from truemark.validation import optional_text, require_choice, require_code
 
 
 class ClauseRecurrence(NamedTuple):
@@ -212,3 +214,123 @@ def trend_report(store: Store, *, as_of: str, quarters: int = 8) -> list[TrendQu
             )
         )
     return trend
+
+
+class FindingEscalation(NamedTuple):
+    id: int
+    code: str
+    clause: str
+    clause_key: str
+    level: str
+    occurrences: int
+    audits_spanned: int
+    repeat_after_closure: bool
+    status: str
+    raised_by: str
+    raised_on: date
+    acknowledged_by: str
+    acknowledged_on: date | None
+    closed_by: str
+    closed_on: date | None
+    note: str
+
+
+_ESCALATION_COLUMNS = (
+    "id, code, clause, clause_key, level, occurrences, audits_spanned,"
+    " repeat_after_closure, status, raised_by, raised_on, acknowledged_by,"
+    " acknowledged_on, closed_by, closed_on, note"
+)
+ESCALATION_TARGETS = ("acknowledged", "closed")
+
+
+def escalate_clause(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    clause: str,
+    raised_on: str,
+    window_days: int = 730,
+    note: str = "",
+) -> FindingEscalation:
+    """Freeze a qualifying recurrence; watch-level repeats are refused."""
+    cleaned = require_code("code", code)
+    day = parse_date("raised_on", raised_on)
+    key = clause_key(clause)
+    if not key:
+        raise ValidationError("clause must not be blank")
+    with store.mutation(actor) as actor:
+        report = recurrence_report(store, as_of=raised_on, window_days=window_days)
+        entry = next((item for item in report if clause_key(item.clause) == key), None)
+        if entry is None:
+            raise BlockedError(f"clause {clause.strip()} has no recurrence in the window")
+        if entry.level == "watch":
+            raise BlockedError(f"clause {entry.clause} is watch level; escalation refused")
+        open_row = store.query_one(
+            "SELECT code FROM finding_escalations WHERE clause_key = ?"
+            " AND status IN ('open', 'acknowledged')",
+            (key,),
+        )
+        if open_row is not None:
+            raise BlockedError(f"clause {entry.clause} already escalated as {open_row['code']}")
+        escalation_id = records.create_coded(
+            store,
+            actor,
+            "finding_escalations",
+            "finding escalation",
+            "finding_escalation",
+            cleaned,
+            {
+                "clause": entry.clause,
+                "clause_key": key,
+                "level": entry.level,
+                "occurrences": entry.occurrences,
+                "audits_spanned": entry.audits_spanned,
+                "repeat_after_closure": 1 if entry.repeat_after_closure else 0,
+                "raised_by": actor,
+                "raised_on": day.isoformat(),
+                "note": optional_text("note", note, max_length=1000),
+            },
+            audit_action="finding.escalate",
+        )
+    return get_escalation(store, escalation_id)
+
+
+def get_escalation(store: Store, escalation_id: int) -> FindingEscalation:
+    args = (store, FindingEscalation, "finding_escalations", _ESCALATION_COLUMNS)
+    return records.get_record(*args, escalation_id, "finding escalation")
+
+
+def list_escalations(
+    store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[FindingEscalation]:
+    records.validate_status("finding escalation", status, ("open", "acknowledged", "closed"))
+    args = (store, FindingEscalation, "finding_escalations", _ESCALATION_COLUMNS)
+    return records.list_filtered(*args, [("status", status)], "raised_on, code", (limit, offset))
+
+
+def transition_escalation(
+    store: Store, *, actor: str, escalation_id: int, target: str, on: str, note: str = ""
+) -> FindingEscalation:
+    require_choice("target", target, ESCALATION_TARGETS)
+    day = parse_date("on", on)
+    with store.mutation(actor) as actor:
+        escalation = get_escalation(store, escalation_id)
+        expected = "open" if target == "acknowledged" else "acknowledged"
+        records.require_status("finding escalation", escalation.code, escalation.status, expected)
+        if day < escalation.raised_on:
+            raise ValidationError("transition date is before raised_on")
+        stamp = "acknowledged" if target == "acknowledged" else "closed"
+        fields: dict[str, object] = {
+            "status": target,
+            f"{stamp}_by": actor,
+            f"{stamp}_on": day.isoformat(),
+        }
+        if note.strip():
+            fields["note"] = optional_text("note", note, max_length=1000)
+        records.update_fields(store, "finding_escalations", escalation_id, fields)
+        action = f"finding.escalation_{target}"
+        records.audit_change(
+            store, actor, action, "finding_escalation", escalation_id, escalation.code
+        )
+    return get_escalation(store, escalation_id)
