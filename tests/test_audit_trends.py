@@ -1,8 +1,10 @@
 """Finding recurrence, clause history, trend and escalation."""
 
+from pathlib import Path
+
 import pytest
 
-from helpers import ACTOR
+from helpers import ACTOR, cli_exit, cli_json
 from truemark.audit_findings import close_finding, raise_finding
 from truemark.audit_trends import (
     clause_history,
@@ -208,3 +210,81 @@ def test_escalation_transition_guards(store: Store) -> None:
         )
     with pytest.raises(ValidationError, match="status"):
         list_escalations(store, status="pending")
+
+
+def test_trend_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with Store.open(db, create=True) as seeded:
+        _seed_recurrence(seeded)
+    recurrence = cli_json(
+        db, capsys, "internal-audit", "finding-recurrence", "--as-of", "2026-02-01"
+    )
+    assert recurrence[0]["clause"] == "7.1.3"
+    assert recurrence[0]["level"] == "critical"
+    history = cli_json(
+        db,
+        capsys,
+        "internal-audit",
+        "clause-history",
+        "--clause",
+        "7.1.3",
+        "--as-of",
+        "2026-02-01",
+    )
+    assert [row["finding_code"] for row in history] == ["F-1", "F-2", "F-4"]
+    trend = cli_json(
+        db,
+        capsys,
+        "internal-audit",
+        "finding-trend",
+        "--as-of",
+        "2026-02-01",
+        "--quarters",
+        "4",
+    )
+    assert [row["raised"] for row in trend] == [0, 2, 0, 2]
+    escalated = cli_json(
+        db,
+        capsys,
+        "internal-audit",
+        "finding-escalate",
+        "--actor",
+        ACTOR,
+        "--code",
+        "ESC-CLI",
+        "--clause",
+        "7.1.3",
+        "--on",
+        "2026-02-01",
+    )
+    assert escalated["status"] == "open"
+    listed = cli_json(db, capsys, "internal-audit", "finding-escalations", "--status", "open")
+    assert listed[0]["code"] == "ESC-CLI"
+    moved = cli_json(
+        db,
+        capsys,
+        "internal-audit",
+        "finding-escalation-transition",
+        str(escalated["id"]),
+        "--actor",
+        ACTOR,
+        "--to",
+        "acknowledged",
+        "--on",
+        "2026-02-02",
+    )
+    assert moved["status"] == "acknowledged"
+    refused = cli_exit(
+        db,
+        capsys,
+        "internal-audit",
+        "finding-escalate",
+        "--actor",
+        ACTOR,
+        "--code",
+        "ESC-W",
+        "--clause",
+        "8.5",
+        "--on",
+        "2026-02-01",
+    )
+    assert refused != 0
