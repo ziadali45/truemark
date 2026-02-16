@@ -179,4 +179,41 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON finding_escalations (status, raised_on, id);
         """,
     ),
+    (
+        90,
+        "retention disposition executions",
+        """
+        CREATE TABLE disposition_executions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            record_type TEXT NOT NULL,
+            method TEXT NOT NULL
+                CHECK (method IN ('archive', 'destroy', 'return')),
+            as_of TEXT NOT NULL,
+            retention_years INTEGER NOT NULL
+                CHECK (retention_years BETWEEN 1 AND 50),
+            executed_count INTEGER NOT NULL DEFAULT 0
+                CHECK (executed_count >= 0),
+            held_skipped INTEGER NOT NULL DEFAULT 0
+                CHECK (held_skipped >= 0),
+            executed_by TEXT NOT NULL,
+            executed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (executed_on >= as_of)
+        );
+        CREATE TABLE disposition_lines (
+            id INTEGER PRIMARY KEY,
+            execution_id INTEGER NOT NULL
+                REFERENCES disposition_executions(id),
+            record_type TEXT NOT NULL,
+            record_id INTEGER NOT NULL,
+            record_date TEXT NOT NULL,
+            UNIQUE (record_type, record_id)
+        );
+        CREATE INDEX disposition_lines_execution_idx
+            ON disposition_lines (execution_id, record_date, id);
+        CREATE INDEX disposition_executions_type_idx
+            ON disposition_executions (record_type, executed_on, id);
+        """,
+    ),
 )
