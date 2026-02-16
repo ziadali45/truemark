@@ -34,6 +34,28 @@ QUERIES: tuple[tuple[str, str, str], ...] = (
 
 RECORD_TYPES = tuple(table for table, _, _ in QUERIES)
 
+# Record types whose rows carry a customer link a legal hold can
+# target, with the join from the record table (alias ``t``) to it.
+CUSTOMER_LINK = {
+    "calibration_jobs": "JOIN instruments i ON i.id = t.instrument_id",
+    "certificates": "JOIN calibration_jobs j ON j.id = t.job_id"
+    " JOIN instruments i ON i.id = j.instrument_id",
+    "invoices": "",
+}
+CUSTOMER_COLUMN = {
+    "calibration_jobs": "i.customer_id",
+    "certificates": "i.customer_id",
+    "invoices": "t.customer_id",
+}
+
+
+def record_query(record_type: str) -> tuple[str, str]:
+    """The retention date column and eligibility condition for a type."""
+    for table, date_column, condition in QUERIES:
+        if table == record_type:
+            return date_column, condition
+    raise ValidationError(f"unknown record type: {record_type}")
+
 
 def retention_report(
     store: Store, *, as_of: str, retention_years: int = 7
