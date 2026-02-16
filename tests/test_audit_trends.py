@@ -4,9 +4,17 @@ import pytest
 
 from helpers import ACTOR
 from truemark.audit_findings import close_finding, raise_finding
-from truemark.audit_trends import clause_history, clause_key, recurrence_report, trend_report
+from truemark.audit_trends import (
+    clause_history,
+    clause_key,
+    escalate_clause,
+    list_escalations,
+    recurrence_report,
+    transition_escalation,
+    trend_report,
+)
 from truemark.audits import create_audit, start_audit
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.store import Store
 
 
@@ -122,3 +130,81 @@ def test_trend_report_quarters_flow_and_open_balance(store: Store) -> None:
     assert early[0].median_days_to_close == 19.0
     with pytest.raises(ValidationError, match="quarters"):
         trend_report(store, as_of="2026-02-01", quarters=0)
+
+
+def _escalate(store: Store, code: str = "ESC-1", clause: str = "7.1.3") -> int:
+    escalation = escalate_clause(
+        store,
+        actor=ACTOR,
+        code=code,
+        clause=clause,
+        raised_on="2026-02-01",
+        note="Third failure on environmental control",
+    )
+    return escalation.id
+
+
+def test_escalation_freezes_evidence_and_lifecycle(store: Store) -> None:
+    _seed_recurrence(store)
+    escalation_id = _escalate(store)
+    listed = list_escalations(store, status="open")
+    assert len(listed) == 1
+    frozen = listed[0]
+    assert frozen.code == "ESC-1"
+    assert frozen.level == "critical"
+    assert frozen.occurrences == 3
+    assert frozen.audits_spanned == 3
+    assert frozen.repeat_after_closure is True
+    assert frozen.raised_by == ACTOR
+    acknowledged = transition_escalation(
+        store, actor="qm", escalation_id=escalation_id, target="acknowledged", on="2026-02-03"
+    )
+    assert acknowledged.status == "acknowledged"
+    assert acknowledged.acknowledged_by == "qm"
+    closed = transition_escalation(
+        store,
+        actor="qm",
+        escalation_id=escalation_id,
+        target="closed",
+        on="2026-03-01",
+        note="CAPA verified effective",
+    )
+    assert closed.status == "closed"
+    assert closed.note == "CAPA verified effective"
+    assert list_escalations(store, status="closed")[0].id == escalation_id
+
+
+def test_escalation_refuses_watch_unknown_and_duplicate(store: Store) -> None:
+    _seed_recurrence(store)
+    with pytest.raises(BlockedError, match="watch level"):
+        _escalate(store, code="ESC-W", clause="8.5")
+    with pytest.raises(BlockedError, match="no recurrence"):
+        _escalate(store, code="ESC-X", clause="9.9")
+    with pytest.raises(ValidationError, match="blank"):
+        _escalate(store, code="ESC-B", clause=" ")
+    _escalate(store)
+    with pytest.raises(BlockedError, match="already escalated"):
+        _escalate(store, code="ESC-2")
+
+
+def test_escalation_transition_guards(store: Store) -> None:
+    _seed_recurrence(store)
+    escalation_id = _escalate(store)
+    with pytest.raises(InvalidTransitionError, match="not acknowledged"):
+        transition_escalation(
+            store, actor=ACTOR, escalation_id=escalation_id, target="closed", on="2026-02-02"
+        )
+    with pytest.raises(ValidationError, match="before raised_on"):
+        transition_escalation(
+            store,
+            actor=ACTOR,
+            escalation_id=escalation_id,
+            target="acknowledged",
+            on="2026-01-01",
+        )
+    with pytest.raises(ValidationError, match="target"):
+        transition_escalation(
+            store, actor=ACTOR, escalation_id=escalation_id, target="open", on="2026-02-02"
+        )
+    with pytest.raises(ValidationError, match="status"):
+        list_escalations(store, status="pending")
