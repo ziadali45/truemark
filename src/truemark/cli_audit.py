@@ -8,6 +8,7 @@ from truemark import (
     audit_programme,
     audit_report,
     audit_schedule,
+    audit_trends,
     audits,
 )
 from truemark import cli_common as cc
@@ -221,3 +222,94 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
         ),
         note_required=True,
     )
+    _register_trends(group)
+
+
+def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Recurrence, trend and escalation leaves as spec rows."""
+    tables = cc.tables(
+        group,
+        cc.table(
+            "finding-recurrence",
+            "clauses failing repeatedly",
+            lambda store, args: audit_trends.recurrence_report(
+                store,
+                as_of=cc.as_of_text(args),
+                window_days=args.window_days,
+                min_occurrences=args.min_occurrences,
+            ),
+            "clause occurrences audits_spanned open_count major_count"
+            " repeat_after_closure level last_raised_on",
+            as_of=True,
+        ),
+        cc.table(
+            "clause-history",
+            "every finding on one clause",
+            lambda store, args: audit_trends.clause_history(
+                store, clause=args.clause, as_of=cc.as_of_text(args)
+            ),
+            "finding_code audit_code severity status raised_on closed_on days_open",
+            as_of=True,
+            flags=("--clause",),
+        ),
+        cc.table(
+            "finding-trend",
+            "quarterly finding flow",
+            lambda store, args: audit_trends.trend_report(
+                store, as_of=cc.as_of_text(args), quarters=args.quarters
+            ),
+            "period raised majors closed median_days_to_close open_at_period_end major_share_pct",
+            as_of=True,
+        ),
+        cc.table(
+            "finding-escalations",
+            "list recurrence escalations",
+            lambda store, args: audit_trends.list_escalations(
+                store, status=args.status, **cc.page_kwargs(args)
+            ),
+            "id code clause level occurrences status raised_on note",
+            status=True,
+            paged=True,
+        ),
+    )
+    tables["finding-recurrence"].add_argument("--window-days", type=int, default=730)
+    tables["finding-recurrence"].add_argument("--min-occurrences", type=int, default=2)
+    tables["finding-trend"].add_argument("--quarters", type=int, default=8)
+    leaves = cc.leaves(
+        group,
+        cc.leaf(
+            "finding-escalate",
+            "escalate a recurring clause",
+            lambda store, args: audit_trends.escalate_clause(
+                store,
+                actor=args.actor,
+                code=args.code,
+                clause=args.clause,
+                raised_on=args.on,
+                window_days=args.window_days,
+                note=args.note or "",
+            ),
+            actor=True,
+            on=True,
+            note=True,
+            flags=("--code", "--clause"),
+        ),
+        cc.leaf(
+            "finding-escalation-transition",
+            "acknowledge or close an escalation",
+            lambda store, args: audit_trends.transition_escalation(
+                store,
+                actor=args.actor,
+                escalation_id=args.id,
+                target=args.target,
+                on=args.on,
+                note=args.note or "",
+            ),
+            actor=True,
+            on=True,
+            note=True,
+            id_scoped=True,
+        ),
+    )
+    leaves["finding-escalate"].add_argument("--window-days", type=int, default=730)
+    leaves["finding-escalation-transition"].add_argument("--to", dest="target", required=True)

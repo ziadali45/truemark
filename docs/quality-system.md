@@ -22,7 +22,14 @@ date's status and conclusion back from the linked audit, and
 `internal-audit programme-sync` re-derives the entry status —
 scheduled once any date is linked, completed when every date's
 audit has completed. Cancelling a linked audit frees its date
-for a replacement.
+for a replacement. Recurrence is read with
+`internal-audit finding-recurrence` (the same clause failing
+across audits, with repeat-after-closure flagged),
+`internal-audit clause-history` for one clause's full trail and
+`internal-audit finding-trend` for the quarterly flow. A
+qualifying repeat is frozen with `internal-audit finding-escalate`,
+listed by `internal-audit finding-escalations` and worked through
+`internal-audit finding-escalation-transition`.
 
 Corrective and preventive actions live under CAPA: `capa create`
 links an action to a finding, a nonconformance, or both, with an
