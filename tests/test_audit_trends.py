@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_exit, cli_json
-from truemark.audit_findings import close_finding, raise_finding
+from helpers import ACTOR, cli_exit, cli_json, make_audit, make_finding
+from truemark.audit_findings import close_finding
 from truemark.audit_trends import (
     clause_history,
     clause_key,
@@ -15,39 +15,18 @@ from truemark.audit_trends import (
     transition_escalation,
     trend_report,
 )
-from truemark.audits import create_audit, start_audit
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.store import Store
 
 
 def _audit(store: Store, code: str, planned_on: str) -> int:
-    audit = create_audit(
-        store,
-        actor=ACTOR,
-        code=code,
-        title=f"Audit {code}",
-        scope="QMS",
-        lead_auditor="qm",
-        planned_on=planned_on,
-    )
-    start_audit(store, actor=ACTOR, audit_id=audit.id, started_on=planned_on)
-    return audit.id
+    return make_audit(store, code, planned_on, started=True).id
 
 
 def _finding(
     store: Store, audit_id: int, code: str, clause: str, severity: str, raised_on: str
 ) -> int:
-    finding = raise_finding(
-        store,
-        actor=ACTOR,
-        audit_id=audit_id,
-        code=code,
-        severity=severity,
-        description=f"Finding {code}",
-        raised_on=raised_on,
-        clause=clause,
-    )
-    return finding.id
+    return make_finding(store, audit_id, code, severity, raised_on, clause).id
 
 
 def _seed_recurrence(store: Store) -> None:
@@ -242,20 +221,8 @@ def test_trend_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> N
         "4",
     )
     assert [row["raised"] for row in trend] == [0, 2, 0, 2]
-    escalated = cli_json(
-        db,
-        capsys,
-        "internal-audit",
-        "finding-escalate",
-        "--actor",
-        ACTOR,
-        "--code",
-        "ESC-CLI",
-        "--clause",
-        "7.1.3",
-        "--on",
-        "2026-02-01",
-    )
+    escalate = ("internal-audit", "finding-escalate", "--actor", ACTOR, "--on", "2026-02-01")
+    escalated = cli_json(db, capsys, *escalate, "--code", "ESC-CLI", "--clause", "7.1.3")
     assert escalated["status"] == "open"
     listed = cli_json(db, capsys, "internal-audit", "finding-escalations", "--status", "open")
     assert listed[0]["code"] == "ESC-CLI"
@@ -273,18 +240,5 @@ def test_trend_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> N
         "2026-02-02",
     )
     assert moved["status"] == "acknowledged"
-    refused = cli_exit(
-        db,
-        capsys,
-        "internal-audit",
-        "finding-escalate",
-        "--actor",
-        ACTOR,
-        "--code",
-        "ESC-W",
-        "--clause",
-        "8.5",
-        "--on",
-        "2026-02-01",
-    )
+    refused = cli_exit(db, capsys, *escalate, "--code", "ESC-W", "--clause", "8.5")
     assert refused != 0
