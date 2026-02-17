@@ -10,8 +10,9 @@ here, and the unique line bars a second disposition.
 from datetime import date
 from typing import NamedTuple
 
+from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ValidationError
 from truemark.retention import (
     CUSTOMER_COLUMN,
     CUSTOMER_LINK,
@@ -21,6 +22,7 @@ from truemark.retention import (
 )
 from truemark.retention_policy import policy_years
 from truemark.store import Store
+from truemark.validation import optional_text, require_choice, require_code
 
 METHODS = ("archive", "destroy", "return")
 
@@ -127,3 +129,127 @@ def queue_summary(store: Store, *, as_of: str) -> list[QueueSummary]:
             )
         )
     return summary
+
+
+class DispositionExecution(NamedTuple):
+    id: int
+    code: str
+    record_type: str
+    method: str
+    as_of: date
+    retention_years: int
+    executed_count: int
+    held_skipped: int
+    executed_by: str
+    executed_on: date
+    note: str
+
+
+class DispositionLine(NamedTuple):
+    id: int
+    execution_id: int
+    record_type: str
+    record_id: int
+    record_date: date
+
+
+_EXECUTION_COLUMNS = (
+    "id, code, record_type, method, as_of, retention_years, executed_count,"
+    " held_skipped, executed_by, executed_on, note"
+)
+
+
+def execute_disposition(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    record_type: str,
+    method: str,
+    as_of: str,
+    executed_on: str,
+    limit: int = 100,
+    note: str = "",
+) -> DispositionExecution:
+    """Disposition the oldest executable due records of one type.
+
+    Held records are skipped and counted, never touched. Refused
+    outright when nothing is executable, so an execution row always
+    means records actually left the queue.
+    """
+    cleaned = require_code("code", code)
+    require_choice("method", method, METHODS)
+    if not 1 <= limit <= 500:
+        raise ValidationError("limit must be between 1 and 500")
+    as_of_day = parse_date("as_of", as_of)
+    executed_day = parse_date("executed_on", executed_on)
+    if executed_day < as_of_day:
+        raise ValidationError("executed_on is before as_of")
+    years = policy_years(store, record_type)
+    cutoff = retention_cutoff(as_of=as_of, retention_years=years)
+    with store.mutation(actor) as actor:
+        due = _due_rows(store, record_type, cutoff, limit + 500)
+        executable = [row for row in due if not row.held][:limit]
+        held_skipped = sum(1 for row in due if row.held)
+        if not executable:
+            raise BlockedError(
+                f"no executable {record_type} records due; {held_skipped} held by legal hold"
+            )
+        execution_id = records.create_coded(
+            store,
+            actor,
+            "disposition_executions",
+            "disposition execution",
+            "disposition_execution",
+            cleaned,
+            {
+                "record_type": record_type,
+                "method": method,
+                "as_of": as_of_day.isoformat(),
+                "retention_years": years,
+                "executed_count": len(executable),
+                "held_skipped": held_skipped,
+                "executed_by": actor,
+                "executed_on": executed_day.isoformat(),
+                "note": optional_text("note", note, max_length=1000),
+            },
+            audit_action="retention.disposition_execute",
+        )
+        for row in executable:
+            records.insert_fields(
+                store,
+                "disposition_lines",
+                {
+                    "execution_id": execution_id,
+                    "record_type": record_type,
+                    "record_id": row.record_id,
+                    "record_date": row.record_date.isoformat(),
+                },
+            )
+    return get_execution(store, execution_id)
+
+
+def get_execution(store: Store, execution_id: int) -> DispositionExecution:
+    args = (store, DispositionExecution, "disposition_executions", _EXECUTION_COLUMNS)
+    return records.get_record(*args, execution_id, "disposition execution")
+
+
+def list_executions(
+    store: Store, *, record_type: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[DispositionExecution]:
+    if record_type is not None and record_type not in RECORD_TYPES:
+        raise ValidationError(f"unknown record type: {record_type}")
+    args = (store, DispositionExecution, "disposition_executions", _EXECUTION_COLUMNS)
+    filters = [("record_type", record_type)]
+    return records.list_filtered(*args, filters, "executed_on, code", (limit, offset))
+
+
+def execution_lines(store: Store, execution_id: int) -> list[DispositionLine]:
+    get_execution(store, execution_id)
+    return records.list_records(
+        store,
+        DispositionLine,
+        "SELECT id, execution_id, record_type, record_id, record_date"
+        " FROM disposition_lines WHERE execution_id = ? ORDER BY record_date, id",
+        (execution_id,),
+    )
