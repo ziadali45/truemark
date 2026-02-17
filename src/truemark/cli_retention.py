@@ -10,7 +10,7 @@ import argparse
 from truemark import archive_approval as approval
 from truemark import archive_drills as drills
 from truemark import cli_common as cc
-from truemark import legal_holds, retention, retention_policy
+from truemark import legal_holds, retention, retention_disposition, retention_policy
 from truemark.archive_batches import assess_archive
 
 
@@ -74,7 +74,79 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     leaves["policy"].add_argument("--years", type=int, required=True)
+    _register_disposition(group)
     _register_archive(group)
+
+
+def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Due queue and guarded execution leaves as spec rows."""
+    tables = cc.tables(
+        group,
+        cc.table(
+            "disposition-queue",
+            "records due for disposition, held flagged",
+            lambda store, args: retention_disposition.disposition_queue(
+                store,
+                as_of=cc.as_of_text(args),
+                record_type=args.record_type,
+                limit=args.limit,
+            ),
+            "record_type record_id record_date cutoff_on days_overdue held",
+            as_of=True,
+            optional_flags=("--record-type",),
+        ),
+        cc.table(
+            "disposition-summary",
+            "due, held and executable by record type",
+            lambda store, args: retention_disposition.queue_summary(
+                store, as_of=cc.as_of_text(args)
+            ),
+            "record_type due held executable oldest_on",
+            as_of=True,
+        ),
+        cc.table(
+            "disposition-executions",
+            "list disposition executions",
+            lambda store, args: retention_disposition.list_executions(
+                store, record_type=args.record_type, **cc.page_kwargs(args)
+            ),
+            "id code record_type method as_of executed_count held_skipped executed_on",
+            paged=True,
+            optional_flags=("--record-type",),
+        ),
+        cc.table(
+            "disposition-lines",
+            "records dispositioned by one execution",
+            lambda store, args: retention_disposition.execution_lines(store, args.id),
+            "id record_type record_id record_date",
+            id_scoped=True,
+        ),
+    )
+    tables["disposition-queue"].add_argument("--limit", type=int, default=100)
+    leaves = cc.leaves(
+        group,
+        cc.leaf(
+            "disposition-execute",
+            "execute disposition for one record type",
+            lambda store, args: retention_disposition.execute_disposition(
+                store,
+                actor=args.actor,
+                code=args.code,
+                record_type=args.record_type,
+                method=args.method,
+                as_of=cc.as_of_text(args),
+                executed_on=args.on,
+                limit=args.limit,
+                note=args.note or "",
+            ),
+            actor=True,
+            on=True,
+            as_of=True,
+            note=True,
+            flags=("--code", "--record-type", "--method"),
+        ),
+    )
+    leaves["disposition-execute"].add_argument("--limit", type=int, default=100)
 
 
 def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
