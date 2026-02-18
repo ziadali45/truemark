@@ -1,0 +1,134 @@
+"""Invoice dispute workflow, credit linkage and aging."""
+
+import pytest
+
+from helpers import ACTOR, make_completed_job
+from truemark.billing import create_invoice, transition_invoice
+from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
+from truemark.invoice_disputes import (
+    list_disputes,
+    open_dispute,
+    resolve_dispute,
+    respond_dispute,
+)
+from truemark.payments import invoice_balance
+from truemark.payments_credit import list_credit_notes
+from truemark.specs import InvoiceStatus
+from truemark.store import Store
+
+
+def _invoice(store: Store, job_code: str = "JOB-D1", number: str = "INV-D1") -> int:
+    job = make_completed_job(store, code=job_code)
+    invoice = create_invoice(
+        store,
+        actor=ACTOR,
+        customer_id=job_customer(store, job.id),
+        number=number,
+        job_ids=[job.id],
+    )
+    transition_invoice(
+        store,
+        actor=ACTOR,
+        invoice_id=invoice.id,
+        target=InvoiceStatus.ISSUED,
+        on="2026-01-05",
+    )
+    return invoice.id
+
+
+def job_customer(store: Store, job_id: int) -> int:
+    row = store.query_one(
+        "SELECT i.customer_id FROM calibration_jobs j"
+        " JOIN instruments i ON i.id = j.instrument_id WHERE j.id = ?",
+        (job_id,),
+    )
+    if row is None:
+        raise AssertionError("seeded job has no customer")
+    return int(row["customer_id"])
+
+
+def _open(store: Store, invoice_id: int, code: str = "DSP-1", cents: int = 5000) -> int:
+    dispute = open_dispute(
+        store,
+        actor=ACTOR,
+        code=code,
+        invoice_id=invoice_id,
+        category="price",
+        disputed_cents=cents,
+        reason="Quoted price was lower",
+        opened_on="2026-01-10",
+    )
+    return dispute.id
+
+
+def test_open_dispute_guards_balance_and_status(store: Store) -> None:
+    invoice_id = _invoice(store)
+    balance = invoice_balance(store, invoice_id).balance_cents
+    dispute_id = _open(store, invoice_id, cents=balance - 1000)
+    with pytest.raises(BlockedError, match="exceeds"):
+        _open(store, invoice_id, code="DSP-2", cents=1001)
+    _open(store, invoice_id, code="DSP-3", cents=1000)
+    with pytest.raises(ValidationError, match="category"):
+        open_dispute(
+            store,
+            actor=ACTOR,
+            code="DSP-4",
+            invoice_id=invoice_id,
+            category="rudeness",
+            disputed_cents=1,
+            reason="x",
+            opened_on="2026-01-10",
+        )
+    with pytest.raises(ValidationError, match="positive"):
+        _open(store, invoice_id, code="DSP-5", cents=0)
+    listed = list_disputes(store, invoice_id=invoice_id, status="open")
+    assert [row.id for row in listed] == [dispute_id, listed[1].id]
+    draft_job = make_completed_job(store, code="JOB-D2")
+    draft = create_invoice(
+        store,
+        actor=ACTOR,
+        customer_id=job_customer(store, draft_job.id),
+        number="INV-D2",
+        job_ids=[draft_job.id],
+    )
+    with pytest.raises(BlockedError, match="only issued"):
+        _open(store, draft.id, code="DSP-6", cents=100)
+
+
+def test_respond_then_credit_resolution_links_note(store: Store) -> None:
+    invoice_id = _invoice(store)
+    before = invoice_balance(store, invoice_id).balance_cents
+    dispute_id = _open(store, invoice_id, cents=5000)
+    with pytest.raises(InvalidTransitionError, match="not responded"):
+        resolve_dispute(
+            store,
+            actor=ACTOR,
+            dispute_id=dispute_id,
+            outcome="no_action",
+            resolved_on="2026-01-12",
+        )
+    responded = respond_dispute(
+        store,
+        actor="billing",
+        dispute_id=dispute_id,
+        response="Quote excluded the second point",
+        responded_on="2026-01-12",
+    )
+    assert responded.status == "responded"
+    assert responded.responded_by == "billing"
+    resolved = resolve_dispute(
+        store,
+        actor=ACTOR,
+        dispute_id=dispute_id,
+        outcome="credit",
+        resolved_on="2026-01-15",
+        credit_code="CN-D1",
+        credit_cents=4500,
+    )
+    assert resolved.status == "resolved"
+    assert resolved.resolution == "credit"
+    notes = list_credit_notes(store, invoice_id)
+    assert len(notes) == 1
+    assert resolved.credit_note_id == notes[0].id
+    assert notes[0].amount_cents == 4500
+    assert invoice_balance(store, invoice_id).balance_cents == before - 4500
