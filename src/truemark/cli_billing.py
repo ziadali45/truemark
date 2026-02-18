@@ -8,7 +8,7 @@ money trail for one invoice is readable in one place.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import credit_holds, dunning, dunning_promises, dunning_report
+from truemark import credit_holds, dunning, dunning_promises, dunning_report, invoice_disputes
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
 from truemark.money import format_cents, parse_cents
 from truemark.payments import invoice_balance, list_payments, record_payment
@@ -264,4 +264,100 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.fields_handler(sweep),
         actor=True,
         as_of=True,
+    )
+    _register_disputes(group)
+
+
+def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Dispute workflow leaves as spec rows."""
+    cc.leaves(
+        group,
+        cc.leaf(
+            "dispute-open",
+            "open a dispute on an issued invoice",
+            lambda store, args: invoice_disputes.open_dispute(
+                store,
+                actor=args.actor,
+                code=args.code,
+                invoice_id=args.id,
+                category=args.category,
+                disputed_cents=parse_cents("amount", args.amount),
+                reason=args.reason,
+                opened_on=args.on,
+            ),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--code", "--category", "--amount", "--reason"),
+        ),
+        cc.leaf(
+            "dispute-respond",
+            "respond to an open dispute",
+            lambda store, args: invoice_disputes.respond_dispute(
+                store,
+                actor=args.actor,
+                dispute_id=args.id,
+                response=args.response,
+                responded_on=args.on,
+            ),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--response",),
+        ),
+        cc.leaf(
+            "dispute-resolve",
+            "resolve or reject a responded dispute",
+            lambda store, args: invoice_disputes.resolve_dispute(
+                store,
+                actor=args.actor,
+                dispute_id=args.id,
+                outcome=args.outcome,
+                resolved_on=args.on,
+                credit_code=args.credit_code,
+                credit_cents=parse_cents("amount", args.amount) if args.amount else None,
+            ),
+            actor=True,
+            on=True,
+            id_scoped=True,
+            flags=("--outcome",),
+            optional_flags=("--credit-code", "--amount"),
+        ),
+        cc.leaf(
+            "dispute-withdraw",
+            "withdraw an open dispute",
+            lambda store, args: invoice_disputes.withdraw_dispute(
+                store, actor=args.actor, dispute_id=args.id, withdrawn_on=args.on
+            ),
+            actor=True,
+            on=True,
+            id_scoped=True,
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "disputes",
+            "list invoice disputes",
+            lambda store, args: invoice_disputes.list_disputes(
+                store, invoice_id=args.invoice, status=args.status, **cc.page_kwargs(args)
+            ),
+            "id code invoice_id category disputed_cents status opened_on resolution",
+            status=True,
+            paged=True,
+            ids=("--invoice",),
+        ),
+        cc.table(
+            "dispute-aging",
+            "open disputes by age bucket",
+            lambda store, args: invoice_disputes.dispute_aging(store, as_of=cc.as_of_text(args)),
+            "bucket disputes disputed_cents oldest_opened_on",
+            as_of=True,
+        ),
+        cc.table(
+            "dispute-summary",
+            "dispute counts and money by status",
+            lambda store, args: invoice_disputes.dispute_summary(store),
+            "status disputes disputed_cents credited_cents",
+        ),
     )
