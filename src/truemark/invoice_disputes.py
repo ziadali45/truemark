@@ -219,3 +219,77 @@ def resolve_dispute(
             "credit_note_id": credit_note_id,
         }
         return _move(store, actor, dispute, fields, "invoice.dispute_resolve")
+
+
+class DisputeAging(NamedTuple):
+    bucket: str
+    disputes: int
+    disputed_cents: int
+    oldest_opened_on: date | None
+
+
+_AGING_BUCKETS = (("0-7", 7), ("8-30", 30), ("31-60", 60), ("61+", None))
+
+
+def dispute_aging(store: Store, *, as_of: str) -> list[DisputeAging]:
+    """Open and responded disputes by age, oldest money visible."""
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT opened_on, disputed_cents FROM invoice_disputes"
+        " WHERE status IN ('open', 'responded') AND opened_on <= ?"
+        " ORDER BY opened_on, id",
+        (day.isoformat(),),
+    )
+    aging: list[DisputeAging] = []
+    for label, ceiling in _AGING_BUCKETS:
+        floor = 0 if label == "0-7" else int(label.split("-")[0].rstrip("+"))
+        members = [
+            row
+            for row in rows
+            if floor <= (day - date.fromisoformat(str(row["opened_on"]))).days
+            and (
+                ceiling is None or (day - date.fromisoformat(str(row["opened_on"]))).days <= ceiling
+            )
+        ]
+        aging.append(
+            DisputeAging(
+                label,
+                len(members),
+                sum(int(row["disputed_cents"]) for row in members),
+                date.fromisoformat(str(members[0]["opened_on"])) if members else None,
+            )
+        )
+    return aging
+
+
+class DisputeSummary(NamedTuple):
+    status: str
+    disputes: int
+    disputed_cents: int
+    credited_cents: int
+
+
+def dispute_summary(store: Store) -> list[DisputeSummary]:
+    """Counts and money per status, credited total on resolved rows."""
+    rows = store.query_all(
+        "SELECT d.status, COUNT(*) AS disputes,"
+        " COALESCE(SUM(d.disputed_cents), 0) AS disputed,"
+        " COALESCE(SUM(c.amount_cents), 0) AS credited"
+        " FROM invoice_disputes d"
+        " LEFT JOIN credit_notes c ON c.id = d.credit_note_id"
+        " GROUP BY d.status",
+        (),
+    )
+    by_status = {str(row["status"]): row for row in rows}
+    summary: list[DisputeSummary] = []
+    for status in STATUSES:
+        row = by_status.get(status)
+        summary.append(
+            DisputeSummary(
+                status,
+                int(row["disputes"]) if row else 0,
+                int(row["disputed"]) if row else 0,
+                int(row["credited"]) if row else 0,
+            )
+        )
+    return summary
