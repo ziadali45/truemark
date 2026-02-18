@@ -1,8 +1,10 @@
 """Disposition queue, legal-hold guard and execution ledger."""
 
+from pathlib import Path
+
 import pytest
 
-from helpers import ACTOR, make_audit, make_finding
+from helpers import ACTOR, cli_exit, cli_json, make_audit, make_finding
 from truemark.audit_findings import close_finding
 from truemark.errors import BlockedError, ValidationError
 from truemark.legal_holds import place_hold, release_hold
@@ -137,3 +139,47 @@ def test_execution_guards(store: Store) -> None:
         _execute(store, "DISP-X", record_type="invoices")
     with pytest.raises(ValidationError, match="unknown record type"):
         list_executions(store, record_type="widgets")
+
+
+def test_disposition_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with Store.open(db, create=True) as seeded:
+        ids = _seed_due(seeded)
+        _hold(seeded, "HOLD-CLI", ids["held"])
+    queue = cli_json(
+        db,
+        capsys,
+        "retention",
+        "disposition-queue",
+        "--as-of",
+        AS_OF,
+        "--record-type",
+        FINDINGS,
+    )
+    assert [row["record_id"] for row in queue] == [ids["oldest"], ids["held"], ids["newer"]]
+    assert [row["held"] for row in queue] == [False, True, False]
+    summary = cli_json(db, capsys, "retention", "disposition-summary", "--as-of", AS_OF)
+    findings = next(row for row in summary if row["record_type"] == FINDINGS)
+    assert (findings["due"], findings["held"], findings["executable"]) == (3, 1, 2)
+    execute = (
+        "retention",
+        "disposition-execute",
+        "--actor",
+        ACTOR,
+        "--record-type",
+        FINDINGS,
+        "--method",
+        "archive",
+        "--as-of",
+        AS_OF,
+        "--on",
+        "2026-02-02",
+    )
+    executed = cli_json(db, capsys, *execute, "--code", "DISP-CLI")
+    assert executed["executed_count"] == 2
+    assert executed["held_skipped"] == 1
+    lines = cli_json(db, capsys, "retention", "disposition-lines", str(executed["id"]))
+    assert [row["record_id"] for row in lines] == [ids["oldest"], ids["newer"]]
+    listed = cli_json(db, capsys, "retention", "disposition-executions")
+    assert listed[0]["code"] == "DISP-CLI"
+    refused = cli_exit(db, capsys, *execute, "--code", "DISP-CLI-2")
+    assert refused != 0
