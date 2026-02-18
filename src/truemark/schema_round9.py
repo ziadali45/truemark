@@ -216,4 +216,41 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON disposition_executions (record_type, executed_on, id);
         """,
     ),
+    (
+        91,
+        "invoice disputes",
+        """
+        CREATE TABLE invoice_disputes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            category TEXT NOT NULL
+                CHECK (category IN ('price', 'quality', 'quantity',
+                                    'tax', 'other')),
+            disputed_cents INTEGER NOT NULL CHECK (disputed_cents > 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'responded', 'resolved',
+                                  'rejected', 'withdrawn')),
+            reason TEXT NOT NULL,
+            opened_by TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            response TEXT NOT NULL DEFAULT '',
+            responded_by TEXT NOT NULL DEFAULT '',
+            responded_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+                CHECK (resolution IN ('', 'credit', 'rebill',
+                                      'no_action')),
+            resolved_by TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            credit_note_id INTEGER REFERENCES credit_notes(id),
+            CHECK (responded_on IS NULL OR responded_on >= opened_on),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on),
+            CHECK ((resolution = 'credit') = (credit_note_id IS NOT NULL))
+        );
+        CREATE INDEX invoice_disputes_invoice_idx
+            ON invoice_disputes (invoice_id, status, id);
+        CREATE INDEX invoice_disputes_open_idx
+            ON invoice_disputes (status, opened_on, id);
+        """,
+    ),
 )
