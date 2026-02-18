@@ -6,10 +6,13 @@ from helpers import ACTOR, make_completed_job
 from truemark.billing import create_invoice, transition_invoice
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.invoice_disputes import (
+    dispute_aging,
+    dispute_summary,
     list_disputes,
     open_dispute,
     resolve_dispute,
     respond_dispute,
+    withdraw_dispute,
 )
 from truemark.payments import invoice_balance
 from truemark.payments_credit import list_credit_notes
@@ -132,3 +135,73 @@ def test_respond_then_credit_resolution_links_note(store: Store) -> None:
     assert resolved.credit_note_id == notes[0].id
     assert notes[0].amount_cents == 4500
     assert invoice_balance(store, invoice_id).balance_cents == before - 4500
+
+
+def _respond(store: Store, dispute_id: int, on: str = "2026-01-11") -> None:
+    fields = {"actor": ACTOR, "dispute_id": dispute_id, "response": "Checking", "responded_on": on}
+    respond_dispute(store, **fields)
+
+
+def _resolve(store: Store, dispute_id: int, outcome: str, **extra: object) -> object:
+    fields: dict[str, object] = {
+        "actor": ACTOR,
+        "dispute_id": dispute_id,
+        "outcome": outcome,
+        "resolved_on": "2026-01-16",
+        **extra,
+    }
+    return resolve_dispute(store, **fields)  # type: ignore[arg-type]
+
+
+def test_reject_withdraw_and_resolution_guards(store: Store) -> None:
+    invoice_id = _invoice(store)
+    rejected_id = _open(store, invoice_id, code="DSP-R", cents=2000)
+    _respond(store, rejected_id)
+    rejected = _resolve(store, rejected_id, "rejected")
+    assert rejected.status == "rejected"  # type: ignore[attr-defined]
+    assert rejected.credit_note_id is None  # type: ignore[attr-defined]
+    withdrawn_id = _open(store, invoice_id, code="DSP-W", cents=1000)
+    withdrawn = withdraw_dispute(
+        store, actor=ACTOR, dispute_id=withdrawn_id, withdrawn_on="2026-01-14"
+    )
+    assert withdrawn.status == "withdrawn"
+    with pytest.raises(BlockedError, match="cannot withdraw"):
+        withdraw_dispute(store, actor=ACTOR, dispute_id=withdrawn_id, withdrawn_on="2026-01-15")
+    guarded_id = _open(store, invoice_id, code="DSP-G", cents=3000)
+    _respond(store, guarded_id)
+    with pytest.raises(ValidationError, match="credit_code"):
+        _resolve(store, guarded_id, "credit")
+    with pytest.raises(ValidationError, match="within the disputed"):
+        _resolve(store, guarded_id, "credit", credit_code="CN-G", credit_cents=3001)
+    with pytest.raises(ValidationError, match="only applies"):
+        _resolve(store, guarded_id, "rebill", credit_code="CN-G")
+    with pytest.raises(ValidationError, match="outcome"):
+        _resolve(store, guarded_id, "shrug")
+
+
+def test_dispute_aging_buckets_and_summary(store: Store) -> None:
+    invoice_id = _invoice(store)
+    _open(store, invoice_id, code="DSP-A1", cents=1000)
+    older = open_dispute(
+        store,
+        actor=ACTOR,
+        code="DSP-A2",
+        invoice_id=invoice_id,
+        category="tax",
+        disputed_cents=2000,
+        reason="VAT rate",
+        opened_on="2025-11-01",
+    )
+    _respond(store, older.id, on="2025-11-05")
+    aging = dispute_aging(store, as_of="2026-01-15")
+    assert [row.bucket for row in aging] == ["0-7", "8-30", "31-60", "61+"]
+    assert [row.disputes for row in aging] == [1, 0, 0, 1]
+    assert aging[0].disputed_cents == 1000
+    assert aging[3].disputed_cents == 2000
+    assert str(aging[3].oldest_opened_on) == "2025-11-01"
+    assert aging[1].oldest_opened_on is None
+    summary = {row.status: row for row in dispute_summary(store)}
+    assert summary["open"].disputes == 1
+    assert summary["responded"].disputed_cents == 2000
+    assert summary["resolved"].disputes == 0
+    assert summary["resolved"].credited_cents == 0
