@@ -17,6 +17,7 @@ from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.money import require_cents
 from truemark.payments import invoice_balance
+from truemark.payments_credit import issue_credit_note
 from truemark.store import Store
 from truemark.validation import require_choice, require_code, require_text
 
@@ -124,3 +125,97 @@ def list_disputes(
     args = (store, InvoiceDispute, "invoice_disputes", _COLUMNS)
     filters = [("invoice_id", invoice_id), ("status", status)]
     return records.list_filtered(*args, filters, "opened_on, code", (limit, offset))
+
+
+def _move(
+    store: Store, actor: str, dispute: InvoiceDispute, fields: dict[str, object], action: str
+) -> InvoiceDispute:
+    records.update_fields(store, "invoice_disputes", dispute.id, fields)
+    records.audit_change(store, actor, action, "invoice_dispute", dispute.id, dispute.code)
+    return get_dispute(store, dispute.id)
+
+
+def _require_day(dispute: InvoiceDispute, day: date, label: str) -> None:
+    if day < dispute.opened_on:
+        raise ValidationError(f"{label} is before opened_on")
+
+
+def respond_dispute(
+    store: Store, *, actor: str, dispute_id: int, response: str, responded_on: str
+) -> InvoiceDispute:
+    day = parse_date("responded_on", responded_on)
+    text = require_text("response", response, max_length=1000)
+    with store.mutation(actor) as actor:
+        dispute = get_dispute(store, dispute_id)
+        records.require_status("invoice dispute", dispute.code, dispute.status, "open")
+        _require_day(dispute, day, "responded_on")
+        fields: dict[str, object] = {
+            "status": "responded",
+            "response": text,
+            "responded_by": actor,
+            "responded_on": day.isoformat(),
+        }
+        return _move(store, actor, dispute, fields, "invoice.dispute_respond")
+
+
+def withdraw_dispute(
+    store: Store, *, actor: str, dispute_id: int, withdrawn_on: str
+) -> InvoiceDispute:
+    day = parse_date("withdrawn_on", withdrawn_on)
+    with store.mutation(actor) as actor:
+        dispute = get_dispute(store, dispute_id)
+        if dispute.status not in ("open", "responded"):
+            raise BlockedError(f"dispute {dispute.code} is {dispute.status}; cannot withdraw")
+        _require_day(dispute, day, "withdrawn_on")
+        fields: dict[str, object] = {
+            "status": "withdrawn",
+            "resolved_by": actor,
+            "resolved_on": day.isoformat(),
+        }
+        return _move(store, actor, dispute, fields, "invoice.dispute_withdraw")
+
+
+def resolve_dispute(
+    store: Store,
+    *,
+    actor: str,
+    dispute_id: int,
+    outcome: str,
+    resolved_on: str,
+    credit_code: str | None = None,
+    credit_cents: int | None = None,
+) -> InvoiceDispute:
+    """Close a responded dispute; a credit outcome issues and links the note."""
+    require_choice("outcome", outcome, (*RESOLUTIONS, "rejected"))
+    day = parse_date("resolved_on", resolved_on)
+    if outcome == "credit" and not credit_code:
+        raise ValidationError("credit outcome requires a credit_code")
+    if outcome != "credit" and credit_code:
+        raise ValidationError("credit_code only applies to a credit outcome")
+    with store.mutation(actor) as actor:
+        dispute = get_dispute(store, dispute_id)
+        records.require_status("invoice dispute", dispute.code, dispute.status, "responded")
+        _require_day(dispute, day, "resolved_on")
+        credit_note_id: int | None = None
+        if outcome == "credit":
+            amount = dispute.disputed_cents if credit_cents is None else credit_cents
+            if amount <= 0 or amount > dispute.disputed_cents:
+                raise ValidationError("credit amount must be within the disputed amount")
+            note = issue_credit_note(
+                store,
+                actor=actor,
+                invoice_id=dispute.invoice_id,
+                code=str(credit_code),
+                amount_cents=amount,
+                reason=f"Dispute {dispute.code}: {dispute.reason}",
+                issued_on=day.isoformat(),
+            )
+            credit_note_id = note.id
+        fields: dict[str, object] = {
+            "status": "rejected" if outcome == "rejected" else "resolved",
+            "resolution": "" if outcome == "rejected" else outcome,
+            "resolved_by": actor,
+            "resolved_on": day.isoformat(),
+            "credit_note_id": credit_note_id,
+        }
+        return _move(store, actor, dispute, fields, "invoice.dispute_resolve")
