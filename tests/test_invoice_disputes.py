@@ -1,8 +1,10 @@
 """Invoice dispute workflow, credit linkage and aging."""
 
+from pathlib import Path
+
 import pytest
 
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR, cli_exit, cli_json, make_completed_job
 from truemark.billing import create_invoice, transition_invoice
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.invoice_disputes import (
@@ -205,3 +207,82 @@ def test_dispute_aging_buckets_and_summary(store: Store) -> None:
     assert summary["responded"].disputed_cents == 2000
     assert summary["resolved"].disputes == 0
     assert summary["resolved"].credited_cents == 0
+
+
+def test_dispute_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with Store.open(db, create=True) as seeded:
+        invoice_id = _invoice(seeded)
+    opened = cli_json(
+        db,
+        capsys,
+        "invoice",
+        "dispute-open",
+        str(invoice_id),
+        "--actor",
+        ACTOR,
+        "--code",
+        "DSP-CLI",
+        "--category",
+        "price",
+        "--amount",
+        "50.00",
+        "--reason",
+        "Quote was lower",
+        "--on",
+        "2026-01-10",
+    )
+    assert opened["status"] == "open"
+    assert opened["disputed_cents"] == 5000
+    dispute_id = str(opened["id"])
+    responded = cli_json(
+        db,
+        capsys,
+        "invoice",
+        "dispute-respond",
+        dispute_id,
+        "--actor",
+        ACTOR,
+        "--response",
+        "Second point was extra",
+        "--on",
+        "2026-01-12",
+    )
+    assert responded["status"] == "responded"
+    resolved = cli_json(
+        db,
+        capsys,
+        "invoice",
+        "dispute-resolve",
+        dispute_id,
+        "--actor",
+        ACTOR,
+        "--outcome",
+        "credit",
+        "--credit-code",
+        "CN-CLI",
+        "--amount",
+        "45.00",
+        "--on",
+        "2026-01-15",
+    )
+    assert resolved["status"] == "resolved"
+    assert resolved["credit_note_id"] is not None
+    listed = cli_json(db, capsys, "invoice", "disputes", "--status", "resolved")
+    assert listed[0]["code"] == "DSP-CLI"
+    aging = cli_json(db, capsys, "invoice", "dispute-aging", "--as-of", "2026-01-15")
+    assert [row["disputes"] for row in aging] == [0, 0, 0, 0]
+    summary = cli_json(db, capsys, "invoice", "dispute-summary")
+    resolved_row = next(row for row in summary if row["status"] == "resolved")
+    assert resolved_row["credited_cents"] == 4500
+    refused = cli_exit(
+        db,
+        capsys,
+        "invoice",
+        "dispute-withdraw",
+        dispute_id,
+        "--actor",
+        ACTOR,
+        "--on",
+        "2026-01-16",
+    )
+    assert refused != 0
