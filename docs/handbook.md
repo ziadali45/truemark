@@ -2,10 +2,11 @@
 
 Day-to-day procedures for collections, the audit programme and
 consumables (chapter 1), for scheduling, competency cover,
-certificate lookup and uncertainty review (chapter 2), and for
+certificate lookup and uncertainty review (chapter 2), for
 breach forecasting, workload balancing and equipment replacement
-(chapter 3). Every command named here exists in the CLI; a test
-pins the handbook to the real command surface.
+(chapter 3), and for finding recurrence, record disposition and
+invoice disputes (chapter 4). Every command named here exists in
+the CLI; a test pins the handbook to the real command surface.
 
 ## Collections: promises and credit holds
 
@@ -160,3 +161,59 @@ the same replacement is never budgeted twice. Approve, defer or
 complete it with `asset replacement-plan-transition`; a deferred
 plan keeps its frozen score, so next year's review sees why it
 was raised and why it waited.
+
+## Chapter 4: recurrence, disposition and disputes
+
+A finding closed once and raised again on the same clause is the
+system telling you the corrective action did not hold. Read
+`internal-audit finding-recurrence` after every audit: it groups
+findings by clause over the look-back window and flags
+repeat-after-closure separately, because that repeat is worse
+than a fresh failure. `internal-audit clause-history` shows the
+full trail for one clause — which audits, which severities, how
+long each finding stayed open — and `internal-audit finding-trend`
+puts the quarter in context: raised, majors, median days to
+close and the open balance at period end. When a clause reaches
+escalate or critical, freeze it with
+`internal-audit finding-escalate`; watch-level repeats are
+refused, so an escalation always means something. Work the
+escalation with `internal-audit finding-escalation-transition`
+— acknowledge first, close only when the new corrective action
+has evidence behind it — and keep
+`internal-audit finding-escalations` on the management review
+agenda until it closes. Only one open escalation per clause is
+allowed, so the same repeat is never escalated twice.
+
+Disposition is where retention stops being a report.
+`retention disposition-queue` names the individual records past
+their policy cutoff, oldest first, with records under an active
+legal hold flagged rather than hidden; `retention disposition-summary`
+counts due, held and executable per record type for the review
+meeting. Execute with `retention disposition-execute` per record
+type and method — archive, destroy or return. Held records are
+skipped and counted, never touched, and an execution with
+nothing executable is refused, so every execution row means
+records actually left the queue. Read the ledger back with
+`retention disposition-executions` and
+`retention disposition-lines`: each line is one record, and a
+record can be dispositioned only once, however many times the
+queue is run. If a held record must go, release the hold first
+with its reason; there is no override flag, on purpose.
+
+An invoice dispute freezes the argued part of the balance, not
+the whole invoice. Open it with `invoice dispute-open` naming
+the category and amount; the disputed total across open disputes
+can never exceed the balance still owing, so the same money is
+not argued over twice. Answer with `invoice dispute-respond`
+before any resolution — the response is the laboratory's
+position on record. Resolve with `invoice dispute-resolve`: a
+credit outcome issues the credit note and links it to the
+dispute, so the money trail reads in one place; rebill and
+no-action close the dispute without credit, and rejection says
+the claim was refused rather than dropped. A customer who drops
+the claim gets `invoice dispute-withdraw`. Watch
+`invoice dispute-aging` weekly — a dispute in the 61+ bucket is
+a relationship problem, not a billing one — and
+`invoice dispute-summary` monthly for how much was disputed
+versus credited. The full list, filterable by invoice and
+status, is `invoice disputes`.
