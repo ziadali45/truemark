@@ -131,68 +131,64 @@ def register(
 def _register_tables(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
-    cc.register_tables(
+    cc.tables(
         group,
-        [
-            cc.table(
-                "list",
-                "list certificates",
-                lambda store, args: certificates.list_certificates(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
-                "id job_id number issued_on result next_due_on status",
-                status=True,
-                paged=True,
+        cc.table(
+            "list",
+            "list certificates",
+            lambda store, args: certificates.list_certificates(
+                store, status=args.status, **cc.page_kwargs(args)
             ),
-            cc.table(
-                "circulation",
-                "superseded certificates still being presented",
-                lambda store, args: certificates_reissue.circulation_report(
-                    store, since=args.since, **cc.page_kwargs(args)
-                ),
-                "number superseded_on current_number presentations last_presented_on",
-                paged=True,
-                optional_flags=("--since",),
+            "id job_id number issued_on result next_due_on status",
+            status=True,
+            paged=True,
+        ),
+        cc.table(
+            "circulation",
+            "superseded certificates still being presented",
+            lambda store, args: certificates_reissue.circulation_report(
+                store, since=args.since, **cc.page_kwargs(args)
             ),
-            cc.table(
-                "verification-codes",
-                "list verification codes",
-                lambda store, args: verification_check.list_codes(
-                    store,
-                    certificate_id=args.certificate,
-                    status=args.status,
-                    **cc.page_kwargs(args),
-                ),
-                "id certificate_id code check_digits issued_on status",
-                status=True,
-                paged=True,
-                ids=("--certificate",),
+            "number superseded_on current_number presentations last_presented_on",
+            paged=True,
+            optional_flags=("--since",),
+        ),
+        cc.table(
+            "verification-codes",
+            "list verification codes",
+            lambda store, args: verification_check.list_codes(
+                store,
+                certificate_id=args.certificate,
+                status=args.status,
+                **cc.page_kwargs(args),
             ),
-        ],
+            "id certificate_id code check_digits issued_on status",
+            status=True,
+            paged=True,
+            ids=("--certificate",),
+        ),
     )
-    cc.register_tables(
+    cc.tables(
         group,
-        [
-            cc.table(
-                "chain",
-                "amendment chain for a certificate",
-                lambda store, args: certificates_amend.certificate_chain(store, args.id),
-                "id number issued_on status amendment_reason",
-            ),
-            cc.table(
-                "lineage",
-                "full supersede lineage for a certificate",
-                lambda store, args: certificates_reissue.lineage(store, args.id),
-                "position number issued_on status reissue_kind"
-                " supersedes_number superseded_by_number is_current",
-            ),
-            cc.table(
-                "signature-chain",
-                "signature verdict for every chain link",
-                lambda store, args: certificate_signature_verify.verify_chain(store, args.id),
-                "number certificate_status verdict detail key_id signed_on signed_by",
-            ),
-        ],
+        cc.table(
+            "chain",
+            "amendment chain for a certificate",
+            lambda store, args: certificates_amend.certificate_chain(store, args.id),
+            "id number issued_on status amendment_reason",
+        ),
+        cc.table(
+            "lineage",
+            "full supersede lineage for a certificate",
+            lambda store, args: certificates_reissue.lineage(store, args.id),
+            "position number issued_on status reissue_kind"
+            " supersedes_number superseded_by_number is_current",
+        ),
+        cc.table(
+            "signature-chain",
+            "signature verdict for every chain link",
+            lambda store, args: certificate_signature_verify.verify_chain(store, args.id),
+            "number certificate_status verdict detail key_id signed_on signed_by",
+        ),
         id_scoped=True,
     )
 
