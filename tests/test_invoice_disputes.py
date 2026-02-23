@@ -9,6 +9,7 @@ from truemark.billing import create_invoice, transition_invoice
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.invoice_disputes import (
     dispute_aging,
+    dispute_categories,
     dispute_summary,
     list_disputes,
     open_dispute,
@@ -286,3 +287,26 @@ def test_dispute_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) ->
         "2026-01-16",
     )
     assert refused != 0
+
+
+def test_dispute_categories_credit_share_and_median(store: Store) -> None:
+    invoice_id = _invoice(store)
+    credited_id = _open(store, invoice_id, code="DSP-C1", cents=4000)
+    _respond(store, credited_id)
+    _resolve(store, credited_id, "credit", credit_code="CN-C1", credit_cents=3000)
+    rejected_id = _open(store, invoice_id, code="DSP-C2", cents=2000)
+    _respond(store, rejected_id)
+    _resolve(store, rejected_id, "rejected")
+    _open(store, invoice_id, code="DSP-C3", cents=1000)
+    report = {row.category: row for row in dispute_categories(store)}
+    price = report["price"]
+    assert price.disputes == 3
+    assert price.still_open == 1
+    assert price.disputed_cents == 7000
+    assert price.credited_cents == 3000
+    assert price.credit_share_pct == 42.9
+    assert price.median_days_to_resolve == 6.0
+    tax = report["tax"]
+    assert tax.disputes == 0
+    assert tax.credit_share_pct == 0.0
+    assert tax.median_days_to_resolve is None
