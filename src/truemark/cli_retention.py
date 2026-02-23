@@ -121,6 +121,12 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
             "id record_type record_id record_date",
             id_scoped=True,
         ),
+        cc.table(
+            "disposition-history",
+            "disposition totals by record type and method",
+            lambda store, args: retention_disposition.execution_summary(store),
+            "record_type method executions records_dispositioned held_skipped last_executed_on",
+        ),
     )
     tables["disposition-queue"].add_argument("--limit", type=int, default=100)
     leaves = cc.leaves(

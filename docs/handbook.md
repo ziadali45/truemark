@@ -197,7 +197,9 @@ records actually left the queue. Read the ledger back with
 `retention disposition-executions` and
 `retention disposition-lines`: each line is one record, and a
 record can be dispositioned only once, however many times the
-queue is run. If a held record must go, release the hold first
+queue is run. `retention disposition-history` totals what has
+actually left by type and method, with held-skipped accumulating
+so a queue stalled on the same legal hold is visible. If a held record must go, release the hold first
 with its reason; there is no override flag, on purpose.
 
 An invoice dispute freezes the argued part of the balance, not

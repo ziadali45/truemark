@@ -253,3 +253,47 @@ def execution_lines(store: Store, execution_id: int) -> list[DispositionLine]:
         " FROM disposition_lines WHERE execution_id = ? ORDER BY record_date, id",
         (execution_id,),
     )
+
+
+class ExecutionSummary(NamedTuple):
+    record_type: str
+    method: str
+    executions: int
+    records_dispositioned: int
+    held_skipped: int
+    last_executed_on: date | None
+
+
+def execution_summary(store: Store) -> list[ExecutionSummary]:
+    """What has actually left, by record type and method.
+
+    Held-skipped accumulates across executions, so a type whose
+    queue keeps hitting the same legal hold is visible as a
+    growing skip count rather than a silent stall.
+    """
+    rows = store.query_all(
+        "SELECT record_type, method, COUNT(*) AS executions,"
+        " COALESCE(SUM(executed_count), 0) AS dispositioned,"
+        " COALESCE(SUM(held_skipped), 0) AS skipped,"
+        " MAX(executed_on) AS last_on"
+        " FROM disposition_executions GROUP BY record_type, method",
+        (),
+    )
+    by_pair = {(str(row["record_type"]), str(row["method"])): row for row in rows}
+    summary: list[ExecutionSummary] = []
+    for record_type in RECORD_TYPES:
+        for method in METHODS:
+            row = by_pair.get((record_type, method))
+            if row is None:
+                continue
+            summary.append(
+                ExecutionSummary(
+                    record_type,
+                    method,
+                    int(row["executions"]),
+                    int(row["dispositioned"]),
+                    int(row["skipped"]),
+                    date.fromisoformat(str(row["last_on"])) if row["last_on"] else None,
+                )
+            )
+    return summary

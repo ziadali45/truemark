@@ -83,8 +83,9 @@
   `retention disposition-execute` dispositions the oldest
   executable records of one type, skipping and counting held
   ones. `retention disposition-executions` and
-  `retention disposition-lines` read the execution ledger back;
-  a record can be dispositioned only once.
+  `retention disposition-lines` read the execution ledger back,
+  and `retention disposition-history` totals what has left by
+  record type and method; a record can be dispositioned only once.
 - `activity actors`, `activity actions`, `activity entity` and
   `activity days` summarise the audit trail; `activity export` writes a
   hash-chained audit export, `activity verify` checks one, and

@@ -244,6 +244,7 @@ def test_handbook_chapter_four_commands_named() -> None:
         "retention disposition-execute",
         "retention disposition-executions",
         "retention disposition-lines",
+        "retention disposition-history",
         "invoice dispute-open",
         "invoice dispute-respond",
         "invoice dispute-resolve",
