@@ -250,6 +250,7 @@ def test_handbook_chapter_four_commands_named() -> None:
         "invoice dispute-withdraw",
         "invoice dispute-aging",
         "invoice dispute-summary",
+        "invoice dispute-categories",
         "invoice disputes",
     }
     assert expected <= set(named), expected - set(named)

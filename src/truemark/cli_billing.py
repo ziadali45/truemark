@@ -360,4 +360,11 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
             lambda store, args: invoice_disputes.dispute_summary(store),
             "status disputes disputed_cents credited_cents",
         ),
+        cc.table(
+            "dispute-categories",
+            "disputes and credit share by category",
+            lambda store, args: invoice_disputes.dispute_categories(store),
+            "category disputes still_open disputed_cents credited_cents"
+            " credit_share_pct median_days_to_resolve",
+        ),
     )

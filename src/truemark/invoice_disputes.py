@@ -293,3 +293,64 @@ def dispute_summary(store: Store) -> list[DisputeSummary]:
             )
         )
     return summary
+
+
+class DisputeCategory(NamedTuple):
+    category: str
+    disputes: int
+    still_open: int
+    disputed_cents: int
+    credited_cents: int
+    credit_share_pct: float
+    median_days_to_resolve: float | None
+
+
+def dispute_categories(store: Store) -> list[DisputeCategory]:
+    """Where disputes come from and what they cost, per category.
+
+    Credit share is credited over disputed for the category, so a
+    category the laboratory keeps conceding stands out from one it
+    mostly defends. Median resolution time counts only disputes
+    that reached a resolved or rejected ending.
+    """
+    rows = store.query_all(
+        "SELECT d.category, d.status, d.disputed_cents, d.opened_on, d.resolved_on,"
+        " COALESCE(c.amount_cents, 0) AS credited"
+        " FROM invoice_disputes d"
+        " LEFT JOIN credit_notes c ON c.id = d.credit_note_id"
+        " ORDER BY d.category, d.opened_on, d.id",
+        (),
+    )
+    report: list[DisputeCategory] = []
+    for category in CATEGORIES:
+        members = [row for row in rows if str(row["category"]) == category]
+        disputed = sum(int(row["disputed_cents"]) for row in members)
+        credited = sum(int(row["credited"]) for row in members)
+        durations = sorted(
+            (
+                date.fromisoformat(str(row["resolved_on"]))
+                - date.fromisoformat(str(row["opened_on"]))
+            ).days
+            for row in members
+            if row["resolved_on"] is not None and str(row["status"]) in ("resolved", "rejected")
+        )
+        median: float | None = None
+        if durations:
+            middle = len(durations) // 2
+            median = (
+                float(durations[middle])
+                if len(durations) % 2
+                else (durations[middle - 1] + durations[middle]) / 2
+            )
+        report.append(
+            DisputeCategory(
+                category,
+                len(members),
+                sum(1 for row in members if str(row["status"]) in ("open", "responded")),
+                disputed,
+                credited,
+                round(100.0 * credited / disputed, 1) if disputed else 0.0,
+                median,
+            )
+        )
+    return report

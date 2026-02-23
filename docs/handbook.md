@@ -215,5 +215,8 @@ the claim gets `invoice dispute-withdraw`. Watch
 `invoice dispute-aging` weekly — a dispute in the 61+ bucket is
 a relationship problem, not a billing one — and
 `invoice dispute-summary` monthly for how much was disputed
-versus credited. The full list, filterable by invoice and
-status, is `invoice disputes`.
+versus credited, and `invoice dispute-categories` for where
+disputes come from: a category with a high credit share is one
+the laboratory keeps conceding, which is a pricing or process
+signal, not a billing one. The full list, filterable by invoice
+and status, is `invoice disputes`.
