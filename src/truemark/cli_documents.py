@@ -21,19 +21,10 @@ def _parse_steps(specs: list[str]) -> list[tuple[str, str, str]]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "document", "controlled documents")
-
-    def create(store: Store, args: argparse.Namespace) -> object:
-        return documents.create_document(
-            store,
-            actor=args.actor,
-            code=args.code,
-            title=args.title,
-            kind=args.kind,
-            owner=args.owner,
-            created_on=args.created_on,
-            review_interval_months=args.review_months,
-        )
-
+    create = cc.producer(
+        documents.create_document,
+        "actor code title kind owner created_on review_interval_months:review_months",
+    )
     parser = cc.add_create_leaf(
         group,
         "create a controlled document",
@@ -50,20 +41,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "code", "title", "kind", "owner", "status", "review_interval_months"],
         ("--status",),
     )
-    revision = cc.fields_handler(
-        lambda store, args: documents.add_revision(
-            store,
-            actor=args.actor,
-            document_id=args.id,
-            summary=args.summary,
-            created_on=args.created_on,
-        )
-    )
+    revise = cc.producer(documents.add_revision, "actor document_id:id summary created_on")
     cc.add_id_leaf(
         group,
         "revise",
         "add a draft revision",
-        revision,
+        cc.fields_handler(revise),
         actor=True,
         flags=("--summary", "--created-on"),
     )
@@ -72,37 +55,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["id", "revision", "status", "author", "approved_by", "effective_on", "next_review_on"],
     )
     cc.add_id_leaf(group, "revisions", "list document revisions", revisions)
-    parser = cc.add_transition_leaf(
-        group,
-        "approve",
-        "approve a revision",
-        lambda store, args: documents_approve.approve_revision(
-            store,
-            actor=args.actor,
-            revision_id=args.id,
-            approved_on=args.on,
-            effective_on=args.effective_on,
-        ),
+    approve = cc.producer(
+        documents_approve.approve_revision, "actor revision_id:id approved_on:on effective_on?"
     )
+    parser = cc.add_transition_leaf(group, "approve", "approve a revision", approve)
     parser.add_argument("--effective-on")
-    cc.add_transition_leaf(
-        group,
-        "withdraw",
-        "withdraw a revision",
-        lambda store, args: documents_approve.withdraw_revision(
-            store, actor=args.actor, revision_id=args.id
-        ),
-        on=False,
-    )
-    cc.add_transition_leaf(
-        group,
-        "obsolete",
-        "mark a document obsolete",
-        lambda store, args: documents_approve.mark_obsolete(
-            store, actor=args.actor, document_id=args.id
-        ),
-        on=False,
-    )
+    withdraw = cc.producer(documents_approve.withdraw_revision, "actor revision_id:id")
+    cc.add_transition_leaf(group, "withdraw", "withdraw a revision", withdraw, on=False)
+    obsolete = cc.producer(documents_approve.mark_obsolete, "actor document_id:id")
+    cc.add_transition_leaf(group, "obsolete", "mark a document obsolete", obsolete, on=False)
 
     def start_chain(store: Store, args: argparse.Namespace) -> object:
         return documents_chain.start_chain(
@@ -133,17 +94,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: documents_chain.chain_steps(store, args.id),
         cc.cols("id position role assignee status due_on decided_by decided_on comment"),
     )
-
-    def decide(store: Store, args: argparse.Namespace) -> object:
-        return documents_chain.decide_step(
-            store,
-            actor=args.actor,
-            step_id=args.id,
-            decision=args.decision,
-            decided_on=args.on,
-            comment=args.comment,
-        )
-
+    decide = cc.producer(
+        documents_chain.decide_step, "actor step_id:id decision decided_on:on comment?"
+    )
     cc.add_id_leaf(
         group,
         "chain-decide",
@@ -154,42 +107,32 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--decision",),
         optional_flags=("--comment",),
     )
-    cc.add_transition_leaf(
-        group,
-        "chain-cancel",
-        "cancel an open approval chain",
-        lambda store, args: documents_chain.cancel_chain(
-            store, actor=args.actor, chain_id=args.id, cancelled_on=args.on
-        ),
-    )
+    cancel = cc.producer(documents_chain.cancel_chain, "actor chain_id:id cancelled_on:on")
+    cc.add_transition_leaf(group, "chain-cancel", "cancel an open approval chain", cancel)
+    reschedule = cc.producer(documents_chain.reschedule_effective, "actor chain_id:id effective_on")
     parser = cc.add_transition_leaf(
-        group,
-        "chain-reschedule",
-        "move a chain's scheduled effective date",
-        lambda store, args: documents_chain.reschedule_effective(
-            store, actor=args.actor, chain_id=args.id, effective_on=args.effective_on
-        ),
-        on=False,
+        group, "chain-reschedule", "move a chain's scheduled effective date", reschedule, on=False
     )
     parser.add_argument("--effective-on", required=True)
-    cc.add_table_leaf(
+    cc.tables(
         group,
-        "approvals-overdue",
-        "approval steps past their due date",
-        lambda store, args: documents_report.overdue_approvals(store, as_of=cc.as_of_text(args)),
-        cc.cols(
-            "document_code revision chain_id step_id position role assignee due_on days_overdue"
+        cc.table(
+            "approvals-overdue",
+            "approval steps past their due date",
+            lambda store, args: documents_report.overdue_approvals(
+                store, as_of=cc.as_of_text(args)
+            ),
+            "document_code revision chain_id step_id position role assignee due_on days_overdue",
+            as_of=True,
         ),
-        as_of=True,
-    )
-    cc.add_table_leaf(
-        group,
-        "review-due",
-        "documents due for review",
-        lambda store, args: documents_report.review_due(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days
+        cc.table(
+            "review-due",
+            "documents due for review",
+            lambda store, args: documents_report.review_due(
+                store, as_of=cc.as_of_text(args), within_days=args.within_days
+            ),
+            "document_code title revision next_review_on days_until_review overdue",
+            as_of=True,
+            within_days=90,
         ),
-        ["document_code", "title", "revision", "next_review_on", "days_until_review", "overdue"],
-        as_of=True,
-        within_days=90,
     )
