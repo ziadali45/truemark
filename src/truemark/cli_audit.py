@@ -271,6 +271,12 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
             status=True,
             paged=True,
         ),
+        cc.table(
+            "escalation-summary",
+            "escalation load by level",
+            lambda store, args: audit_trends.escalation_summary(store),
+            "level escalations still_open repeat_after_closure oldest_open_on median_days_to_close",
+        ),
     )
     tables["finding-recurrence"].add_argument("--window-days", type=int, default=730)
     tables["finding-recurrence"].add_argument("--min-occurrences", type=int, default=2)

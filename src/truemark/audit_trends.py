@@ -334,3 +334,50 @@ def transition_escalation(
             store, actor, action, "finding_escalation", escalation_id, escalation.code
         )
     return get_escalation(store, escalation_id)
+
+
+class EscalationSummary(NamedTuple):
+    level: str
+    escalations: int
+    still_open: int
+    repeat_after_closure: int
+    oldest_open_on: date | None
+    median_days_to_close: float | None
+
+
+def escalation_summary(store: Store) -> list[EscalationSummary]:
+    """Escalation load by level, for the management review agenda.
+
+    Still-open counts open and acknowledged rows; the oldest open
+    date is the one review should ask about first. Median close
+    time only counts escalations that actually closed.
+    """
+    rows = store.query_all(
+        "SELECT level, status, repeat_after_closure, raised_on, closed_on"
+        " FROM finding_escalations ORDER BY level, raised_on, id",
+        (),
+    )
+    summary: list[EscalationSummary] = []
+    for level in ("critical", "escalate", "watch"):
+        members = [row for row in rows if str(row["level"]) == level]
+        open_rows = [row for row in members if str(row["status"]) != "closed"]
+        durations = sorted(
+            (
+                date.fromisoformat(str(row["closed_on"]))
+                - date.fromisoformat(str(row["raised_on"]))
+            ).days
+            for row in members
+            if row["closed_on"] is not None
+        )
+        median = _median(durations)
+        summary.append(
+            EscalationSummary(
+                level,
+                len(members),
+                len(open_rows),
+                sum(int(row["repeat_after_closure"]) for row in members),
+                date.fromisoformat(str(open_rows[0]["raised_on"])) if open_rows else None,
+                median,
+            )
+        )
+    return summary

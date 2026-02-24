@@ -181,7 +181,8 @@ escalation with `internal-audit finding-escalation-transition`
 — acknowledge first, close only when the new corrective action
 has evidence behind it — and keep
 `internal-audit finding-escalations` on the management review
-agenda until it closes. Only one open escalation per clause is
+agenda until it closes, with `internal-audit escalation-summary`
+showing the load by level and the oldest still-open date. Only one open escalation per clause is
 allowed, so the same repeat is never escalated twice.
 
 Disposition is where retention stops being a report.

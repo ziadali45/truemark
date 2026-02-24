@@ -238,6 +238,7 @@ def test_handbook_chapter_four_commands_named() -> None:
         "internal-audit finding-trend",
         "internal-audit finding-escalate",
         "internal-audit finding-escalations",
+        "internal-audit escalation-summary",
         "internal-audit finding-escalation-transition",
         "retention disposition-queue",
         "retention disposition-summary",

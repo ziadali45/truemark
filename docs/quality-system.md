@@ -28,7 +28,8 @@ across audits, with repeat-after-closure flagged),
 `internal-audit clause-history` for one clause's full trail and
 `internal-audit finding-trend` for the quarterly flow. A
 qualifying repeat is frozen with `internal-audit finding-escalate`,
-listed by `internal-audit finding-escalations` and worked through
+listed by `internal-audit finding-escalations`, summarised by
+level with `internal-audit escalation-summary` and worked through
 `internal-audit finding-escalation-transition`.
 
 Corrective and preventive actions live under CAPA: `capa create`
