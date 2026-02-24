@@ -10,6 +10,7 @@ from truemark.audit_trends import (
     clause_history,
     clause_key,
     escalate_clause,
+    escalation_summary,
     list_escalations,
     recurrence_report,
     transition_escalation,
@@ -242,3 +243,33 @@ def test_trend_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert moved["status"] == "acknowledged"
     refused = cli_exit(db, capsys, *escalate, "--code", "ESC-W", "--clause", "8.5")
     assert refused != 0
+
+
+def test_escalation_summary_by_level(store: Store) -> None:
+    _seed_recurrence(store)
+    empty = {row.level: row for row in escalation_summary(store)}
+    assert empty["critical"].escalations == 0
+    assert empty["critical"].oldest_open_on is None
+    escalation_id = _escalate(store)
+    open_summary = {row.level: row for row in escalation_summary(store)}
+    critical = open_summary["critical"]
+    assert critical.escalations == 1
+    assert critical.still_open == 1
+    assert critical.repeat_after_closure == 1
+    assert str(critical.oldest_open_on) == "2026-02-01"
+    assert critical.median_days_to_close is None
+    transition_escalation(
+        store,
+        actor=ACTOR,
+        escalation_id=escalation_id,
+        target="acknowledged",
+        on="2026-02-03",
+    )
+    transition_escalation(
+        store, actor=ACTOR, escalation_id=escalation_id, target="closed", on="2026-03-03"
+    )
+    closed = {row.level: row for row in escalation_summary(store)}["critical"]
+    assert closed.still_open == 0
+    assert closed.oldest_open_on is None
+    assert closed.median_days_to_close == 30.0
+    assert open_summary["watch"].escalations == 0
