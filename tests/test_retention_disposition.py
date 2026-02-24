@@ -13,6 +13,7 @@ from truemark.retention_disposition import (
     disposition_queue,
     execute_disposition,
     execution_lines,
+    execution_summary,
     list_executions,
     queue_summary,
 )
@@ -183,3 +184,32 @@ def test_disposition_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]
     assert listed[0]["code"] == "DISP-CLI"
     refused = cli_exit(db, capsys, *execute, "--code", "DISP-CLI-2")
     assert refused != 0
+    history = cli_json(db, capsys, "retention", "disposition-history")
+    assert history == [
+        {
+            "record_type": FINDINGS,
+            "method": "archive",
+            "executions": 1,
+            "records_dispositioned": 2,
+            "held_skipped": 1,
+            "last_executed_on": "2026-02-02",
+        }
+    ]
+
+
+def test_execution_summary_accumulates_skips(store: Store) -> None:
+    ids = _seed_due(store)
+    _hold(store, "HOLD-H", ids["held"])
+    assert execution_summary(store) == []
+    _execute(store, "DISP-H1", limit=1)
+    _execute(store, "DISP-H2", method="destroy")
+    summary = {(row.record_type, row.method): row for row in execution_summary(store)}
+    archive = summary[(FINDINGS, "archive")]
+    assert archive.executions == 1
+    assert archive.records_dispositioned == 1
+    assert archive.held_skipped == 1
+    assert str(archive.last_executed_on) == "2026-02-02"
+    destroy = summary[(FINDINGS, "destroy")]
+    assert destroy.records_dispositioned == 1
+    assert destroy.held_skipped == 1
+    assert (FINDINGS, "return") not in summary
