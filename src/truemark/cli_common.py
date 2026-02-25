@@ -362,12 +362,17 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
 
     Replaces the hand-written fields-dict producer each CLI group
     used to carry: ``note?`` passes '' when absent, ``source~recorded``
-    passes the default, ``customer_id:customer`` renames the argument.
+    passes the default, ``customer_id:customer`` renames the argument,
+    and ``active=false`` passes a constant the leaf itself decides.
     """
 
     def produce(store: Store, args: argparse.Namespace) -> Any:
-        fields = {}
+        fields: dict[str, Any] = {}
         for token in spec.split():
+            if "=" in token:
+                kwarg, _, constant = token.partition("=")
+                fields[kwarg] = {"true": True, "false": False}.get(constant, constant)
+                continue
             main, _, fallback = token.partition("~")
             kwarg, _, rest = main.partition(":")
             attr = (rest or kwarg).rstrip("?")

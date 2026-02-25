@@ -52,37 +52,23 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "create",
             "create a customer",
-            lambda store, args: create_customer(
-                store,
-                actor=args.actor,
-                code=args.code,
-                name=args.name,
-                email=args.email,
-                address=args.address or "",
-            ),
+            producer(create_customer, "actor code name email address?"),
             **_CREATE_OPTS,
         ),
         cc.leaf(
-            "show",
-            "show one customer",
-            lambda store, args: get_customer(store, args.id),
-            id_scoped=True,
+            "show", "show one customer", producer(get_customer, "customer_id:id"), id_scoped=True
         ),
         cc.leaf(
             "deactivate",
             "deactivate a customer",
-            lambda store, args: set_customer_active(
-                store, actor=args.actor, customer_id=args.id, active=False
-            ),
+            producer(set_customer_active, "actor customer_id:id active=false"),
             actor=True,
             id_scoped=True,
         ),
         cc.leaf(
             "activate",
             "activate a customer",
-            lambda store, args: set_customer_active(
-                store, actor=args.actor, customer_id=args.id, active=True
-            ),
+            producer(set_customer_active, "actor customer_id:id active=true"),
             actor=True,
             id_scoped=True,
         ),
@@ -140,64 +126,50 @@ def _register_technicians(
     subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
     technicians = add_group(subparsers, "technician", "laboratory technicians")
-    cc.register_tables(
+    cc.tables(
         technicians,
-        [
-            cc.table(
-                "list",
-                "list technicians",
-                lambda store, args: list_technicians(
-                    store, active_only=args.active_only, **page_kwargs(args)
-                ),
-                "id code name competency_level active",
-                paged=True,
-                active_only=True,
-            )
-        ],
+        cc.table(
+            "list",
+            "list technicians",
+            lambda store, args: list_technicians(
+                store, active_only=args.active_only, **page_kwargs(args)
+            ),
+            "id code name competency_level active",
+            paged=True,
+            active_only=True,
+        ),
     )
-    leaves = cc.register_leaves(
+    create = producer(create_technician, "actor code name competency_level:level email")
+    leaves = cc.leaves(
         technicians,
-        [
-            cc.leaf(
-                "create",
-                "create a technician",
-                lambda store, args: create_technician(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    name=args.name,
-                    competency_level=args.level,
-                    email=args.email,
-                ),
-                actor=True,
-                flags=("--code", "--name"),
-                optional_flags=("--email",),
-            ),
-            cc.leaf(
-                "show",
-                "show one technician",
-                lambda store, args: get_technician(store, args.id),
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "deactivate",
-                "deactivate a technician",
-                lambda store, args: set_technician_active(
-                    store, actor=args.actor, technician_id=args.id, active=False
-                ),
-                actor=True,
-                id_scoped=True,
-            ),
-            cc.leaf(
-                "capacity",
-                "set weekly capacity",
-                producer(
-                    set_weekly_capacity, "actor technician_id:id weekly_capacity_minutes:minutes"
-                ),
-                actor=True,
-                id_scoped=True,
-            ),
-        ],
+        cc.leaf(
+            "create",
+            "create a technician",
+            create,
+            actor=True,
+            flags=("--code", "--name"),
+            optional_flags=("--email",),
+        ),
+        cc.leaf(
+            "show",
+            "show one technician",
+            producer(get_technician, "technician_id:id"),
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "deactivate",
+            "deactivate a technician",
+            producer(set_technician_active, "actor technician_id:id active=false"),
+            actor=True,
+            id_scoped=True,
+        ),
+        cc.leaf(
+            "capacity",
+            "set weekly capacity",
+            producer(set_weekly_capacity, "actor technician_id:id weekly_capacity_minutes:minutes"),
+            actor=True,
+            id_scoped=True,
+        ),
     )
     leaves["create"].add_argument("--level", type=int, required=True, help="competency level 1-5")
     leaves["capacity"].add_argument("--minutes", type=int, required=True, help="minutes per week")
