@@ -7,27 +7,15 @@ branch, so the history stays in one shape.
 """
 
 import argparse
-from collections.abc import Callable
 
 from truemark import branches, branches_assign, branches_report, branches_transfers
 from truemark import cli_common as cc
-from truemark.branches_assign import BranchAssignment
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "branch", "lab branches and sites")
-    create = cc.fields_handler(
-        lambda store, args: branches.create_branch(
-            store,
-            actor=args.actor,
-            code=args.code,
-            name=args.name,
-            city=args.city or "",
-            timezone=args.timezone or "",
-            opened_on=args.opened_on,
-        )
-    )
+    create_spec = "actor code name city? timezone? opened_on"
+    create = cc.fields_handler(cc.producer(branches.create_branch, create_spec))
     cc.add_leaf(
         group,
         "create",
@@ -46,16 +34,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_list_leaf(group, "list branches", listing, active_only=True)
     cc.add_show_leaf(group, "show one branch", branches.get_branch)
 
-    def activation(flag: bool) -> cc.Handler:
-        def produce(store: Store, args: argparse.Namespace) -> object:
-            return branches.set_branch_active(
-                store, actor=args.actor, branch_id=args.id, active=flag
-            )
-
-        return cc.fields_handler(produce)
-
-    cc.add_id_leaf(group, "activate", "activate a branch", activation(True), actor=True)
-    cc.add_id_leaf(group, "deactivate", "deactivate a branch", activation(False), actor=True)
+    activate = cc.producer(branches.set_branch_active, "actor branch_id:id active=true")
+    deactivate = cc.producer(branches.set_branch_active, "actor branch_id:id active=false")
+    cc.add_id_leaf(group, "activate", "activate a branch", cc.fields_handler(activate), actor=True)
+    cc.add_id_leaf(
+        group, "deactivate", "deactivate a branch", cc.fields_handler(deactivate), actor=True
+    )
     _register_assign(group)
     _register_reports(group)
     _register_transfers(subparsers)
@@ -68,15 +52,7 @@ def _register_assign(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         ("assign-job", branches_assign.assign_job_branch, "job_id"),
     )
     for verb, func, key in targets:
-
-        def produce(
-            store: Store,
-            args: argparse.Namespace,
-            func: Callable[..., BranchAssignment] = func,
-            key: str = key,
-        ) -> object:
-            return func(store, actor=args.actor, branch_id=args.branch, **{key: args.id})
-
+        produce = cc.producer(func, f"actor branch_id:branch {key}:id")
         parser = cc.add_id_leaf(
             group, verb, f"scope a {key[:-3]} to a branch", cc.fields_handler(produce), actor=True
         )
@@ -117,19 +93,11 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
 def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "transfer", "inter-branch transfers")
 
-    def dispatch(store: Store, args: argparse.Namespace) -> object:
-        return branches_transfers.dispatch_transfer(
-            store,
-            actor=args.actor,
-            code=args.code,
-            standard_id=args.standard,
-            instrument_id=args.instrument,
-            from_branch_id=args.from_branch,
-            to_branch_id=args.to_branch,
-            dispatched_on=args.dispatched_on,
-            expected_on=args.expected_on,
-            notes=args.notes or "",
-        )
+    dispatch_spec = (
+        "actor code standard_id:standard instrument_id:instrument"
+        " from_branch_id:from_branch to_branch_id:to_branch dispatched_on expected_on notes?"
+    )
+    dispatch = cc.producer(branches_transfers.dispatch_transfer, dispatch_spec)
 
     cc.add_leaf(
         group,
@@ -142,16 +110,8 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         flags=("--code", "--dispatched-on"),
         optional_flags=("--expected-on", "--notes"),
     )
-    receive = cc.fields_handler(
-        lambda store, args: branches_transfers.receive_transfer(
-            store,
-            actor=args.actor,
-            transfer_id=args.id,
-            received_on=args.received_on,
-            condition=args.condition or "good",
-            notes=args.notes or "",
-        )
-    )
+    receive_spec = "actor transfer_id:id received_on condition~good notes?"
+    receive = cc.fields_handler(cc.producer(branches_transfers.receive_transfer, receive_spec))
     cc.add_id_leaf(
         group,
         "receive",
@@ -161,11 +121,8 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         flags=("--received-on",),
         optional_flags=("--condition", "--notes"),
     )
-    cancel = cc.fields_handler(
-        lambda store, args: branches_transfers.cancel_transfer(
-            store, actor=args.actor, transfer_id=args.id, reason=args.reason or ""
-        )
-    )
+    cancel_spec = "actor transfer_id:id reason?"
+    cancel = cc.fields_handler(cc.producer(branches_transfers.cancel_transfer, cancel_spec))
     cc.add_id_leaf(
         group,
         "cancel",
