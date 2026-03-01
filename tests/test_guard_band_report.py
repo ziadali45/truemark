@@ -10,13 +10,13 @@ from helpers import (
     cli_json,
     make_borderline_job,
     make_completed_job,
-    make_job,
     make_point,
     seed_borderline_cli,
 )
 from truemark.errors import NotFoundError, ValidationError
 from truemark.guard_band_report import job_guard_band_rows, job_guard_band_summary
 from truemark.guard_bands import alpha_level
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -43,8 +43,9 @@ def test_completed_job_passes_at_every_alpha(store: Store) -> None:
     assert rows[0].acceptance_high == Decimal("10.5") - rows[0].guard_width
 
 
-def test_unmeasured_point_is_indeterminate_at_every_alpha(store: Store) -> None:
-    job = make_job(store)
+def test_unmeasured_point_is_indeterminate_at_every_alpha(
+    store: Store, job: CalibrationJob
+) -> None:
     make_point(store, job.id)
     rows = job_guard_band_rows(store, job.id)
     assert {row.phase for row in rows} == {"unmeasured"}
@@ -53,16 +54,14 @@ def test_unmeasured_point_is_indeterminate_at_every_alpha(store: Store) -> None:
     assert {row.overall for row in job_guard_band_summary(store, job.id)} == {"indeterminate"}
 
 
-def test_job_without_points_summarises_indeterminate(store: Store) -> None:
-    job = make_job(store)
+def test_job_without_points_summarises_indeterminate(store: Store, job: CalibrationJob) -> None:
     assert job_guard_band_rows(store, job.id) == []
     summary = job_guard_band_summary(store, job.id)
     assert {row.points for row in summary} == {0}
     assert {row.overall for row in summary} == {"indeterminate"}
 
 
-def test_guard_band_report_refusals(store: Store) -> None:
-    job = make_job(store)
+def test_guard_band_report_refusals(store: Store, job: CalibrationJob) -> None:
     make_point(store, job.id)
     level = alpha_level(Decimal("0.05"))
     with pytest.raises(ValidationError):

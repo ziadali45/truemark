@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_instrument, make_job
+from helpers import ACTOR, make_completed_job, make_instrument, make_job
 from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.notifications import list_notices
@@ -15,11 +15,11 @@ from truemark.notifications_generate import (
     generate_due_reminders,
     generate_overdue_digest,
 )
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_due_reminders_are_idempotent(store: Store) -> None:
-    customer = make_customer(store)
+def test_due_reminders_are_idempotent(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     first = generate_due_reminders(
         store, actor=ACTOR, code="DUE-1", as_of="2027-01-15", within_days=30
@@ -90,8 +90,7 @@ def test_overdue_digest_groups_by_customer(store: Store) -> None:
         acknowledge_notice(store, actor=ACTOR, notice_id=notice.id, acknowledged_on="2027-01-22")
 
 
-def test_export_csv_and_validation(store: Store) -> None:
-    customer = make_customer(store)
+def test_export_csv_and_validation(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     result = generate_due_reminders(store, actor=ACTOR, code="DUE-CSV", as_of="2027-01-15")
     rendered = export_batch(
