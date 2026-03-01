@@ -8,6 +8,8 @@ from typing import Any
 
 import pytest
 
+from truemark.audit_findings import AuditFinding, raise_finding
+from truemark.audits import InternalAudit, create_audit, start_audit
 from truemark.cli import main
 from truemark.contracts import ServiceContract, create_contract
 from truemark.customers import create_customer
@@ -85,6 +87,50 @@ def make_instrument(
 def seeded_instrument(store: Store, code: str = "CAL-1") -> Instrument:
     """One customer with one instrument, for tests needing only the latter."""
     return make_instrument(store, make_customer(store).id, code=code)
+
+
+def make_audit(
+    store: Store,
+    code: str = "IA-1",
+    planned_on: str = "2026-12-01",
+    branch_id: int | None = None,
+    *,
+    started: bool = False,
+) -> InternalAudit:
+    """One QMS audit led by qm, optionally already started."""
+    audit = create_audit(
+        store,
+        actor=ACTOR,
+        code=code,
+        title=f"Audit {code}",
+        scope="QMS",
+        lead_auditor="qm",
+        planned_on=planned_on,
+        branch_id=branch_id,
+    )
+    if started:
+        return start_audit(store, actor=ACTOR, audit_id=audit.id, started_on=planned_on)
+    return audit
+
+
+def make_finding(
+    store: Store,
+    audit_id: int,
+    code: str = "F-1",
+    severity: str = "minor",
+    raised_on: str = "2026-12-03",
+    clause: str = "",
+) -> AuditFinding:
+    return raise_finding(
+        store,
+        actor=ACTOR,
+        audit_id=audit_id,
+        code=code,
+        severity=severity,
+        description=f"Finding {code}",
+        raised_on=raised_on,
+        clause=clause,
+    )
 
 
 def make_contract(store: Store, customer_id: int, code: str = "CON-1") -> ServiceContract:

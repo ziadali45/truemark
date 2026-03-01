@@ -1,6 +1,6 @@
 """Audit programme coverage, completion and finding ageing."""
 
-from helpers import ACTOR
+from helpers import ACTOR, make_audit
 from truemark.audit_findings import raise_finding
 from truemark.audit_programme import (
     branch_coverage,
@@ -8,23 +8,13 @@ from truemark.audit_programme import (
     finding_ageing,
     programme_completion,
 )
-from truemark.audits import create_audit, start_audit
+from truemark.audits import start_audit
 from truemark.branches import create_branch
 from truemark.store import Store
 
 
 def _audit(store: Store, code: str, branch_id: int | None, planned: str) -> int:
-    audit = create_audit(
-        store,
-        actor=ACTOR,
-        code=code,
-        title=f"Audit {code}",
-        scope="QMS",
-        lead_auditor="qm",
-        planned_on=planned,
-        branch_id=branch_id,
-    )
-    return audit.id
+    return make_audit(store, code, planned, branch_id).id
 
 
 def test_programme_completion_and_coverage(store: Store) -> None:

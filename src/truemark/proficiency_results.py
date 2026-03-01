@@ -9,11 +9,11 @@ from truemark.errors import BlockedError, ConflictError
 from truemark.nonconformances import open_nonconformance
 from truemark.proficiency import _RESULT_COLUMNS, PtResult, get_round
 from truemark.proficiency_stats import outlier_flags, score_result
+from truemark.pt_participants import participant_fields
 from truemark.specs import Severity
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
-    optional_text,
     parse_decimal,
     parse_non_negative_decimal,
     require_code,
@@ -66,12 +66,7 @@ def record_result(
             store,
             "pt_results",
             {
-                "round_id": round_id,
-                "participant_code": code,
-                "participant_name": optional_text(
-                    "participant_name", participant_name, max_length=160
-                ),
-                "is_own_lab": 1 if is_own_lab else 0,
+                **participant_fields(round_id, code, participant_name, is_own_lab),
                 "value": decimal_text(measured),
                 "uncertainty": decimal_text(expanded),
                 "reported_on": reported.isoformat(),

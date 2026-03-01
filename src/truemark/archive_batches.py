@@ -16,24 +16,10 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
-from truemark.retention import QUERIES, retention_cutoff
+from truemark.retention import CUSTOMER_COLUMN, CUSTOMER_LINK, record_query, retention_cutoff
 from truemark.retention_policy import policy_years
 from truemark.store import Store
 from truemark.validation import optional_text, require_code
-
-# Record types whose rows carry a customer link a hold can target.
-_CUSTOMER_LINK = {
-    "calibration_jobs": "JOIN instruments i ON i.id = t.instrument_id",
-    "certificates": "JOIN calibration_jobs j ON j.id = t.job_id"
-    " JOIN instruments i ON i.id = j.instrument_id",
-    "invoices": "",
-}
-_CUSTOMER_COLUMN = {
-    "calibration_jobs": "i.customer_id",
-    "certificates": "i.customer_id",
-    "invoices": "t.customer_id",
-}
 
 
 class ArchiveBatch(NamedTuple):
@@ -58,22 +44,15 @@ BATCH_COLUMNS = (
 )
 
 
-def _query_for(record_type: str) -> tuple[str, str]:
-    for table, date_column, condition in QUERIES:
-        if table == record_type:
-            return date_column, condition
-    raise ValidationError(f"unknown record type: {record_type}")
-
-
 def _counts(store: Store, record_type: str, cutoff: date) -> tuple[int, int]:
     """Eligible records past cutoff, and how many an active hold protects."""
-    date_column, condition = _query_for(record_type)
+    date_column, condition = record_query(record_type)
     condition = condition.replace("status", "t.status", 1)
-    join = _CUSTOMER_LINK.get(record_type)
+    join = CUSTOMER_LINK.get(record_type)
     customer_clause = ""
     if join is not None:
         customer_clause = (
-            f" OR (h.customer_id IS NOT NULL AND h.customer_id = {_CUSTOMER_COLUMN[record_type]})"
+            f" OR (h.customer_id IS NOT NULL AND h.customer_id = {CUSTOMER_COLUMN[record_type]})"
         )
     row = records.require_row(
         store,

@@ -145,4 +145,112 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON replacement_plans (status, planned_on, id);
         """,
     ),
+    (
+        89,
+        "audit finding recurrence escalations",
+        """
+        CREATE TABLE finding_escalations (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            clause TEXT NOT NULL,
+            clause_key TEXT NOT NULL,
+            level TEXT NOT NULL
+                CHECK (level IN ('watch', 'escalate', 'critical')),
+            occurrences INTEGER NOT NULL CHECK (occurrences >= 2),
+            audits_spanned INTEGER NOT NULL CHECK (audits_spanned >= 1),
+            repeat_after_closure INTEGER NOT NULL DEFAULT 0
+                CHECK (repeat_after_closure IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'closed')),
+            raised_by TEXT NOT NULL,
+            raised_on TEXT NOT NULL,
+            acknowledged_by TEXT NOT NULL DEFAULT '',
+            acknowledged_on TEXT,
+            closed_by TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (acknowledged_on IS NULL OR acknowledged_on >= raised_on),
+            CHECK (closed_on IS NULL OR closed_on >= raised_on)
+        );
+        CREATE UNIQUE INDEX finding_escalations_open_idx
+            ON finding_escalations (clause_key)
+            WHERE status IN ('open', 'acknowledged');
+        CREATE INDEX finding_escalations_status_idx
+            ON finding_escalations (status, raised_on, id);
+        """,
+    ),
+    (
+        90,
+        "retention disposition executions",
+        """
+        CREATE TABLE disposition_executions (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            record_type TEXT NOT NULL,
+            method TEXT NOT NULL
+                CHECK (method IN ('archive', 'destroy', 'return')),
+            as_of TEXT NOT NULL,
+            retention_years INTEGER NOT NULL
+                CHECK (retention_years BETWEEN 1 AND 50),
+            executed_count INTEGER NOT NULL DEFAULT 0
+                CHECK (executed_count >= 0),
+            held_skipped INTEGER NOT NULL DEFAULT 0
+                CHECK (held_skipped >= 0),
+            executed_by TEXT NOT NULL,
+            executed_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (executed_on >= as_of)
+        );
+        CREATE TABLE disposition_lines (
+            id INTEGER PRIMARY KEY,
+            execution_id INTEGER NOT NULL
+                REFERENCES disposition_executions(id),
+            record_type TEXT NOT NULL,
+            record_id INTEGER NOT NULL,
+            record_date TEXT NOT NULL,
+            UNIQUE (record_type, record_id)
+        );
+        CREATE INDEX disposition_lines_execution_idx
+            ON disposition_lines (execution_id, record_date, id);
+        CREATE INDEX disposition_executions_type_idx
+            ON disposition_executions (record_type, executed_on, id);
+        """,
+    ),
+    (
+        91,
+        "invoice disputes",
+        """
+        CREATE TABLE invoice_disputes (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            category TEXT NOT NULL
+                CHECK (category IN ('price', 'quality', 'quantity',
+                                    'tax', 'other')),
+            disputed_cents INTEGER NOT NULL CHECK (disputed_cents > 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'responded', 'resolved',
+                                  'rejected', 'withdrawn')),
+            reason TEXT NOT NULL,
+            opened_by TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            response TEXT NOT NULL DEFAULT '',
+            responded_by TEXT NOT NULL DEFAULT '',
+            responded_on TEXT,
+            resolution TEXT NOT NULL DEFAULT ''
+                CHECK (resolution IN ('', 'credit', 'rebill',
+                                      'no_action')),
+            resolved_by TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            credit_note_id INTEGER REFERENCES credit_notes(id),
+            CHECK (responded_on IS NULL OR responded_on >= opened_on),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on),
+            CHECK ((resolution = 'credit') = (credit_note_id IS NOT NULL))
+        );
+        CREATE INDEX invoice_disputes_invoice_idx
+            ON invoice_disputes (invoice_id, status, id);
+        CREATE INDEX invoice_disputes_open_idx
+            ON invoice_disputes (status, opened_on, id);
+        """,
+    ),
 )
