@@ -2,16 +2,15 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_job, make_point
+from helpers import ACTOR, make_point
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import list_points, record_reading
-from truemark.specs import JobStatus
+from truemark.specs import CalibrationJob, JobStatus
 from truemark.store import Store
 
 
-def test_add_point_stores_exact_decimals(store: Store) -> None:
-    job = make_job(store)
+def test_add_point_stores_exact_decimals(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id, label="10mm", nominal="10.000", uncertainty="0.10")
     assert point.nominal == Decimal("10")
     assert point.uncertainty == Decimal("0.1")
@@ -19,8 +18,7 @@ def test_add_point_stores_exact_decimals(store: Store) -> None:
     assert list_points(store, job.id) == [point]
 
 
-def test_duplicate_label_and_bad_tolerance(store: Store) -> None:
-    job = make_job(store)
+def test_duplicate_label_and_bad_tolerance(store: Store, job: CalibrationJob) -> None:
     make_point(store, job.id)
     with pytest.raises(ConflictError):
         make_point(store, job.id, nominal="20")
@@ -30,8 +28,7 @@ def test_duplicate_label_and_bad_tolerance(store: Store) -> None:
         make_point(store, job.id, label="P3", nominal="20", uncertainty="-0.1")
 
 
-def test_record_readings_requires_as_found_first(store: Store) -> None:
-    job = make_job(store)
+def test_record_readings_requires_as_found_first(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id)
     with pytest.raises(ValidationError, match="as_found"):
         record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value="10.1")
@@ -43,8 +40,7 @@ def test_record_readings_requires_as_found_first(store: Store) -> None:
         record_reading(store, actor=ACTOR, point_id=point.id, phase="during", value="10")
 
 
-def test_readings_frozen_on_cancelled_job(store: Store) -> None:
-    job = make_job(store)
+def test_readings_frozen_on_cancelled_job(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id)
     transition_job(store, actor=ACTOR, job_id=job.id, target=JobStatus.CANCELLED)
     with pytest.raises(InvalidTransitionError, match="frozen"):

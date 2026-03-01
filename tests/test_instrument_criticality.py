@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_instrument
+from helpers import ACTOR, make_completed_job, make_instrument
 from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, ValidationError
 from truemark.instrument_criticality import (
@@ -16,7 +16,7 @@ from truemark.instrument_criticality import (
 from truemark.instrument_risk import instrument_risk, review_queue
 from truemark.instruments import retire_instrument
 from truemark.nonconformances import open_nonconformance
-from truemark.specs import Severity
+from truemark.specs import Customer, Severity
 from truemark.store import Store
 
 
@@ -31,8 +31,7 @@ def _assess(store: Store, instrument_id: int, klass: str = "critical") -> object
     )
 
 
-def test_assessment_defaults_review_by_class(store: Store) -> None:
-    customer = make_customer(store)
+def test_assessment_defaults_review_by_class(store: Store, customer: Customer) -> None:
     instrument = make_instrument(store, customer.id)
     assert get_criticality(store, instrument.id) is None
     assessed = _assess(store, instrument.id)
@@ -45,8 +44,7 @@ def test_assessment_defaults_review_by_class(store: Store) -> None:
         list_criticality(store, criticality_class="vital")
 
 
-def test_assessment_refusals(store: Store) -> None:
-    customer = make_customer(store)
+def test_assessment_refusals(store: Store, customer: Customer) -> None:
     instrument = make_instrument(store, customer.id)
     with pytest.raises(ValidationError, match="review_due_on must be after"):
         assess_criticality(
@@ -63,8 +61,7 @@ def test_assessment_refusals(store: Store) -> None:
         _assess(store, instrument.id)
 
 
-def test_reviews_due_lists_overdue_first(store: Store) -> None:
-    customer = make_customer(store)
+def test_reviews_due_lists_overdue_first(store: Store, customer: Customer) -> None:
     first = make_instrument(store, customer.id, code="CAL-1")
     second = make_instrument(store, customer.id, code="CAL-2")
     _assess(store, first.id, "critical")
@@ -97,8 +94,7 @@ def test_risk_score_blends_class_overdue_and_history(store: Store) -> None:
     assert "failed certificate" in row.factors
 
 
-def test_unassessed_instrument_scores_standard_plus(store: Store) -> None:
-    customer = make_customer(store)
+def test_unassessed_instrument_scores_standard_plus(store: Store, customer: Customer) -> None:
     instrument = make_instrument(store, customer.id)
     row = instrument_risk(store, instrument.id, as_of=date(2026, 6, 1))
     assert row.criticality_class == "unassessed"
@@ -107,8 +103,7 @@ def test_unassessed_instrument_scores_standard_plus(store: Store) -> None:
     assert not row.review_overdue
 
 
-def test_review_queue_orders_by_risk(store: Store) -> None:
-    customer = make_customer(store)
+def test_review_queue_orders_by_risk(store: Store, customer: Customer) -> None:
     quiet = make_instrument(store, customer.id, code="CAL-1")
     urgent = make_instrument(store, customer.id, code="CAL-2")
     _assess(store, quiet.id, "low")

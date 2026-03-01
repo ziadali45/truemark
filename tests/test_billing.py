@@ -1,11 +1,11 @@
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_job
+from helpers import ACTOR, make_completed_job, make_customer
 from truemark import errors
 from truemark.billing import create_invoice, list_invoices, transition_invoice
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.specs import InvoiceStatus
+from truemark.specs import CalibrationJob, InvoiceStatus
 from truemark.store import Store
 
 
@@ -35,10 +35,9 @@ def test_job_cannot_be_billed_twice(store: Store) -> None:
         _invoice(store, job.id, number="INV-2")
 
 
-def test_only_completed_jobs_of_that_customer(store: Store) -> None:
-    open_job = make_job(store)
+def test_only_completed_jobs_of_that_customer(store: Store, job: CalibrationJob) -> None:
     with pytest.raises(errors.BlockedError, match="only completed"):
-        _invoice(store, open_job.id)
+        _invoice(store, job.id)
     done = make_completed_job(store, code="JOB-2")
     stranger = make_customer(store, "OTHER")
     with pytest.raises(errors.BlockedError, match="different customer"):
