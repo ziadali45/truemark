@@ -253,4 +253,61 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON invoice_disputes (status, opened_on, id);
         """,
     ),
+    (
+        92,
+        "inter-branch transfer pricing rules and charges",
+        """
+        CREATE TABLE transfer_price_rules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            service_kind TEXT NOT NULL
+                CHECK (service_kind IN ('calibration', 'repair',
+                                        'consulting', 'expedited')),
+            markup_bps INTEGER NOT NULL
+                CHECK (markup_bps BETWEEN 0 AND 10000),
+            fixed_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (fixed_fee_cents >= 0),
+            effective_on TEXT NOT NULL,
+            expires_on TEXT,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            created_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (from_branch_id <> to_branch_id),
+            CHECK (expires_on IS NULL OR expires_on >= effective_on)
+        );
+        CREATE INDEX transfer_price_rules_route_idx
+            ON transfer_price_rules
+               (from_branch_id, to_branch_id, service_kind, active);
+        CREATE TABLE transfer_charges (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            rule_id INTEGER NOT NULL REFERENCES transfer_price_rules(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            service_kind TEXT NOT NULL,
+            base_cents INTEGER NOT NULL CHECK (base_cents >= 0),
+            markup_cents INTEGER NOT NULL CHECK (markup_cents >= 0),
+            fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'issued'
+                CHECK (status IN ('issued', 'settled', 'waived')),
+            charged_on TEXT NOT NULL,
+            settled_by TEXT NOT NULL DEFAULT '',
+            settled_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (total_cents = base_cents + markup_cents + fee_cents),
+            CHECK (settled_on IS NULL OR settled_on >= charged_on),
+            CHECK ((status = 'issued') = (settled_on IS NULL))
+        );
+        CREATE UNIQUE INDEX transfer_charges_job_idx
+            ON transfer_charges (job_id)
+            WHERE job_id IS NOT NULL AND status <> 'waived';
+        CREATE INDEX transfer_charges_route_idx
+            ON transfer_charges (from_branch_id, to_branch_id, status, charged_on);
+        """,
+    ),
 )
