@@ -10,6 +10,8 @@ import argparse
 
 from truemark import branches, branches_assign, branches_report, branches_transfers
 from truemark import cli_common as cc
+from truemark import transfer_pricing as tp
+from truemark.money import parse_cents
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -42,6 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _register_assign(group)
     _register_reports(group)
+    _register_pricing(group)
     _register_transfers(subparsers)
 
 
@@ -142,3 +145,117 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
     )
     cc.add_list_leaf(group, "list transfers", listing, status=True, ids=("--branch",))
     cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)
+
+
+def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Transfer-pricing leaves: dated rules, charges, settlement."""
+    cc.leaves(
+        group,
+        cc.leaf(
+            "tp-rule-create",
+            "create an inter-branch transfer price rule",
+            lambda store, args: tp.create_rule(
+                store,
+                actor=args.actor,
+                code=args.code,
+                from_branch_id=args.from_branch,
+                to_branch_id=args.to_branch,
+                service_kind=args.kind,
+                markup_bps=int(args.markup_bps),
+                fixed_fee_cents=parse_cents("fee", args.fee) if args.fee else 0,
+                effective_on=args.on,
+                expires_on=args.expires_on,
+                note=args.note,
+            ),
+            actor=True,
+            on=True,
+            note=True,
+            required_ids=("--from-branch", "--to-branch"),
+            flags=("--code", "--kind", "--markup-bps"),
+            optional_flags=("--fee", "--expires-on"),
+        ),
+        cc.transition(
+            "tp-rule-deactivate",
+            "retire a transfer price rule",
+            cc.producer(tp.deactivate_rule, "actor rule_id:id"),
+            on=False,
+        ),
+        cc.leaf(
+            "tp-charge",
+            "issue an inter-branch calibration charge",
+            lambda store, args: tp.record_charge(
+                store,
+                actor=args.actor,
+                code=args.code,
+                from_branch_id=args.from_branch,
+                to_branch_id=args.to_branch,
+                service_kind=args.kind,
+                base_cents=parse_cents("base", args.base),
+                charged_on=args.on,
+                job_id=args.job,
+                note=args.note,
+            ),
+            actor=True,
+            on=True,
+            note=True,
+            required_ids=("--from-branch", "--to-branch"),
+            ids=("--job",),
+            flags=("--code", "--kind", "--base"),
+        ),
+        cc.transition(
+            "tp-settle",
+            "settle an issued transfer charge",
+            cc.producer(tp.settle_charge, "actor charge_id:id on"),
+        ),
+        cc.transition(
+            "tp-waive",
+            "waive an issued transfer charge",
+            cc.producer(tp.waive_charge, "actor charge_id:id on"),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "tp-rules",
+            "list transfer price rules",
+            lambda store, args: tp.list_rules(
+                store,
+                service_kind=args.kind,
+                active_only=args.active_only,
+                **cc.page_kwargs(args),
+            ),
+            "id code from_branch_id to_branch_id service_kind markup_bps"
+            " fixed_fee_cents effective_on expires_on active",
+            active_only=True,
+            paged=True,
+            optional_flags=("--kind",),
+        ),
+        cc.table(
+            "tp-charges",
+            "list inter-branch transfer charges",
+            lambda store, args: tp.list_charges(store, status=args.status, **cc.page_kwargs(args)),
+            "id code job_id from_branch_id to_branch_id service_kind"
+            " base_cents markup_cents fee_cents total_cents status charged_on",
+            status=True,
+            paged=True,
+        ),
+        cc.table(
+            "tp-settlement",
+            "transfer charge totals per route for a period",
+            lambda store, args: tp.settlement_report(
+                store, starts_on=args.starts_on, ends_on=args.ends_on
+            ),
+            "from_branch_code to_branch_code charges issued_cents"
+            " settled_cents waived_cents outstanding_cents",
+            flags=("--starts-on", "--ends-on"),
+        ),
+        cc.table(
+            "tp-nets",
+            "outstanding transfer money netted per branch pair",
+            lambda store, args: tp.route_nets(
+                store, starts_on=args.starts_on, ends_on=args.ends_on
+            ),
+            "branch_a_code branch_b_code a_owes_b_cents b_owes_a_cents net_cents net_payer_code",
+            flags=("--starts-on", "--ends-on"),
+        ),
+    )

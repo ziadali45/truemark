@@ -31,6 +31,24 @@ custody transfer event at the destination branch code.
 and `transfer show` inspect them, and `branch overdue-transfers`
 lists shipments that have been travelling too long.
 
+## Transfer pricing
+
+When one site calibrates for another, the performing branch
+charges the owning branch. `branch tp-rule-create` sets a dated
+markup (basis points) plus fixed fee for a route and service
+kind; overlapping active windows on one route are refused, and
+`branch tp-rule-deactivate` retires a rule without touching
+charges already priced under it. `branch tp-rules` lists the
+rules. `branch tp-charge` issues a charge at base plus markup
+and fee under the rule in force that day, optionally naming the
+job — a job carries only one live charge, so re-pricing means
+waiving first with `branch tp-waive`. `branch tp-settle` marks
+a charge settled between the branches and `branch tp-charges`
+lists the ledger. At period end `branch tp-settlement` totals
+issued, settled, waived and outstanding money per route, and
+`branch tp-nets` nets the two directions of each branch pair
+to the single amount one branch still owes the other.
+
 ## Reporting
 
 `branch summary` shows one site's jobs, standards, technicians

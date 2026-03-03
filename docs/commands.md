@@ -63,6 +63,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark branch overdue-transfers`
 - `truemark branch show`
 - `truemark branch summary`
+- `truemark branch tp-charge`
+- `truemark branch tp-charges`
+- `truemark branch tp-nets`
+- `truemark branch tp-rule-create`
+- `truemark branch tp-rule-deactivate`
+- `truemark branch tp-rules`
+- `truemark branch tp-settle`
+- `truemark branch tp-settlement`
+- `truemark branch tp-waive`
 - `truemark budget-template add-component`
 - `truemark budget-template applications`
 - `truemark budget-template apply`
