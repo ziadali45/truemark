@@ -341,3 +341,100 @@ def settle_charge(store: Store, *, actor: str, charge_id: int, on: str) -> Trans
 def waive_charge(store: Store, *, actor: str, charge_id: int, on: str) -> TransferCharge:
     """Waive an issued charge, freeing its job for a corrected charge."""
     return _close_charge(store, actor, charge_id, on, "waived")
+
+
+class SettlementLine(NamedTuple):
+    from_branch_code: str
+    to_branch_code: str
+    charges: int
+    issued_cents: int
+    settled_cents: int
+    waived_cents: int
+    outstanding_cents: int
+
+
+def settlement_report(store: Store, *, starts_on: str, ends_on: str) -> list[SettlementLine]:
+    """Per-route totals for charges issued inside the period.
+
+    Outstanding is issued money not yet settled or waived, the
+    figure the two branch managers reconcile at period end.
+    """
+    starts = parse_date("starts_on", starts_on)
+    ends = parse_date("ends_on", ends_on)
+    if ends < starts:
+        raise ValidationError("ends_on must not precede starts_on")
+    rows = store.query_all(
+        "SELECT f.code AS from_code, t.code AS to_code, c.status,"
+        " COUNT(*) AS charges, COALESCE(SUM(c.total_cents), 0) AS cents"
+        " FROM transfer_charges c"
+        " JOIN branches f ON f.id = c.from_branch_id"
+        " JOIN branches t ON t.id = c.to_branch_id"
+        " WHERE c.charged_on BETWEEN ? AND ?"
+        " GROUP BY f.code, t.code, c.status ORDER BY f.code, t.code",
+        (starts.isoformat(), ends.isoformat()),
+    )
+    routes: dict[tuple[str, str], dict[str, int]] = {}
+    for row in rows:
+        key = (str(row["from_code"]), str(row["to_code"]))
+        bucket = routes.setdefault(key, {"charges": 0, "issued": 0, "settled": 0, "waived": 0})
+        bucket["charges"] += int(row["charges"])
+        bucket[str(row["status"])] += int(row["cents"])
+    lines: list[SettlementLine] = []
+    for (from_code, to_code), bucket in sorted(routes.items()):
+        lines.append(
+            SettlementLine(
+                from_branch_code=from_code,
+                to_branch_code=to_code,
+                charges=bucket["charges"],
+                issued_cents=bucket["issued"],
+                settled_cents=bucket["settled"],
+                waived_cents=bucket["waived"],
+                outstanding_cents=bucket["issued"],
+            )
+        )
+    return lines
+
+
+class RouteNet(NamedTuple):
+    branch_a_code: str
+    branch_b_code: str
+    a_owes_b_cents: int
+    b_owes_a_cents: int
+    net_cents: int
+    net_payer_code: str
+
+
+def route_nets(store: Store, *, starts_on: str, ends_on: str) -> list[RouteNet]:
+    """Outstanding money netted per branch pair for the period.
+
+    Only issued charges count: settled money already moved and
+    waived money never will. The net payer is the branch whose
+    outstanding charges exceed the reverse direction.
+    """
+    outstanding: dict[tuple[str, str], int] = {}
+    for line in settlement_report(store, starts_on=starts_on, ends_on=ends_on):
+        key = (line.from_branch_code, line.to_branch_code)
+        outstanding[key] = outstanding.get(key, 0) + line.outstanding_cents
+    pairs = {tuple(sorted(key)) for key in outstanding}
+    nets: list[RouteNet] = []
+    for branch_a, branch_b in sorted(pairs):
+        # A charge from X to Y is Y owing X for work X performed.
+        a_owes = outstanding.get((branch_b, branch_a), 0)
+        b_owes = outstanding.get((branch_a, branch_b), 0)
+        if a_owes == b_owes:
+            payer = ""
+        elif a_owes > b_owes:
+            payer = branch_a
+        else:
+            payer = branch_b
+        nets.append(
+            RouteNet(
+                branch_a_code=branch_a,
+                branch_b_code=branch_b,
+                a_owes_b_cents=a_owes,
+                b_owes_a_cents=b_owes,
+                net_cents=abs(a_owes - b_owes),
+                net_payer_code=payer,
+            )
+        )
+    return nets
