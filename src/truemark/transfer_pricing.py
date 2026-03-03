@@ -16,6 +16,7 @@ from truemark import records
 from truemark.branches import require_active_branch
 from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.jobs import get_job
 from truemark.money import require_cents
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice, require_code
@@ -226,3 +227,117 @@ _CHARGE_COLUMNS = (
 def get_charge(store: Store, charge_id: int) -> TransferCharge:
     args = (store, TransferCharge, "transfer_charges", _CHARGE_COLUMNS)
     return records.get_record(*args, charge_id, "transfer charge")
+
+
+def record_charge(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    from_branch_id: int,
+    to_branch_id: int,
+    service_kind: str,
+    base_cents: int,
+    charged_on: str,
+    job_id: int | None = None,
+    note: str | None = None,
+) -> TransferCharge:
+    """Issue one inter-branch charge under the rule in force that day.
+
+    A job may carry only one live charge: re-pricing means waiving
+    the old charge first, so the ledger never double-counts a job.
+    """
+    cleaned = require_code("code", code)
+    day = parse_date("charged_on", charged_on)
+    with store.mutation(actor) as actor:
+        rule = applicable_rule(
+            store,
+            from_branch_id=from_branch_id,
+            to_branch_id=to_branch_id,
+            service_kind=service_kind,
+            on=day.isoformat(),
+        )
+        if job_id is not None:
+            get_job(store, job_id)
+            live = records.count_where(
+                store,
+                "SELECT COUNT(*) FROM transfer_charges WHERE job_id = ? AND status <> 'waived'",
+                (job_id,),
+            )
+            if live:
+                raise ConflictError(f"job {job_id} already has a transfer charge")
+        quote = quote_charge(rule, base_cents)
+        charge_id = records.create_coded(
+            store,
+            actor,
+            "transfer_charges",
+            "transfer charge",
+            "transfer_charge",
+            cleaned,
+            {
+                "rule_id": rule.id,
+                "job_id": job_id,
+                "from_branch_id": from_branch_id,
+                "to_branch_id": to_branch_id,
+                "service_kind": service_kind,
+                "base_cents": quote.base_cents,
+                "markup_cents": quote.markup_cents,
+                "fee_cents": quote.fee_cents,
+                "total_cents": quote.total_cents,
+                "charged_on": day.isoformat(),
+                "note": optional_text("note", note),
+            },
+            audit_detail=f"{cleaned}:{rule.code}:{quote.total_cents}",
+        )
+    return get_charge(store, charge_id)
+
+
+def list_charges(
+    store: Store,
+    *,
+    status: str | None = None,
+    from_branch_id: int | None = None,
+    to_branch_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[TransferCharge]:
+    records.validate_status("transfer charge", status, CHARGE_STATUSES)
+    filters = [
+        ("status", status),
+        ("from_branch_id", from_branch_id),
+        ("to_branch_id", to_branch_id),
+    ]
+    args = (store, TransferCharge, "transfer_charges", _CHARGE_COLUMNS)
+    return records.list_filtered(*args, filters, "charged_on, code", (limit, offset))
+
+
+def _close_charge(
+    store: Store, actor: str, charge_id: int, on: str, outcome: str
+) -> TransferCharge:
+    day = parse_date("on", on)
+    with store.mutation(actor) as actor:
+        charge = get_charge(store, charge_id)
+        records.require_status("transfer charge", charge.code, charge.status, "issued")
+        if day < charge.charged_on:
+            raise ValidationError("closing date is before charged_on")
+        fields: dict[str, object] = {
+            "status": outcome,
+            "settled_by": actor,
+            "settled_on": day.isoformat(),
+        }
+        records.update_fields(store, "transfer_charges", charge_id, fields)
+        detail = f"{charge.code}:{charge.total_cents}"
+        records.audit_change(
+            store, actor, f"transfer_charge.{outcome}", "transfer_charge", charge_id, detail
+        )
+    return get_charge(store, charge_id)
+
+
+def settle_charge(store: Store, *, actor: str, charge_id: int, on: str) -> TransferCharge:
+    """Mark an issued charge settled between the two branches."""
+    return _close_charge(store, actor, charge_id, on, "settled")
+
+
+def waive_charge(store: Store, *, actor: str, charge_id: int, on: str) -> TransferCharge:
+    """Waive an issued charge, freeing its job for a corrected charge."""
+    return _close_charge(store, actor, charge_id, on, "waived")
