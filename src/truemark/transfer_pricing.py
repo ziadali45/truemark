@@ -15,7 +15,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.branches import require_active_branch
 from truemark.dates import optional_date, parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.money import require_cents
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice, require_code
@@ -128,3 +128,101 @@ def create_rule(
             },
         )
     return get_rule(store, rule_id)
+
+
+def list_rules(
+    store: Store,
+    *,
+    service_kind: str | None = None,
+    active_only: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[TransferPriceRule]:
+    if service_kind is not None:
+        require_choice("service_kind", service_kind, SERVICE_KINDS)
+    filters = [("service_kind", service_kind), ("active", 1 if active_only else None)]
+    args = (store, TransferPriceRule, "transfer_price_rules", _RULE_COLUMNS)
+    return records.list_filtered(*args, filters, "effective_on, code", (limit, offset))
+
+
+def deactivate_rule(store: Store, *, actor: str, rule_id: int) -> TransferPriceRule:
+    """Retire a rule; charges already priced under it keep their snapshot."""
+    with store.mutation(actor) as actor:
+        rule = get_rule(store, rule_id)
+        records.flip_active(
+            store,
+            actor=actor,
+            table="transfer_price_rules",
+            entity_type="transfer_price_rule",
+            entity_id=rule_id,
+            code=rule.code,
+            current=rule.active,
+            active=False,
+            action="transfer_price_rule.deactivate",
+        )
+    return get_rule(store, rule_id)
+
+
+def applicable_rule(
+    store: Store, *, from_branch_id: int, to_branch_id: int, service_kind: str, on: str
+) -> TransferPriceRule:
+    """The active rule covering a route on a day, or a refusal."""
+    require_choice("service_kind", service_kind, SERVICE_KINDS)
+    day = parse_date("on", on)
+    row = store.query_one(
+        "SELECT id FROM transfer_price_rules WHERE from_branch_id = ?"
+        " AND to_branch_id = ? AND service_kind = ? AND active = 1"
+        " AND effective_on <= ? AND (expires_on IS NULL OR expires_on >= ?)"
+        " ORDER BY effective_on DESC, id DESC",
+        (from_branch_id, to_branch_id, service_kind, day.isoformat(), day.isoformat()),
+    )
+    if row is None:
+        raise BlockedError(f"no transfer price rule for {service_kind} on {day.isoformat()}")
+    return get_rule(store, int(row["id"]))
+
+
+class ChargeQuote(NamedTuple):
+    rule_code: str
+    base_cents: int
+    markup_cents: int
+    fee_cents: int
+    total_cents: int
+
+
+def quote_charge(rule: TransferPriceRule, base_cents: int) -> ChargeQuote:
+    """Price a base cost: markup rounded half-up, then the fixed fee."""
+    base = require_cents("base", base_cents)
+    markup = (base * rule.markup_bps + 5000) // 10000
+    total = base + markup + rule.fixed_fee_cents
+    return ChargeQuote(rule.code, base, markup, rule.fixed_fee_cents, total)
+
+
+class TransferCharge(NamedTuple):
+    id: int
+    code: str
+    rule_id: int
+    job_id: int | None
+    from_branch_id: int
+    to_branch_id: int
+    service_kind: str
+    base_cents: int
+    markup_cents: int
+    fee_cents: int
+    total_cents: int
+    status: str
+    charged_on: date
+    settled_by: str
+    settled_on: date | None
+    note: str
+
+
+_CHARGE_COLUMNS = (
+    "id, code, rule_id, job_id, from_branch_id, to_branch_id,"
+    " service_kind, base_cents, markup_cents, fee_cents, total_cents,"
+    " status, charged_on, settled_by, settled_on, note"
+)
+
+
+def get_charge(store: Store, charge_id: int) -> TransferCharge:
+    args = (store, TransferCharge, "transfer_charges", _CHARGE_COLUMNS)
+    return records.get_record(*args, charge_id, "transfer charge")
