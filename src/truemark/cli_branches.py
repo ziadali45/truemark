@@ -12,6 +12,7 @@ from truemark import branches, branches_assign, branches_report, branches_transf
 from truemark import cli_common as cc
 from truemark import transfer_pricing as tp
 from truemark.money import parse_cents
+from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -147,6 +148,38 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
     cc.add_show_leaf(group, "show one transfer", branches_transfers.get_transfer)
 
 
+def _tp_rule_create(store: Store, args: argparse.Namespace) -> tp.TransferPriceRule:
+    fee = parse_cents("fee", args.fee) if args.fee else 0
+    return tp.create_rule(
+        store,
+        actor=args.actor,
+        code=args.code,
+        from_branch_id=args.from_branch,
+        to_branch_id=args.to_branch,
+        service_kind=args.kind,
+        markup_bps=int(args.markup_bps),
+        effective_on=args.on,
+        fixed_fee_cents=fee,
+        expires_on=args.expires_on,
+        note=args.note,
+    )
+
+
+def _tp_charge(store: Store, args: argparse.Namespace) -> tp.TransferCharge:
+    return tp.record_charge(
+        store,
+        actor=args.actor,
+        code=args.code,
+        from_branch_id=args.from_branch,
+        to_branch_id=args.to_branch,
+        service_kind=args.kind,
+        charged_on=args.on,
+        base_cents=parse_cents("base", args.base),
+        job_id=args.job,
+        note=args.note,
+    )
+
+
 def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Transfer-pricing leaves: dated rules, charges, settlement."""
     cc.leaves(
@@ -154,19 +187,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.leaf(
             "tp-rule-create",
             "create an inter-branch transfer price rule",
-            lambda store, args: tp.create_rule(
-                store,
-                actor=args.actor,
-                code=args.code,
-                from_branch_id=args.from_branch,
-                to_branch_id=args.to_branch,
-                service_kind=args.kind,
-                markup_bps=int(args.markup_bps),
-                fixed_fee_cents=parse_cents("fee", args.fee) if args.fee else 0,
-                effective_on=args.on,
-                expires_on=args.expires_on,
-                note=args.note,
-            ),
+            _tp_rule_create,
             actor=True,
             on=True,
             note=True,
@@ -183,18 +204,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.leaf(
             "tp-charge",
             "issue an inter-branch calibration charge",
-            lambda store, args: tp.record_charge(
-                store,
-                actor=args.actor,
-                code=args.code,
-                from_branch_id=args.from_branch,
-                to_branch_id=args.to_branch,
-                service_kind=args.kind,
-                base_cents=parse_cents("base", args.base),
-                charged_on=args.on,
-                job_id=args.job,
-                note=args.note,
-            ),
+            _tp_charge,
             actor=True,
             on=True,
             note=True,

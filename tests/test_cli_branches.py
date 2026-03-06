@@ -47,12 +47,9 @@ def test_branch_create_list_show_and_summary(
 def test_transfer_dispatch_receive_via_cli(
     lab_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    cli_exit(
-        lab_db, capsys, "branch", "create", "--actor", "alice", "--code", "CAI-1", "--name", "Cairo"
-    )
-    cli_exit(
-        lab_db, capsys, "branch", "create", "--actor", "alice", "--code", "ALX-1", "--name", "Alex"
-    )
+    create = ("branch", "create", "--actor", "alice")
+    cli_exit(lab_db, capsys, *create, "--code", "CAI-1", "--name", "Cairo")
+    cli_exit(lab_db, capsys, *create, "--code", "ALX-1", "--name", "Alex")
     assert cli_json(lab_db, capsys, *dispatch_args("2"))["status"] == "in_transit"
     listed = cli_json(lab_db, capsys, "transfer", "list", "--status", "in_transit")
     assert [t["code"] for t in listed] == ["TR-1"]

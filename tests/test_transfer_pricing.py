@@ -4,12 +4,7 @@ import pytest
 
 from helpers import ACTOR
 from truemark.branches import create_branch, set_branch_active
-from truemark.errors import (
-    BlockedError,
-    ConflictError,
-    InvalidTransitionError,
-    ValidationError,
-)
+from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
 from truemark.specs import CalibrationJob
 from truemark.store import Store
 from truemark.transfer_pricing import (
