@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job, make_nonconformance
+from helpers import ACTOR, make_completed_job, make_nonconformance
 from truemark.certificates import check_issuable, issue_certificate, list_certificates
 from truemark.errors import (
     BlockedError,
@@ -12,7 +12,7 @@ from truemark.errors import (
 )
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.specs import Decision, Severity
+from truemark.specs import CalibrationJob, Decision, Severity
 from truemark.store import Store
 
 
@@ -26,8 +26,7 @@ def test_fail_result_is_still_issuable(store: Store) -> None:
     assert check_issuable(store, job.id, issued_on=date(2026, 12, 11)) is Decision.FAIL
 
 
-def test_uncompleted_job_blocked(store: Store) -> None:
-    job = make_job(store)
+def test_uncompleted_job_blocked(store: Store, job: CalibrationJob) -> None:
     with pytest.raises(BlockedError, match="only completed"):
         check_issuable(store, job.id, issued_on=date(2026, 12, 11))
 

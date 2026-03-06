@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_job, make_standard, make_technician
+from helpers import ACTOR, make_standard, make_technician
 from truemark.branches import create_branch, set_branch_active
 from truemark.branches_assign import (
     assign_job_branch,
@@ -10,6 +10,7 @@ from truemark.branches_assign import (
     assign_technician_branch,
 )
 from truemark.errors import BlockedError
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -39,10 +40,9 @@ def test_assign_to_inactive_branch_refused(store: Store) -> None:
         )
 
 
-def test_job_branch_mismatch_with_technician_refused(store: Store) -> None:
+def test_job_branch_mismatch_with_technician_refused(store: Store, job: CalibrationJob) -> None:
     cairo = create_branch(store, actor=ACTOR, code="CAI-1", name="Cairo")
     alex = create_branch(store, actor=ACTOR, code="ALX-1", name="Alexandria")
-    job = make_job(store)
     assert job.technician_id is not None
     assign_technician_branch(store, actor=ACTOR, technician_id=job.technician_id, branch_id=alex.id)
     with pytest.raises(BlockedError, match="belongs to branch ALX-1, not CAI-1"):
@@ -51,19 +51,17 @@ def test_job_branch_mismatch_with_technician_refused(store: Store) -> None:
     assert ok.branch_code == "ALX-1"
 
 
-def test_job_branch_mismatch_with_standard_refused(store: Store) -> None:
+def test_job_branch_mismatch_with_standard_refused(store: Store, job: CalibrationJob) -> None:
     cairo = create_branch(store, actor=ACTOR, code="CAI-1", name="Cairo")
     giza = create_branch(store, actor=ACTOR, code="GIZ-1", name="Giza")
-    job = make_job(store)
     assert job.standard_id is not None
     assign_standard_branch(store, actor=ACTOR, standard_id=job.standard_id, branch_id=giza.id)
     with pytest.raises(BlockedError, match=r"standard .* belongs to branch GIZ-1"):
         assign_job_branch(store, actor=ACTOR, job_id=job.id, branch_id=cairo.id)
 
 
-def test_completed_job_cannot_move_branch(store: Store) -> None:
+def test_completed_job_cannot_move_branch(store: Store, job: CalibrationJob) -> None:
     branch = create_branch(store, actor=ACTOR, code="CAI-1", name="Cairo")
-    job = make_job(store)
     store.execute("UPDATE calibration_jobs SET status = 'completed' WHERE id = ?", (job.id,))
     with pytest.raises(BlockedError, match="completed"):
         assign_job_branch(store, actor=ACTOR, job_id=job.id, branch_id=branch.id)

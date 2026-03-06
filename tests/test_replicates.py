@@ -14,6 +14,7 @@ from truemark.replicates import (
     replicate_summary,
     replicate_values,
 )
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 D = Decimal
@@ -100,8 +101,7 @@ def test_invalid_phase_and_value_refused(store: Store) -> None:
         _add(store, 999, "10.1")
 
 
-def test_replicates_freeze_with_completed_job(store: Store) -> None:
-    job = make_job(store)
+def test_replicates_freeze_with_completed_job(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id)
     _add(store, point.id, "10.0")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.0")
