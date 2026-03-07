@@ -17,11 +17,13 @@ from typing import NamedTuple
 
 from truemark import records
 from truemark.dates import optional_date, parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import get_procedure
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
+    optional_text,
+    parse_decimal,
     parse_non_negative_decimal,
     parse_positive_decimal,
     require_code,
@@ -133,3 +135,141 @@ def list_studies(
     records.validate_status("uncertainty study", status, STUDY_STATUSES)
     args = (store, UncertaintyStudy, "uncertainty_studies", _STUDY_COLUMNS)
     return records.list_filtered(*args, [("status", status)], "planned_on, code", (limit, offset))
+
+
+class StudyObservation(NamedTuple):
+    id: int
+    study_id: int
+    label: str
+    observed_uncertainty: Decimal
+    bias: Decimal
+    recorded_by: str
+    recorded_on: date
+    note: str
+
+
+_OBSERVATION_COLUMNS = (
+    "id, study_id, label, observed_uncertainty, bias, recorded_by, recorded_on, note"
+)
+
+
+def add_observation(
+    store: Store,
+    *,
+    actor: str,
+    study_id: int,
+    label: str,
+    observed_uncertainty: str,
+    bias: str,
+    recorded_on: str,
+    note: str | None = None,
+) -> StudyObservation:
+    """Record one replicate estimate; the first moves planned to collecting."""
+    cleaned_label = require_text("label", label, max_length=80)
+    estimate = parse_non_negative_decimal("observed_uncertainty", observed_uncertainty)
+    bias_value = parse_decimal("bias", bias)
+    day = parse_date("recorded_on", recorded_on)
+    with store.mutation(actor) as actor:
+        study = get_study(store, study_id)
+        if study.status not in ("planned", "collecting"):
+            raise BlockedError(f"study {study.code} is {study.status}; observations closed")
+        if day < study.planned_on:
+            raise ValidationError("recorded_on must not precede planned_on")
+        clash = store.query_one(
+            "SELECT id FROM uncertainty_observations WHERE study_id = ? AND label = ?",
+            (study_id, cleaned_label),
+        )
+        if clash is not None:
+            raise ConflictError(f"observation label already used in {study.code}: {cleaned_label}")
+        observation_id = records.insert_fields(
+            store,
+            "uncertainty_observations",
+            {
+                "study_id": study_id,
+                "label": cleaned_label,
+                "observed_uncertainty": decimal_text(estimate),
+                "bias": decimal_text(bias_value),
+                "recorded_by": actor,
+                "recorded_on": day.isoformat(),
+                "note": optional_text("note", note),
+            },
+        )
+        if study.status == "planned":
+            fields: dict[str, object] = {"status": "collecting"}
+            records.update_fields(store, "uncertainty_studies", study_id, fields)
+        detail = f"{study.code}:{cleaned_label}={decimal_text(estimate)}"
+        records.audit_change(
+            store, actor, "uncertainty_study.observation", "uncertainty_study", study_id, detail
+        )
+    args = (store, StudyObservation, "uncertainty_observations", _OBSERVATION_COLUMNS)
+    return records.get_record(*args, observation_id, "study observation")
+
+
+def list_observations(store: Store, study_id: int) -> list[StudyObservation]:
+    get_study(store, study_id)
+    return records.list_records(
+        store,
+        StudyObservation,
+        f"SELECT {_OBSERVATION_COLUMNS} FROM uncertainty_observations"
+        " WHERE study_id = ? ORDER BY recorded_on, id",
+        (study_id,),
+    )
+
+
+class StudyAssessment(NamedTuple):
+    study_id: int
+    code: str
+    status: str
+    observations: int
+    mean_uncertainty: Decimal | None
+    max_observed_uncertainty: Decimal | None
+    rsd_pct: Decimal | None
+    worst_bias: Decimal | None
+    enough_observations: bool
+    within_target: bool
+    bias_within_cap: bool
+    rsd_within_cap: bool
+    verdict: str
+
+
+def assess_study(store: Store, study_id: int) -> StudyAssessment:
+    """Computed verdict against the frozen acceptance criteria.
+
+    Every observation must sit at or under the target, not just
+    the mean: a method that occasionally blows its uncertainty
+    budget has not validated, however good its average looks.
+    """
+    study = get_study(store, study_id)
+    rows = list_observations(store, study_id)
+    estimates = [row.observed_uncertainty for row in rows]
+    mean = sum(estimates, Decimal(0)) / len(estimates) if estimates else None
+    rsd: Decimal | None = None
+    if mean is not None and len(estimates) >= 2 and mean > 0:
+        variance = sum((value - mean) ** 2 for value in estimates) / (len(estimates) - 1)
+        rsd = variance.sqrt() / mean * 100
+    worst_bias = max((abs(row.bias) for row in rows), default=None)
+    enough = len(rows) >= study.min_observations
+    within = bool(estimates) and max(estimates) <= study.target_uncertainty
+    bias_ok = worst_bias is not None and worst_bias <= study.max_bias
+    rsd_ok = rsd is not None and rsd <= study.max_rsd_pct
+    if not enough:
+        verdict = "incomplete"
+    elif within and bias_ok and rsd_ok:
+        verdict = "pass"
+    else:
+        verdict = "fail"
+    return StudyAssessment(
+        study_id=study_id,
+        code=study.code,
+        status=study.status,
+        observations=len(rows),
+        mean_uncertainty=mean,
+        max_observed_uncertainty=max(estimates) if estimates else None,
+        rsd_pct=rsd,
+        worst_bias=worst_bias,
+        enough_observations=enough,
+        within_target=within,
+        bias_within_cap=bias_ok,
+        rsd_within_cap=rsd_ok,
+        verdict=verdict,
+    )
