@@ -310,4 +310,55 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON transfer_charges (from_branch_id, to_branch_id, status, charged_on);
         """,
     ),
+    (
+        93,
+        "method uncertainty validation studies",
+        """
+        CREATE TABLE uncertainty_studies (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            method_ref TEXT NOT NULL,
+            procedure_id INTEGER REFERENCES procedures(id),
+            measurand TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            target_uncertainty TEXT NOT NULL,
+            max_bias TEXT NOT NULL,
+            max_rsd_pct TEXT NOT NULL,
+            min_observations INTEGER NOT NULL
+                CHECK (min_observations BETWEEN 3 AND 200),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'collecting', 'in_review',
+                                  'approved', 'rejected')),
+            owner TEXT NOT NULL,
+            planned_on TEXT NOT NULL,
+            due_on TEXT,
+            submitted_by TEXT NOT NULL DEFAULT '',
+            submitted_on TEXT,
+            signed_by TEXT NOT NULL DEFAULT '',
+            signed_on TEXT,
+            conclusion TEXT NOT NULL DEFAULT '',
+            CHECK (due_on IS NULL OR due_on >= planned_on),
+            CHECK (submitted_on IS NULL OR submitted_on >= planned_on),
+            CHECK (signed_on IS NULL OR signed_on >= planned_on),
+            CHECK ((status IN ('approved', 'rejected'))
+                   = (signed_on IS NOT NULL))
+        );
+        CREATE INDEX uncertainty_studies_status_idx
+            ON uncertainty_studies (status, due_on, code);
+        CREATE TABLE uncertainty_observations (
+            id INTEGER PRIMARY KEY,
+            study_id INTEGER NOT NULL REFERENCES uncertainty_studies(id),
+            label TEXT NOT NULL,
+            observed_uncertainty TEXT NOT NULL,
+            bias TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (study_id, label)
+        );
+        CREATE INDEX uncertainty_observations_study_idx
+            ON uncertainty_observations (study_id, recorded_on, id);
+        """,
+    ),
 )
