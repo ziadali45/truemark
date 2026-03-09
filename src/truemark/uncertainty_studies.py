@@ -273,3 +273,99 @@ def assess_study(store: Store, study_id: int) -> StudyAssessment:
         rsd_within_cap=rsd_ok,
         verdict=verdict,
     )
+
+
+def submit_study(store: Store, *, actor: str, study_id: int, submitted_on: str) -> UncertaintyStudy:
+    """Hand a collecting study to review once enough data exists."""
+    day = parse_date("submitted_on", submitted_on)
+    with store.mutation(actor) as actor:
+        study = get_study(store, study_id)
+        if study.status != "collecting":
+            raise BlockedError(f"study {study.code} is {study.status}; cannot submit")
+        if day < study.planned_on:
+            raise ValidationError("submitted_on must not precede planned_on")
+        assessment = assess_study(store, study_id)
+        if not assessment.enough_observations:
+            raise BlockedError(
+                f"study {study.code} has {assessment.observations} of"
+                f" {study.min_observations} required observations"
+            )
+        fields: dict[str, object] = {
+            "status": "in_review",
+            "submitted_by": actor,
+            "submitted_on": day.isoformat(),
+        }
+        records.update_fields(store, "uncertainty_studies", study_id, fields)
+        detail = f"{study.code}:{assessment.verdict}"
+        records.audit_change(
+            store, actor, "uncertainty_study.submit", "uncertainty_study", study_id, detail
+        )
+    return get_study(store, study_id)
+
+
+def sign_off_study(
+    store: Store, *, actor: str, study_id: int, outcome: str, signed_on: str, conclusion: str
+) -> UncertaintyStudy:
+    """Approve or reject an in-review study, never by its owner.
+
+    Approval additionally requires a passing computed verdict, so
+    sign-off cannot wave through a method whose observations
+    broke the criteria stated before collection began.
+    """
+    if outcome not in ("approved", "rejected"):
+        raise ValidationError("outcome must be approved or rejected")
+    day = parse_date("signed_on", signed_on)
+    text = require_text("conclusion", conclusion, max_length=1000)
+    with store.mutation(actor) as actor:
+        study = get_study(store, study_id)
+        if study.status != "in_review":
+            raise BlockedError(f"study {study.code} is {study.status}; not in review")
+        if actor == study.owner:
+            raise BlockedError(f"study owner {actor} cannot sign off their own study")
+        if study.submitted_on is not None and day < study.submitted_on:
+            raise ValidationError("signed_on must not precede submitted_on")
+        verdict = assess_study(store, study_id).verdict
+        if outcome == "approved" and verdict != "pass":
+            raise BlockedError(f"cannot approve study {study.code}: verdict is {verdict}")
+        fields: dict[str, object] = {
+            "status": outcome,
+            "signed_by": actor,
+            "signed_on": day.isoformat(),
+            "conclusion": text,
+        }
+        records.update_fields(store, "uncertainty_studies", study_id, fields)
+        detail = f"{study.code}:{verdict}"
+        records.audit_change(
+            store, actor, f"uncertainty_study.{outcome}", "uncertainty_study", study_id, detail
+        )
+    return get_study(store, study_id)
+
+
+class StudySummary(NamedTuple):
+    status: str
+    studies: int
+    overdue: int
+    oldest_due_on: date | None
+
+
+def study_summary(store: Store, *, as_of: str) -> list[StudySummary]:
+    """Register load per status, with overdue open studies visible."""
+    day = parse_date("as_of", as_of)
+    rows = list_studies(store)
+    summary: list[StudySummary] = []
+    for status in STUDY_STATUSES:
+        members = [row for row in rows if row.status == status]
+        open_due = [
+            row.due_on
+            for row in members
+            if row.due_on is not None and status in ("planned", "collecting", "in_review")
+        ]
+        summary.append(
+            StudySummary(
+                status=status,
+                studies=len(members),
+                overdue=sum(1 for due in open_due if due < day),
+                oldest_due_on=min(open_due) if open_due else None,
+            )
+        )
+    return summary
