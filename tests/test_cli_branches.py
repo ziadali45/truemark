@@ -17,20 +17,8 @@ def dispatch_args(to_branch: str) -> list[str]:
 def test_branch_create_list_show_and_summary(
     lab_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    created = cli_json(
-        lab_db,
-        capsys,
-        "branch",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "CAI-1",
-        "--name",
-        "Cairo",
-        "--city",
-        "Cairo",
-    )
+    create_args = ("branch", "create", "--actor", "alice", "--code", "CAI-1")
+    created = cli_json(lab_db, capsys, *create_args, "--name", "Cairo", "--city", "Cairo")
     assert created["code"] == "CAI-1" and created["active"] is True
     assert [b["code"] for b in cli_json(lab_db, capsys, "branch", "list")] == ["CAI-1"]
     assert cli_json(lab_db, capsys, "branch", "show", "1")["name"] == "Cairo"

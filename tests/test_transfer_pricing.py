@@ -54,9 +54,9 @@ def test_rule_creation_and_overlap_refusal(store: Store) -> None:
         store,
         actor=ACTOR,
         code="TP-REV",
+        service_kind="calibration",
         from_branch_id=alex,
         to_branch_id=cairo,
-        service_kind="calibration",
         markup_bps=1000,
         effective_on="2026-06-01",
     )
@@ -186,10 +186,10 @@ def test_settlement_report_and_route_nets(store: Store) -> None:
         store,
         actor=ACTOR,
         code="TP-REV",
+        markup_bps=0,
         from_branch_id=alex,
         to_branch_id=cairo,
         service_kind="calibration",
-        markup_bps=0,
         effective_on="2026-01-01",
     )
     _charge(store, cairo, alex, "TC-A", 20000, "2026-03-01")
