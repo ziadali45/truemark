@@ -184,3 +184,18 @@ refused unless every criterion passes; `method-validation reject`
 records a negative conclusion instead. `method-validation list`,
 `method-validation show` and `method-validation summary` report
 the register, including overdue open validations.
+
+Uncertainty studies validate a method's uncertainty claim
+itself. `method-validation study-create` freezes the criteria
+first — target uncertainty, bias cap, RSD cap and the minimum
+observation count — and `method-validation study-observe`
+records replicate estimates against them, listed by
+`method-validation study-observations`. The computed verdict in
+`method-validation study-assessment` requires every observation
+at or under target, not just a good mean. When enough data
+exists, `method-validation study-submit` hands the study to
+review and `method-validation study-signoff` approves or
+rejects it; the owner cannot sign off their own study, and
+approval is refused on a failing verdict.
+`method-validation studies` and
+`method-validation study-summary` report the register.

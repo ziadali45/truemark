@@ -430,6 +430,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark method-validation reject`
 - `truemark method-validation results`
 - `truemark method-validation show`
+- `truemark method-validation studies`
+- `truemark method-validation study-assessment`
+- `truemark method-validation study-create`
+- `truemark method-validation study-observations`
+- `truemark method-validation study-observe`
+- `truemark method-validation study-signoff`
+- `truemark method-validation study-submit`
+- `truemark method-validation study-summary`
 - `truemark method-validation summary`
 - `truemark method-validation verdict`
 - `truemark method-validation verdicts`
