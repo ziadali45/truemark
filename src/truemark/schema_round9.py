@@ -361,4 +361,42 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON uncertainty_observations (study_id, recorded_on, id);
         """,
     ),
+    (
+        94,
+        "backup verification schedules and drill results",
+        """
+        CREATE TABLE backup_verification_schedules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            label TEXT NOT NULL,
+            location TEXT NOT NULL,
+            cadence_days INTEGER NOT NULL
+                CHECK (cadence_days BETWEEN 1 AND 365),
+            owner TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX backup_verification_schedules_active_idx
+            ON backup_verification_schedules (active, starts_on, code);
+        CREATE TABLE backup_drill_results (
+            id INTEGER PRIMARY KEY,
+            schedule_id INTEGER NOT NULL
+                REFERENCES backup_verification_schedules(id),
+            drilled_on TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('passed', 'failed', 'partial')),
+            schema_version INTEGER CHECK (schema_version IS NULL
+                                          OR schema_version >= 1),
+            duration_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (duration_minutes >= 0),
+            performed_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (schedule_id, drilled_on)
+        );
+        CREATE INDEX backup_drill_results_schedule_idx
+            ON backup_drill_results (schedule_id, drilled_on DESC, id);
+        """,
+    ),
 )
