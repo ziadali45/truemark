@@ -50,8 +50,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark backup compare`
 - `truemark backup create`
 - `truemark backup drill`
+- `truemark backup drill-record`
+- `truemark backup drills`
 - `truemark backup inventory`
 - `truemark backup verify`
+- `truemark backup verify-due`
+- `truemark backup verify-overdue`
+- `truemark backup verify-schedule-create`
+- `truemark backup verify-schedule-deactivate`
+- `truemark backup verify-schedules`
+- `truemark backup verify-summary`
 - `truemark branch activate`
 - `truemark branch assign-job`
 - `truemark branch assign-standard`
