@@ -1,5 +1,7 @@
 """Backup verification schedules, drills and overdue alerts."""
 
+from datetime import date
+
 import pytest
 
 from helpers import ACTOR
@@ -8,7 +10,10 @@ from truemark.backup_verification import (
     deactivate_schedule,
     list_drills,
     list_schedules,
+    overdue_alerts,
     record_drill,
+    verification_due,
+    verification_summary,
 )
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
@@ -71,3 +76,39 @@ def test_drill_recording_rules(store: Store) -> None:
         record_drill(
             store, actor=ACTOR, schedule_id=schedule_id, drilled_on="2026-12-12", outcome="passed"
         )
+
+
+def test_failed_drill_does_not_reset_the_clock(store: Store) -> None:
+    schedule_id = _schedule(store)
+    record_drill(
+        store, actor=ACTOR, schedule_id=schedule_id, drilled_on="2026-12-10", outcome="passed"
+    )
+    record_drill(
+        store,
+        actor="bob",
+        schedule_id=schedule_id,
+        drilled_on="2027-01-05",
+        outcome="failed",
+        note="NAS share unreachable",
+    )
+    rows = verification_due(store, as_of="2027-01-20")
+    assert rows[0].state == "overdue"
+    assert rows[0].next_due_on == date(2027, 1, 9)
+    assert rows[0].days_overdue == 11
+    assert rows[0].last_outcome == "failed"
+    assert rows[0].last_passed_on == date(2026, 12, 10)
+    assert [row.schedule_code for row in overdue_alerts(store, as_of="2027-01-20")] == ["BV-1"]
+
+
+def test_never_drilled_and_due_soon_states(store: Store) -> None:
+    _schedule(store, code="BV-NEW", cadence=14)
+    fresh = verification_due(store, as_of="2026-12-10")
+    assert fresh[0].state == "due_soon"
+    assert fresh[0].next_due_on == date(2026, 12, 15)
+    stale = verification_due(store, as_of="2026-12-20")
+    assert stale[0].state == "never_drilled"
+    assert stale[0].days_overdue == 5
+    summary = {row.state: row for row in verification_summary(store, as_of="2026-12-20")}
+    assert summary["never_drilled"].schedules == 1
+    assert summary["never_drilled"].worst_overdue_days == 5
+    assert summary["ok"].schedules == 0
