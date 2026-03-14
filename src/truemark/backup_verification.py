@@ -10,7 +10,7 @@ drill never resets the clock, and schedules never drilled
 surface as overdue from their start date.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from typing import NamedTuple
 
 from truemark import records
@@ -207,3 +207,87 @@ def list_drills(
     filters = [("schedule_id", schedule_id), ("outcome", outcome)]
     args = (store, DrillResult, "backup_drill_results", _DRILL_COLUMNS)
     return records.list_filtered(*args, filters, "drilled_on DESC, id DESC", (limit, offset))
+
+
+class VerificationDue(NamedTuple):
+    schedule_code: str
+    label: str
+    owner: str
+    cadence_days: int
+    last_passed_on: date | None
+    last_outcome: str
+    next_due_on: date
+    days_overdue: int
+    state: str
+
+
+def verification_due(store: Store, *, as_of: str, due_soon_days: int = 7) -> list[VerificationDue]:
+    """Every active schedule with its next proof date and state.
+
+    The clock runs from the last passing drill; a failed or
+    partial drill is visible in last_outcome but does not buy
+    more time. Never-drilled schedules are due from their start
+    date plus one cadence, then overdue like any other.
+    """
+    day = parse_date("as_of", as_of)
+    horizon = require_non_negative_int("due_soon_days", due_soon_days)
+    rows: list[VerificationDue] = []
+    for schedule in list_schedules(store, active_only=True):
+        drills = list_drills(store, schedule_id=schedule.id)
+        passed = [drill.drilled_on for drill in drills if drill.outcome == "passed"]
+        last_passed = max(passed) if passed else None
+        anchor = last_passed if last_passed is not None else schedule.starts_on
+        next_due = anchor + timedelta(days=schedule.cadence_days)
+        overdue = max(0, (day - next_due).days)
+        if last_passed is None and day > next_due:
+            state = "never_drilled"
+        elif day > next_due:
+            state = "overdue"
+        elif (next_due - day).days <= horizon:
+            state = "due_soon"
+        else:
+            state = "ok"
+        rows.append(
+            VerificationDue(
+                schedule_code=schedule.code,
+                label=schedule.label,
+                owner=schedule.owner,
+                cadence_days=schedule.cadence_days,
+                last_passed_on=last_passed,
+                last_outcome=drills[0].outcome if drills else "",
+                next_due_on=next_due,
+                days_overdue=overdue,
+                state=state,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.days_overdue, row.next_due_on, row.schedule_code))
+
+
+def overdue_alerts(store: Store, *, as_of: str) -> list[VerificationDue]:
+    """Only the schedules needing action now, worst first."""
+    return [
+        row
+        for row in verification_due(store, as_of=as_of)
+        if row.state in ("overdue", "never_drilled")
+    ]
+
+
+class VerificationSummary(NamedTuple):
+    state: str
+    schedules: int
+    worst_overdue_days: int
+
+
+def verification_summary(store: Store, *, as_of: str) -> list[VerificationSummary]:
+    """Counts per due state for the operations review."""
+    due_rows = verification_due(store, as_of=as_of)
+    return [
+        VerificationSummary(
+            state=state,
+            schedules=sum(1 for row in due_rows if row.state == state),
+            worst_overdue_days=max(
+                (row.days_overdue for row in due_rows if row.state == state), default=0
+            ),
+        )
+        for state in DUE_STATES
+    ]
