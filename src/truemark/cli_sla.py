@@ -10,7 +10,6 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import sla, sla_forecast
-from truemark.money import parse_cents
 from truemark.sla_assess import assess_credit, credit_balance, settle_credit
 from truemark.sla_credits import list_credits, set_terms
 
@@ -99,15 +98,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "terms",
                 "set contract SLA credit terms",
-                lambda store, args: set_terms(
-                    store,
-                    actor=args.actor,
-                    contract_id=args.contract,
-                    turnaround_days=args.turnaround_days,
-                    credit_pct_per_late_day=args.per_day_pct,
-                    cap_pct=args.cap_pct,
-                    grace_days=args.grace_days,
-                    agreed_on=args.on,
+                cc.producer(
+                    set_terms,
+                    "actor contract_id:contract turnaround_days"
+                    " credit_pct_per_late_day:per_day_pct cap_pct grace_days agreed_on:on",
                 ),
                 actor=True,
                 on=True,
@@ -116,15 +110,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "assess-credit",
                 "assess a period SLA credit",
-                lambda store, args: assess_credit(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    contract_id=args.contract,
-                    period_start=args.since,
-                    period_end=args.until,
-                    period_value_cents=parse_cents("period_value", args.period_value),
-                    assessed_on=args.on,
+                cc.producer(
+                    assess_credit,
+                    "actor code contract_id:contract period_start:since period_end:until"
+                    " period_value_cents:period_value$ assessed_on:on",
                 ),
                 actor=True,
                 on=True,
@@ -133,9 +122,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "settle-credit",
                 "issue, apply or waive a credit",
-                lambda store, args: settle_credit(
-                    store, actor=args.actor, credit_id=args.id, status=args.status
-                ),
+                cc.producer(settle_credit, "actor credit_id:id status"),
                 actor=True,
                 id_scoped=True,
                 flags=("--status",),

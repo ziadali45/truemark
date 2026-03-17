@@ -21,11 +21,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "holiday",
         "record a lab holiday",
-        cc.fields_handler(
-            lambda store, args: record_holiday(
-                store, actor=args.actor, holiday_on=args.on, name=args.name
-            )
-        ),
+        cc.fields_handler(cc.producer(record_holiday, "actor holiday_on:on name")),
         actor=True,
         on=True,
         flags=("--name",),
@@ -46,15 +42,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "leave-request",
         "request technician leave",
         cc.fields_handler(
-            lambda store, args: request_leave(
-                store,
-                actor=args.actor,
-                code=args.code,
-                technician_id=args.technician,
-                kind=args.kind,
-                starts_on=args.starts_on,
-                ends_on=args.ends_on,
-                note=args.note,
+            cc.producer(
+                request_leave,
+                "actor code technician_id:technician kind starts_on ends_on note",
             )
         ),
         actor=True,
@@ -80,11 +70,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "leave-decide",
         "approve, reject or cancel leave",
-        cc.fields_handler(
-            lambda store, args: decide_leave(
-                store, actor=args.actor, leave_id=args.id, decision=args.decision
-            )
-        ),
+        cc.fields_handler(cc.producer(decide_leave, "actor leave_id:id decision")),
         actor=True,
         flags=("--decision",),
     )

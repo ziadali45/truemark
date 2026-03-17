@@ -164,21 +164,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "deactivate",
                 "deactivate a procedure",
-                lambda store, args: set_procedure_active(
-                    store, actor=args.actor, procedure_id=args.id, active=False
-                ),
+                cc.producer(set_procedure_active, "actor procedure_id:id active=false"),
                 actor=True,
                 id_scoped=True,
             ),
             cc.leaf(
                 "price",
                 "set the procedure list price",
-                lambda store, args: set_procedure_price(
-                    store,
-                    actor=args.actor,
-                    procedure_id=args.id,
-                    price_cents=parse_cents("price", args.price),
-                ),
+                cc.producer(set_procedure_price, "actor procedure_id:id price_cents:price$"),
                 actor=True,
                 id_scoped=True,
                 flags=("--price",),
@@ -285,15 +278,11 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.leaf(
                 "env-limits",
                 "set environmental limits and policy",
-                lambda store, args: set_limits(
-                    store,
-                    actor=args.actor,
-                    procedure_id=args.id,
-                    temp_min_c=args.temp_min,
-                    temp_max_c=args.temp_max,
-                    humidity_min_pct=args.humidity_min,
-                    humidity_max_pct=args.humidity_max,
-                    policy=args.policy or "warn",
+                cc.producer(
+                    set_limits,
+                    "actor procedure_id:id temp_min_c:temp_min temp_max_c:temp_max"
+                    " humidity_min_pct:humidity_min humidity_max_pct:humidity_max"
+                    " policy~warn",
                 ),
                 actor=True,
                 id_scoped=True,
