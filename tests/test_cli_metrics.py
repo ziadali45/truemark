@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, run_cli
 
 
 def test_metrics_show_and_series(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -18,10 +18,9 @@ def test_metrics_show_and_series(lab_db: Path, capsys: pytest.CaptureFixture[str
     assert "truemark_open_nonconformances" in names
 
 
-def test_metrics_prometheus_text(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
-    assert run_cli(db, "metrics", "prometheus", "--as-of", "2026-12-25") == 0
+def test_metrics_prometheus_text(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(lab_db, "metrics", "prometheus", "--as-of", "2026-12-25") == 0
     out = capsys.readouterr().out
     assert "truemark_schema_version" in out
     assert "truemark_audit_entries{" in out
-    assert cli_exit(db, capsys, "metrics", "show", "--as-of", "not-a-date") == 2
+    assert cli_exit(lab_db, capsys, "metrics", "show", "--as-of", "not-a-date") == 2
