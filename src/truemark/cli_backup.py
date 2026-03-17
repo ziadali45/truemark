@@ -163,7 +163,8 @@ def _register_verification(
             lambda store, args: backup_verification.overdue_alerts(
                 store, as_of=cc.as_of_text(args)
             ),
-            due_columns,
+            "schedule_code label owner cadence_days last_passed_on"
+            " last_outcome next_due_on days_overdue state",
             as_of=True,
         ),
         cc.table(

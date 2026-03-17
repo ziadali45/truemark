@@ -32,9 +32,9 @@ def _rule(store: Store, from_id: int, to_id: int, code: str = "TP-CAL") -> int:
     rule = create_rule(
         store,
         actor=ACTOR,
-        code=code,
         from_branch_id=from_id,
         to_branch_id=to_id,
+        code=code,
         service_kind="calibration",
         markup_bps=1250,
         fixed_fee_cents=500,

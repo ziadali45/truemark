@@ -16,13 +16,13 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from truemark import records
-from truemark.dates import optional_date, parse_date
+from truemark.dates import optional_date as optional_day
+from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.procedures import get_procedure
 from truemark.store import Store
 from truemark.validation import (
     decimal_text,
-    optional_text,
     parse_decimal,
     parse_non_negative_decimal,
     parse_positive_decimal,
@@ -30,6 +30,7 @@ from truemark.validation import (
     require_positive_int,
     require_text,
 )
+from truemark.validation import optional_text as optional_note
 
 STUDY_STATUSES = ("planned", "collecting", "in_review", "approved", "rejected")
 
@@ -74,8 +75,8 @@ def create_study(
     store: Store,
     *,
     actor: str,
-    code: str,
     title: str,
+    code: str,
     measurand: str,
     unit: str,
     method_ref: str,
@@ -98,7 +99,7 @@ def create_study(
     if needed < 3:
         raise ValidationError("min_observations must be at least 3")
     planned = parse_date("planned_on", planned_on)
-    due = optional_date("due_on", due_on)
+    due = optional_day("due_on", due_on)
     if due is not None and due < planned:
         raise ValidationError("due_on must not precede planned_on")
     with store.mutation(actor) as actor:
@@ -191,7 +192,7 @@ def add_observation(
                 "bias": decimal_text(bias_value),
                 "recorded_by": actor,
                 "recorded_on": day.isoformat(),
-                "note": optional_text("note", note),
+                "note": optional_note("note", note),
             },
         )
         if study.status == "planned":
