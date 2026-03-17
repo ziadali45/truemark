@@ -5,7 +5,6 @@ from typing import Any
 
 from truemark import cli_common as cc
 from truemark import quotations, quotations_accept, quotations_lines
-from truemark.money import parse_cents
 from truemark.quotations import QuotationStatus
 from truemark.store import Store
 from truemark.validation import parse_enum
@@ -13,31 +12,6 @@ from truemark.validation import parse_enum
 
 def _parse_status(value: str) -> QuotationStatus:
     return parse_enum("status", QuotationStatus, value)
-
-
-def _create(store: Store, args: argparse.Namespace) -> object:
-    return quotations.create_quotation(
-        store,
-        actor=args.actor,
-        code=args.code,
-        customer_id=args.customer,
-        issued_on=args.issued_on,
-        valid_until=args.valid_until,
-        notes=args.notes,
-    )
-
-
-def _add_line(store: Store, args: argparse.Namespace) -> object:
-    cents = parse_cents("price", args.price) if args.price else None
-    return quotations_lines.add_quote_line(
-        store,
-        actor=args.actor,
-        quotation_id=args.quotation,
-        instrument_id=args.instrument,
-        procedure_id=args.procedure,
-        description=args.description,
-        unit_price_cents=cents,
-    )
 
 
 def _accept(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -67,7 +41,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "create",
         "create a quotation",
-        cc.fields_handler(_create),
+        cc.fields_handler(
+            cc.producer(
+                quotations.create_quotation,
+                "actor code customer_id:customer issued_on valid_until notes",
+            )
+        ),
         actor=True,
         required_ids=("--customer",),
         flags=("--code", "--issued-on", "--valid-until"),
@@ -77,7 +56,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "add-line",
         "add a priced line",
-        cc.fields_handler(_add_line),
+        cc.fields_handler(
+            cc.producer(
+                quotations_lines.add_quote_line,
+                "actor quotation_id:quotation instrument_id:instrument"
+                " procedure_id:procedure description unit_price_cents:price$?",
+            )
+        ),
         actor=True,
         required_ids=("--quotation", "--instrument"),
         ids=("--procedure",),

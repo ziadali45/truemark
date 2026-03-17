@@ -96,9 +96,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group, "export", "export a batch and mark it exported", export, actor=True, as_of=True
     )
     parser.add_argument("--format", default="text", help="csv, json or text")
-    ack = cc.fields_handler(
-        lambda store, args: notifications_admin.acknowledge_notice(
-            store, actor=args.actor, notice_id=args.id, acknowledged_on=args.on
-        )
-    )
+    ack_spec = "actor notice_id:id acknowledged_on:on"
+    ack = cc.fields_handler(cc.producer(notifications_admin.acknowledge_notice, ack_spec))
     cc.add_id_leaf(group, "acknowledge", "acknowledge one notice", ack, actor=True, on=True)
