@@ -19,20 +19,18 @@ def _invoice(store: Store, job_id: int, number: str = "INV-1", customer_id: int 
     return create_invoice(store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id])
 
 
-def test_invoice_total_is_sum_of_job_prices(store: Store) -> None:
-    job = make_completed_job(store)
-    invoice = _invoice(store, job.id)
+def test_invoice_total_is_sum_of_job_prices(store: Store, completed_job: CalibrationJob) -> None:
+    invoice = _invoice(store, completed_job.id)
     assert invoice.status is InvoiceStatus.DRAFT
     assert invoice.total_cents == 15000
     assert invoice.lines[0].description == "Calibration JOB-1"
     assert invoice.lines[0].amount_cents == 15000
 
 
-def test_job_cannot_be_billed_twice(store: Store) -> None:
-    job = make_completed_job(store)
-    _invoice(store, job.id)
+def test_job_cannot_be_billed_twice(store: Store, completed_job: CalibrationJob) -> None:
+    _invoice(store, completed_job.id)
     with pytest.raises(errors.ConflictError, match="already billed"):
-        _invoice(store, job.id, number="INV-2")
+        _invoice(store, completed_job.id, number="INV-2")
 
 
 def test_only_completed_jobs_of_that_customer(store: Store, job: CalibrationJob) -> None:
@@ -46,9 +44,8 @@ def test_only_completed_jobs_of_that_customer(store: Store, job: CalibrationJob)
         create_invoice(store, actor=ACTOR, customer_id=stranger.id, number="INV-3", job_ids=[])
 
 
-def test_invoice_lifecycle(store: Store) -> None:
-    job = make_completed_job(store)
-    invoice = _invoice(store, job.id)
+def test_invoice_lifecycle(store: Store, completed_job: CalibrationJob) -> None:
+    invoice = _invoice(store, completed_job.id)
     with pytest.raises(errors.InvalidTransitionError):
         transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
     with pytest.raises(errors.ValidationError, match="issued_on"):
