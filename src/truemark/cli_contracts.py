@@ -14,7 +14,6 @@ from truemark.contracts import ContractStatus, create_contract, get_contract, li
 from truemark.contracts_generate import due_items, expire_contracts, generate_due_jobs
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.customers import get_customer
-from truemark.money import parse_cents
 from truemark.price_escalation import (
     apply_escalation,
     create_clause,
@@ -68,15 +67,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "add-item",
                 "cover an instrument",
-                lambda store, args: add_item(
-                    store,
-                    actor=args.actor,
-                    contract_id=args.id,
-                    instrument_id=args.instrument,
-                    procedure_id=args.procedure,
-                    interval_months=args.interval_months or 12,
-                    price_cents=parse_cents("price", args.price) if args.price else None,
-                    next_due_on=args.next_due_on,
+                cc.producer(
+                    add_item,
+                    "actor contract_id:id instrument_id:instrument"
+                    " procedure_id:procedure interval_months:interval_months#~12"
+                    " price_cents:price$? next_due_on",
                 ),
                 actor=True,
                 id_scoped=True,
