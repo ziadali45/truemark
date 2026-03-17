@@ -386,6 +386,8 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
             elif "#" in main:
                 value = int(value) if value not in (None, "") else None
             converted = "$" in main or "#" in main
+            if converted and value is None and fallback:
+                value = int(fallback)
             fields[kwarg.rstrip("?$#")] = (
                 value
                 if converted

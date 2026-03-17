@@ -84,43 +84,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_verification(backups)
 
 
-def _schedule_create(store: Store, args: argparse.Namespace) -> object:
-    return backup_verification.create_schedule(
-        store,
-        actor=args.actor,
-        code=args.code,
-        label=args.label,
-        location=args.location,
-        cadence_days=int(args.cadence_days),
-        starts_on=args.on,
-        owner=args.owner,
-        note=args.note,
-    )
-
-
-def _drill_record(store: Store, args: argparse.Namespace) -> object:
-    return backup_verification.record_drill(
-        store,
-        actor=args.actor,
-        schedule_id=args.id,
-        drilled_on=args.on,
-        outcome=args.outcome,
-        schema_version=int(args.schema_version) if args.schema_version else None,
-        duration_minutes=int(args.duration_minutes) if args.duration_minutes else 0,
-        note=args.note,
-    )
-
-
 def _register_verification(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
     """Verification schedules and drill tracking beside backup files."""
+    schedule_spec = "actor code label location cadence_days:cadence_days# starts_on:on owner note?"
+    drill_spec = (
+        "actor schedule_id:id drilled_on:on outcome"
+        " schema_version:schema_version#? duration_minutes:duration_minutes#~0 note?"
+    )
     parsers = cc.leaves(
         group,
         cc.leaf(
             "verify-schedule-create",
             "schedule recurring backup verification",
-            _schedule_create,
+            cc.producer(backup_verification.create_schedule, schedule_spec),
             actor=True,
             on=True,
             note=True,
@@ -135,7 +113,7 @@ def _register_verification(
         cc.transition(
             "drill-record",
             "record a backup verification drill result",
-            _drill_record,
+            cc.producer(backup_verification.record_drill, drill_spec),
             flags=("--outcome",),
             note=True,
         ),

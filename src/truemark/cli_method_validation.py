@@ -12,7 +12,6 @@ import argparse
 from truemark import cli_common as cc
 from truemark import method_validation as mv
 from truemark import uncertainty_studies as us
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -122,33 +121,19 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_studies(group)
 
 
-def _study_create(store: Store, args: argparse.Namespace) -> us.UncertaintyStudy:
-    return us.create_study(
-        store,
-        actor=args.actor,
-        code=args.code,
-        title=args.title,
-        measurand=args.measurand,
-        unit=args.unit,
-        method_ref=args.method_ref,
-        target_uncertainty=args.target,
-        max_bias=args.max_bias,
-        max_rsd_pct=args.max_rsd,
-        planned_on=args.on,
-        min_observations=int(args.min_observations),
-        procedure_id=args.procedure,
-        due_on=args.due_on,
-    )
-
-
 def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Uncertainty-study leaves beside the validation register."""
+    study_spec = (
+        "actor code title measurand unit method_ref target_uncertainty:target"
+        " max_bias max_rsd_pct:max_rsd planned_on:on"
+        " min_observations:min_observations# procedure_id:procedure due_on"
+    )
     parsers = cc.leaves(
         group,
         cc.leaf(
             "study-create",
             "open an uncertainty validation study",
-            _study_create,
+            cc.producer(us.create_study, study_spec),
             actor=True,
             on=True,
             ids=("--procedure",),
