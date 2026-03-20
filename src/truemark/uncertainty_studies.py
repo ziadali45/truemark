@@ -246,7 +246,8 @@ def assess_study(store: Store, study_id: int) -> StudyAssessment:
     mean = sum(estimates, Decimal(0)) / len(estimates) if estimates else None
     rsd: Decimal | None = None
     if mean is not None and len(estimates) >= 2 and mean > 0:
-        variance = sum((value - mean) ** 2 for value in estimates) / (len(estimates) - 1)
+        squared = sum(((value - mean) ** 2 for value in estimates), Decimal(0))
+        variance = squared / (len(estimates) - 1)
         rsd = variance.sqrt() / mean * 100
     worst_bias = max((abs(row.bias) for row in rows), default=None)
     enough = len(rows) >= study.min_observations
