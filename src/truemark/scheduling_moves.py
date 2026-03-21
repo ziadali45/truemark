@@ -20,9 +20,11 @@ from typing import NamedTuple
 from truemark import records
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.jobs import get_job
 from truemark.scheduling_optimise import optimisation_report
 from truemark.store import Store
-from truemark.validation import require_code
+from truemark.validation import require_code, require_text
+from truemark.workload_balance import apply_rebalance
 
 RUN_STATUSES = ("open", "closed", "expired")
 LINE_STATUSES = ("pending", "applied", "skipped", "expired")
@@ -145,4 +147,108 @@ def get_move_run(store: Store, run_id: int) -> MoveRun:
 def get_move_line(store: Store, line_id: int) -> MoveLine:
     return records.get_record(
         store, MoveLine, "move_suggestion_lines", _LINE_COLUMNS, line_id, "move line"
+    )
+
+
+def list_move_runs(
+    store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[MoveRun]:
+    records.validate_status("move run", status, RUN_STATUSES)
+    return records.list_filtered(
+        store,
+        MoveRun,
+        "move_suggestion_runs",
+        _RUN_COLUMNS,
+        [("status", status)],
+        "as_of, code",
+        (limit, offset),
+    )
+
+
+def list_move_lines(store: Store, run_id: int, *, status: str | None = None) -> list[MoveLine]:
+    get_move_run(store, run_id)
+    records.validate_status("move line", status, LINE_STATUSES)
+    return records.list_filtered(
+        store,
+        MoveLine,
+        "move_suggestion_lines",
+        _LINE_COLUMNS,
+        [("run_id", run_id), ("status", status)],
+        "id",
+        (None, 0),
+    )
+
+
+def _decide_line(
+    store: Store,
+    *,
+    actor: str,
+    line_id: int,
+    on: date,
+    status: str,
+    detail: str,
+    rebalance_move_id: int | None = None,
+) -> MoveLine:
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "move_suggestion_lines",
+            line_id,
+            {
+                "status": status,
+                "decided_by": actor,
+                "decided_on": on.isoformat(),
+                "detail": detail,
+                "rebalance_move_id": rebalance_move_id,
+            },
+        )
+        records.audit_change(
+            store, actor, f"schedule.move_line_{status}", "move_line", line_id, detail
+        )
+        line = get_move_line(store, line_id)
+        if not list_move_lines(store, line.run_id, status="pending"):
+            run = get_move_run(store, line.run_id)
+            if run.status == "open":
+                records.update_fields(store, "move_suggestion_runs", run.id, {"status": "closed"})
+    return get_move_line(store, line_id)
+
+
+def apply_move_line(store: Store, *, actor: str, line_id: int, on: str, reason: str) -> MoveLine:
+    """Apply one frozen suggestion, re-checking every guard live.
+
+    The snapshot names the job and both technicians; if the job
+    has since moved, the run has expired, or the rebalance
+    guards now refuse, the line is refused here rather than
+    applied on stale evidence. The applied move is the audited
+    rebalance row, linked back from the line.
+    """
+    day = parse_date("on", on)
+    cleaned = require_text("reason", reason)
+    line = get_move_line(store, line_id)
+    if line.status != "pending":
+        raise ConflictError(f"move line {line_id} is already {line.status}")
+    run = get_move_run(store, line.run_id)
+    if run.status != "open" or day > run.expires_on:
+        raise BlockedError(f"move run {run.code} expired on {run.expires_on}; record a fresh run")
+    if day < run.as_of:
+        raise ValidationError(f"on {day} predates move run {run.code} as of {run.as_of}")
+    job = get_job(store, line.job_id)
+    if job.technician_id != line.from_technician_id:
+        raise BlockedError(f"job {job.code} no longer sits with the suggested source technician")
+    move = apply_rebalance(
+        store,
+        actor=actor,
+        job_id=line.job_id,
+        to_technician_id=line.to_technician_id,
+        moved_on=on,
+        reason=cleaned,
+    )
+    return _decide_line(
+        store,
+        actor=actor,
+        line_id=line_id,
+        on=day,
+        status="applied",
+        detail=cleaned,
+        rebalance_move_id=move.id,
     )
