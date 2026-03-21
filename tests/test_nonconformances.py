@@ -1,6 +1,6 @@
 import pytest
 
-from helpers import ACTOR, make_job, make_nonconformance
+from helpers import ACTOR, make_nonconformance
 from truemark.errors import ConflictError, ValidationError
 from truemark.nonconformances import (
     close_nonconformance,
@@ -8,12 +8,11 @@ from truemark.nonconformances import (
     open_count_for_job,
     parse_severity,
 )
-from truemark.specs import NonconformanceStatus, Severity
+from truemark.specs import CalibrationJob, NonconformanceStatus, Severity
 from truemark.store import Store
 
 
-def test_open_nonconformance(store: Store) -> None:
-    job = make_job(store)
+def test_open_nonconformance(store: Store, job: CalibrationJob) -> None:
     nc = make_nonconformance(
         store, job.id, severity=Severity.MAJOR, description="Standard dropped during handling"
     )
@@ -23,8 +22,7 @@ def test_open_nonconformance(store: Store) -> None:
     assert list_nonconformances(store, open_only=True) == [nc]
 
 
-def test_open_validation(store: Store) -> None:
-    job = make_job(store)
+def test_open_validation(store: Store, job: CalibrationJob) -> None:
     with pytest.raises(ValidationError, match="before job received_on"):
         make_nonconformance(store, job.id, description="Too early", opened_on="2026-11-01")
     make_nonconformance(store, job.id)
@@ -38,8 +36,7 @@ def test_parse_severity() -> None:
         parse_severity("huge")
 
 
-def test_close_requires_resolution_and_valid_date(store: Store) -> None:
-    job = make_job(store)
+def test_close_requires_resolution_and_valid_date(store: Store, job: CalibrationJob) -> None:
     nc = make_nonconformance(
         store, job.id, code="NC-9", severity=Severity.MAJOR, description="Fixture slipped"
     )

@@ -6,7 +6,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from helpers import seed_lab_cli
+from helpers import make_completed_job, make_customer, make_job, seed_lab_cli
+from truemark.specs import CalibrationJob, Customer
 from truemark.store import Store
 
 
@@ -15,6 +16,24 @@ def store() -> Iterator[Store]:
     """A fresh in-memory laboratory database per test."""
     with Store.open(":memory:") as opened:
         yield opened
+
+
+@pytest.fixture()
+def customer(store: Store) -> Customer:
+    """The default ACME customer, seeded through the domain creator."""
+    return make_customer(store)
+
+
+@pytest.fixture()
+def job(store: Store) -> CalibrationJob:
+    """JOB-1 with its own customer, instrument, technician, standard."""
+    return make_job(store)
+
+
+@pytest.fixture()
+def completed_job(store: Store) -> CalibrationJob:
+    """JOB-1 completed with one measured point, ready to certify."""
+    return make_completed_job(store)
 
 
 @pytest.fixture()

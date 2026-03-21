@@ -10,7 +10,7 @@ import argparse
 from truemark import cli_common as cc
 from truemark import credit_holds, dunning, dunning_promises, dunning_report, invoice_disputes
 from truemark.billing import create_invoice, get_invoice, list_invoices, transition_invoice
-from truemark.money import format_cents, parse_cents
+from truemark.money import format_cents
 from truemark.payments import invoice_balance, list_payments, record_payment
 from truemark.payments_credit import issue_credit_note, list_credit_notes
 from truemark.render import to_jsonable
@@ -87,17 +87,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--on",),
     )
     parser.add_argument("--to", dest="target", required=True, help="target invoice status")
-    pay = cc.fields_handler(
-        lambda store, args: record_payment(
-            store,
-            actor=args.actor,
-            invoice_id=args.id,
-            amount_cents=parse_cents("amount", args.amount),
-            method=args.method,
-            received_on=args.on,
-            reference=args.reference,
-        )
-    )
+    pay_spec = "actor invoice_id:id amount_cents:amount$ method received_on:on reference?"
+    pay = cc.fields_handler(cc.producer(record_payment, pay_spec))
     cc.add_id_leaf(
         group,
         "pay",
@@ -108,17 +99,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--amount", "--method"),
         optional_flags=("--reference",),
     )
-    credit = cc.fields_handler(
-        lambda store, args: issue_credit_note(
-            store,
-            actor=args.actor,
-            code=args.code,
-            invoice_id=args.id,
-            amount_cents=parse_cents("amount", args.amount),
-            reason=args.reason,
-            issued_on=args.on,
-        )
-    )
+    credit_spec = "actor code invoice_id:id amount_cents:amount$ reason issued_on:on"
+    credit = cc.fields_handler(cc.producer(issue_credit_note, credit_spec))
     cc.add_id_leaf(
         group,
         "credit-note",
@@ -144,17 +126,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: list_credit_notes(store, args.id),
         cc.cols("id code amount_cents reason issued_on issued_by"),
     )
-    remind = cc.fields_handler(
-        lambda store, args: dunning.record_reminder(
-            store,
-            actor=args.actor,
-            invoice_id=args.id,
-            level=args.level,
-            sent_on=args.on,
-            channel=args.channel or "email",
-            note=args.note or "",
-        )
-    )
+    remind_spec = "actor invoice_id:id level sent_on:on channel~email note?"
+    remind = cc.fields_handler(cc.producer(dunning.record_reminder, remind_spec))
     parser = cc.add_id_leaf(
         group,
         "remind",
@@ -166,17 +139,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--channel",),
     )
     parser.add_argument("--level", type=int, required=True, help="1 to 4")
-    promise = cc.fields_handler(
-        lambda store, args: dunning_promises.record_promise(
-            store,
-            actor=args.actor,
-            invoice_id=args.id,
-            promised_on=args.promised_on,
-            amount_cents=parse_cents("amount", args.amount),
-            recorded_on=args.on,
-            note=args.note or "",
-        )
-    )
+    promise_spec = "actor invoice_id:id promised_on amount_cents:amount$ recorded_on:on note?"
+    promise = cc.fields_handler(cc.producer(dunning_promises.record_promise, promise_spec))
     cc.add_id_leaf(
         group,
         "promise",
@@ -215,16 +179,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         lambda store, args: dunning_report.effectiveness(store),
         cc.cols("level reminders invoices responded response_percent collected_cents"),
     )
+    renegotiate_spec = (
+        "actor promise_id:promise new_promised_on:promised_on renegotiated_on:on"
+        " reason amount_cents:amount$?"
+    )
     renegotiate = cc.fields_handler(
-        lambda store, args: dunning_promises.renegotiate_promise(
-            store,
-            actor=args.actor,
-            promise_id=args.promise,
-            new_promised_on=args.promised_on,
-            renegotiated_on=args.on,
-            reason=args.reason,
-            amount_cents=parse_cents("amount", args.amount) if args.amount else None,
-        )
+        cc.producer(dunning_promises.renegotiate_promise, renegotiate_spec)
     )
     cc.add_leaf(
         group,
@@ -275,15 +235,9 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.leaf(
             "dispute-open",
             "open a dispute on an issued invoice",
-            lambda store, args: invoice_disputes.open_dispute(
-                store,
-                actor=args.actor,
-                code=args.code,
-                invoice_id=args.id,
-                category=args.category,
-                disputed_cents=parse_cents("amount", args.amount),
-                reason=args.reason,
-                opened_on=args.on,
+            cc.producer(
+                invoice_disputes.open_dispute,
+                "actor code invoice_id:id category disputed_cents:amount$ reason opened_on:on",
             ),
             actor=True,
             on=True,
@@ -293,12 +247,8 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.leaf(
             "dispute-respond",
             "respond to an open dispute",
-            lambda store, args: invoice_disputes.respond_dispute(
-                store,
-                actor=args.actor,
-                dispute_id=args.id,
-                response=args.response,
-                responded_on=args.on,
+            cc.producer(
+                invoice_disputes.respond_dispute, "actor dispute_id:id response responded_on:on"
             ),
             actor=True,
             on=True,
@@ -308,14 +258,9 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.leaf(
             "dispute-resolve",
             "resolve or reject a responded dispute",
-            lambda store, args: invoice_disputes.resolve_dispute(
-                store,
-                actor=args.actor,
-                dispute_id=args.id,
-                outcome=args.outcome,
-                resolved_on=args.on,
-                credit_code=args.credit_code,
-                credit_cents=parse_cents("amount", args.amount) if args.amount else None,
+            cc.producer(
+                invoice_disputes.resolve_dispute,
+                "actor dispute_id:id outcome resolved_on:on credit_code credit_cents:amount$?",
             ),
             actor=True,
             on=True,
@@ -326,9 +271,7 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.leaf(
             "dispute-withdraw",
             "withdraw an open dispute",
-            lambda store, args: invoice_disputes.withdraw_dispute(
-                store, actor=args.actor, dispute_id=args.id, withdrawn_on=args.on
-            ),
+            cc.producer(invoice_disputes.withdraw_dispute, "actor dispute_id:id withdrawn_on:on"),
             actor=True,
             on=True,
             id_scoped=True,

@@ -4,9 +4,11 @@ Day-to-day procedures for collections, the audit programme and
 consumables (chapter 1), for scheduling, competency cover,
 certificate lookup and uncertainty review (chapter 2), for
 breach forecasting, workload balancing and equipment replacement
-(chapter 3), and for finding recurrence, record disposition and
-invoice disputes (chapter 4). Every command named here exists in
-the CLI; a test pins the handbook to the real command surface.
+(chapter 3), for finding recurrence, record disposition and
+invoice disputes (chapter 4), and for transfer pricing,
+uncertainty studies and backup verification (chapter 5). Every
+command named here exists in the CLI; a test pins the handbook
+to the real command surface.
 
 ## Collections: promises and credit holds
 
@@ -223,3 +225,59 @@ disputes come from: a category with a high credit share is one
 the laboratory keeps conceding, which is a pricing or process
 signal, not a billing one. The full list, filterable by invoice
 and status, is `invoice disputes`.
+
+## Chapter 5: transfer pricing, uncertainty studies and backup proof
+
+When one site calibrates for another, the work is not free just
+because no customer invoice moves. Agree the price before the
+work: `branch tp-rule-create` sets a dated markup and fixed fee
+for a route and service kind, and overlapping active windows on
+one route are refused, so a charge never has two possible
+prices. Read the current rules with `branch tp-rules` and
+retire one with `branch tp-rule-deactivate`; charges already
+priced keep their snapshot. Issue each inter-branch charge with
+`branch tp-charge`, naming the job where there is one — a job
+carries only one live charge, so correcting a price means
+waiving the old charge with `branch tp-waive` first, never
+issuing a second one beside it. Settle with `branch tp-settle`
+when the branches agree the money moved, and read the ledger in
+`branch tp-charges`. At period end, `branch tp-settlement`
+totals issued, settled, waived and outstanding per route, and
+`branch tp-nets` nets the two directions of each branch pair
+to the single amount one branch still owes the other. Take the
+net figure to the branch managers, not the gross flows.
+
+An uncertainty claim is a promise about every future result, so
+validate it like one. `method-validation study-create` freezes
+the acceptance criteria before any data exists: target
+uncertainty, bias cap, RSD cap and how many observations are
+enough. Record replicate estimates with
+`method-validation study-observe` and read them back in
+`method-validation study-observations`. The verdict in
+`method-validation study-assessment` is computed, and every
+observation must sit at or under target — a good mean hiding
+one blown replicate has not validated. When enough data
+exists, the owner hands over with
+`method-validation study-submit`; sign-off through
+`method-validation study-signoff` belongs to someone else,
+because the owner cannot sign off their own study, and
+approval is refused on a failing verdict however senior the
+request. Keep `method-validation studies` and
+`method-validation study-summary` on the quality review agenda
+until every open study is signed or rejected with its reason.
+
+A backup nobody has restored is a hope, not a control. For
+each backup location, `backup verify-schedule-create` names
+how often it must be proven and who owns proving it; list them
+with `backup verify-schedules` and retire one with
+`backup verify-schedule-deactivate`. Record every proof attempt
+with `backup drill-record` as passed, failed or partial, and
+read the history in `backup drills`. The clock runs from the
+last passing drill, so a failed drill never resets it and
+buys no extra time. Check `backup verify-due` weekly for what
+falls due next, treat `backup verify-overdue` as an alert list
+— including schedules never drilled, which are the most
+dangerous rows on it — and take `backup verify-summary` to the
+operations review. A schedule that keeps failing drills is not
+a scheduling problem; the backup itself is broken, and fixing
+it comes before the next due date, not after.

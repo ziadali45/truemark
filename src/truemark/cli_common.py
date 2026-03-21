@@ -12,6 +12,7 @@ from datetime import date
 from typing import Any
 
 from truemark.dates import parse_date
+from truemark.money import parse_cents
 from truemark.render import render_fields, render_table
 from truemark.store import Store
 
@@ -364,6 +365,9 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
     used to carry: ``note?`` passes '' when absent, ``source~recorded``
     passes the default, ``customer_id:customer`` renames the argument,
     and ``active=false`` passes a constant the leaf itself decides.
+    A trailing ``$`` parses a dollar amount into cents and ``#``
+    parses an integer; ``$?``/``#?`` pass None when the flag is
+    absent, for optional money and count arguments.
     """
 
     def produce(store: Store, args: argparse.Namespace) -> Any:
@@ -375,10 +379,21 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
                 continue
             main, _, fallback = token.partition("~")
             kwarg, _, rest = main.partition(":")
-            attr = (rest or kwarg).rstrip("?")
+            attr = (rest or kwarg).rstrip("?$#")
             value = getattr(args, attr)
-            fields[kwarg.rstrip("?")] = (
-                value or fallback if fallback or main.endswith("?") else value
+            if "$" in main:
+                value = parse_cents(attr, value) if value else None
+            elif "#" in main:
+                value = int(value) if value not in (None, "") else None
+            converted = "$" in main or "#" in main
+            if converted and value is None and fallback:
+                value = int(fallback)
+            fields[kwarg.rstrip("?$#")] = (
+                value
+                if converted
+                else value or fallback
+                if fallback or main.endswith("?")
+                else value
             )
         return fn(store, **fields)
 

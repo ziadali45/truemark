@@ -4,7 +4,6 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark.dates import parse_date
-from truemark.money import parse_cents
 from truemark.price_activation import (
     activate_price_list,
     price_changes,
@@ -25,15 +24,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     create = cc.add_create_leaf(
         group,
         "draft a price list",
-        lambda store, args: create_price_list(
-            store,
-            actor=args.actor,
-            code=args.code,
-            name=args.name,
-            effective_from=args.effective_from,
-            effective_to=args.effective_to,
-            note=args.note,
-        ),
+        cc.producer(create_price_list, "actor code name effective_from effective_to note"),
         ("--code", "--name", "--effective-from"),
     )
     cc.add_flags(create, optional=("--effective-to", "--note"))
@@ -50,12 +41,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "set-price",
         "price one procedure in a draft list",
         cc.fields_handler(
-            lambda store, args: set_price(
-                store,
-                actor=args.actor,
-                price_list_id=args.id,
-                procedure_id=args.procedure,
-                price_cents=parse_cents("price", args.price),
+            cc.producer(
+                set_price, "actor price_list_id:id procedure_id:procedure price_cents:price$"
             )
         ),
         actor=True,
@@ -73,14 +60,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "activate",
         "activate a draft price list",
-        lambda store, args: activate_price_list(store, actor=args.actor, price_list_id=args.id),
+        cc.producer(activate_price_list, "actor price_list_id:id"),
         on=False,
     )
     cc.add_transition_leaf(
         group,
         "retire",
         "retire a price list",
-        lambda store, args: retire_price_list(store, actor=args.actor, price_list_id=args.id),
+        cc.producer(retire_price_list, "actor price_list_id:id"),
         on=False,
     )
     # --on is optional: without it the price resolves as of today.

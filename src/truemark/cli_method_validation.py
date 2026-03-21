@@ -11,6 +11,7 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import method_validation as mv
+from truemark import uncertainty_studies as us
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -116,4 +117,89 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 id_scoped=True,
             ),
         ],
+    )
+    _register_studies(group)
+
+
+def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    """Uncertainty-study leaves beside the validation register."""
+    study_spec = (
+        "actor code title measurand unit method_ref target_uncertainty:target"
+        " max_bias max_rsd_pct:max_rsd planned_on:on"
+        " min_observations:min_observations# procedure_id:procedure due_on"
+    )
+    parsers = cc.leaves(
+        group,
+        cc.leaf(
+            "study-create",
+            "open an uncertainty validation study",
+            cc.producer(us.create_study, study_spec),
+            actor=True,
+            on=True,
+            ids=("--procedure",),
+            flags=(
+                "--code",
+                "--title",
+                "--measurand",
+                "--unit",
+                "--method-ref",
+                "--target",
+                "--max-bias",
+                "--max-rsd",
+                "--min-observations",
+            ),
+        ),
+        cc.transition(
+            "study-observe",
+            "record one study observation",
+            cc.producer(
+                us.add_observation,
+                "actor study_id:id label observed_uncertainty:estimate bias recorded_on:on note",
+            ),
+            flags=("--label", "--estimate", "--bias"),
+            note=True,
+        ),
+        cc.transition(
+            "study-submit",
+            "submit a collecting study for review",
+            cc.producer(us.submit_study, "actor study_id:id submitted_on:on"),
+        ),
+        cc.transition(
+            "study-signoff",
+            "approve or reject a study in review",
+            cc.producer(us.sign_off_study, "actor study_id:id outcome signed_on:on conclusion"),
+            flags=("--outcome", "--conclusion"),
+        ),
+        cc.leaf(
+            "study-assessment",
+            "computed study verdict and statistics",
+            lambda store, args: us.assess_study(store, args.id),
+            id_scoped=True,
+        ),
+    )
+    parsers["study-create"].add_argument("--due-on")
+    cc.tables(
+        group,
+        cc.table(
+            "studies",
+            "list uncertainty studies",
+            lambda store, args: us.list_studies(store, status=args.status, **cc.page_kwargs(args)),
+            "id code title measurand unit target_uncertainty status owner planned_on due_on",
+            status=True,
+            paged=True,
+        ),
+        cc.table(
+            "study-observations",
+            "observations recorded for a study",
+            lambda store, args: us.list_observations(store, args.id),
+            "id label observed_uncertainty bias recorded_by recorded_on",
+            id_scoped=True,
+        ),
+        cc.table(
+            "study-summary",
+            "study register load by status",
+            lambda store, args: us.study_summary(store, as_of=cc.as_of_text(args)),
+            "status studies overdue oldest_due_on",
+            as_of=True,
+        ),
     )

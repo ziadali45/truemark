@@ -21,12 +21,7 @@ from truemark.assets_depreciation_report import (
 from truemark.assets_lifecycle import dispose_asset, list_assets, transition_asset
 from truemark.assets_register import asset_register, list_asset_events
 from truemark.errors import BlockedError
-from truemark.money import parse_cents
 from truemark.store import Store
-
-
-def _cents(field: str, value: str | None) -> int:
-    return parse_cents(field, value) if value else 0
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -37,18 +32,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "acquire",
                 "acquire an equipment asset",
-                lambda store, args: acquire_asset(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    name=args.name,
-                    category=args.category,
-                    acquired_on=args.on,
-                    cost_cents=parse_cents("cost", args.cost),
-                    useful_life_months=args.life_months,
-                    serial=args.serial,
-                    supplier=args.supplier,
-                    salvage_cents=_cents("salvage", args.salvage),
+                cc.producer(
+                    acquire_asset,
+                    "actor code name category acquired_on:on cost_cents:cost$"
+                    " useful_life_months:life_months serial supplier"
+                    " salvage_cents:salvage$~0",
                 ),
                 actor=True,
                 on=True,
@@ -86,29 +74,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             group,
             "transition",
             "maintenance, return to service, or retire",
-            lambda store, args: transition_asset(
-                store,
-                actor=args.actor,
-                asset_id=args.id,
-                target=args.target,
-                on=args.on,
-                note=args.note,
-                cost_cents=_cents("cost", args.cost),
-            ),
+            cc.producer(transition_asset, "actor asset_id:id target on note cost_cents:cost$~0"),
             note=True,
         ),
         "dispose": cc.add_transition_leaf(
             group,
             "dispose",
             "dispose of an asset",
-            lambda store, args: dispose_asset(
-                store,
-                actor=args.actor,
-                asset_id=args.id,
-                method=args.method,
-                disposed_on=args.on,
-                proceeds_cents=_cents("proceeds", args.proceeds),
-                note=args.note,
+            cc.producer(
+                dispose_asset,
+                "actor asset_id:id method disposed_on:on proceeds_cents:proceeds$~0 note",
             ),
             note=True,
         ),
@@ -151,13 +126,9 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.leaf(
                 "depreciation-set",
                 "set depreciation method for an asset",
-                lambda store, args: set_policy(
-                    store,
-                    actor=args.actor,
-                    asset_id=args.id,
-                    method=args.method,
-                    annual_rate_bps=args.rate_bps or 0,
-                    set_on=args.on,
+                cc.producer(
+                    set_policy,
+                    "actor asset_id:id method annual_rate_bps:rate_bps#~0 set_on:on",
                 ),
                 actor=True,
                 on=True,
@@ -284,15 +255,9 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.leaf(
                 "replacement-plan",
                 "plan one asset's replacement, freezing its score",
-                lambda store, args: replacement.create_plan(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    asset_id=args.asset,
-                    planned_on=args.planned_on,
-                    budget_cents=parse_cents("budget", args.budget),
-                    created_on=args.on,
-                    note=args.note,
+                cc.producer(
+                    replacement.create_plan,
+                    "actor code asset_id:asset planned_on budget_cents:budget$ created_on:on note",
                 ),
                 actor=True,
                 on=True,
@@ -303,14 +268,7 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.leaf(
                 "replacement-plan-transition",
                 "approve, defer, complete or cancel a plan",
-                lambda store, args: replacement.transition_plan(
-                    store,
-                    actor=args.actor,
-                    plan_id=args.id,
-                    target=args.target,
-                    on=args.on,
-                    note=args.note,
-                ),
+                cc.producer(replacement.transition_plan, "actor plan_id:id target on note"),
                 actor=True,
                 on=True,
                 note=True,

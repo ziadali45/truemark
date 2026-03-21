@@ -24,6 +24,7 @@ from truemark.guard_band_advice import (
 )
 from truemark.guard_bands import alpha_level
 from truemark.measurements import record_reading
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -49,8 +50,7 @@ def test_headroom_rows_name_the_action(store: Store) -> None:
     assert rows[-1].max_uncertainty < rows[-1].uncertainty
 
 
-def test_headroom_for_outside_and_unmeasured_points(store: Store) -> None:
-    job = make_job(store)
+def test_headroom_for_outside_and_unmeasured_points(store: Store, job: CalibrationJob) -> None:
     outside = make_point(store, job.id, label="OUT")
     record_reading(store, actor=ACTOR, point_id=outside.id, phase="as_found", value="11")
     make_point(store, job.id, label="WAIT")
@@ -94,8 +94,7 @@ def test_advice_for_completed_and_unmeasured_jobs(store: Store) -> None:
     assert "indeterminate at every alpha" in advice.recommendation
 
 
-def test_advice_for_failing_job(store: Store) -> None:
-    job = make_job(store)
+def test_advice_for_failing_job(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id)
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="11")
     advice = job_guard_band_advice(store, job.id)

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_json, make_customer, make_instrument, run_cli, seeded_cli
+from helpers import ACTOR, cli_json, make_instrument, run_cli
 from truemark.errors import NotFoundError, ValidationError
 from truemark.portal_pack import (
     build_pack_v2,
@@ -15,11 +15,11 @@ from truemark.portal_pack import (
     verify_export,
     verify_pack,
 )
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_full_pack_manifest_and_verification(store: Store) -> None:
-    customer = make_customer(store)
+def test_full_pack_manifest_and_verification(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     pack = build_pack_v2(store, customer_id=customer.id, as_of="2026-12-20")
     manifest = pack["manifest"]
@@ -36,8 +36,7 @@ def test_full_pack_manifest_and_verification(store: Store) -> None:
     assert list_exports(store) == []
 
 
-def test_tampered_pack_fails_verification(store: Store) -> None:
-    customer = make_customer(store)
+def test_tampered_pack_fails_verification(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     pack = build_pack_v2(store, customer_id=customer.id, as_of="2026-12-20")
     tampered = copy.deepcopy(pack)
@@ -52,8 +51,7 @@ def test_tampered_pack_fails_verification(store: Store) -> None:
         verify_pack({"sections": {}})
 
 
-def test_incremental_pack_since_last_export(store: Store) -> None:
-    customer = make_customer(store)
+def test_incremental_pack_since_last_export(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id, code="CAL-OLD")
     first = export_pack(store, actor=ACTOR, customer_id=customer.id, as_of="2026-12-01")
     assert first["export_id"] == 1
@@ -84,11 +82,10 @@ def test_incremental_pack_since_last_export(store: Store) -> None:
 
 
 def test_portal_pack_cli_round_trip(
-    db: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+    lab_db: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    seeded_cli(db, capsys)
     pack = cli_json(
-        db,
+        lab_db,
         capsys,
         "portal",
         "export",
@@ -103,12 +100,12 @@ def test_portal_pack_cli_round_trip(
     assert pack["export_id"] == 1
     pack_file = tmp_path / "pack.json"
     pack_file.write_text(json.dumps(pack), encoding="utf-8")
-    checked = cli_json(db, capsys, "portal", "verify-pack", "--file", str(pack_file))
+    checked = cli_json(lab_db, capsys, "portal", "verify-pack", "--file", str(pack_file))
     assert checked["valid"] is True
-    stored = cli_json(db, capsys, "portal", "verify-export", "1")
+    stored = cli_json(lab_db, capsys, "portal", "verify-export", "1")
     assert stored["valid"] is True
-    listed = cli_json(db, capsys, "portal", "exports", "--customer", "1")
+    listed = cli_json(lab_db, capsys, "portal", "exports", "--customer", "1")
     assert len(listed) == 1
     assert listed[0]["scope"] == "full"
-    assert run_cli(db, "portal", "verify-pack", "--file", str(tmp_path / "nope.json")) == 2
+    assert run_cli(lab_db, "portal", "verify-pack", "--file", str(tmp_path / "nope.json")) == 2
     capsys.readouterr()

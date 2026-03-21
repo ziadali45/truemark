@@ -1,11 +1,11 @@
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_job
+from helpers import ACTOR, make_completed_job, make_customer
 from truemark import errors
 from truemark.billing import create_invoice, list_invoices, transition_invoice
 from truemark.instruments import get_instrument
 from truemark.jobs import get_job
-from truemark.specs import InvoiceStatus
+from truemark.specs import CalibrationJob, InvoiceStatus
 from truemark.store import Store
 
 
@@ -19,26 +19,23 @@ def _invoice(store: Store, job_id: int, number: str = "INV-1", customer_id: int 
     return create_invoice(store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id])
 
 
-def test_invoice_total_is_sum_of_job_prices(store: Store) -> None:
-    job = make_completed_job(store)
-    invoice = _invoice(store, job.id)
+def test_invoice_total_is_sum_of_job_prices(store: Store, completed_job: CalibrationJob) -> None:
+    invoice = _invoice(store, completed_job.id)
     assert invoice.status is InvoiceStatus.DRAFT
     assert invoice.total_cents == 15000
     assert invoice.lines[0].description == "Calibration JOB-1"
     assert invoice.lines[0].amount_cents == 15000
 
 
-def test_job_cannot_be_billed_twice(store: Store) -> None:
-    job = make_completed_job(store)
-    _invoice(store, job.id)
+def test_job_cannot_be_billed_twice(store: Store, completed_job: CalibrationJob) -> None:
+    _invoice(store, completed_job.id)
     with pytest.raises(errors.ConflictError, match="already billed"):
-        _invoice(store, job.id, number="INV-2")
+        _invoice(store, completed_job.id, number="INV-2")
 
 
-def test_only_completed_jobs_of_that_customer(store: Store) -> None:
-    open_job = make_job(store)
+def test_only_completed_jobs_of_that_customer(store: Store, job: CalibrationJob) -> None:
     with pytest.raises(errors.BlockedError, match="only completed"):
-        _invoice(store, open_job.id)
+        _invoice(store, job.id)
     done = make_completed_job(store, code="JOB-2")
     stranger = make_customer(store, "OTHER")
     with pytest.raises(errors.BlockedError, match="different customer"):
@@ -47,9 +44,8 @@ def test_only_completed_jobs_of_that_customer(store: Store) -> None:
         create_invoice(store, actor=ACTOR, customer_id=stranger.id, number="INV-3", job_ids=[])
 
 
-def test_invoice_lifecycle(store: Store) -> None:
-    job = make_completed_job(store)
-    invoice = _invoice(store, job.id)
+def test_invoice_lifecycle(store: Store, completed_job: CalibrationJob) -> None:
+    invoice = _invoice(store, completed_job.id)
     with pytest.raises(errors.InvalidTransitionError):
         transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
     with pytest.raises(errors.ValidationError, match="issued_on"):

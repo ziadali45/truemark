@@ -167,7 +167,10 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_four = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 4")
     )
-    assert chapter_two < chapter_three < chapter_four == len(headings) - 1
+    chapter_five = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 5")
+    )
+    assert chapter_two < chapter_three < chapter_four < chapter_five == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -186,6 +189,7 @@ def test_handbook_intro_names_both_chapters() -> None:
     assert "chapter 2" in intro
     assert "chapter 3" in intro
     assert "chapter 4" in intro
+    assert "chapter 5" in intro
     assert "pins the handbook" in intro
 
 
@@ -273,3 +277,55 @@ def test_handbook_chapter_four_guidance_pinned() -> None:
     assert "no override flag" in body
     assert "never exceed the balance still owing" in body
     assert "61+ bucket" in body
+
+
+def test_handbook_chapter_five_commands_named() -> None:
+    text = _guide("handbook.md")
+    body = text.split("## Chapter 5", 1)[1]
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
+    expected = {
+        "branch tp-rule-create",
+        "branch tp-rules",
+        "branch tp-rule-deactivate",
+        "branch tp-charge",
+        "branch tp-waive",
+        "branch tp-settle",
+        "branch tp-charges",
+        "branch tp-settlement",
+        "branch tp-nets",
+        "method-validation study-create",
+        "method-validation study-observe",
+        "method-validation study-observations",
+        "method-validation study-assessment",
+        "method-validation study-submit",
+        "method-validation study-signoff",
+        "method-validation studies",
+        "method-validation study-summary",
+        "backup verify-schedule-create",
+        "backup verify-schedules",
+        "backup verify-schedule-deactivate",
+        "backup drill-record",
+        "backup drills",
+        "backup verify-due",
+        "backup verify-overdue",
+        "backup verify-summary",
+    }
+    assert expected <= set(named), expected - set(named)
+    leaves = set(leaf_commands(build_parser()))
+    for command in named:
+        assert command in leaves, command
+    assert len(body.splitlines()) >= 40
+
+
+def test_handbook_chapter_five_guidance_pinned() -> None:
+    body = _guide("handbook.md").split("## Chapter 5", 1)[1]
+    # The guards chapter 5 promises, pinned against quiet rewrites.
+    assert "only one live charge" in body
+    assert "overlapping active windows" in body
+    assert "net figure to the branch managers" in body
+    assert "every\nobservation must sit at or under target" in body
+    assert "owner cannot sign off their own study" in body
+    assert "approval is refused on a failing verdict" in body
+    assert "failed drill never resets it" in body
+    assert "never drilled" in body
+    assert "hope, not a control" in body

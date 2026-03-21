@@ -90,12 +90,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     tables.append(cc.table("report", "tax by jurisdiction and month", _report, cols))
     parsers = cc.register_tables(group, tables)
     cc.add_date_range(parsers["report"])
-    activate = lambda store, args: tj.set_jurisdiction_active(  # noqa: E731
-        store, actor=args.actor, jurisdiction_id=args.id, active=True
-    )
-    deactivate = lambda store, args: tj.set_jurisdiction_active(  # noqa: E731
-        store, actor=args.actor, jurisdiction_id=args.id, active=False
-    )
+    activate = cc.producer(tj.set_jurisdiction_active, "actor jurisdiction_id:id active=true")
+    deactivate = cc.producer(tj.set_jurisdiction_active, "actor jurisdiction_id:id active=false")
     leaves = [cc.leaf("jurisdiction-activate", "activate a jurisdiction", activate, actor=True)]
     leaves.append(
         cc.leaf("jurisdiction-deactivate", "deactivate a jurisdiction", deactivate, actor=True)

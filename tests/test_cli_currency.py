@@ -4,14 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, seeded_cli
+from helpers import cli_json
 
 
-def test_currency_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
-    recorded = cli_json(
-        db,
-        capsys,
+def test_currency_flow_via_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rate_argv = (
         "currency",
         "set-rate",
         "--actor",
@@ -25,11 +22,10 @@ def test_currency_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
         "--on",
         "2026-12-01",
     )
+    recorded = cli_json(lab_db, capsys, *rate_argv)
     assert recorded["rate"] == "48.5"
-    assert len(cli_json(db, capsys, "currency", "list")) == 1
-    converted = cli_json(
-        db,
-        capsys,
+    assert len(cli_json(lab_db, capsys, "currency", "list")) == 1
+    convert_argv = (
         "currency",
         "convert",
         "--amount-cents",
@@ -41,8 +37,8 @@ def test_currency_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
         "--as-of",
         "2026-12-15",
     )
+    converted = cli_json(lab_db, capsys, *convert_argv)
     assert converted["converted_cents"] == 485000
-    outstanding = cli_json(
-        db, capsys, "currency", "outstanding", "--base", "EGP", "--as-of", "2026-12-15"
-    )
+    outstanding_argv = ("currency", "outstanding", "--base", "EGP", "--as-of", "2026-12-15")
+    outstanding = cli_json(lab_db, capsys, *outstanding_argv)
     assert outstanding == []

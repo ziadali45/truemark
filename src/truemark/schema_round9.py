@@ -253,4 +253,150 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON invoice_disputes (status, opened_on, id);
         """,
     ),
+    (
+        92,
+        "inter-branch transfer pricing rules and charges",
+        """
+        CREATE TABLE transfer_price_rules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            service_kind TEXT NOT NULL
+                CHECK (service_kind IN ('calibration', 'repair',
+                                        'consulting', 'expedited')),
+            markup_bps INTEGER NOT NULL
+                CHECK (markup_bps BETWEEN 0 AND 10000),
+            fixed_fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (fixed_fee_cents >= 0),
+            effective_on TEXT NOT NULL,
+            expires_on TEXT,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            created_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (from_branch_id <> to_branch_id),
+            CHECK (expires_on IS NULL OR expires_on >= effective_on)
+        );
+        CREATE INDEX transfer_price_rules_route_idx
+            ON transfer_price_rules
+               (from_branch_id, to_branch_id, service_kind, active);
+        CREATE TABLE transfer_charges (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            rule_id INTEGER NOT NULL REFERENCES transfer_price_rules(id),
+            job_id INTEGER REFERENCES calibration_jobs(id),
+            from_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            to_branch_id INTEGER NOT NULL REFERENCES branches(id),
+            service_kind TEXT NOT NULL,
+            base_cents INTEGER NOT NULL CHECK (base_cents >= 0),
+            markup_cents INTEGER NOT NULL CHECK (markup_cents >= 0),
+            fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'issued'
+                CHECK (status IN ('issued', 'settled', 'waived')),
+            charged_on TEXT NOT NULL,
+            settled_by TEXT NOT NULL DEFAULT '',
+            settled_on TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (total_cents = base_cents + markup_cents + fee_cents),
+            CHECK (settled_on IS NULL OR settled_on >= charged_on),
+            CHECK ((status = 'issued') = (settled_on IS NULL))
+        );
+        CREATE UNIQUE INDEX transfer_charges_job_idx
+            ON transfer_charges (job_id)
+            WHERE job_id IS NOT NULL AND status <> 'waived';
+        CREATE INDEX transfer_charges_route_idx
+            ON transfer_charges (from_branch_id, to_branch_id, status, charged_on);
+        """,
+    ),
+    (
+        93,
+        "method uncertainty validation studies",
+        """
+        CREATE TABLE uncertainty_studies (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            title TEXT NOT NULL,
+            method_ref TEXT NOT NULL,
+            procedure_id INTEGER REFERENCES procedures(id),
+            measurand TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            target_uncertainty TEXT NOT NULL,
+            max_bias TEXT NOT NULL,
+            max_rsd_pct TEXT NOT NULL,
+            min_observations INTEGER NOT NULL
+                CHECK (min_observations BETWEEN 3 AND 200),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'collecting', 'in_review',
+                                  'approved', 'rejected')),
+            owner TEXT NOT NULL,
+            planned_on TEXT NOT NULL,
+            due_on TEXT,
+            submitted_by TEXT NOT NULL DEFAULT '',
+            submitted_on TEXT,
+            signed_by TEXT NOT NULL DEFAULT '',
+            signed_on TEXT,
+            conclusion TEXT NOT NULL DEFAULT '',
+            CHECK (due_on IS NULL OR due_on >= planned_on),
+            CHECK (submitted_on IS NULL OR submitted_on >= planned_on),
+            CHECK (signed_on IS NULL OR signed_on >= planned_on),
+            CHECK ((status IN ('approved', 'rejected'))
+                   = (signed_on IS NOT NULL))
+        );
+        CREATE INDEX uncertainty_studies_status_idx
+            ON uncertainty_studies (status, due_on, code);
+        CREATE TABLE uncertainty_observations (
+            id INTEGER PRIMARY KEY,
+            study_id INTEGER NOT NULL REFERENCES uncertainty_studies(id),
+            label TEXT NOT NULL,
+            observed_uncertainty TEXT NOT NULL,
+            bias TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            recorded_on TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (study_id, label)
+        );
+        CREATE INDEX uncertainty_observations_study_idx
+            ON uncertainty_observations (study_id, recorded_on, id);
+        """,
+    ),
+    (
+        94,
+        "backup verification schedules and drill results",
+        """
+        CREATE TABLE backup_verification_schedules (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            label TEXT NOT NULL,
+            location TEXT NOT NULL,
+            cadence_days INTEGER NOT NULL
+                CHECK (cadence_days BETWEEN 1 AND 365),
+            owner TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX backup_verification_schedules_active_idx
+            ON backup_verification_schedules (active, starts_on, code);
+        CREATE TABLE backup_drill_results (
+            id INTEGER PRIMARY KEY,
+            schedule_id INTEGER NOT NULL
+                REFERENCES backup_verification_schedules(id),
+            drilled_on TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('passed', 'failed', 'partial')),
+            schema_version INTEGER CHECK (schema_version IS NULL
+                                          OR schema_version >= 1),
+            duration_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (duration_minutes >= 0),
+            performed_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (schedule_id, drilled_on)
+        );
+        CREATE INDEX backup_drill_results_schedule_idx
+            ON backup_drill_results (schedule_id, drilled_on DESC, id);
+        """,
+    ),
 )

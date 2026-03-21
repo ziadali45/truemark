@@ -38,3 +38,18 @@ checked, `--checksum-verified` and any `--failures` with a
 and nothing failed. `retention drills`, `retention drills-overdue`,
 `retention drill-cancel` and `retention drill-summary` (including
 completed batches never yet drilled) track them.
+
+## Verification scheduling
+
+A backup nobody has restored is a hope, not a control.
+`backup verify-schedule-create` names a backup location, how
+often it must be proven and who owns proving it;
+`backup verify-schedules` lists the schedules and
+`backup verify-schedule-deactivate` retires one.
+`backup drill-record` records each proof attempt as passed,
+failed or partial, and `backup drills` is the history. The
+clock runs from the last passing drill — a failed drill never
+resets it — so `backup verify-due` shows every schedule's next
+proof date and state, `backup verify-overdue` is the alert
+list (including schedules never drilled), and
+`backup verify-summary` counts schedules per state.
