@@ -1,0 +1,148 @@
+"""Frozen scheduling move suggestions with a guarded apply.
+
+``schedule moves`` is a live report: by the time a manager has
+read it, discussed it and come back, the queues may have moved
+and the suggestion may be stale. A move run freezes the current
+suggestions with an expiry date, so the decision taken in the
+meeting is the decision applied later — but only while it is
+still true. Applying a line re-checks every guard at apply
+time: the run must be in date, the job must still sit with the
+technician the suggestion named, and the rebalance guards
+(movable status, active competent target, no churn) must still
+pass. A line that fails is skipped with its refusal recorded,
+never forced through because it was once a good idea.
+"""
+
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import NamedTuple
+
+from truemark import records
+from truemark.dates import parse_date
+from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.scheduling_optimise import optimisation_report
+from truemark.store import Store
+from truemark.validation import require_code
+
+RUN_STATUSES = ("open", "closed", "expired")
+LINE_STATUSES = ("pending", "applied", "skipped", "expired")
+
+
+class MoveRun(NamedTuple):
+    id: int
+    code: str
+    as_of: date
+    expires_on: date
+    status: str
+    recorded_by: str
+    note: str = ""
+
+
+class MoveLine(NamedTuple):
+    id: int
+    run_id: int
+    job_id: int
+    from_technician_id: int
+    to_technician_id: int
+    estimated_minutes: int
+    promised_on: date | None
+    backlog_weeks_saved: Decimal
+    status: str
+    decided_by: str = ""
+    decided_on: date | None = None
+    detail: str = ""
+    rebalance_move_id: int | None = None
+
+
+_RUN_COLUMNS = "id, code, as_of, expires_on, status, recorded_by, note"
+_LINE_COLUMNS = (
+    "id, run_id, job_id, from_technician_id, to_technician_id,"
+    " estimated_minutes, promised_on, backlog_weeks_saved, status,"
+    " decided_by, decided_on, detail, rebalance_move_id"
+)
+
+
+class _Ref(NamedTuple):
+    id: int
+    code: str
+
+
+def _ref_id(store: Store, table: str, code: str, label: str) -> int:
+    return records.get_by_code(store, _Ref, table, "id, code", code, label).id
+
+
+def record_move_run(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    as_of: str,
+    valid_days: int = 7,
+    max_moves: int = 5,
+    note: str = "",
+) -> MoveRun:
+    """Freeze today's improving moves as an applicable run.
+
+    Refused when nothing improves: an empty run would read as a
+    decision to do nothing, which the live report already says.
+    ``valid_days`` bounds how long the frozen queues may be
+    trusted; after ``expires_on`` every pending line is stale.
+    """
+    cleaned = require_code("code", code)
+    on = parse_date("as_of", as_of)
+    if isinstance(valid_days, bool) or not isinstance(valid_days, int) or not 0 <= valid_days <= 30:
+        raise ValidationError(f"valid_days must be between 0 and 30, got {valid_days!r}")
+    report = optimisation_report(store, as_of=as_of, max_moves=max_moves)
+    if not report.moves:
+        raise BlockedError(f"no improving moves on {as_of}; nothing to freeze")
+    expires = on + timedelta(days=valid_days)
+    with store.mutation(actor) as actor:
+        duplicate = store.query_one(
+            "SELECT id FROM move_suggestion_runs WHERE code = ?", (cleaned,)
+        )
+        if duplicate is not None:
+            raise ConflictError(f"move run {cleaned} already recorded")
+        run_id = records.insert_fields(
+            store,
+            "move_suggestion_runs",
+            {
+                "code": cleaned,
+                "as_of": on.isoformat(),
+                "expires_on": expires.isoformat(),
+                "recorded_by": actor,
+                "note": note.strip(),
+            },
+        )
+        for move in report.moves:
+            records.insert_fields(
+                store,
+                "move_suggestion_lines",
+                {
+                    "run_id": run_id,
+                    "job_id": _ref_id(store, "calibration_jobs", move.job_code, "job"),
+                    "from_technician_id": _ref_id(
+                        store, "technicians", move.from_technician, "technician"
+                    ),
+                    "to_technician_id": _ref_id(
+                        store, "technicians", move.to_technician, "technician"
+                    ),
+                    "estimated_minutes": move.estimated_minutes,
+                    "promised_on": move.promised_on.isoformat() if move.promised_on else None,
+                    "backlog_weeks_saved": str(move.backlog_weeks_saved),
+                },
+            )
+        detail = f"{cleaned}:{len(report.moves)} moves until {expires}"
+        records.audit_change(store, actor, "schedule.move_run", "move_run", run_id, detail)
+    return get_move_run(store, run_id)
+
+
+def get_move_run(store: Store, run_id: int) -> MoveRun:
+    return records.get_record(
+        store, MoveRun, "move_suggestion_runs", _RUN_COLUMNS, run_id, "move run"
+    )
+
+
+def get_move_line(store: Store, line_id: int) -> MoveLine:
+    return records.get_record(
+        store, MoveLine, "move_suggestion_lines", _LINE_COLUMNS, line_id, "move line"
+    )
