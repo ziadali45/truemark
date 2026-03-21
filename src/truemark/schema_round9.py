@@ -399,4 +399,49 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON backup_drill_results (schedule_id, drilled_on DESC, id);
         """,
     ),
+    (
+        95,
+        "scheduling move suggestion runs",
+        """
+        CREATE TABLE move_suggestion_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            as_of TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'expired')),
+            recorded_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (expires_on >= as_of)
+        );
+        CREATE INDEX move_suggestion_runs_status_idx
+            ON move_suggestion_runs (status, expires_on, code);
+        CREATE TABLE move_suggestion_lines (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES move_suggestion_runs(id),
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            from_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            to_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            estimated_minutes INTEGER NOT NULL
+                CHECK (estimated_minutes > 0),
+            promised_on TEXT,
+            backlog_weeks_saved TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'applied', 'skipped',
+                                  'expired')),
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            detail TEXT NOT NULL DEFAULT '',
+            rebalance_move_id INTEGER REFERENCES rebalance_moves(id),
+            UNIQUE (run_id, job_id),
+            CHECK (from_technician_id <> to_technician_id),
+            CHECK ((status = 'pending') = (decided_on IS NULL)),
+            CHECK ((status = 'applied') = (rebalance_move_id IS NOT NULL))
+        );
+        CREATE INDEX move_suggestion_lines_run_idx
+            ON move_suggestion_lines (run_id, status, id);
+        CREATE INDEX move_suggestion_lines_job_idx
+            ON move_suggestion_lines (job_id, status, id);
+        """,
+    ),
 )
