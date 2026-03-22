@@ -252,3 +252,102 @@ def apply_move_line(store: Store, *, actor: str, line_id: int, on: str, reason: 
         detail=cleaned,
         rebalance_move_id=move.id,
     )
+
+
+class MoveRunOutcome(NamedTuple):
+    run_code: str
+    applied: int
+    skipped: int
+    lines: tuple[MoveLine, ...]
+
+
+def apply_move_run(
+    store: Store, *, actor: str, run_id: int, on: str, reason: str
+) -> MoveRunOutcome:
+    """Apply every pending line in order, skipping stale ones.
+
+    Lines apply in frozen order because each suggestion assumed
+    the ones above it; a refusal is recorded on its line and
+    the rest still apply, matching the live suggested batch.
+    """
+    run = get_move_run(store, run_id)
+    require_text("reason", reason)
+    decided: list[MoveLine] = []
+    for line in list_move_lines(store, run_id, status="pending"):
+        try:
+            decided.append(
+                apply_move_line(store, actor=actor, line_id=line.id, on=on, reason=reason)
+            )
+        except (BlockedError, ConflictError) as refusal:
+            decided.append(
+                _decide_line(
+                    store,
+                    actor=actor,
+                    line_id=line.id,
+                    on=parse_date("on", on),
+                    status="skipped",
+                    detail=str(refusal),
+                )
+            )
+    applied = sum(1 for line in decided if line.status == "applied")
+    return MoveRunOutcome(run.code, applied, len(decided) - applied, tuple(decided))
+
+
+def expire_move_runs(store: Store, *, actor: str, as_of: str) -> list[MoveRun]:
+    """Expire open runs past their date; pending lines expire too."""
+    on = parse_date("as_of", as_of)
+    expired: list[MoveRun] = []
+    for run in list_move_runs(store, status="open"):
+        if run.expires_on >= on:
+            continue
+        for line in list_move_lines(store, run.id, status="pending"):
+            _decide_line(
+                store,
+                actor=actor,
+                line_id=line.id,
+                on=on,
+                status="expired",
+                detail=f"run {run.code} expired on {run.expires_on}",
+            )
+        with store.mutation(actor) as actor:
+            records.update_fields(store, "move_suggestion_runs", run.id, {"status": "expired"})
+            records.audit_change(
+                store, actor, "schedule.move_run_expired", "move_run", run.id, run.code
+            )
+        expired.append(get_move_run(store, run.id))
+    return expired
+
+
+class MoveRunSummary(NamedTuple):
+    open_runs: int
+    closed_runs: int
+    expired_runs: int
+    pending_lines: int
+    applied_lines: int
+    skipped_lines: int
+    applied_minutes: int
+
+
+def move_run_summary(store: Store) -> MoveRunSummary:
+    row = store.query_one(
+        "SELECT"
+        " (SELECT COUNT(*) FROM move_suggestion_runs WHERE status = 'open') AS open_runs,"
+        " (SELECT COUNT(*) FROM move_suggestion_runs WHERE status = 'closed') AS closed_runs,"
+        " (SELECT COUNT(*) FROM move_suggestion_runs WHERE status = 'expired') AS expired_runs,"
+        " (SELECT COUNT(*) FROM move_suggestion_lines WHERE status = 'pending') AS pending,"
+        " (SELECT COUNT(*) FROM move_suggestion_lines WHERE status = 'applied') AS applied,"
+        " (SELECT COUNT(*) FROM move_suggestion_lines WHERE status = 'skipped') AS skipped,"
+        " (SELECT COALESCE(SUM(estimated_minutes), 0) FROM move_suggestion_lines"
+        "  WHERE status = 'applied') AS minutes"
+    )
+    if row is None:  # aggregate without GROUP BY always returns a row
+        raise ValidationError("move run summary query returned no row")
+    return MoveRunSummary(
+        int(row["open_runs"]),
+        int(row["closed_runs"]),
+        int(row["expired_runs"]),
+        int(row["pending"]),
+        int(row["applied"]),
+        int(row["skipped"]),
+        int(row["minutes"]),
+    )
