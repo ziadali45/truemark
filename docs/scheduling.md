@@ -52,5 +52,19 @@ truemark --db lab.db schedule escalation
   `schedule rebalance-apply-suggested` applies the suggestion
   list in order, skipping any move a guard refuses.
   `schedule rebalance-moves` is the audit list of applied moves.
+- `schedule move-run-record` freezes the current `schedule moves`
+  suggestions as a dated run (`--valid-days`, default 7) so a
+  decision taken in a meeting can be applied later; recording a
+  run with no improving moves is refused. `schedule move-runs`
+  and `schedule move-lines` read runs and their lines back.
+  `schedule move-apply-line` applies one frozen line and
+  `schedule move-apply-run` applies every pending line in order,
+  skipping stale ones with the refusal recorded on the line:
+  both re-check the guards live — run in date, job still with
+  the suggested source, movable status, active competent target,
+  no churn — so a frozen suggestion is never applied on stale
+  evidence. `schedule move-expire` expires open runs past their
+  date with their pending lines, and `schedule move-summary`
+  totals runs and lines by status.
 
 A negative `--within-days` is refused with exit code `2`.

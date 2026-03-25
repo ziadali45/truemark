@@ -647,6 +647,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark schedule rebalance-apply`
 - `truemark schedule rebalance-apply-suggested`
 - `truemark schedule rebalance-moves`
+- `truemark schedule move-runs`
+- `truemark schedule move-lines`
+- `truemark schedule move-run-record`
+- `truemark schedule move-apply-line`
+- `truemark schedule move-apply-run`
+- `truemark schedule move-expire`
+- `truemark schedule move-summary`
 - `truemark shift acknowledge`
 - `truemark shift add-item`
 - `truemark shift close`
