@@ -9,9 +9,11 @@ from truemark.competencies import current_competency, record_competency
 from truemark.competencies_booking import (
     book_renewal,
     book_renewals_due,
+    booking_summary,
     cancel_booking,
     complete_booking,
     list_bookings,
+    mark_no_show,
     renewal_coverage,
 )
 from truemark.errors import BlockedError, ConflictError, ValidationError
@@ -148,3 +150,26 @@ def test_complete_records_renewed_assessment(store: Store) -> None:
     assert renewed is not None and renewed.level == 4
     with pytest.raises(ConflictError, match="already completed"):
         cancel_booking(store, actor=ACTOR, booking_id=booking_id, on="2027-01-13")
+
+
+def test_cancel_no_show_and_summary(store: Store) -> None:
+    first, second = _lab(store)
+    first_booking = _book(store, first)
+    second_booking = book_renewal(
+        store,
+        actor=ACTOR,
+        code="RB-2",
+        technician_id=second,
+        instrument_type="torque",
+        session_on="2027-01-10",
+        provider="NMI",
+        booked_on=ON,
+    )
+    with pytest.raises(ValidationError, match="not a no-show yet"):
+        mark_no_show(store, actor=ACTOR, booking_id=second_booking.id, on="2027-01-09")
+    cancelled = cancel_booking(store, actor=ACTOR, booking_id=first_booking, on="2026-12-20")
+    assert cancelled.status == "cancelled"
+    summary = booking_summary(store, as_of="2027-01-15")
+    assert (summary.booked, summary.cancelled, summary.overdue_sessions) == (1, 1, 1)
+    missed = mark_no_show(store, actor=ACTOR, booking_id=second_booking.id, on="2027-01-15")
+    assert missed.status == "no_show"
