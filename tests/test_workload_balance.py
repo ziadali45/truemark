@@ -4,12 +4,11 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument
-from helpers import make_technician as make_tech
-from truemark.capacity import set_weekly_capacity
+from helpers import ACTOR
+from helpers import make_imbalanced_lab as _lab
 from truemark.competencies import record_competency
 from truemark.errors import BlockedError, CompetencyError, ConflictError
-from truemark.jobs import create_job, get_job
+from truemark.jobs import get_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.specs import JobStatus
 from truemark.store import Store
@@ -24,28 +23,6 @@ from truemark.workload_balance import (
 )
 
 ON = "2026-12-19"
-
-
-def _lab(store: Store) -> tuple[int, int, list[int]]:
-    """T-A loaded with three 60-minute jobs, T-B idle; capacities set."""
-    customer = make_customer(store)
-    instrument = make_instrument(store, customer.id)
-    loaded = make_tech(store, code="T-A")
-    idle = make_tech(store, code="T-B")
-    set_weekly_capacity(store, actor=ACTOR, technician_id=loaded.id, weekly_capacity_minutes=120)
-    job_ids = []
-    for index, promised in enumerate(("2026-12-20", "2026-12-22", "2026-12-24")):
-        job = create_job(
-            store,
-            actor=ACTOR,
-            code=f"JOB-{index}",
-            instrument_id=instrument.id,
-            received_on="2026-12-18",
-            technician_id=loaded.id,
-            promised_on=promised,
-        )
-        job_ids.append(job.id)
-    return loaded.id, idle.id, job_ids
 
 
 def _move(

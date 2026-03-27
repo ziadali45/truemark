@@ -277,35 +277,17 @@ def _register_move_runs(
                 note=True,
                 flags=("--code",),
             ),
-            cc.leaf(
+            cc.transition(
                 "move-apply-line",
                 "apply one frozen move line, guards re-checked",
-                lambda store, args: scheduling_moves.apply_move_line(
-                    store,
-                    actor=args.actor,
-                    line_id=args.id,
-                    on=args.on,
-                    reason=args.note or "",
-                ),
-                actor=True,
-                on=True,
+                cc.producer(scheduling_moves.apply_move_line, "actor line_id:id on reason:note?"),
                 note=True,
-                id_scoped=True,
             ),
-            cc.leaf(
+            cc.transition(
                 "move-apply-run",
                 "apply every pending line of a frozen move run",
-                lambda store, args: scheduling_moves.apply_move_run(
-                    store,
-                    actor=args.actor,
-                    run_id=args.id,
-                    on=args.on,
-                    reason=args.note or "",
-                ),
-                actor=True,
-                on=True,
+                cc.producer(scheduling_moves.apply_move_run, "actor run_id:id on reason:note?"),
                 note=True,
-                id_scoped=True,
             ),
             cc.leaf(
                 "move-expire",
