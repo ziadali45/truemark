@@ -291,3 +291,57 @@ def mark_no_show(store: Store, *, actor: str, booking_id: int, on: str) -> Renew
             f"booking {booking.code} session is {booking.session_on}; not a no-show yet"
         )
     return _decide_booking(store, actor=actor, booking_id=booking_id, on=day, status="no_show")
+
+
+class RenewalCoverage(NamedTuple):
+    technician_code: str
+    instrument_type: str
+    expires_on: date
+    days_left: int
+    sole_holder: bool
+    booking_code: str
+    session_on: date | None
+
+
+def renewal_coverage(store: Store, *, as_of: str, within_days: int = 90) -> list[RenewalCoverage]:
+    """Forecast renewals with their open booking, or the gap."""
+    open_bookings = {
+        (row.technician_id, row.instrument_type): row
+        for row in list_bookings(store, status="booked")
+    }
+    by_code = {tech.code: tech.id for tech in list_technicians(store)}
+    rows: list[RenewalCoverage] = []
+    for due in renewals_due(store, as_of=as_of, within_days=within_days):
+        booking = open_bookings.get((by_code[due.technician_code], due.instrument_type))
+        rows.append(
+            RenewalCoverage(
+                due.technician_code,
+                due.instrument_type,
+                due.expires_on,
+                due.days_left,
+                due.sole_holder,
+                booking.code if booking else "",
+                booking.session_on if booking else None,
+            )
+        )
+    return rows
+
+
+class BookingSummary(NamedTuple):
+    booked: int
+    completed: int
+    cancelled: int
+    no_show: int
+    overdue_sessions: int
+
+
+def booking_summary(store: Store, *, as_of: str) -> BookingSummary:
+    on = parse_date("as_of", as_of)
+    rows = list_bookings(store)
+    return BookingSummary(
+        booked=sum(1 for row in rows if row.status == "booked"),
+        completed=sum(1 for row in rows if row.status == "completed"),
+        cancelled=sum(1 for row in rows if row.status == "cancelled"),
+        no_show=sum(1 for row in rows if row.status == "no_show"),
+        overdue_sessions=sum(1 for row in rows if row.status == "booked" and row.session_on < on),
+    )
