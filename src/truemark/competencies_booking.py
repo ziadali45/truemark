@@ -14,11 +14,12 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from truemark import records
-from truemark.competencies import current_competency
+from truemark.competencies import current_competency, record_competency
+from truemark.competencies_forecast import renewals_due
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
-from truemark.technicians import get_technician
+from truemark.technicians import get_technician, list_technicians
 from truemark.validation import require_code, require_text
 
 BOOKING_STATUSES = ("booked", "completed", "cancelled", "no_show")
@@ -155,3 +156,138 @@ def list_bookings(
         "session_on, code",
         (limit, offset),
     )
+
+
+class BookingOutcome(NamedTuple):
+    technician_code: str
+    instrument_type: str
+    booked: bool
+    detail: str
+
+
+def book_renewals_due(
+    store: Store,
+    *,
+    actor: str,
+    as_of: str,
+    within_days: int = 90,
+    session_on: str,
+    provider: str,
+) -> list[BookingOutcome]:
+    """Book every forecast renewal due in the window, skipping booked.
+
+    Codes derive from technician and type, so re-running the
+    sweep reports the existing booking instead of doubling it.
+    """
+    by_code = {tech.code: tech.id for tech in list_technicians(store)}
+    outcomes: list[BookingOutcome] = []
+    for due in renewals_due(store, as_of=as_of, within_days=within_days):
+        code = f"RB-{due.technician_code}-{due.instrument_type}".upper()
+        try:
+            booking = book_renewal(
+                store,
+                actor=actor,
+                code=code,
+                technician_id=by_code[due.technician_code],
+                instrument_type=due.instrument_type,
+                session_on=session_on,
+                provider=provider,
+                booked_on=as_of,
+            )
+        except (BlockedError, ConflictError, ValidationError) as refusal:
+            outcomes.append(
+                BookingOutcome(due.technician_code, due.instrument_type, False, str(refusal))
+            )
+        else:
+            outcomes.append(
+                BookingOutcome(due.technician_code, due.instrument_type, True, booking.code)
+            )
+    return outcomes
+
+
+def _decide_booking(
+    store: Store,
+    *,
+    actor: str,
+    booking_id: int,
+    on: date,
+    status: str,
+    new_competency_id: int | None = None,
+) -> RenewalBooking:
+    booking = get_booking(store, booking_id)
+    if booking.status != "booked":
+        raise ConflictError(f"renewal booking {booking.code} is already {booking.status}")
+    if on < booking.booked_on:
+        raise ValidationError(f"on {on} predates booking {booking.code} on {booking.booked_on}")
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "competency_renewal_bookings",
+            booking_id,
+            {
+                "status": status,
+                "decided_by": actor,
+                "decided_on": on.isoformat(),
+                "new_competency_id": new_competency_id,
+            },
+        )
+        records.audit_change(
+            store,
+            actor,
+            f"competency.renewal_{status}",
+            "renewal_booking",
+            booking_id,
+            booking.code,
+        )
+    return get_booking(store, booking_id)
+
+
+def complete_booking(
+    store: Store,
+    *,
+    actor: str,
+    booking_id: int,
+    on: str,
+    level: int,
+    new_expires_on: str,
+    assessor: str = "",
+) -> RenewalBooking:
+    """Complete a booking by recording the renewed assessment."""
+    day = parse_date("on", on)
+    booking = get_booking(store, booking_id)
+    if booking.status != "booked":
+        raise ConflictError(f"renewal booking {booking.code} is already {booking.status}")
+    renewed = record_competency(
+        store,
+        actor=actor,
+        technician_id=booking.technician_id,
+        instrument_type=booking.instrument_type,
+        level=level,
+        assessed_on=on,
+        expires_on=new_expires_on,
+        assessor=assessor,
+    )
+    return _decide_booking(
+        store,
+        actor=actor,
+        booking_id=booking_id,
+        on=day,
+        status="completed",
+        new_competency_id=renewed.id,
+    )
+
+
+def cancel_booking(store: Store, *, actor: str, booking_id: int, on: str) -> RenewalBooking:
+    return _decide_booking(
+        store, actor=actor, booking_id=booking_id, on=parse_date("on", on), status="cancelled"
+    )
+
+
+def mark_no_show(store: Store, *, actor: str, booking_id: int, on: str) -> RenewalBooking:
+    booking = get_booking(store, booking_id)
+    day = parse_date("on", on)
+    if day < booking.session_on:
+        raise ValidationError(
+            f"booking {booking.code} session is {booking.session_on}; not a no-show yet"
+        )
+    return _decide_booking(store, actor=actor, booking_id=booking_id, on=day, status="no_show")
