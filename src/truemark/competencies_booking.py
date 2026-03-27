@@ -1,0 +1,157 @@
+"""Booking competency renewals from the coverage forecast.
+
+The forecast names whose competency lapses and when; this module
+turns that list into booked sessions before the cliff arrives.
+A booking snapshots the expiring record it renews, so a later
+assessment cannot rewrite what was booked against. One open
+booking per technician and instrument type: the same renewal
+booked twice is two seats paid for and one still lapsing.
+Completing a booking records the new assessment and links it,
+closing the loop from forecast to renewed cover in one trail.
+"""
+
+from datetime import date, timedelta
+from typing import NamedTuple
+
+from truemark import records
+from truemark.competencies import current_competency
+from truemark.dates import parse_date
+from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.store import Store
+from truemark.technicians import get_technician
+from truemark.validation import require_code, require_text
+
+BOOKING_STATUSES = ("booked", "completed", "cancelled", "no_show")
+MAX_SESSION_LAG_DAYS = 30
+
+
+class RenewalBooking(NamedTuple):
+    id: int
+    code: str
+    technician_id: int
+    instrument_type: str
+    competency_id: int
+    expires_on: date
+    session_on: date
+    provider: str
+    status: str
+    booked_by: str
+    booked_on: date
+    decided_by: str = ""
+    decided_on: date | None = None
+    new_competency_id: int | None = None
+    note: str = ""
+
+
+_COLUMNS = (
+    "id, code, technician_id, instrument_type, competency_id, expires_on,"
+    " session_on, provider, status, booked_by, booked_on, decided_by,"
+    " decided_on, new_competency_id, note"
+)
+
+
+def get_booking(store: Store, booking_id: int) -> RenewalBooking:
+    return records.get_record(
+        store,
+        RenewalBooking,
+        "competency_renewal_bookings",
+        _COLUMNS,
+        booking_id,
+        "renewal booking",
+    )
+
+
+def book_renewal(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    technician_id: int,
+    instrument_type: str,
+    session_on: str,
+    provider: str,
+    booked_on: str,
+    note: str = "",
+) -> RenewalBooking:
+    """Book a renewal session against the current competency.
+
+    Refused without a current record to renew, for a session in
+    the past, and for a session more than ``MAX_SESSION_LAG_DAYS``
+    after expiry: a gap that long is a lapse to plan around, not
+    a renewal. The expiring record is snapshotted on the booking.
+    """
+    cleaned = require_code("code", code)
+    cleaned_type = require_text("instrument_type", instrument_type, max_length=64).lower()
+    cleaned_provider = require_text("provider", provider)
+    session = parse_date("session_on", session_on)
+    booked = parse_date("booked_on", booked_on)
+    if session < booked:
+        raise ValidationError(f"session_on {session} predates booked_on {booked}")
+    technician = get_technician(store, technician_id)
+    if not technician.active:
+        raise BlockedError(f"technician {technician.code} is inactive")
+    current = current_competency(store, technician_id, cleaned_type, on=booked)
+    if current is None:
+        raise BlockedError(f"{technician.code} has no current {cleaned_type} competency to renew")
+    if session > current.expires_on + timedelta(days=MAX_SESSION_LAG_DAYS):
+        raise ValidationError(
+            f"session {session} is more than {MAX_SESSION_LAG_DAYS} days after "
+            f"expiry {current.expires_on}; book earlier or record a fresh assessment"
+        )
+    with store.mutation(actor) as actor:
+        duplicate = store.query_one(
+            "SELECT id FROM competency_renewal_bookings WHERE code = ?", (cleaned,)
+        )
+        if duplicate is not None:
+            raise ConflictError(f"renewal booking {cleaned} already recorded")
+        open_booking = store.query_one(
+            "SELECT code FROM competency_renewal_bookings WHERE technician_id = ?"
+            " AND instrument_type = ? AND status = 'booked'",
+            (technician_id, cleaned_type),
+        )
+        if open_booking is not None:
+            raise ConflictError(
+                f"{technician.code} already has open booking "
+                f"{open_booking['code']} for {cleaned_type}"
+            )
+        booking_id = records.insert_fields(
+            store,
+            "competency_renewal_bookings",
+            {
+                "code": cleaned,
+                "technician_id": technician_id,
+                "instrument_type": cleaned_type,
+                "competency_id": current.id,
+                "expires_on": current.expires_on.isoformat(),
+                "session_on": session.isoformat(),
+                "provider": cleaned_provider,
+                "booked_by": actor,
+                "booked_on": booked.isoformat(),
+                "note": note.strip(),
+            },
+        )
+        detail = f"{cleaned}:{technician.code}:{cleaned_type} session {session}"
+        records.audit_change(
+            store, actor, "competency.renewal_book", "renewal_booking", booking_id, detail
+        )
+    return get_booking(store, booking_id)
+
+
+def list_bookings(
+    store: Store,
+    *,
+    status: str | None = None,
+    technician_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[RenewalBooking]:
+    records.validate_status("renewal booking", status, BOOKING_STATUSES)
+    return records.list_filtered(
+        store,
+        RenewalBooking,
+        "competency_renewal_bookings",
+        _COLUMNS,
+        [("status", status), ("technician_id", technician_id)],
+        "session_on, code",
+        (limit, offset),
+    )
