@@ -444,4 +444,40 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON move_suggestion_lines (job_id, status, id);
         """,
     ),
+    (
+        96,
+        "competency renewal bookings",
+        """
+        CREATE TABLE competency_renewal_bookings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            instrument_type TEXT NOT NULL,
+            competency_id INTEGER NOT NULL
+                REFERENCES technician_competencies(id),
+            expires_on TEXT NOT NULL,
+            session_on TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'completed', 'cancelled',
+                                  'no_show')),
+            booked_by TEXT NOT NULL,
+            booked_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            new_competency_id INTEGER
+                REFERENCES technician_competencies(id),
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (session_on >= booked_on),
+            CHECK ((status = 'booked') = (decided_on IS NULL)),
+            CHECK ((status = 'completed')
+                   = (new_competency_id IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX renewal_bookings_open_idx
+            ON competency_renewal_bookings (technician_id, instrument_type)
+            WHERE status = 'booked';
+        CREATE INDEX renewal_bookings_due_idx
+            ON competency_renewal_bookings (status, session_on, code);
+        """,
+    ),
 )
