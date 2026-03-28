@@ -175,6 +175,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark competency matrix`
 - `truemark competency record`
 - `truemark competency renewals`
+- `truemark competency renewal-bookings`
+- `truemark competency renewal-coverage`
+- `truemark competency renewal-book-due`
+- `truemark competency renewal-book`
+- `truemark competency renewal-complete`
+- `truemark competency renewal-cancel`
+- `truemark competency renewal-no-show`
+- `truemark competency renewal-summary`
 - `truemark consumable adjust`
 - `truemark consumable create`
 - `truemark consumable expire`
