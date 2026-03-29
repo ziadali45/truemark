@@ -480,4 +480,29 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON competency_renewal_bookings (status, session_on, code);
         """,
     ),
+    (
+        97,
+        "public lookup rate limiting",
+        """
+        CREATE TABLE public_lookup_attempts (
+            id INTEGER PRIMARY KEY,
+            source_key TEXT NOT NULL,
+            number TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('found', 'not_found', 'blocked')),
+            attempted_at TEXT NOT NULL
+        );
+        CREATE INDEX public_lookup_attempts_source_idx
+            ON public_lookup_attempts (source_key, attempted_at, id);
+        CREATE TABLE public_lookup_resets (
+            id INTEGER PRIMARY KEY,
+            source_key TEXT NOT NULL,
+            reset_at TEXT NOT NULL,
+            reset_by TEXT NOT NULL,
+            reason TEXT NOT NULL
+        );
+        CREATE INDEX public_lookup_resets_source_idx
+            ON public_lookup_resets (source_key, reset_at, id);
+        """,
+    ),
 )
