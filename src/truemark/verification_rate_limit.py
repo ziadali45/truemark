@@ -1,0 +1,119 @@
+"""Rate limiting for the public certificate lookup.
+
+The public lookup answers anyone who knows a certificate
+number, which makes it an enumeration oracle: walk the number
+space and harvest which certificates exist. The guarded lookup
+counts each source's attempts inside a rolling window and
+refuses past the limit, recording every attempt — found, not
+found and blocked — so probing is visible in the log rather
+than silent. A reset clears a source's window without deleting
+its history: counting starts after the latest reset, and the
+attempts before it stay on record for whoever reviews them.
+"""
+
+from datetime import datetime, timedelta
+
+from truemark.errors import NotFoundError, RateLimitError, ValidationError
+from truemark.store import Store
+from truemark.validation import require_text
+from truemark.verification_public import PublicLookup, public_lookup
+
+DEFAULT_LIMIT = 20
+DEFAULT_WINDOW_MINUTES = 60
+
+
+def _parse_moment(field: str, value: str) -> datetime:
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValidationError(f"{field} must be an ISO datetime, got {value!r}") from None
+    if moment.tzinfo is not None:
+        raise ValidationError(f"{field} must be a naive local datetime, got {value!r}")
+    return moment
+
+
+def _validate_window(limit: int, window_minutes: int) -> None:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValidationError(f"limit must be a positive integer, got {limit!r}")
+    if isinstance(window_minutes, bool) or not isinstance(window_minutes, int):
+        raise ValidationError(f"window_minutes must be an integer, got {window_minutes!r}")
+    if not 1 <= window_minutes <= 1440:
+        raise ValidationError(f"window_minutes must be 1-1440, got {window_minutes}")
+
+
+def _window_start(store: Store, source: str, moment: datetime, window_minutes: int) -> str:
+    start = moment - timedelta(minutes=window_minutes)
+    reset = store.query_one(
+        "SELECT MAX(reset_at) AS latest FROM public_lookup_resets WHERE source_key = ?",
+        (source,),
+    )
+    if reset is not None and reset["latest"] is not None:
+        start = max(start, datetime.fromisoformat(str(reset["latest"])))
+    return start.isoformat(timespec="seconds")
+
+
+def _attempts_in_window(
+    store: Store, source: str, moment: datetime, window_minutes: int
+) -> tuple[int, int, str]:
+    """(counted attempts, unknown attempts, oldest counted moment)."""
+    row = store.query_one(
+        "SELECT COUNT(*) AS total,"
+        " COALESCE(SUM(CASE WHEN outcome = 'not_found' THEN 1 ELSE 0 END), 0) AS unknown,"
+        " MIN(attempted_at) AS oldest FROM public_lookup_attempts"
+        " WHERE source_key = ? AND outcome <> 'blocked'"
+        " AND attempted_at > ? AND attempted_at <= ?",
+        (
+            source,
+            _window_start(store, source, moment, window_minutes),
+            moment.isoformat(timespec="seconds"),
+        ),
+    )
+    if row is None:
+        raise ValidationError("lookup attempt count query returned no row")
+    return int(row["total"]), int(row["unknown"]), str(row["oldest"] or "")
+
+
+def _record(store: Store, source: str, number: str, outcome: str, moment: datetime) -> None:
+    store.execute(
+        "INSERT INTO public_lookup_attempts (source_key, number, outcome, attempted_at)"
+        " VALUES (?, ?, ?, ?)",
+        (source, number, outcome, moment.isoformat(timespec="seconds")),
+    )
+
+
+def guarded_public_lookup(
+    store: Store,
+    *,
+    source: str,
+    number: str,
+    now: str,
+    limit: int = DEFAULT_LIMIT,
+    window_minutes: int = DEFAULT_WINDOW_MINUTES,
+) -> PublicLookup:
+    """Public lookup under a per-source rolling-window limit.
+
+    The limit counts answered attempts (found and not found);
+    blocked attempts are recorded but do not extend the window,
+    so a probing source cannot keep itself blocked forever and
+    a legitimate one recovers when its oldest attempt ages out.
+    The refusal names when that recovery happens.
+    """
+    cleaned_source = require_text("source", source, max_length=128)
+    cleaned_number = require_text("number", number, max_length=64)
+    moment = _parse_moment("now", now)
+    _validate_window(limit, window_minutes)
+    counted, _unknown, oldest = _attempts_in_window(store, cleaned_source, moment, window_minutes)
+    if counted >= limit:
+        _record(store, cleaned_source, cleaned_number, "blocked", moment)
+        retry = datetime.fromisoformat(oldest) + timedelta(minutes=window_minutes)
+        raise RateLimitError(
+            f"source {cleaned_source} made {counted} lookups in "
+            f"{window_minutes} minutes; retry after {retry.isoformat(timespec='seconds')}"
+        )
+    try:
+        found = public_lookup(store, number=cleaned_number, as_of=moment.date().isoformat())
+    except NotFoundError:
+        _record(store, cleaned_source, cleaned_number, "not_found", moment)
+        raise
+    _record(store, cleaned_source, cleaned_number, "found", moment)
+    return found
