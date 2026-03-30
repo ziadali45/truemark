@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_customer
+from helpers import ACTOR
 from truemark.errors import BlockedError, ValidationError
 from truemark.feedback import (
     feedback_summary,
@@ -10,11 +10,11 @@ from truemark.feedback import (
     record_feedback,
     set_feedback_status,
 )
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_feedback_flow_and_summary(store: Store) -> None:
-    customer = make_customer(store)
+def test_feedback_flow_and_summary(store: Store, customer: Customer) -> None:
     good = record_feedback(
         store,
         actor=ACTOR,
