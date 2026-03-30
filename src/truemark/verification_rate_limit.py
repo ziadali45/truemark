@@ -12,7 +12,9 @@ attempts before it stay on record for whoever reviews them.
 """
 
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
+from truemark import records
 from truemark.errors import NotFoundError, RateLimitError, ValidationError
 from truemark.store import Store
 from truemark.validation import require_text
@@ -117,3 +119,96 @@ def guarded_public_lookup(
         raise
     _record(store, cleaned_source, cleaned_number, "found", moment)
     return found
+
+
+class SourceStats(NamedTuple):
+    source_key: str
+    attempts_in_window: int
+    unknown_in_window: int
+    blocked_in_window: int
+    limit: int
+    blocked: bool
+
+
+def lookup_source_stats(
+    store: Store,
+    *,
+    now: str,
+    limit: int = DEFAULT_LIMIT,
+    window_minutes: int = DEFAULT_WINDOW_MINUTES,
+) -> list[SourceStats]:
+    """Every source seen in the window, busiest first."""
+    moment = _parse_moment("now", now)
+    _validate_window(limit, window_minutes)
+    since = (moment - timedelta(minutes=window_minutes)).isoformat(timespec="seconds")
+    sources = [
+        str(row["source_key"])
+        for row in store.query_all(
+            "SELECT DISTINCT source_key FROM public_lookup_attempts"
+            " WHERE attempted_at > ? ORDER BY source_key",
+            (since,),
+        )
+    ]
+    stats: list[SourceStats] = []
+    for source in sources:
+        counted, unknown, _oldest = _attempts_in_window(store, source, moment, window_minutes)
+        blocked_row = store.query_one(
+            "SELECT COUNT(*) AS total FROM public_lookup_attempts"
+            " WHERE source_key = ? AND outcome = 'blocked' AND attempted_at > ?",
+            (source, _window_start(store, source, moment, window_minutes)),
+        )
+        stats.append(
+            SourceStats(
+                source,
+                counted,
+                unknown,
+                int(blocked_row["total"]) if blocked_row is not None else 0,
+                limit,
+                counted >= limit,
+            )
+        )
+    return sorted(stats, key=lambda row: (-row.attempts_in_window, row.source_key))
+
+
+class LookupReset(NamedTuple):
+    id: int
+    source_key: str
+    reset_at: str
+    reset_by: str
+    reason: str
+
+
+def reset_lookup_source(
+    store: Store, *, actor: str, source: str, now: str, reason: str
+) -> LookupReset:
+    """Clear one source's window, keeping its attempt history."""
+    cleaned_source = require_text("source", source, max_length=128)
+    cleaned_reason = require_text("reason", reason)
+    moment = _parse_moment("now", now)
+    with store.mutation(actor) as actor:
+        reset_id = records.insert_fields(
+            store,
+            "public_lookup_resets",
+            {
+                "source_key": cleaned_source,
+                "reset_at": moment.isoformat(timespec="seconds"),
+                "reset_by": actor,
+                "reason": cleaned_reason,
+            },
+        )
+        records.audit_change(
+            store,
+            actor,
+            "certificate.lookup_reset",
+            "lookup_source",
+            reset_id,
+            f"{cleaned_source}: {cleaned_reason}",
+        )
+    return records.get_record(
+        store,
+        LookupReset,
+        "public_lookup_resets",
+        "id, source_key, reset_at, reset_by, reason",
+        reset_id,
+        "lookup reset",
+    )
