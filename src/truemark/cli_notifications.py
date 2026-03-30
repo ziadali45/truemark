@@ -1,6 +1,8 @@
 """Customer notification CLI commands."""
 
 import argparse
+from collections.abc import Callable
+from typing import Any
 
 from truemark import cli_common as cc
 from truemark import notifications, notifications_admin, notifications_export
@@ -10,61 +12,56 @@ from truemark.store import Store
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "notification", "customer notifications")
-
-    def due(store: Store, args: argparse.Namespace) -> object:
-        return generate.generate_due_reminders(
-            store,
-            actor=args.actor,
-            code=args.code,
-            as_of=cc.as_of_text(args),
-            within_days=args.within_days,
-        )
-
-    cc.add_leaf(
-        group,
-        "generate-due",
-        "queue due-date reminders",
-        cc.fields_handler(due),
-        actor=True,
-        as_of=True,
-        within_days=30,
-        flags=("--code",),
+    generators = (
+        (
+            "generate-due",
+            "queue due-date reminders",
+            generate.generate_due_reminders,
+            "within_days",
+        ),
+        (
+            "generate-certificates",
+            "queue certificate-ready notices",
+            generate.generate_certificate_ready,
+            "since_days",
+        ),
+        (
+            "generate-overdue",
+            "queue overdue escalation digests",
+            generate.generate_overdue_digest,
+            "",
+        ),
     )
+    for verb, help_text, func, extra in generators:
 
-    def ready(store: Store, args: argparse.Namespace) -> object:
-        return generate.generate_certificate_ready(
-            store,
-            actor=args.actor,
-            code=args.code,
-            as_of=cc.as_of_text(args),
-            since_days=args.since_days,
+        def produce(
+            store: Store,
+            args: argparse.Namespace,
+            _func: Callable[..., Any] = func,
+            _extra: str = extra,
+        ) -> object:
+            kwargs = {_extra: getattr(args, _extra)} if _extra else {}
+            return _func(
+                store,
+                actor=args.actor,
+                code=args.code,
+                as_of=cc.as_of_text(args),
+                **kwargs,
+            )
+
+        parser = cc.add_leaf(
+            group,
+            verb,
+            help_text,
+            cc.fields_handler(produce),
+            actor=True,
+            as_of=True,
+            flags=("--code",),
         )
-
-    parser = cc.add_leaf(
-        group,
-        "generate-certificates",
-        "queue certificate-ready notices",
-        cc.fields_handler(ready),
-        actor=True,
-        as_of=True,
-        flags=("--code",),
-    )
-    parser.add_argument("--since-days", type=int, default=7)
-
-    def overdue(store: Store, args: argparse.Namespace) -> object:
-        return generate.generate_overdue_digest(
-            store, actor=args.actor, code=args.code, as_of=cc.as_of_text(args)
-        )
-
-    cc.add_leaf(
-        group,
-        "generate-overdue",
-        "queue overdue escalation digests",
-        cc.fields_handler(overdue),
-        actor=True,
-        as_of=True,
-        flags=("--code",),
-    )
+        if extra == "within_days":
+            parser.add_argument("--within-days", type=int, default=30)
+        elif extra == "since_days":
+            parser.add_argument("--since-days", type=int, default=7)
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
