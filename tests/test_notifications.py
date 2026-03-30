@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_instrument, make_job
+from helpers import ACTOR, make_instrument, make_job
 from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.notifications import list_notices
@@ -15,7 +15,7 @@ from truemark.notifications_generate import (
     generate_due_reminders,
     generate_overdue_digest,
 )
-from truemark.specs import Customer
+from truemark.specs import CalibrationJob, Customer
 from truemark.store import Store
 
 
@@ -43,9 +43,10 @@ def test_due_reminders_are_idempotent(store: Store, customer: Customer) -> None:
     }
 
 
-def test_certificate_ready_and_export_formats(store: Store) -> None:
-    job = make_completed_job(store)
-    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-77", issued_on="2026-12-11")
+def test_certificate_ready_and_export_formats(store: Store, completed_job: CalibrationJob) -> None:
+    issue_certificate(
+        store, actor=ACTOR, job_id=completed_job.id, number="CERT-77", issued_on="2026-12-11"
+    )
     result = generate_certificate_ready(
         store, actor=ACTOR, code="READY-1", as_of="2026-12-15", since_days=7
     )

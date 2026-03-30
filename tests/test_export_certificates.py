@@ -1,12 +1,14 @@
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR
 from truemark.certificates import issue_certificate
 from truemark.export_entities import export_certificates
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
-def test_export_certificates(store: Store) -> None:
-    job = make_completed_job(store)
-    issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
+def test_export_certificates(store: Store, completed_job: CalibrationJob) -> None:
+    issue_certificate(
+        store, actor=ACTOR, job_id=completed_job.id, number="CERT-1", issued_on="2026-12-11"
+    )
     result = export_certificates(store)
     lines = result.content.splitlines()
     assert lines[0] == (
