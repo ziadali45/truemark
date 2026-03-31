@@ -1,12 +1,12 @@
 """Forward workload forecast."""
 
-from helpers import make_customer, make_instrument
+from helpers import make_instrument
+from truemark.specs import Customer
 from truemark.store import Store
 from truemark.workload import workload_forecast
 
 
-def test_forecast_buckets_due_instruments(store: Store) -> None:
-    customer = make_customer(store)
+def test_forecast_buckets_due_instruments(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     forecast = workload_forecast(store, as_of="2027-01-15", weeks=4)
     assert len(forecast) == 4

@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import reports, workload_balance
+from truemark import reports, scheduling_moves, workload_balance
 from truemark.cli_common import (
     add_group,
     add_leaf,
@@ -222,7 +222,88 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     leaves["rebalance-apply"].add_argument("--override-guard", action="store_true")
     leaves["rebalance-apply-suggested"].add_argument("--max-moves", type=int, default=5)
+    _register_move_runs(schedule)
     report = add_group(subparsers, "report", "operational reports")
     register_operational(report)
     register_registers(report)
     register_analytics(report)
+
+
+def _register_move_runs(
+    schedule: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    """Frozen move suggestion runs: record, guarded apply, expiry."""
+    cc.tables(
+        schedule,
+        cc.table(
+            "move-runs",
+            "frozen move suggestion runs",
+            lambda store, args: scheduling_moves.list_move_runs(
+                store, status=args.status, **cc.page_kwargs(args)
+            ),
+            "id code as_of expires_on status recorded_by",
+            status=True,
+            paged=True,
+        ),
+        cc.table(
+            "move-lines",
+            "lines of one frozen move run",
+            lambda store, args: scheduling_moves.list_move_lines(
+                store, args.id, status=args.status
+            ),
+            "id job_id from_technician_id to_technician_id estimated_minutes"
+            " promised_on backlog_weeks_saved status detail",
+            status=True,
+            id_scoped=True,
+        ),
+    )
+    leaves = cc.register_leaves(
+        schedule,
+        [
+            cc.leaf(
+                "move-run-record",
+                "freeze current move suggestions as a dated run",
+                lambda store, args: scheduling_moves.record_move_run(
+                    store,
+                    actor=args.actor,
+                    code=args.code,
+                    as_of=cc.as_of_text(args),
+                    valid_days=args.valid_days,
+                    max_moves=args.max_moves,
+                    note=args.note or "",
+                ),
+                actor=True,
+                as_of=True,
+                note=True,
+                flags=("--code",),
+            ),
+            cc.transition(
+                "move-apply-line",
+                "apply one frozen move line, guards re-checked",
+                cc.producer(scheduling_moves.apply_move_line, "actor line_id:id on reason:note?"),
+                note=True,
+            ),
+            cc.transition(
+                "move-apply-run",
+                "apply every pending line of a frozen move run",
+                cc.producer(scheduling_moves.apply_move_run, "actor run_id:id on reason:note?"),
+                note=True,
+            ),
+            cc.leaf(
+                "move-expire",
+                "expire frozen move runs past their date",
+                lambda store, args: scheduling_moves.expire_move_runs(
+                    store, actor=args.actor, as_of=cc.as_of_text(args)
+                ),
+                actor=True,
+                as_of=True,
+            ),
+            cc.leaf(
+                "move-summary",
+                "frozen move run and line totals",
+                cc.producer(scheduling_moves.move_run_summary, ""),
+            ),
+        ],
+    )
+    leaves["move-run-record"].add_argument("--valid-days", type=int, default=7)
+    leaves["move-run-record"].add_argument("--max-moves", type=int, default=5)

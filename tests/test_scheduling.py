@@ -15,12 +15,11 @@ from truemark.scheduling import (
     promised_risk,
     technician_workload,
 )
-from truemark.specs import JobStatus
+from truemark.specs import Customer, JobStatus
 from truemark.store import Store
 
 
-def test_due_window_and_overdue_flag(store: Store) -> None:
-    customer = make_customer(store)
+def test_due_window_and_overdue_flag(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)  # last 2026-01-31, due 2027-01-31
     create_instrument(
         store,

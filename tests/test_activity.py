@@ -1,12 +1,12 @@
 """Audit-trail activity analytics."""
 
-from helpers import ACTOR, make_completed_job, make_customer
+from helpers import ACTOR, make_completed_job
 from truemark.activity import action_counts, actor_activity, busiest_days, entity_timeline
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_actor_and_action_summaries(store: Store) -> None:
-    customer = make_customer(store)
+def test_actor_and_action_summaries(store: Store, customer: Customer) -> None:
     make_completed_job(store)
     actors = actor_activity(store)
     assert actors[0].actor == ACTOR

@@ -66,6 +66,12 @@ class ChecklistIncompleteError(BlockedError):
     code = "checklist_incomplete"
 
 
+class RateLimitError(BlockedError):
+    """A public surface refusing a source that exceeded its window."""
+
+    code = "rate_limited"
+
+
 class EntryRuleError(ValidationError):
     """A measurement reading refused by its parameter entry rule."""
 

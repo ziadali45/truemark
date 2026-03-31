@@ -399,4 +399,110 @@ ROUND9_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON backup_drill_results (schedule_id, drilled_on DESC, id);
         """,
     ),
+    (
+        95,
+        "scheduling move suggestion runs",
+        """
+        CREATE TABLE move_suggestion_runs (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            as_of TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'expired')),
+            recorded_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (expires_on >= as_of)
+        );
+        CREATE INDEX move_suggestion_runs_status_idx
+            ON move_suggestion_runs (status, expires_on, code);
+        CREATE TABLE move_suggestion_lines (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES move_suggestion_runs(id),
+            job_id INTEGER NOT NULL REFERENCES calibration_jobs(id),
+            from_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            to_technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            estimated_minutes INTEGER NOT NULL
+                CHECK (estimated_minutes > 0),
+            promised_on TEXT,
+            backlog_weeks_saved TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'applied', 'skipped',
+                                  'expired')),
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            detail TEXT NOT NULL DEFAULT '',
+            rebalance_move_id INTEGER REFERENCES rebalance_moves(id),
+            UNIQUE (run_id, job_id),
+            CHECK (from_technician_id <> to_technician_id),
+            CHECK ((status = 'pending') = (decided_on IS NULL)),
+            CHECK ((status = 'applied') = (rebalance_move_id IS NOT NULL))
+        );
+        CREATE INDEX move_suggestion_lines_run_idx
+            ON move_suggestion_lines (run_id, status, id);
+        CREATE INDEX move_suggestion_lines_job_idx
+            ON move_suggestion_lines (job_id, status, id);
+        """,
+    ),
+    (
+        96,
+        "competency renewal bookings",
+        """
+        CREATE TABLE competency_renewal_bookings (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            instrument_type TEXT NOT NULL,
+            competency_id INTEGER NOT NULL
+                REFERENCES technician_competencies(id),
+            expires_on TEXT NOT NULL,
+            session_on TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'completed', 'cancelled',
+                                  'no_show')),
+            booked_by TEXT NOT NULL,
+            booked_on TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_on TEXT,
+            new_competency_id INTEGER
+                REFERENCES technician_competencies(id),
+            note TEXT NOT NULL DEFAULT '',
+            CHECK (session_on >= booked_on),
+            CHECK ((status = 'booked') = (decided_on IS NULL)),
+            CHECK ((status = 'completed')
+                   = (new_competency_id IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX renewal_bookings_open_idx
+            ON competency_renewal_bookings (technician_id, instrument_type)
+            WHERE status = 'booked';
+        CREATE INDEX renewal_bookings_due_idx
+            ON competency_renewal_bookings (status, session_on, code);
+        """,
+    ),
+    (
+        97,
+        "public lookup rate limiting",
+        """
+        CREATE TABLE public_lookup_attempts (
+            id INTEGER PRIMARY KEY,
+            source_key TEXT NOT NULL,
+            number TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('found', 'not_found', 'blocked')),
+            attempted_at TEXT NOT NULL
+        );
+        CREATE INDEX public_lookup_attempts_source_idx
+            ON public_lookup_attempts (source_key, attempted_at, id);
+        CREATE TABLE public_lookup_resets (
+            id INTEGER PRIMARY KEY,
+            source_key TEXT NOT NULL,
+            reset_at TEXT NOT NULL,
+            reset_by TEXT NOT NULL,
+            reason TEXT NOT NULL
+        );
+        CREATE INDEX public_lookup_resets_source_idx
+            ON public_lookup_resets (source_key, reset_at, id);
+        """,
+    ),
 )

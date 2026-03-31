@@ -10,6 +10,7 @@ import pytest
 
 from truemark.audit_findings import AuditFinding, raise_finding
 from truemark.audits import InternalAudit, create_audit, start_audit
+from truemark.capacity import set_weekly_capacity
 from truemark.cli import main
 from truemark.contracts import ServiceContract, create_contract
 from truemark.customers import create_customer
@@ -166,6 +167,28 @@ def make_job(
         promised_on="2026-12-15",
         price_cents=price_cents,
     )
+
+
+def make_imbalanced_lab(store: Store) -> tuple[int, int, list[int]]:
+    """T-A loaded with three 60-minute jobs, T-B idle, capacities set."""
+    customer = make_customer(store)
+    instrument = make_instrument(store, customer.id)
+    loaded = make_technician(store, code="T-A")
+    idle = make_technician(store, code="T-B")
+    set_weekly_capacity(store, actor=ACTOR, technician_id=loaded.id, weekly_capacity_minutes=120)
+    job_ids = []
+    for index, promised in enumerate(("2026-12-20", "2026-12-22", "2026-12-24")):
+        job = create_job(
+            store,
+            actor=ACTOR,
+            code=f"JOB-{index}",
+            instrument_id=instrument.id,
+            received_on="2026-12-18",
+            technician_id=loaded.id,
+            promised_on=promised,
+        )
+        job_ids.append(job.id)
+    return loaded.id, idle.id, job_ids
 
 
 def make_point(

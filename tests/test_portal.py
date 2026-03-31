@@ -1,12 +1,12 @@
 """Customer portal pack: data and Markdown rendering."""
 
-from helpers import make_completed_job, make_customer, make_instrument
+from helpers import make_completed_job, make_instrument
 from truemark.portal import build_customer_pack, render_pack_markdown
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_customer_pack_summary_and_markdown(store: Store) -> None:
-    customer = make_customer(store)
+def test_customer_pack_summary_and_markdown(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id)
     pack = build_customer_pack(store, customer_id=customer.id, as_of="2027-01-15")
     assert pack["customer"]["code"] == customer.code
