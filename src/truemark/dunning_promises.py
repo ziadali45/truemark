@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from truemark.billing import get_invoice
 from truemark.dates import parse_date
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.payments import invoice_balance
 from truemark.records import audit_change, from_row, insert_fields, update_fields
 from truemark.specs import InvoiceStatus
@@ -58,7 +58,7 @@ def get_promise(store: Store, promise_id: int) -> PromiseToPay:
         "SELECT " + _COLUMNS + " FROM invoice_promises WHERE id = ?", (promise_id,)
     )
     if row is None:
-        raise ValidationError(f"promise {promise_id} does not exist")
+        raise NotFoundError(f"promise {promise_id} does not exist")
     return from_row(PromiseToPay, row)
 
 

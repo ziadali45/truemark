@@ -16,7 +16,7 @@ from typing import NamedTuple
 from truemark.customers import get_customer
 from truemark.dates import parse_date
 from truemark.dunning_policy import DEFAULT_POLICY
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.records import audit_change, from_row, insert_fields, update_fields
 from truemark.reports_common import invoice_balance_sql
 from truemark.store import Store
@@ -51,7 +51,7 @@ def _select(tail: str) -> str:
 def get_hold(store: Store, hold_id: int) -> CreditHold:
     row = store.query_one(_select("WHERE id = ?"), (hold_id,))
     if row is None:
-        raise ValidationError(f"credit hold {hold_id} does not exist")
+        raise NotFoundError(f"credit hold {hold_id} does not exist")
     return from_row(CreditHold, row)
 
 

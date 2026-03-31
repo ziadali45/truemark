@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from truemark.branches import require_active_branch
 from truemark.dates import add_months, parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.records import audit_change, from_row, insert_fields
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice, require_text
@@ -138,7 +138,7 @@ def get_entry(store: Store, entry_id: int) -> ProgrammeEntry:
         (entry_id,),
     )
     if row is None:
-        raise ValidationError(f"programme entry {entry_id} does not exist")
+        raise NotFoundError(f"programme entry {entry_id} does not exist")
     return from_row(ProgrammeEntry, row)
 
 

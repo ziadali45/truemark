@@ -18,7 +18,7 @@ from truemark.credit_holds import (
 )
 from truemark.dunning import record_reminder
 from truemark.dunning_promises import record_promise
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.jobs import create_job
 from truemark.payments import invoice_balance, record_payment
 from truemark.specs import InvoiceStatus
@@ -78,7 +78,7 @@ def test_hold_placement_refusals(store: Store) -> None:
     _release(store, hold.id, "paid", "2026-12-23")
     with pytest.raises(ConflictError, match="already released"):
         _release(store, hold.id, "again", "2026-12-24")
-    with pytest.raises(ValidationError, match="does not exist"):
+    with pytest.raises(NotFoundError, match="does not exist"):
         get_hold(store, 9999)
     second = _place(store, customer.id, "relapsed", "2026-12-25")
     assert [row.status for row in list_holds(store, customer.id)] == ["released", "active"]
