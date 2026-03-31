@@ -137,37 +137,40 @@ def lookup_source_stats(
     limit: int = DEFAULT_LIMIT,
     window_minutes: int = DEFAULT_WINDOW_MINUTES,
 ) -> list[SourceStats]:
-    """Every source seen in the window, busiest first."""
+    """Every source seen in the window, busiest first.
+
+    One aggregate query: attempts count only after the later of
+    the window start and the source's latest reset, matching
+    the guarded lookup's counting exactly.
+    """
     moment = _parse_moment("now", now)
     _validate_window(limit, window_minutes)
     since = (moment - timedelta(minutes=window_minutes)).isoformat(timespec="seconds")
-    sources = [
-        str(row["source_key"])
-        for row in store.query_all(
-            "SELECT DISTINCT source_key FROM public_lookup_attempts"
-            " WHERE attempted_at > ? ORDER BY source_key",
-            (since,),
+    until = moment.isoformat(timespec="seconds")
+    rows = store.query_all(
+        "SELECT a.source_key AS source_key,"
+        " SUM(CASE WHEN a.outcome <> 'blocked' THEN 1 ELSE 0 END) AS counted,"
+        " SUM(CASE WHEN a.outcome = 'not_found' THEN 1 ELSE 0 END) AS unknown,"
+        " SUM(CASE WHEN a.outcome = 'blocked' THEN 1 ELSE 0 END) AS blocked"
+        " FROM public_lookup_attempts a"
+        " WHERE a.attempted_at > ? AND a.attempted_at <= ?"
+        " AND a.attempted_at > COALESCE("
+        "  (SELECT MAX(r.reset_at) FROM public_lookup_resets r"
+        "   WHERE r.source_key = a.source_key), '')"
+        " GROUP BY a.source_key ORDER BY counted DESC, a.source_key",
+        (since, until),
+    )
+    return [
+        SourceStats(
+            str(row["source_key"]),
+            int(row["counted"]),
+            int(row["unknown"]),
+            int(row["blocked"]),
+            limit,
+            int(row["counted"]) >= limit,
         )
+        for row in rows
     ]
-    stats: list[SourceStats] = []
-    for source in sources:
-        counted, unknown, _oldest = _attempts_in_window(store, source, moment, window_minutes)
-        blocked_row = store.query_one(
-            "SELECT COUNT(*) AS total FROM public_lookup_attempts"
-            " WHERE source_key = ? AND outcome = 'blocked' AND attempted_at > ?",
-            (source, _window_start(store, source, moment, window_minutes)),
-        )
-        stats.append(
-            SourceStats(
-                source,
-                counted,
-                unknown,
-                int(blocked_row["total"]) if blocked_row is not None else 0,
-                limit,
-                counted >= limit,
-            )
-        )
-    return sorted(stats, key=lambda row: (-row.attempts_in_window, row.source_key))
 
 
 class LookupReset(NamedTuple):
