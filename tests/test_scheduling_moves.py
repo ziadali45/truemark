@@ -26,6 +26,17 @@ from truemark.workload_balance import apply_rebalance
 ON = "2026-12-19"
 
 
+def _move_by_hand(store: Store, job_id: int, technician_id: int) -> None:
+    apply_rebalance(
+        store,
+        actor=ACTOR,
+        job_id=job_id,
+        to_technician_id=technician_id,
+        moved_on=ON,
+        reason="moved by hand first",
+    )
+
+
 def test_record_freezes_suggestions_with_expiry(store: Store) -> None:
     loaded, idle, _jobs = _lab(store)
     run = record_move_run(store, actor=ACTOR, code="RUN-1", as_of=ON, valid_days=3)
@@ -75,14 +86,7 @@ def test_apply_line_stale_source_refused(store: Store) -> None:
     _loaded, idle, _jobs = _lab(store)
     run = record_move_run(store, actor=ACTOR, code="RUN-1", as_of=ON)
     line = list_move_lines(store, run.id)[0]
-    apply_rebalance(
-        store,
-        actor=ACTOR,
-        job_id=line.job_id,
-        to_technician_id=idle,
-        moved_on=ON,
-        reason="moved by hand first",
-    )
+    _move_by_hand(store, line.job_id, idle)
     with pytest.raises(BlockedError, match="no longer sits"):
         apply_move_line(store, actor=ACTOR, line_id=line.id, on=ON, reason="stale")
 
@@ -91,14 +95,7 @@ def test_apply_run_skips_stale_and_closes(store: Store) -> None:
     _loaded, idle, _jobs = _lab(store)
     run = record_move_run(store, actor=ACTOR, code="RUN-1", as_of=ON)
     first = list_move_lines(store, run.id)[0]
-    apply_rebalance(
-        store,
-        actor=ACTOR,
-        job_id=first.job_id,
-        to_technician_id=idle,
-        moved_on=ON,
-        reason="moved by hand first",
-    )
+    _move_by_hand(store, first.job_id, idle)
     outcome = apply_move_run(store, actor=ACTOR, run_id=run.id, on=ON, reason="weekly level")
     assert outcome.applied + outcome.skipped == len(outcome.lines)
     assert outcome.skipped >= 1
