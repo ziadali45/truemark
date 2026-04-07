@@ -19,11 +19,7 @@ NOW = "2026-12-20T10:00:00"
 @pytest.fixture()
 def certificate(store: Store, completed_job: CalibrationJob) -> str:
     issue_certificate(
-        store,
-        actor=ACTOR,
-        job_id=completed_job.id,
-        number="CERT-2026-001",
-        issued_on="2026-12-11",
+        store, actor=ACTOR, job_id=completed_job.id, number="CERT-2026-001", issued_on="2026-12-11"
     )
     return "CERT-2026-001"
 
@@ -59,11 +55,7 @@ def test_reset_clears_window_keeping_history(store: Store, certificate: str) -> 
     for minute in ("00", "05", "10"):
         _lookup(store, certificate, now=f"2026-12-20T10:{minute}:00")
     reset = reset_lookup_source(
-        store,
-        actor=ACTOR,
-        source="203.0.113.7",
-        now="2026-12-20T10:20:00",
-        reason="shared NAT at customer site",
+        store, actor=ACTOR, source="203.0.113.7", now="2026-12-20T10:20:00", reason="shared NAT"
     )
     assert reset.reset_by == ACTOR
     assert _lookup(store, certificate, now="2026-12-20T10:21:00") == "in_force"
