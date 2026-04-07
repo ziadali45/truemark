@@ -29,19 +29,18 @@ def _branches(store: Store) -> tuple[int, int]:
 
 
 def _rule(store: Store, from_id: int, to_id: int, code: str = "TP-CAL") -> int:
-    rule = create_rule(
-        store,
-        actor=ACTOR,
-        from_branch_id=from_id,
-        to_branch_id=to_id,
-        code=code,
-        service_kind="calibration",
-        markup_bps=1250,
-        fixed_fee_cents=500,
-        effective_on="2026-01-01",
-        expires_on="2026-12-31",
-    )
-    return rule.id
+    fields = {
+        "actor": ACTOR,
+        "from_branch_id": from_id,
+        "to_branch_id": to_id,
+        "code": code,
+        "service_kind": "calibration",
+        "markup_bps": 1250,
+        "fixed_fee_cents": 500,
+        "effective_on": "2026-01-01",
+        "expires_on": "2026-12-31",
+    }
+    return create_rule(store, **fields).id  # type: ignore[arg-type]
 
 
 def test_rule_creation_and_overlap_refusal(store: Store) -> None:
