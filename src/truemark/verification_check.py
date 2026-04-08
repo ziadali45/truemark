@@ -115,7 +115,11 @@ def verify_code(
             len(entries),
             mine.superseded_by_number,
         )
-    with store.mutation("verification") as _actor:
+    # A presented-code check is a public, unauthenticated event,
+    # not an actor mutation: log it in a plain transaction so the
+    # actor registry neither refuses it nor gains a constant
+    # pseudo-actor in the audit trail.
+    with store.transaction():
         records.insert_fields(
             store,
             "verification_checks",

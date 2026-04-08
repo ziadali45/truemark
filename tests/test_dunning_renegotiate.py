@@ -13,7 +13,7 @@ from truemark.dunning_promises import (
     renegotiation_history,
     resolve_promise,
 )
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 
@@ -77,7 +77,7 @@ def test_renegotiation_limits_refuse(store: Store) -> None:
 
 def test_renegotiation_refusals(store: Store) -> None:
     invoice_id, promise_id, _balance = _promise(store, "INV-R4")
-    with pytest.raises(ValidationError, match="does not exist"):
+    with pytest.raises(NotFoundError, match="does not exist"):
         _move(store, 9999, "2027-01-05")
     with pytest.raises(ValidationError, match="reason"):
         _move(store, promise_id, "2027-01-05", reason="  ")

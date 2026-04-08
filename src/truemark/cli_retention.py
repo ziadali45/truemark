@@ -187,13 +187,10 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
     )
     leaves = cc.leaves(
         group,
-        cc.leaf(
+        cc.transition(
             "release-hold",
             "release a legal hold",
             cc.producer(legal_holds.release_hold, "actor hold_id:id released_on:on reason"),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--reason",),
         ),
         cc.leaf(
@@ -213,27 +210,20 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
             flags=("--code", "--record-type"),
             optional_flags=("--note",),
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "archive-approve",
             "approve an archive batch",
             cc.producer(approval.approve_batch, "actor batch_id:id"),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "archive-reject",
             "reject an archive batch",
             cc.producer(approval.reject_batch, "actor batch_id:id"),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.transition(
             "archive-complete",
             "complete an archive batch",
             cc.producer(approval.complete_batch, "actor batch_id:id completed_on:on archived"),
-            actor=True,
-            on=True,
-            id_scoped=True,
             required_ids=("--archived",),
         ),
         cc.leaf(
@@ -284,7 +274,7 @@ def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]
             flags=("--code", "--scope", "--due-on"),
             required_ids=("--batch",),
         ),
-        cc.leaf(
+        cc.transition(
             "drill-complete",
             "record a performed restore drill",
             cc.producer(
@@ -292,18 +282,13 @@ def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]
                 "actor drill_id:id performed_on:on duration_minutes"
                 " records_checked checksum_verified failures failure_detail?",
             ),
-            actor=True,
-            on=True,
-            id_scoped=True,
             optional_flags=("--failure-detail",),
             required_ids=("--duration-minutes", "--records-checked"),
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "drill-cancel",
             "cancel a scheduled drill",
             cc.producer(drills.cancel_drill, "actor drill_id:id"),
-            actor=True,
-            id_scoped=True,
         ),
         cc.leaf(
             "drill-summary",

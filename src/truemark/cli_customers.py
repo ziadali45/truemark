@@ -55,24 +55,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             producer(create_customer, "actor code name email address?"),
             **_CREATE_OPTS,
         ),
-        cc.leaf(
-            "show", "show one customer", producer(get_customer, "customer_id:id"), id_scoped=True
-        ),
-        cc.leaf(
+        cc.show_leaf("show", "show one customer", producer(get_customer, "customer_id:id")),
+        cc.actor_leaf(
             "deactivate",
             "deactivate a customer",
             producer(set_customer_active, "actor customer_id:id active=false"),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "activate",
             "activate a customer",
             producer(set_customer_active, "actor customer_id:id active=true"),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "credit-terms",
             "set credit limit and terms",
             lambda store, args: set_credit_terms(
@@ -84,29 +78,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 ),
                 payment_terms_days=args.terms_days,
             ),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.transition(
             "credit-hold",
             "place a credit hold on a customer",
             producer(
                 credit_holds.place_hold,
                 "actor customer_id:id reason placed_on:on invoice_id:invoice",
             ),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--reason",),
             ids=("--invoice",),
         ),
-        cc.leaf(
+        cc.transition(
             "credit-hold-release",
             "release a credit hold by hold id",
             producer(credit_holds.release_hold, "actor hold_id:id reason released_on:on force"),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--reason",),
         ),
     )
@@ -150,25 +136,16 @@ def _register_technicians(
             flags=("--code", "--name"),
             optional_flags=("--email",),
         ),
-        cc.leaf(
-            "show",
-            "show one technician",
-            producer(get_technician, "technician_id:id"),
-            id_scoped=True,
-        ),
-        cc.leaf(
+        cc.show_leaf("show", "show one technician", producer(get_technician, "technician_id:id")),
+        cc.actor_leaf(
             "deactivate",
             "deactivate a technician",
             producer(set_technician_active, "actor technician_id:id active=false"),
-            actor=True,
-            id_scoped=True,
         ),
-        cc.leaf(
+        cc.actor_leaf(
             "capacity",
             "set weekly capacity",
             producer(set_weekly_capacity, "actor technician_id:id weekly_capacity_minutes:minutes"),
-            actor=True,
-            id_scoped=True,
         ),
     )
     leaves["create"].add_argument("--level", type=int, required=True, help="competency level 1-5")

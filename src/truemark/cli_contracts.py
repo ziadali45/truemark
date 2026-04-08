@@ -64,7 +64,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--code", "--title", "--starts-on", "--ends-on"),
                 optional_flags=("--notes",),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "add-item",
                 "cover an instrument",
                 cc.producer(
@@ -73,13 +73,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                     " procedure_id:procedure interval_months:interval_months#~12"
                     " price_cents:price$? next_due_on",
                 ),
-                actor=True,
-                id_scoped=True,
                 required_ids=("--instrument",),
                 ids=("--procedure",),
                 optional_flags=("--price", "--next-due-on"),
             ),
-            cc.leaf("show", "show a contract with items", _show, id_scoped=True),
+            cc.show_leaf("show", "show a contract with items", _show),
         ],
     )
     leaves["add-item"].add_argument(
@@ -169,20 +167,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--code", "--index-name", "--percent"),
                 optional_flags=("--cap-percent", "--note"),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "escalation-retire",
                 "retire a price escalation clause",
                 cc.producer(retire_clause, "actor clause_id:id"),
-                actor=True,
-                id_scoped=True,
             ),
-            cc.leaf(
+            cc.transition(
                 "escalation-apply",
                 "apply an escalation clause to a draft price list",
                 apply,
-                actor=True,
-                on=True,
-                id_scoped=True,
                 required_ids=("--price-list",),
             ),
         ],

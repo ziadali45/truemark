@@ -161,30 +161,24 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--code", "--name", "--type"),
                 optional_flags=("--price",),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "deactivate",
                 "deactivate a procedure",
                 cc.producer(set_procedure_active, "actor procedure_id:id active=false"),
-                actor=True,
-                id_scoped=True,
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "price",
                 "set the procedure list price",
                 cc.producer(set_procedure_price, "actor procedure_id:id price_cents:price$"),
-                actor=True,
-                id_scoped=True,
                 flags=("--price",),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "estimate",
                 "set estimated duration",
                 cc.producer(
                     capacity.set_estimated_minutes,
                     "actor procedure_id:id estimated_minutes:minutes",
                 ),
-                actor=True,
-                id_scoped=True,
             ),
             cc.leaf(
                 "add-point",
@@ -266,16 +260,14 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
                 flags=("--name", "--kind", "--distribution", "--estimate"),
                 optional_flags=("--sensitivity", "--source"),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "remove-component",
                 "remove an uncertainty component",
                 lambda store, args: _component_payload(
                     budgets.remove_component(store, actor=args.actor, component_id=args.id)
                 ),
-                actor=True,
-                id_scoped=True,
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "env-limits",
                 "set environmental limits and policy",
                 cc.producer(
@@ -284,8 +276,6 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
                     " humidity_min_pct:humidity_min humidity_max_pct:humidity_max"
                     " policy~warn",
                 ),
-                actor=True,
-                id_scoped=True,
                 optional_flags=(
                     "--temp-min",
                     "--temp-max",
@@ -294,23 +284,18 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
                     "--policy",
                 ),
             ),
-            cc.leaf(
+            cc.actor_leaf(
                 "revise",
                 "draft a procedure revision",
                 cc.producer(procedure_revisions.draft_revision, "actor procedure_id:id summary"),
-                actor=True,
-                id_scoped=True,
                 flags=("--summary",),
             ),
-            cc.leaf(
+            cc.transition(
                 "approve-revision",
                 "approve a draft revision",
                 cc.producer(
                     procedure_revisions.approve_revision, "actor revision_id:id effective_on:on"
                 ),
-                actor=True,
-                on=True,
-                id_scoped=True,
             ),
         ],
     )

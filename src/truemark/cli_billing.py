@@ -232,49 +232,37 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
     """Dispute workflow leaves as spec rows."""
     cc.leaves(
         group,
-        cc.leaf(
+        cc.transition(
             "dispute-open",
             "open a dispute on an issued invoice",
             cc.producer(
                 invoice_disputes.open_dispute,
                 "actor code invoice_id:id category disputed_cents:amount$ reason opened_on:on",
             ),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--code", "--category", "--amount", "--reason"),
         ),
-        cc.leaf(
+        cc.transition(
             "dispute-respond",
             "respond to an open dispute",
             cc.producer(
                 invoice_disputes.respond_dispute, "actor dispute_id:id response responded_on:on"
             ),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--response",),
         ),
-        cc.leaf(
+        cc.transition(
             "dispute-resolve",
             "resolve or reject a responded dispute",
             cc.producer(
                 invoice_disputes.resolve_dispute,
                 "actor dispute_id:id outcome resolved_on:on credit_code credit_cents:amount$?",
             ),
-            actor=True,
-            on=True,
-            id_scoped=True,
             flags=("--outcome",),
             optional_flags=("--credit-code", "--amount"),
         ),
-        cc.leaf(
+        cc.transition(
             "dispute-withdraw",
             "withdraw an open dispute",
             cc.producer(invoice_disputes.withdraw_dispute, "actor dispute_id:id withdrawn_on:on"),
-            actor=True,
-            on=True,
-            id_scoped=True,
         ),
     )
     cc.tables(

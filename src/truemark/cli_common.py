@@ -347,6 +347,20 @@ def transition(
     return leaf(verb, help_text, produce, **merged)
 
 
+def actor_leaf(
+    verb: str, help_text: str, produce: Callable[[Store, argparse.Namespace], Any], **opts: Any
+) -> LeafSpec:
+    """Id + actor leaf spec, for actions on one record by a named actor."""
+    return leaf(verb, help_text, produce, actor=True, id_scoped=True, **opts)
+
+
+def show_leaf(
+    verb: str, help_text: str, produce: Callable[[Store, argparse.Namespace], Any], **opts: Any
+) -> LeafSpec:
+    """Id-only leaf spec, the show-one-record shape."""
+    return leaf(verb, help_text, produce, id_scoped=True, **opts)
+
+
 def table(
     verb: str,
     help_text: str,

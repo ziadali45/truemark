@@ -26,24 +26,20 @@ def _lab(store: Store) -> tuple[int, int]:
     """T-A sole pressure holder expiring soon, T-B torque holder."""
     first = make_technician(store, code="T-A")
     second = make_technician(store, code="T-B")
-    record_competency(
-        store,
-        actor=ACTOR,
-        technician_id=first.id,
-        instrument_type="pressure",
-        level=3,
-        assessed_on="2026-01-10",
-        expires_on="2027-01-20",
+    holders = (
+        (first.id, "pressure", 3, "2026-01-10", "2027-01-20"),
+        (second.id, "torque", 2, "2026-02-01", "2027-02-15"),
     )
-    record_competency(
-        store,
-        actor=ACTOR,
-        technician_id=second.id,
-        instrument_type="torque",
-        level=2,
-        assessed_on="2026-02-01",
-        expires_on="2027-02-15",
-    )
+    for technician_id, kind, level, assessed, expires in holders:
+        record_competency(
+            store,
+            actor=ACTOR,
+            technician_id=technician_id,
+            instrument_type=kind,
+            level=level,
+            assessed_on=assessed,
+            expires_on=expires,
+        )
     return first.id, second.id
 
 
@@ -76,39 +72,25 @@ def test_book_refusals(store: Store) -> None:
     _book(store, first)
     with pytest.raises(ConflictError, match="already has open booking"):
         _book(store, first, code="RB-2")
+
+    def attempt(code: str, kind: str, session: str) -> None:
+        book_renewal(
+            store,
+            actor=ACTOR,
+            code=code,
+            technician_id=second,
+            instrument_type=kind,
+            session_on=session,
+            provider="NMI",
+            booked_on=ON,
+        )
+
     with pytest.raises(BlockedError, match="no current mass competency"):
-        book_renewal(
-            store,
-            actor=ACTOR,
-            code="RB-3",
-            technician_id=second,
-            instrument_type="mass",
-            session_on="2027-01-12",
-            provider="NMI",
-            booked_on=ON,
-        )
+        attempt("RB-3", "mass", "2027-01-12")
     with pytest.raises(ValidationError, match="more than 30 days after expiry"):
-        book_renewal(
-            store,
-            actor=ACTOR,
-            code="RB-4",
-            technician_id=second,
-            instrument_type="torque",
-            session_on="2027-04-01",
-            provider="NMI",
-            booked_on=ON,
-        )
+        attempt("RB-4", "torque", "2027-04-01")
     with pytest.raises(ValidationError, match="predates booked_on"):
-        book_renewal(
-            store,
-            actor=ACTOR,
-            code="RB-5",
-            technician_id=second,
-            instrument_type="torque",
-            session_on="2026-12-01",
-            provider="NMI",
-            booked_on=ON,
-        )
+        attempt("RB-5", "torque", "2026-12-01")
 
 
 def test_book_due_sweep_is_idempotent(store: Store) -> None:
@@ -116,12 +98,7 @@ def test_book_due_sweep_is_idempotent(store: Store) -> None:
 
     def sweep() -> list[tuple[str, bool]]:
         rows = book_renewals_due(
-            store,
-            actor=ACTOR,
-            as_of=ON,
-            within_days=90,
-            session_on="2027-01-12",
-            provider="NMI",
+            store, actor=ACTOR, as_of=ON, within_days=90, session_on="2027-01-12", provider="NMI"
         )
         return [(row.technician_code, row.booked) for row in rows]
 
