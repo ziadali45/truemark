@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, seeded_cli
+from helpers import cli_exit, cli_json
 
 RECORD = [
     "pt",
@@ -25,10 +25,9 @@ RECORD = [
 ]
 
 
-def test_pt_round_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
+def test_pt_round_flow_via_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     created = cli_json(
-        db,
+        lab_db,
         capsys,
         "pt",
         "create",
@@ -50,15 +49,15 @@ def test_pt_round_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
         "0.15",
     )
     assert created["status"] == "draft"
-    opened = cli_json(db, capsys, "pt", "open", "1", "--actor", "alice", "--on", "2026-11-01")
+    opened = cli_json(lab_db, capsys, "pt", "open", "1", "--actor", "alice", "--on", "2026-11-01")
     assert opened["status"] == "open"
-    result_id = cli_json(db, capsys, *RECORD)["id"]
-    scored = cli_json(db, capsys, "pt", "scored", "1")
+    result_id = cli_json(lab_db, capsys, *RECORD)["id"]
+    scored = cli_json(lab_db, capsys, "pt", "scored", "1")
     assert scored[0]["verdict"] == "unsatisfactory"
-    summary = cli_json(db, capsys, "pt", "summary", "1")
+    summary = cli_json(lab_db, capsys, "pt", "summary", "1")
     assert summary["unsatisfactory"] == 1 and summary["corrective_actions_open"] == 1
     corrected = cli_json(
-        db,
+        lab_db,
         capsys,
         "pt",
         "corrective",
@@ -69,9 +68,9 @@ def test_pt_round_flow_via_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> 
         "Retrain and recalibrate",
     )
     assert "Retrain" in corrected["corrective_action"]
-    assert cli_json(db, capsys, "pt", "own-history")[0]["round_code"] == "PT-1"
-    assert len(cli_json(db, capsys, "pt", "history", "--participant", "OWN")) == 1
-    closed = cli_json(db, capsys, "pt", "close", "1", "--actor", "alice", "--on", "2026-12-01")
+    assert cli_json(lab_db, capsys, "pt", "own-history")[0]["round_code"] == "PT-1"
+    assert len(cli_json(lab_db, capsys, "pt", "history", "--participant", "OWN")) == 1
+    closed = cli_json(lab_db, capsys, "pt", "close", "1", "--actor", "alice", "--on", "2026-12-01")
     assert closed["status"] == "closed"
     # Recording into a closed round is refused with exit 1.
-    assert cli_exit(db, capsys, *RECORD) == 1
+    assert cli_exit(lab_db, capsys, *RECORD) == 1

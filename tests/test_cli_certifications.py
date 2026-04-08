@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, create_procedure_cli, quiet, seeded_cli
+from helpers import cli_json, create_procedure_cli, quiet
 
 
-def test_certification_and_training_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
+def test_certification_and_training_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     recorded = cli_json(
-        db,
+        lab_db,
         capsys,
         "certification",
         "record",
@@ -30,14 +29,14 @@ def test_certification_and_training_cli(db: Path, capsys: pytest.CaptureFixture[
         "2026-06-01",
     )
     assert recorded["code"] == "CERT-9"
-    listed = cli_json(db, capsys, "certification", "list", "--technician", "1")
+    listed = cli_json(lab_db, capsys, "certification", "list", "--technician", "1")
     assert [row["title"] for row in listed] == ["Electrical safety"]
-    expiring = cli_json(db, capsys, "certification", "expiring", "--as-of", "2026-05-15")
+    expiring = cli_json(lab_db, capsys, "certification", "expiring", "--as-of", "2026-05-15")
     assert expiring[0]["days_left"] == 17
-    coverage = cli_json(db, capsys, "certification", "coverage", "--as-of", "2026-05-15")
+    coverage = cli_json(lab_db, capsys, "certification", "coverage", "--as-of", "2026-05-15")
     assert coverage["certifications_current"] == 1
     training = cli_json(
-        db,
+        lab_db,
         capsys,
         "training",
         "record",
@@ -55,10 +54,10 @@ def test_certification_and_training_cli(db: Path, capsys: pytest.CaptureFixture[
         "pass",
     )
     assert training["outcome"] == "pass"
-    summary = cli_json(db, capsys, "training", "summary")
+    summary = cli_json(lab_db, capsys, "training", "summary")
     assert any(row["total_hours"] == 16.0 for row in summary)
     revoked = cli_json(
-        db,
+        lab_db,
         capsys,
         "certification",
         "revoke",
@@ -73,11 +72,10 @@ def test_certification_and_training_cli(db: Path, capsys: pytest.CaptureFixture[
     assert revoked["status"] == "revoked"
 
 
-def test_authorization_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
-    assert quiet(capsys, create_procedure_cli(db)) == 0
+def test_authorization_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert quiet(capsys, create_procedure_cli(lab_db)) == 0
     granted = cli_json(
-        db,
+        lab_db,
         capsys,
         "authorization",
         "grant",
@@ -93,10 +91,10 @@ def test_authorization_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None
         "2027-01-01",
     )
     assert granted["status"] == "active"
-    matrix = cli_json(db, capsys, "authorization", "matrix", "--as-of", "2026-06-01")
+    matrix = cli_json(lab_db, capsys, "authorization", "matrix", "--as-of", "2026-06-01")
     assert matrix[0]["current"] is True
     suspended = cli_json(
-        db,
+        lab_db,
         capsys,
         "authorization",
         "status",
@@ -109,5 +107,5 @@ def test_authorization_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None
         "Investigation",
     )
     assert suspended["status"] == "suspended"
-    gaps = cli_json(db, capsys, "authorization", "gaps", "--as-of", "2026-06-01")
+    gaps = cli_json(lab_db, capsys, "authorization", "gaps", "--as-of", "2026-06-01")
     assert gaps["procedures"] != []
