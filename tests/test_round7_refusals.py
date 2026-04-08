@@ -13,7 +13,7 @@ from truemark.capa_verify import cancel_action, verify_action
 from truemark.dunning import record_reminder
 from truemark.dunning_promises import escalation_paused, record_promise, resolve_promise
 from truemark.dunning_report import effectiveness, invoice_schedule
-from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
+from truemark.errors import BlockedError, InvalidTransitionError, NotFoundError, ValidationError
 from truemark.intervals import interval_advice
 from truemark.measurements import record_reading
 from truemark.store import Store
@@ -48,7 +48,7 @@ def test_dunning_refusals(store: Store) -> None:
         invoice_schedule(store, invoice_id)
     with pytest.raises(ValidationError, match="window_days"):
         effectiveness(store, window_days=-1)
-    with pytest.raises(ValidationError, match="does not exist"):
+    with pytest.raises(NotFoundError, match="does not exist"):
         resolve_promise(
             store, actor=ACTOR, promise_id=999, outcome="kept", resolved_on="2026-12-10"
         )
