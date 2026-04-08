@@ -4,11 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, seeded_cli
+from helpers import cli_json
 
 
-def test_loan_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
+def test_loan_cli_round_trip(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     create = (
         "loan",
         "create",
@@ -33,12 +32,12 @@ def test_loan_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "--due-on",
         "2026-12-08",
     )
-    created = cli_json(db, capsys, *create)
+    created = cli_json(lab_db, capsys, *create)
     assert created["status"] == "reserved"
     assert created["rate_cents"] == 1000
-    cli_json(db, capsys, "loan", "checkout", "1", "--actor", "alice", "--on", "2026-12-01")
+    cli_json(lab_db, capsys, "loan", "checkout", "1", "--actor", "alice", "--on", "2026-12-01")
     returned = cli_json(
-        db,
+        lab_db,
         capsys,
         "loan",
         "return",
@@ -51,13 +50,13 @@ def test_loan_cli_round_trip(db: Path, capsys: pytest.CaptureFixture[str]) -> No
         "good",
     )
     assert returned["deposit_status"] == "refunded"
-    charges = cli_json(db, capsys, "loan", "charges", "1")
+    charges = cli_json(lab_db, capsys, "loan", "charges", "1")
     assert charges["rental_cents"] == 4000
     invoice = cli_json(
-        db, capsys, "loan", "invoice", "1", "--actor", "alice", "--number", "INV-CLI"
+        lab_db, capsys, "loan", "invoice", "1", "--actor", "alice", "--number", "INV-CLI"
     )
     assert invoice["total_cents"] == 4000
-    summary = cli_json(db, capsys, "loan", "summary")
+    summary = cli_json(lab_db, capsys, "loan", "summary")
     assert summary[0]["status"] == "invoiced"
-    overdue = cli_json(db, capsys, "loan", "overdue", "--as-of", "2026-12-20")
+    overdue = cli_json(lab_db, capsys, "loan", "overdue", "--as-of", "2026-12-20")
     assert overdue == []

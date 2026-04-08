@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json, run_cli, seeded_cli
+from helpers import cli_json, run_cli
 
 
-def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
+def test_retention_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     policy = cli_json(
-        db,
+        lab_db,
         capsys,
         "retention",
         "policy",
@@ -26,10 +25,10 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
         "2026-12-01",
     )
     assert policy["retention_years"] == 10
-    policies = cli_json(db, capsys, "retention", "policies")
+    policies = cli_json(lab_db, capsys, "retention", "policies")
     assert [row["record_type"] for row in policies] == ["invoices"]
     hold = cli_json(
-        db,
+        lab_db,
         capsys,
         "retention",
         "hold",
@@ -47,10 +46,10 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
         "2026-12-20",
     )
     assert hold["status"] == "active"
-    holds = cli_json(db, capsys, "retention", "holds", "--status", "active")
+    holds = cli_json(lab_db, capsys, "retention", "holds", "--status", "active")
     assert [row["code"] for row in holds] == ["LH-1"]
     batch = cli_json(
-        db,
+        lab_db,
         capsys,
         "retention",
         "archive-assess",
@@ -65,12 +64,12 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
     )
     assert batch["status"] == "assessed"
     assert batch["retention_years"] == 10
-    batches = cli_json(db, capsys, "retention", "archive-batches")
+    batches = cli_json(lab_db, capsys, "retention", "archive-batches")
     assert [row["code"] for row in batches] == ["ARC-1"]
-    approved = cli_json(db, capsys, "retention", "archive-approve", "1", "--actor", "bob")
+    approved = cli_json(lab_db, capsys, "retention", "archive-approve", "1", "--actor", "bob")
     assert approved["status"] == "approved"
     done = cli_json(
-        db,
+        lab_db,
         capsys,
         "retention",
         "archive-complete",
@@ -83,11 +82,11 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
         "2040-01-02",
     )
     assert done["status"] == "completed"
-    summary = cli_json(db, capsys, "retention", "archive-summary")
+    summary = cli_json(lab_db, capsys, "retention", "archive-summary")
     assert summary["total_batches"] == 1
     assert summary["active_holds"] == 1
     released = cli_json(
-        db,
+        lab_db,
         capsys,
         "retention",
         "release-hold",
@@ -100,5 +99,5 @@ def test_retention_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> Non
         "2026-12-25",
     )
     assert released["status"] == "released"
-    assert run_cli(db, "retention", "report", "--as-of", "2040-01-01") == 0
+    assert run_cli(lab_db, "retention", "report", "--as-of", "2040-01-01") == 0
     assert "invoices" in capsys.readouterr().out
