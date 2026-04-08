@@ -12,7 +12,7 @@ from truemark.audit_schedule import (
     sync_entry,
 )
 from truemark.audits import cancel_audit, complete_audit, create_audit, get_audit, start_audit
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 
@@ -71,7 +71,7 @@ def test_schedule_refusals_and_replacement_after_cancel(store: Store) -> None:
     entry_id = _entry(store)
     with pytest.raises(ValidationError, match="not a planned date"):
         _schedule(store, entry_id, planned="2027-03-15")
-    with pytest.raises(ValidationError, match="does not exist"):
+    with pytest.raises(NotFoundError, match="does not exist"):
         _schedule(store, 9999)
     link = _schedule(store, entry_id)
     with pytest.raises(ConflictError, match="already scheduled"):
