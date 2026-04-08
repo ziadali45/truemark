@@ -17,6 +17,17 @@ def _leaves(prefix: str) -> list[str]:
     return [leaf for leaf in leaf_commands(build_parser()) if leaf.startswith(prefix)]
 
 
+def _chapter_commands(chapter: str, expected: set[str], *, min_lines: int = 0) -> None:
+    """A handbook chapter names its commands, and every one exists."""
+    body = _guide("handbook.md").split(f"## {chapter}", 1)[1]
+    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
+    assert expected <= set(named), expected - set(named)
+    leaves = set(leaf_commands(build_parser()))
+    for command in named:
+        assert command in leaves, command
+    assert len(body.splitlines()) >= min_lines
+
+
 def test_branch_guide_covers_branch_and_transfer_commands() -> None:
     text = _guide("branches.md")
     for leaf in _leaves("branch ") + _leaves("transfer "):
@@ -116,9 +127,6 @@ def test_handbook_chapter_two_structure() -> None:
 
 
 def test_handbook_chapter_two_commands_named() -> None:
-    text = _guide("handbook.md")
-    body = text.split("## Chapter 2", 1)[1]
-    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
     expected = {
         "schedule optimise",
         "schedule moves",
@@ -135,10 +143,7 @@ def test_handbook_chapter_two_commands_named() -> None:
         "certificate verification-summary",
         "report budget-sensitivity",
     }
-    assert expected <= set(named), expected - set(named)
-    leaves = set(leaf_commands(build_parser()))
-    for command in named:
-        assert command in leaves, command
+    _chapter_commands("Chapter 2", expected)
 
 
 def test_handbook_chapter_two_guidance_pinned() -> None:
@@ -194,9 +199,6 @@ def test_handbook_intro_names_both_chapters() -> None:
 
 
 def test_handbook_chapter_three_commands_named() -> None:
-    text = _guide("handbook.md")
-    body = text.split("## Chapter 3", 1)[1]
-    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
     expected = {
         "sla breach-projection",
         "sla customer-risk",
@@ -213,11 +215,7 @@ def test_handbook_chapter_three_commands_named() -> None:
         "asset replacement-plan",
         "asset replacement-plan-transition",
     }
-    assert expected <= set(named), expected - set(named)
-    leaves = set(leaf_commands(build_parser()))
-    for command in named:
-        assert command in leaves, command
-    assert len(body.splitlines()) >= 40
+    _chapter_commands("Chapter 3", expected, min_lines=40)
 
 
 def test_handbook_chapter_three_guidance_pinned() -> None:
@@ -233,9 +231,6 @@ def test_handbook_chapter_three_guidance_pinned() -> None:
 
 
 def test_handbook_chapter_four_commands_named() -> None:
-    text = _guide("handbook.md")
-    body = text.split("## Chapter 4", 1)[1]
-    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
     expected = {
         "internal-audit finding-recurrence",
         "internal-audit clause-history",
@@ -259,11 +254,7 @@ def test_handbook_chapter_four_commands_named() -> None:
         "invoice dispute-categories",
         "invoice disputes",
     }
-    assert expected <= set(named), expected - set(named)
-    leaves = set(leaf_commands(build_parser()))
-    for command in named:
-        assert command in leaves, command
-    assert len(body.splitlines()) >= 40
+    _chapter_commands("Chapter 4", expected, min_lines=40)
 
 
 def test_handbook_chapter_four_guidance_pinned() -> None:
@@ -280,9 +271,6 @@ def test_handbook_chapter_four_guidance_pinned() -> None:
 
 
 def test_handbook_chapter_five_commands_named() -> None:
-    text = _guide("handbook.md")
-    body = text.split("## Chapter 5", 1)[1]
-    named = re.findall(r"`([a-z][a-z-]* [a-z][a-z-]*)`", body)
     expected = {
         "branch tp-rule-create",
         "branch tp-rules",
@@ -310,11 +298,7 @@ def test_handbook_chapter_five_commands_named() -> None:
         "backup verify-overdue",
         "backup verify-summary",
     }
-    assert expected <= set(named), expected - set(named)
-    leaves = set(leaf_commands(build_parser()))
-    for command in named:
-        assert command in leaves, command
-    assert len(body.splitlines()) >= 40
+    _chapter_commands("Chapter 5", expected, min_lines=40)
 
 
 def test_handbook_chapter_five_guidance_pinned() -> None:
