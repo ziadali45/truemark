@@ -20,19 +20,8 @@ def _awaiting(lab_db: Path, capsys: pytest.CaptureFixture[str], *, measured: boo
 
 
 def _complete(lab_db: Path, capsys: pytest.CaptureFixture[str], on: str) -> Any:
-    return cli_json(
-        lab_db,
-        capsys,
-        "job",
-        "transition",
-        "1",
-        "--actor",
-        "alice",
-        "--to",
-        "completed",
-        "--on",
-        on,
-    )
+    argv = ["job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", on]
+    return cli_json(lab_db, capsys, *argv)
 
 
 def test_data_review_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
