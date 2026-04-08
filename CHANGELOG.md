@@ -5,6 +5,8 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.9.0] - 2024-12-26
+
 ### Added
 
 - Optional Sentry error tracking: with `TRUEMARK_SENTRY_DSN` set,
@@ -33,9 +35,33 @@ Keep a Changelog and versions follow Semantic Versioning.
   Schema migration 88.
 - Operator handbook chapter 3: breach forecasting, workload
   balancing and equipment replacement procedure.
+- Audit finding recurrence escalations, retention disposition
+  executions with held-record skipping, and invoice disputes
+  with credit-note resolution. Schema migrations 89-91.
+  Handbook chapter 4 covers recurrence, disposition and
+  disputes.
+- Inter-branch transfer pricing rules and charges with
+  settlement nets, method uncertainty validation studies with
+  frozen criteria and separated sign-off, and backup
+  verification schedules whose clock runs from the last
+  passing drill. Schema migrations 92-94. Handbook chapter 5
+  covers transfer pricing, uncertainty studies and backup
+  proof.
+- Frozen scheduling move suggestion runs with guarded apply
+  that re-checks every guard live, competency renewal bookings
+  booked from the coverage forecast and completed by recording
+  the renewed assessment, and per-source rate limiting for the
+  public certificate lookup with every attempt logged and
+  resets that keep history. Schema migrations 95-97.
 
 ### Changed
 
+- Presented-code checks log outside the actor registry, so a
+  public check is neither refused by the registry nor recorded
+  under a constant pseudo-actor; missing promise, credit hold
+  and programme entry records raise NotFoundError like every
+  other lookup; lookup source statistics aggregate in one
+  query. Duplication block ceiling ratcheted down to 26.
 - Round-7 schema migrations 76–78 split into their own module so
   no source file exceeds 500 lines; SQL unchanged.
 - SLA and schedule CLI leaves registered table-driven from spec
