@@ -19,15 +19,7 @@ from typing import Any
 
 import pytest
 
-from helpers import (
-    ACTOR,
-    add_point_cli,
-    cli_json,
-    create_job_cli,
-    make_point,
-    record_cli,
-    seeded_cli,
-)
+from helpers import ACTOR, add_point_cli, cli_json, create_job_cli, make_point, record_cli
 from test_oot_workflow import opened_case
 from truemark.errors import InvalidTransitionError, ValidationError
 from truemark.oot_actions import add_action, finish_action
@@ -91,18 +83,17 @@ def test_ageing_bucket_boundaries(store: Store) -> None:
         assert rows[("ageing", bucket)] == 1, as_of
 
 
-def test_cli_link_nc(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
-    create_job_cli(db)
-    add_point_cli(db)
-    record_cli(db, "as_found", "10.9")
+def test_cli_link_nc(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    add_point_cli(lab_db)
+    record_cli(lab_db, "as_found", "10.9")
     capsys.readouterr()
 
     def run(group: str, verb: str, pos: str = "", **flags: Any) -> Any:
         argv = [group, verb, *([pos] if pos else [])]
         for name, value in flags.items():
             argv += [f"--{name.replace('_', '-')}", str(value)]
-        return cli_json(db, capsys, *argv)
+        return cli_json(lab_db, capsys, *argv)
 
     run(
         "nonconformance",
