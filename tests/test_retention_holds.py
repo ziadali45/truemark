@@ -114,7 +114,7 @@ def test_archive_batch_lifecycle(store: Store) -> None:
     )
     assert done.status == "completed"
     assert get_batch(store, batch.id).archived == 1
-    listed = approval.list_batches(store, status="completed")
+    listed = approval.list_archive_batches(store, status="completed")
     assert [item.code for item in listed] == ["ARC-1"]
     summary = approval.archive_summary(store)
     assert summary["records_archived"] == 1
