@@ -1,11 +1,14 @@
 """Instrument loans: lifecycle, charges, invoicing, reports."""
 
+from typing import Any
+
 import pytest
 
 from helpers import ACTOR, make_customer, make_instrument
 from truemark.branches import create_branch
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
 from truemark.loans import (
+    InstrumentLoan,
     cancel_loan,
     checkout_loan,
     create_loan,
@@ -18,23 +21,38 @@ from truemark.loans_billing import invoice_loan, loan_summary, overdue_loans
 from truemark.store import Store
 
 
+def _create(store: Store, code: str, instrument_id: int, **kwargs: Any) -> InstrumentLoan:
+    fields: dict[str, Any] = {
+        "rate_kind": "daily",
+        "rate_cents": 100,
+        "starts_on": "2026-12-01",
+        "due_on": "2026-12-05",
+    }
+    fields.update(kwargs)
+    return create_loan(store, actor=ACTOR, code=code, instrument_id=instrument_id, **fields)
+
+
 def _loan(store: Store, code: str = "LOAN-1", rate_kind: str = "daily") -> int:
     customer = make_customer(store, code=f"CUST-{code}")
     instrument = make_instrument(store, customer.id, code=f"INST-{code}")
-    loan = create_loan(
+    loan = _create(
         store,
-        actor=ACTOR,
-        code=code,
-        instrument_id=instrument.id,
+        code,
+        instrument.id,
         customer_id=customer.id,
         rate_kind=rate_kind,
         rate_cents=1000,
         overdue_rate_cents=250,
         deposit_cents=5000,
-        starts_on="2026-12-01",
         due_on="2026-12-08",
     )
     return loan.id
+
+
+def _return(store: Store, loan_id: int, on: str, condition: str, **kwargs: Any) -> InstrumentLoan:
+    return return_loan(
+        store, actor=ACTOR, loan_id=loan_id, returned_on=on, condition=condition, **kwargs
+    )
 
 
 def test_daily_loan_overdue_damage_and_invoice(store: Store) -> None:
@@ -44,14 +62,7 @@ def test_daily_loan_overdue_damage_and_invoice(store: Store) -> None:
     assert len(overdue) == 1
     assert overdue[0].days_overdue == 2
     assert overdue[0].overdue_cents == 500
-    returned = return_loan(
-        store,
-        actor=ACTOR,
-        loan_id=loan_id,
-        returned_on="2026-12-10",
-        condition="damaged",
-        damage_cents=3000,
-    )
+    returned = _return(store, loan_id, "2026-12-10", "damaged", damage_cents=3000)
     assert returned.deposit_status == "applied"
     charges = loan_charges(returned)
     assert charges.billable_days == 9
@@ -72,9 +83,7 @@ def test_daily_loan_overdue_damage_and_invoice(store: Store) -> None:
 def test_weekly_rate_rounds_up_and_deposit_refunded(store: Store) -> None:
     loan_id = _loan(store, code="LOAN-W", rate_kind="weekly")
     checkout_loan(store, actor=ACTOR, loan_id=loan_id, checked_out_on="2026-12-01")
-    returned = return_loan(
-        store, actor=ACTOR, loan_id=loan_id, returned_on="2026-12-09", condition="good"
-    )
+    returned = _return(store, loan_id, "2026-12-09", "good")
     charges = loan_charges(returned)
     assert charges.billable_days == 8
     assert charges.rental_cents == 2000
@@ -86,50 +95,22 @@ def test_loan_refusals_and_branch_loan(store: Store) -> None:
     customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
     with pytest.raises(ValidationError):
-        create_loan(
-            store,
-            actor=ACTOR,
-            code="LOAN-X",
-            instrument_id=instrument.id,
-            rate_kind="daily",
-            rate_cents=100,
-            starts_on="2026-12-01",
-            due_on="2026-12-05",
-        )
+        _create(store, "LOAN-X", instrument.id)
     branch = create_branch(store, actor=ACTOR, code="BR-1", name="North")
-    loan = create_loan(
-        store,
-        actor=ACTOR,
-        code="LOAN-B",
-        instrument_id=instrument.id,
-        branch_id=branch.id,
-        rate_kind="daily",
-        rate_cents=100,
-        starts_on="2026-12-01",
-        due_on="2026-12-05",
-    )
+    loan = _create(store, "LOAN-B", instrument.id, branch_id=branch.id)
     with pytest.raises(ConflictError):
-        create_loan(
+        _create(
             store,
-            actor=ACTOR,
-            code="LOAN-C",
-            instrument_id=instrument.id,
+            "LOAN-C",
+            instrument.id,
             customer_id=customer.id,
-            rate_kind="daily",
-            rate_cents=100,
             starts_on="2026-12-02",
             due_on="2026-12-06",
         )
     checkout_loan(store, actor=ACTOR, loan_id=loan.id, checked_out_on="2026-12-01")
     with pytest.raises(ValidationError):
-        return_loan(
-            store,
-            actor=ACTOR,
-            loan_id=loan.id,
-            returned_on="2026-12-03",
-            condition="lost",
-        )
-    return_loan(store, actor=ACTOR, loan_id=loan.id, returned_on="2026-12-03", condition="good")
+        _return(store, loan.id, "2026-12-03", "lost")
+    _return(store, loan.id, "2026-12-03", "good")
     with pytest.raises(BlockedError):
         invoice_loan(store, actor=ACTOR, loan_id=loan.id, number="INV-B")
     assert [row.status for row in loan_summary(store)] == ["returned"]
