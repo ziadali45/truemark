@@ -1,20 +1,29 @@
 """Instrument custody events and overdue returns."""
 
+from typing import Any
+
 import pytest
 
 from helpers import ACTOR, make_completed_job, make_customer, make_instrument
 from truemark import custody, custody_dispatch
+from truemark.custody import CustodyEvent
 from truemark.errors import ConflictError, ValidationError
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_check_in_out_and_history(store: Store) -> None:
-    instrument = make_instrument(store, make_customer(store).id)
-    event = custody.check_in(
+def _check_in(store: Store, instrument_id: int, on: str, **kwargs: Any) -> CustodyEvent:
+    return custody.check_in(
+        store, actor=ACTOR, instrument_id=instrument_id, occurred_on=on, **kwargs
+    )
+
+
+def test_check_in_out_and_history(store: Store, customer: Customer) -> None:
+    instrument = make_instrument(store, customer.id)
+    event = _check_in(
         store,
-        actor=ACTOR,
-        instrument_id=instrument.id,
-        occurred_on="2026-12-10",
+        instrument.id,
+        "2026-12-10",
         condition="worn",
         expected_return_on="2026-12-17",
         notes="Case scuffed",
@@ -24,7 +33,7 @@ def test_check_in_out_and_history(store: Store) -> None:
     current = custody.current_custody(store, instrument.id)
     assert current is not None and current.id == event.id
     with pytest.raises(ConflictError, match="already in custody"):
-        custody.check_in(store, actor=ACTOR, instrument_id=instrument.id, occurred_on="2026-12-11")
+        _check_in(store, instrument.id, "2026-12-11")
     moved = custody_dispatch.transfer(
         store,
         actor=ACTOR,
@@ -45,21 +54,14 @@ def test_check_in_out_and_history(store: Store) -> None:
         )
 
 
-def test_damaged_requires_notes(store: Store) -> None:
-    instrument = make_instrument(store, make_customer(store).id)
+def test_damaged_requires_notes(store: Store, customer: Customer) -> None:
+    instrument = make_instrument(store, customer.id)
     with pytest.raises(ValidationError, match="damaged condition requires notes"):
-        custody.check_in(
-            store,
-            actor=ACTOR,
-            instrument_id=instrument.id,
-            occurred_on="2026-12-10",
-            condition="damaged",
-        )
-    event = custody.check_in(
+        _check_in(store, instrument.id, "2026-12-10", condition="damaged")
+    event = _check_in(
         store,
-        actor=ACTOR,
-        instrument_id=instrument.id,
-        occurred_on="2026-12-10",
+        instrument.id,
+        "2026-12-10",
         condition="damaged",
         notes="Cracked display, photographed",
     )
@@ -78,32 +80,14 @@ def test_check_in_job_must_match_instrument(store: Store) -> None:
     job = make_completed_job(store)
     other = make_instrument(store, make_customer(store, code="OTHER").id, code="INST-2")
     with pytest.raises(ValidationError, match="different instrument"):
-        custody.check_in(
-            store,
-            actor=ACTOR,
-            instrument_id=other.id,
-            occurred_on="2026-12-10",
-            job_id=job.id,
-        )
-    event = custody.check_in(
-        store,
-        actor=ACTOR,
-        instrument_id=job.instrument_id,
-        occurred_on="2026-12-10",
-        job_id=job.id,
-    )
+        _check_in(store, other.id, "2026-12-10", job_id=job.id)
+    event = _check_in(store, job.instrument_id, "2026-12-10", job_id=job.id)
     assert event.job_id == job.id
 
 
-def test_overdue_returns(store: Store) -> None:
-    instrument = make_instrument(store, make_customer(store).id)
-    custody.check_in(
-        store,
-        actor=ACTOR,
-        instrument_id=instrument.id,
-        occurred_on="2026-12-01",
-        expected_return_on="2026-12-08",
-    )
+def test_overdue_returns(store: Store, customer: Customer) -> None:
+    instrument = make_instrument(store, customer.id)
+    _check_in(store, instrument.id, "2026-12-01", expected_return_on="2026-12-08")
     assert custody_dispatch.overdue_returns(store, as_of="2026-12-08") == []
     overdue = custody_dispatch.overdue_returns(store, as_of="2026-12-11")
     assert len(overdue) == 1
