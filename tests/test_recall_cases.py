@@ -8,8 +8,16 @@ from helpers import ACTOR, complete_job, make_job, make_point, make_standard
 from truemark.certificates import issue_certificate
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.measurements import record_reading
-from truemark.recall import record_finding
-from truemark.recall_cases import add_party, get_case, list_cases, list_parties, open_case
+from truemark.recall import StandardFinding, record_finding
+from truemark.recall_cases import (
+    RecallCase,
+    RecallParty,
+    add_party,
+    get_case,
+    list_cases,
+    list_parties,
+    open_case,
+)
 from truemark.recall_closure import case_progress
 from truemark.recall_workflow import acknowledge_party, notify_party, record_return
 from truemark.specs import ReferenceStandard
@@ -25,29 +33,40 @@ def _completed(store: Store, code: str, standard: ReferenceStandard, value: str)
     return job.id
 
 
+def _finding(
+    store: Store, code: str, standard_id: int, deviation: str, description: str
+) -> StandardFinding:
+    return record_finding(
+        store,
+        actor=ACTOR,
+        code=code,
+        standard_id=standard_id,
+        found_on="2026-12-20",
+        deviation=deviation,
+        description=description,
+    )
+
+
+def _open(store: Store, code: str, finding_id: int, opened_on: str, due_on: str) -> RecallCase:
+    return open_case(
+        store, actor=ACTOR, code=code, finding_id=finding_id, opened_on=opened_on, due_on=due_on
+    )
+
+
+def _acknowledge(store: Store, party_id: int, on: str) -> RecallParty:
+    return acknowledge_party(
+        store, actor=ACTOR, party_id=party_id, acknowledged_on=on, acknowledged_by="qa@acme"
+    )
+
+
 def _finding_with_case(store: Store) -> tuple[int, int]:
     """One certificated job and one completed uncertificated job, same standard."""
     standard = make_standard(store)
     first_id = _completed(store, "JOB-A", standard, "10.1")
     issue_certificate(store, actor=ACTOR, job_id=first_id, number="CERT-A", issued_on="2026-12-11")
     _completed(store, "JOB-B", standard, "10.2")
-    finding = record_finding(
-        store,
-        actor=ACTOR,
-        code="FIND-R",
-        standard_id=standard.id,
-        found_on="2026-12-20",
-        deviation="0.02",
-        description="Found high",
-    )
-    case = open_case(
-        store,
-        actor=ACTOR,
-        code="RECALL-1",
-        finding_id=finding.id,
-        opened_on="2026-12-21",
-        due_on="2027-01-20",
-    )
+    finding = _finding(store, "FIND-R", standard.id, "0.02", "Found high")
+    case = _open(store, "RECALL-1", finding.id, "2026-12-21", "2027-01-20")
     return finding.id, case.id
 
 
@@ -72,51 +91,15 @@ def test_open_case_snapshots_affected_parties(store: Store) -> None:
 def test_open_case_refusals(store: Store) -> None:
     finding_id, _case_id = _finding_with_case(store)
     with pytest.raises(ConflictError, match="already has open recall"):
-        open_case(
-            store,
-            actor=ACTOR,
-            code="RECALL-2",
-            finding_id=finding_id,
-            opened_on="2026-12-22",
-            due_on="2027-01-20",
-        )
+        _open(store, "RECALL-2", finding_id, "2026-12-22", "2027-01-20")
     with pytest.raises(BlockedError, match="due_on"):
-        open_case(
-            store,
-            actor=ACTOR,
-            code="RECALL-3",
-            finding_id=finding_id,
-            opened_on="2026-12-22",
-            due_on="2026-12-01",
-        )
+        _open(store, "RECALL-3", finding_id, "2026-12-22", "2026-12-01")
     with pytest.raises(BlockedError, match="before finding"):
-        open_case(
-            store,
-            actor=ACTOR,
-            code="RECALL-4",
-            finding_id=finding_id,
-            opened_on="2026-12-19",
-            due_on="2027-01-20",
-        )
+        _open(store, "RECALL-4", finding_id, "2026-12-19", "2027-01-20")
     lonely = make_standard(store, code="STD-LONELY")
-    finding = record_finding(
-        store,
-        actor=ACTOR,
-        code="FIND-L",
-        standard_id=lonely.id,
-        found_on="2026-12-20",
-        deviation="0.01",
-        description="No work supported",
-    )
+    finding = _finding(store, "FIND-L", lonely.id, "0.01", "No work supported")
     with pytest.raises(BlockedError, match="nothing to recall"):
-        open_case(
-            store,
-            actor=ACTOR,
-            code="RECALL-5",
-            finding_id=finding.id,
-            opened_on="2026-12-21",
-            due_on="2027-01-20",
-        )
+        _open(store, "RECALL-5", finding.id, "2026-12-21", "2027-01-20")
     with pytest.raises(NotFoundError, match="recall case not found"):
         get_case(store, 999)
     with pytest.raises(ValidationError, match="unknown recall case status"):
@@ -158,13 +141,7 @@ def test_party_sequence_is_enforced(store: Store) -> None:
     _finding_id, case_id = _finding_with_case(store)
     party = list_parties(store, case_id)[0]
     with pytest.raises(BlockedError, match="not been notified"):
-        acknowledge_party(
-            store,
-            actor=ACTOR,
-            party_id=party.id,
-            acknowledged_on="2026-12-22",
-            acknowledged_by="qa@acme",
-        )
+        _acknowledge(store, party.id, "2026-12-22")
     with pytest.raises(ValidationError, match="channel"):
         notify_party(store, actor=ACTOR, party_id=party.id, notified_on="2026-12-22", channel="fax")
     with pytest.raises(ValidationError, match="before case opened_on"):
@@ -182,29 +159,11 @@ def test_party_sequence_is_enforced(store: Store) -> None:
     with pytest.raises(BlockedError, match="not acknowledged"):
         record_return(store, actor=ACTOR, party_id=party.id, status="returned", on="2026-12-24")
     with pytest.raises(ValidationError, match="before notified_on"):
-        acknowledge_party(
-            store,
-            actor=ACTOR,
-            party_id=party.id,
-            acknowledged_on="2026-12-21",
-            acknowledged_by="qa@acme",
-        )
-    acked = acknowledge_party(
-        store,
-        actor=ACTOR,
-        party_id=party.id,
-        acknowledged_on="2026-12-23",
-        acknowledged_by="qa@acme",
-    )
+        _acknowledge(store, party.id, "2026-12-21")
+    acked = _acknowledge(store, party.id, "2026-12-23")
     assert acked.acknowledged_by == "qa@acme"
     with pytest.raises(ConflictError, match="already acknowledged"):
-        acknowledge_party(
-            store,
-            actor=ACTOR,
-            party_id=party.id,
-            acknowledged_on="2026-12-24",
-            acknowledged_by="qa@acme",
-        )
+        _acknowledge(store, party.id, "2026-12-24")
     with pytest.raises(BlockedError, match="returned before recalibration"):
         record_return(store, actor=ACTOR, party_id=party.id, status="recalibrated", on="2026-12-24")
     returned = record_return(
