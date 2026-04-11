@@ -8,6 +8,8 @@ from truemark.errors import BlockedError, ConflictError, InvalidTransitionError,
 from truemark.specs import CalibrationJob
 from truemark.store import Store
 from truemark.transfer_pricing import (
+    TransferCharge,
+    TransferPriceRule,
     applicable_rule,
     create_rule,
     deactivate_rule,
@@ -43,22 +45,28 @@ def _rule(store: Store, from_id: int, to_id: int, code: str = "TP-CAL") -> int:
     return create_rule(store, **fields).id  # type: ignore[arg-type]
 
 
+def _reverse_rule(
+    store: Store, from_id: int, to_id: int, markup_bps: int, on: str
+) -> TransferPriceRule:
+    return create_rule(
+        store,
+        actor=ACTOR,
+        code="TP-REV",
+        service_kind="calibration",
+        from_branch_id=from_id,
+        to_branch_id=to_id,
+        markup_bps=markup_bps,
+        effective_on=on,
+    )
+
+
 def test_rule_creation_and_overlap_refusal(store: Store) -> None:
     cairo, alex = _branches(store)
     rule_id = _rule(store, cairo, alex)
     assert [rule.code for rule in list_rules(store, active_only=True)] == ["TP-CAL"]
     with pytest.raises(ConflictError, match="already covers"):
         _rule(store, cairo, alex, code="TP-DUP")
-    reverse = create_rule(
-        store,
-        actor=ACTOR,
-        code="TP-REV",
-        service_kind="calibration",
-        from_branch_id=alex,
-        to_branch_id=cairo,
-        markup_bps=1000,
-        effective_on="2026-06-01",
-    )
+    reverse = _reverse_rule(store, alex, cairo, 1000, "2026-06-01")
     assert reverse.fixed_fee_cents == 0
     assert len(list_rules(store, service_kind="calibration")) == 2
     assert rule_id == 1
@@ -116,8 +124,16 @@ def test_quote_rounds_markup_half_up(store: Store) -> None:
         )
 
 
-def _charge(store: Store, from_id: int, to_id: int, code: str, base: int, on: str) -> int:
-    charge = record_charge(
+def _charge(
+    store: Store,
+    from_id: int,
+    to_id: int,
+    code: str,
+    base: int,
+    on: str,
+    job_id: int | None = None,
+) -> TransferCharge:
+    return record_charge(
         store,
         actor=ACTOR,
         code=code,
@@ -126,51 +142,21 @@ def _charge(store: Store, from_id: int, to_id: int, code: str, base: int, on: st
         service_kind="calibration",
         base_cents=base,
         charged_on=on,
+        job_id=job_id,
     )
-    return charge.id
 
 
 def test_charge_lifecycle_and_job_uniqueness(store: Store, job: CalibrationJob) -> None:
     cairo, alex = _branches(store)
     _rule(store, cairo, alex)
-    charge = record_charge(
-        store,
-        actor=ACTOR,
-        code="TC-1",
-        from_branch_id=cairo,
-        to_branch_id=alex,
-        service_kind="calibration",
-        base_cents=20000,
-        charged_on="2026-03-01",
-        job_id=job.id,
-    )
+    charge = _charge(store, cairo, alex, "TC-1", 20000, "2026-03-01", job.id)
     assert charge.total_cents == 23000
     assert charge.status == "issued"
     with pytest.raises(ConflictError, match="already has"):
-        record_charge(
-            store,
-            actor=ACTOR,
-            code="TC-2",
-            from_branch_id=cairo,
-            to_branch_id=alex,
-            service_kind="calibration",
-            base_cents=100,
-            charged_on="2026-03-02",
-            job_id=job.id,
-        )
+        _charge(store, cairo, alex, "TC-2", 100, "2026-03-02", job.id)
     waived = waive_charge(store, actor="bob", charge_id=charge.id, on="2026-03-03")
     assert waived.status == "waived" and waived.settled_by == "bob"
-    replacement = record_charge(
-        store,
-        actor=ACTOR,
-        code="TC-3",
-        from_branch_id=cairo,
-        to_branch_id=alex,
-        service_kind="calibration",
-        base_cents=20000,
-        charged_on="2026-03-04",
-        job_id=job.id,
-    )
+    replacement = _charge(store, cairo, alex, "TC-3", 20000, "2026-03-04", job.id)
     settled = settle_charge(store, actor="bob", charge_id=replacement.id, on="2026-03-10")
     assert settled.status == "settled"
     with pytest.raises(InvalidTransitionError, match="not issued"):
@@ -181,21 +167,12 @@ def test_charge_lifecycle_and_job_uniqueness(store: Store, job: CalibrationJob) 
 def test_settlement_report_and_route_nets(store: Store) -> None:
     cairo, alex = _branches(store)
     _rule(store, cairo, alex)
-    create_rule(
-        store,
-        actor=ACTOR,
-        code="TP-REV",
-        markup_bps=0,
-        from_branch_id=alex,
-        to_branch_id=cairo,
-        service_kind="calibration",
-        effective_on="2026-01-01",
-    )
+    _reverse_rule(store, alex, cairo, 0, "2026-01-01")
     _charge(store, cairo, alex, "TC-A", 20000, "2026-03-01")
     _charge(store, cairo, alex, "TC-B", 8000, "2026-03-05")
     _charge(store, alex, cairo, "TC-C", 10000, "2026-03-07")
     outside = _charge(store, cairo, alex, "TC-OLD", 4000, "2026-01-15")
-    settle_charge(store, actor="bob", charge_id=outside, on="2026-01-20")
+    settle_charge(store, actor="bob", charge_id=outside.id, on="2026-01-20")
     lines = settlement_report(store, starts_on="2026-03-01", ends_on="2026-03-31")
     by_route = {(line.from_branch_code, line.to_branch_code): line for line in lines}
     assert by_route[("CAI-1", "ALX-1")].charges == 2
