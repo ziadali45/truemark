@@ -260,3 +260,37 @@ def abandon_improvement(
 ) -> BudgetImprovement:
     """Abandon with a reason; the baseline snapshot stays on record."""
     return _close(store, actor, improvement_id, "abandoned", closed_on, note)
+
+
+def list_improvements(
+    store: Store,
+    *,
+    procedure_id: int | None = None,
+    status: str | None = None,
+    owner: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[BudgetImprovement]:
+    records.validate_status(
+        "budget improvement", status, ("open", "in_progress", "completed", "abandoned")
+    )
+    return records.list_filtered(
+        store,
+        BudgetImprovement,
+        "budget_improvements",
+        _COLUMNS,
+        [("procedure_id", procedure_id), ("status", status), ("owner", owner)],
+        "due_on, code",
+        page=(limit, offset),
+    )
+
+
+def list_updates(store: Store, improvement_id: int) -> list[ImprovementUpdate]:
+    get_improvement(store, improvement_id)
+    return records.list_records(
+        store,
+        ImprovementUpdate,
+        f"SELECT {_UPDATE_COLUMNS} FROM budget_improvement_updates"
+        " WHERE improvement_id = ? ORDER BY recorded_on, id",
+        (improvement_id,),
+    )
