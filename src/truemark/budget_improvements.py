@@ -19,11 +19,12 @@ from typing import NamedTuple
 from truemark import records
 from truemark.budgets import list_components, procedure_budget
 from truemark.dates import parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 from truemark.uncertainty_sensitivity import improvement_leverage, sensitivity_report
 from truemark.validation import (
     decimal_text,
+    optional_text,
     parse_non_negative_decimal,
     require_code,
     require_text,
@@ -164,3 +165,98 @@ def open_improvement(
         )
         _audit(store, actor, "open", improvement_id, f"{cleaned_code}:{cleaned_component}")
     return get_improvement(store, improvement_id)
+
+
+def _require_open(improvement: BudgetImprovement, verb: str) -> None:
+    if not improvement.is_open:
+        raise BlockedError(
+            f"budget improvement {improvement.code} is {improvement.status}; cannot {verb} it"
+        )
+
+
+def record_progress(
+    store: Store, *, actor: str, improvement_id: int, recorded_on: str, note: str | None = None
+) -> ImprovementUpdate:
+    """Record where the component stands now, from the live budget."""
+    recorded = parse_date("recorded_on", recorded_on)
+    cleaned_note = optional_text("note", note)
+    with store.mutation(actor) as actor:
+        improvement = get_improvement(store, improvement_id)
+        _require_open(improvement, "record progress on")
+        if recorded < improvement.opened_on:
+            raise ValidationError(
+                f"recorded_on {recorded} precedes opened_on {improvement.opened_on}"
+            )
+        estimate, share, expanded, _leverage = _snapshot(
+            store, improvement.procedure_id, improvement.component_name
+        )
+        update_id = records.insert_fields(
+            store,
+            "budget_improvement_updates",
+            {
+                "improvement_id": improvement_id,
+                "recorded_on": recorded.isoformat(),
+                "recorded_by": actor,
+                "component_estimate": decimal_text(estimate),
+                "share_pct": decimal_text(share),
+                "expanded": decimal_text(expanded),
+                "note": cleaned_note,
+            },
+        )
+        if improvement.status == "open":
+            records.update_fields(
+                store, "budget_improvements", improvement_id, {"status": "in_progress"}
+            )
+        _audit(store, actor, "progress", improvement_id, f"{improvement.code}:{estimate}")
+    return records.get_record(
+        store,
+        ImprovementUpdate,
+        "budget_improvement_updates",
+        _UPDATE_COLUMNS,
+        update_id,
+        "improvement update",
+    )
+
+
+def _close(
+    store: Store, actor: str, improvement_id: int, status: str, on: str, note: str
+) -> BudgetImprovement:
+    closed = parse_date("closed_on", on)
+    cleaned_note = require_text("outcome_note", note)
+    with store.mutation(actor) as actor:
+        improvement = get_improvement(store, improvement_id)
+        _require_open(improvement, f"mark {status}")
+        if closed < improvement.opened_on:
+            raise ValidationError(f"closed_on {closed} precedes opened_on {improvement.opened_on}")
+        if status == "completed":
+            estimate, _share, _expanded, _leverage = _snapshot(
+                store, improvement.procedure_id, improvement.component_name
+            )
+            if estimate > improvement.target_estimate:
+                raise BlockedError(
+                    f"component {improvement.component_name!r} estimate {estimate} is still"
+                    f" above target {improvement.target_estimate}; cannot complete"
+                    f" {improvement.code}"
+                )
+        records.update_fields(
+            store,
+            "budget_improvements",
+            improvement_id,
+            {"status": status, "closed_on": closed.isoformat(), "outcome_note": cleaned_note},
+        )
+        _audit(store, actor, status, improvement_id, improvement.code)
+    return get_improvement(store, improvement_id)
+
+
+def complete_improvement(
+    store: Store, *, actor: str, improvement_id: int, closed_on: str, note: str
+) -> BudgetImprovement:
+    """Complete only when the live estimate meets the target."""
+    return _close(store, actor, improvement_id, "completed", closed_on, note)
+
+
+def abandon_improvement(
+    store: Store, *, actor: str, improvement_id: int, closed_on: str, note: str
+) -> BudgetImprovement:
+    """Abandon with a reason; the baseline snapshot stays on record."""
+    return _close(store, actor, improvement_id, "abandoned", closed_on, note)
