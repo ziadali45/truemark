@@ -6,12 +6,18 @@ import pytest
 
 from helpers import ACTOR
 from test_budgets import add_repeatability, add_resolution, make_procedure
-from truemark.budget_improvement_report import improvement_progress
+from truemark.budget_improvement_report import (
+    dominant_open,
+    improvement_progress,
+    improvement_summary,
+    overdue_improvements,
+)
 from truemark.budget_improvements import (
     BudgetImprovement,
     abandon_improvement,
     complete_improvement,
     get_improvement,
+    list_improvements,
     list_updates,
     open_improvement,
     record_progress,
@@ -137,3 +143,61 @@ def test_progress_and_completion_follow_live_budget(store: Store) -> None:
     with pytest.raises(BlockedError, match="cannot record progress"):
         _progress(store, improvement.id, "2027-03-01")
     assert [item.recorded_by for item in list_updates(store, improvement.id)] == ["sam", "sam"]
+
+
+def test_abandon_and_listing_filters(store: Store) -> None:
+    procedure_id = _budgeted_procedure(store)
+    improvement = _open(store, procedure_id)
+    other = _open(
+        store,
+        procedure_id,
+        code="IMP-RES",
+        component_name="resolution",
+        owner="lee",
+        target_estimate="0.02",
+    )
+    abandoned = _abandon(store, other.id, "2027-01-10", "resolution is instrument-limited")
+    assert abandoned.status == "abandoned"
+    assert [item.code for item in list_improvements(store, status="open")] == ["IMP-REP"]
+    assert [item.code for item in list_improvements(store, owner="lee")] == ["IMP-RES"]
+    assert len(list_improvements(store, procedure_id=procedure_id)) == 2
+    with pytest.raises(ValidationError, match="unknown budget improvement status"):
+        list_improvements(store, status="pending")
+    assert improvement.id != other.id
+
+
+def test_summary_overdue_and_dominant(store: Store) -> None:
+    procedure_id = _budgeted_procedure(store)
+    _open(store, procedure_id)
+    _open(
+        store,
+        procedure_id,
+        code="IMP-RES",
+        component_name="resolution",
+        owner="lee",
+        target_estimate="0.02",
+        due_on="2027-06-30",
+    )
+    summary = improvement_summary(store, as_of="2027-04-15")
+    assert (summary.open_count, summary.in_progress_count) == (2, 0)
+    assert summary.overdue_count == 1 and summary.owners == 2
+    overdue = overdue_improvements(store, as_of="2027-04-15")
+    assert [(row.code, row.days_overdue) for row in overdue] == [("IMP-REP", 15)]
+    assert overdue_improvements(store, as_of="2027-03-31") == []
+    ranked = dominant_open(store)
+    assert [item.code for item in ranked] == ["IMP-REP", "IMP-RES"]
+    assert [item.code for item in dominant_open(store, limit=1)] == ["IMP-REP"]
+    with pytest.raises(ValidationError, match="limit"):
+        dominant_open(store, limit=0)
+
+
+def test_progress_before_opening_refused(store: Store) -> None:
+    procedure_id = _budgeted_procedure(store)
+    improvement = _open(store, procedure_id)
+    with pytest.raises(ValidationError, match="precedes opened_on"):
+        _progress(store, improvement.id, "2026-12-01")
+    with pytest.raises(ValidationError, match="precedes opened_on"):
+        _abandon(store, improvement.id, "2026-12-01", "too early")
+    progress = improvement_progress(store, improvement.id)
+    assert progress.updates == 0 and progress.achieved_pct == 0
+    assert progress.latest_estimate == progress.baseline_estimate
