@@ -215,3 +215,54 @@ def reset_lookup_source(
         reset_id,
         "lookup reset",
     )
+
+
+class LookupAttempt(NamedTuple):
+    id: int
+    source_key: str
+    number: str
+    outcome: str
+    attempted_at: str
+
+
+def list_lookup_attempts(
+    store: Store,
+    *,
+    source: str | None = None,
+    outcome: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[LookupAttempt]:
+    """Attempt history, newest first, optionally per source or outcome.
+
+    Blocked attempts stay in the list: the probing pattern is the
+    evidence a reviewer needs, and hiding refusals would make a
+    blocked source look quiet.
+    """
+    records.validate_status("lookup outcome", outcome, ("found", "not_found", "blocked"))
+    cleaned_source = require_text("source", source, max_length=128) if source else None
+    return records.list_filtered(
+        store,
+        LookupAttempt,
+        "public_lookup_attempts",
+        "id, source_key, number, outcome, attempted_at",
+        [("source_key", cleaned_source), ("outcome", outcome)],
+        "attempted_at DESC, id DESC",
+        page=(limit, offset),
+    )
+
+
+def list_lookup_resets(
+    store: Store, *, source: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[LookupReset]:
+    """Reset history, newest first; resets never delete attempts."""
+    cleaned_source = require_text("source", source, max_length=128) if source else None
+    return records.list_filtered(
+        store,
+        LookupReset,
+        "public_lookup_resets",
+        "id, source_key, reset_at, reset_by, reason",
+        [("source_key", cleaned_source)],
+        "reset_at DESC, id DESC",
+        page=(limit, offset),
+    )
