@@ -13,6 +13,7 @@ from decimal import Decimal
 from truemark import budgets, capacity, procedure_revisions
 from truemark import cli_common as cc
 from truemark.budget_guard_bands import budget_guard_bands
+from truemark.cli_budget_improvements import register_improvements
 from truemark.environment_limits import set_limits
 from truemark.guard_band_advice import parse_alpha_choice
 from truemark.money import parse_cents
@@ -300,3 +301,4 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         ],
     )
     leaves["add-component"].add_argument("--degrees-of-freedom", type=int)
+    register_improvements(group)
