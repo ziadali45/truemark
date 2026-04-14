@@ -18,7 +18,7 @@ from typing import NamedTuple
 
 from truemark import records, validation
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 
 _COLUMNS = (
@@ -120,3 +120,72 @@ def open_intercomparison(
         )
         _audit(store, actor, "open", comparison_id, cleaned_code)
     return get_intercomparison(store, comparison_id)
+
+
+def record_result(
+    store: Store,
+    *,
+    actor: str,
+    intercomparison_id: int,
+    participant: str,
+    value: str,
+    uncertainty: str,
+    reported_on: str,
+    note: str | None = None,
+) -> IntercomparisonResult:
+    """Record one participant result while the comparison is open."""
+    comparison = get_intercomparison(store, intercomparison_id)
+    if comparison.status != "open":
+        raise BlockedError(f"intercomparison {comparison.code} is {comparison.status}")
+    cleaned_participant = validation.require_text("participant", participant, max_length=100)
+    measured = validation.parse_decimal("value", value)
+    stated = validation.parse_positive_decimal("uncertainty", uncertainty)
+    reported = parse_date("reported_on", reported_on)
+    if not comparison.opened_on <= reported <= comparison.closes_on:
+        raise ValidationError(
+            f"reported_on {reported} outside {comparison.opened_on}..{comparison.closes_on}"
+        )
+    cleaned_note = validation.optional_text("note", note)
+    with store.mutation(actor) as actor:
+        existing = store.query_one(
+            "SELECT id FROM intercomparison_results"
+            " WHERE intercomparison_id = ? AND participant = ?",
+            (intercomparison_id, cleaned_participant),
+        )
+        if existing is not None:
+            raise ConflictError(f"participant already reported: {cleaned_participant}")
+        result_id = records.insert_fields(
+            store,
+            "intercomparison_results",
+            {
+                "intercomparison_id": intercomparison_id,
+                "participant": cleaned_participant,
+                "value": validation.decimal_text(measured),
+                "uncertainty": validation.decimal_text(stated),
+                "reported_on": reported.isoformat(),
+                "reported_by": actor,
+                "note": cleaned_note,
+            },
+        )
+        _audit(store, actor, "result", intercomparison_id, cleaned_participant)
+    return records.get_record(
+        store,
+        IntercomparisonResult,
+        "intercomparison_results",
+        _RESULT_COLUMNS,
+        result_id,
+        "intercomparison result",
+    )
+
+
+def list_results(store: Store, intercomparison_id: int) -> list[IntercomparisonResult]:
+    """Participant results in reporting order; comparison must exist."""
+    get_intercomparison(store, intercomparison_id)
+    return records.list_filtered(
+        store,
+        IntercomparisonResult,
+        "intercomparison_results",
+        _RESULT_COLUMNS,
+        [("intercomparison_id", intercomparison_id)],
+        "reported_on, id",
+    )
