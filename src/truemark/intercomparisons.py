@@ -1,0 +1,122 @@
+"""Measurement intercomparisons between laboratories.
+
+An intercomparison circulates one measurand with a reference
+value and its uncertainty; each participant reports a value with
+their own uncertainty, and the assessment scores agreement with
+the En number: the difference from the reference divided by the
+root-sum-square of the two uncertainties. |En| at or under one
+is satisfactory — the participant's interval and the reference
+interval overlap at the stated coverage. One result per
+participant, recorded while the comparison is open and not after
+its closing date, so a late or second result cannot quietly
+replace the evidence.
+"""
+
+from datetime import date
+from decimal import Decimal
+from typing import NamedTuple
+
+from truemark import records, validation
+from truemark.dates import parse_date
+from truemark.errors import ValidationError
+from truemark.store import Store
+
+_COLUMNS = (
+    "id, code, title, measurand, unit, reference_value, reference_uncertainty,"
+    " status, opened_on, closes_on, opened_by, closed_on, note"
+)
+_RESULT_COLUMNS = (
+    "id, intercomparison_id, participant, value, uncertainty, reported_on, reported_by, note"
+)
+
+
+class Intercomparison(NamedTuple):
+    id: int
+    code: str
+    title: str
+    measurand: str
+    unit: str
+    reference_value: Decimal
+    reference_uncertainty: Decimal
+    status: str
+    opened_on: date
+    closes_on: date
+    opened_by: str
+    closed_on: date | None
+    note: str
+
+
+class IntercomparisonResult(NamedTuple):
+    id: int
+    intercomparison_id: int
+    participant: str
+    value: Decimal
+    uncertainty: Decimal
+    reported_on: date
+    reported_by: str
+    note: str
+
+
+def get_intercomparison(store: Store, intercomparison_id: int) -> Intercomparison:
+    return records.get_record(
+        store,
+        Intercomparison,
+        "intercomparisons",
+        _COLUMNS,
+        intercomparison_id,
+        "intercomparison",
+    )
+
+
+def _audit(store: Store, actor: str, action: str, comparison_id: int, detail: str) -> None:
+    records.audit_change(
+        store, actor, f"intercomparison.{action}", "intercomparison", comparison_id, detail
+    )
+
+
+def open_intercomparison(
+    store: Store,
+    *,
+    actor: str,
+    code: str,
+    measurand: str,
+    unit: str,
+    title: str,
+    reference_value: str,
+    reference_uncertainty: str,
+    opened_on: str,
+    closes_on: str,
+    note: str | None = None,
+) -> Intercomparison:
+    """Open a comparison around a reference value and its uncertainty."""
+    cleaned_code = validation.require_code("code", code)
+    cleaned_title = validation.require_text("title", title)
+    cleaned_measurand = validation.require_text("measurand", measurand, max_length=100)
+    cleaned_unit = validation.require_text("unit", unit, max_length=32)
+    reference = validation.parse_non_negative_decimal("reference_value", reference_value)
+    uncertainty = validation.parse_positive_decimal("reference_uncertainty", reference_uncertainty)
+    opened = parse_date("opened_on", opened_on)
+    closes = parse_date("closes_on", closes_on)
+    if closes < opened:
+        raise ValidationError(f"closes_on {closes} precedes opened_on {opened}")
+    cleaned_note = validation.optional_text("note", note)
+    with store.mutation(actor) as actor:
+        records.ensure_unique_code(store, "intercomparisons", cleaned_code, "intercomparison")
+        comparison_id = records.insert_fields(
+            store,
+            "intercomparisons",
+            {
+                "code": cleaned_code,
+                "title": cleaned_title,
+                "measurand": cleaned_measurand,
+                "unit": cleaned_unit,
+                "reference_value": validation.decimal_text(reference),
+                "reference_uncertainty": validation.decimal_text(uncertainty),
+                "opened_on": opened.isoformat(),
+                "closes_on": closes.isoformat(),
+                "opened_by": actor,
+                "note": cleaned_note,
+            },
+        )
+        _audit(store, actor, "open", comparison_id, cleaned_code)
+    return get_intercomparison(store, comparison_id)
