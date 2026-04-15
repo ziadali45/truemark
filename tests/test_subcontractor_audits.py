@@ -11,6 +11,7 @@ from truemark.errors import BlockedError, InvalidTransitionError, ValidationErro
 from truemark.store import Store
 from truemark.subcontract import create_subcontractor
 from truemark.subcontractor_audits import (
+    SubcontractorAudit,
     cancel_audit,
     complete_audit,
     get_audit,
@@ -44,6 +45,12 @@ def evaluate(store: Store, sub_id: int, score: int, on: str = "2026-06-15") -> N
     )
 
 
+def _plan(
+    store: Store, code: str, sub_id: int, planned_on: str = "2027-01-10"
+) -> SubcontractorAudit:
+    return plan_audit(store, actor=ACTOR, code=code, subcontractor_id=sub_id, planned_on=planned_on)
+
+
 def test_risk_bands_by_outcome() -> None:
     assert risk_for_outcome("approved") == ("low", 24)
     assert risk_for_outcome("conditional") == ("medium", 12)
@@ -53,9 +60,7 @@ def test_risk_bands_by_outcome() -> None:
 
 
 def test_unrated_lab_plans_on_yearly_cycle_from_plan_date(store: Store) -> None:
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-1", subcontractor_id=make_lab(store), planned_on="2027-01-10"
-    )
+    audit = _plan(store, "AUD-1", make_lab(store))
     assert audit.risk_band == "medium"
     assert audit.interval_months == 12
     assert audit.due_on == date(2028, 1, 10)
@@ -66,9 +71,7 @@ def test_unrated_lab_plans_on_yearly_cycle_from_plan_date(store: Store) -> None:
 def test_due_date_runs_from_evaluation_not_plan_date(store: Store) -> None:
     sub_id = make_lab(store)
     evaluate(store, sub_id, 5)
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-2", subcontractor_id=sub_id, planned_on="2027-01-10"
-    )
+    audit = _plan(store, "AUD-2", sub_id)
     assert audit.risk_band == "low"
     assert audit.due_on == date(2028, 6, 15)
     assert audit.evaluation_id is not None
@@ -77,9 +80,7 @@ def test_due_date_runs_from_evaluation_not_plan_date(store: Store) -> None:
 def test_suspended_lab_is_due_soon_and_overdue_at_once(store: Store) -> None:
     sub_id = make_lab(store)
     evaluate(store, sub_id, 2, on="2026-01-15")
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-3", subcontractor_id=sub_id, planned_on="2027-01-10"
-    )
+    audit = _plan(store, "AUD-3", sub_id)
     assert audit.risk_band == "high"
     assert audit.due_on == date(2026, 7, 15)
     assert [row.code for row in overdue_audits(store, as_of="2027-01-10")] == ["AUD-3"]
@@ -88,17 +89,11 @@ def test_suspended_lab_is_due_soon_and_overdue_at_once(store: Store) -> None:
 
 def test_second_open_audit_refused_until_first_closes(store: Store) -> None:
     sub_id = make_lab(store)
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-4", subcontractor_id=sub_id, planned_on="2027-01-10"
-    )
+    audit = _plan(store, "AUD-4", sub_id)
     with pytest.raises(BlockedError, match="already has open audit AUD-4"):
-        plan_audit(
-            store, actor=ACTOR, code="AUD-5", subcontractor_id=sub_id, planned_on="2027-02-01"
-        )
+        _plan(store, "AUD-5", sub_id, "2027-02-01")
     cancel_audit(store, actor=ACTOR, audit_id=audit.id, reason="lab merged into sister site")
-    replanned = plan_audit(
-        store, actor=ACTOR, code="AUD-5", subcontractor_id=sub_id, planned_on="2027-02-01"
-    )
+    replanned = _plan(store, "AUD-5", sub_id, "2027-02-01")
     assert replanned.status == "planned"
     assert [row.code for row in list_audits(store, subcontractor_id=sub_id)] == [
         "AUD-4",
@@ -107,9 +102,7 @@ def test_second_open_audit_refused_until_first_closes(store: Store) -> None:
 
 
 def test_schedule_reschedule_complete_flow(store: Store) -> None:
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-6", subcontractor_id=make_lab(store), planned_on="2027-01-10"
-    )
+    audit = _plan(store, "AUD-6", make_lab(store))
     scheduled = schedule_audit(
         store, actor=ACTOR, audit_id=audit.id, scheduled_on="2027-03-01", auditor="priya"
     )
@@ -136,10 +129,7 @@ def test_schedule_reschedule_complete_flow(store: Store) -> None:
 
 def planned(store: Store, code: str = "AUD-R") -> int:
     sub_id = make_lab(store, code)
-    audit = plan_audit(
-        store, actor=ACTOR, code=code, subcontractor_id=sub_id, planned_on="2027-01-10"
-    )
-    return audit.id
+    return _plan(store, code, sub_id).id
 
 
 def refuses(
@@ -224,9 +214,7 @@ def test_audit_refusals(store: Store) -> None:
 def test_rejected_lab_plans_critical_quarterly_audit(store: Store) -> None:
     sub_id = make_lab(store, "EXT-REJ")
     evaluate(store, sub_id, 1, on="2026-11-30")
-    audit = plan_audit(
-        store, actor=ACTOR, code="AUD-REJ", subcontractor_id=sub_id, planned_on="2026-12-05"
-    )
+    audit = _plan(store, "AUD-REJ", sub_id, "2026-12-05")
     assert audit.risk_band == "critical"
     assert audit.interval_months == 3
     # Month-end evaluation dates clamp: 30 Nov + 3 months is 28 Feb.
