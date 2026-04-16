@@ -68,6 +68,11 @@ def get_intercomparison(store: Store, intercomparison_id: int) -> Intercompariso
     )
 
 
+def _require_open(comparison: Intercomparison) -> None:
+    if comparison.status != "open":
+        raise BlockedError(f"intercomparison {comparison.code} is {comparison.status}")
+
+
 def _audit(store: Store, actor: str, action: str, comparison_id: int, detail: str) -> None:
     records.audit_change(
         store, actor, f"intercomparison.{action}", "intercomparison", comparison_id, detail
@@ -135,8 +140,7 @@ def record_result(
 ) -> IntercomparisonResult:
     """Record one participant result while the comparison is open."""
     comparison = get_intercomparison(store, intercomparison_id)
-    if comparison.status != "open":
-        raise BlockedError(f"intercomparison {comparison.code} is {comparison.status}")
+    _require_open(comparison)
     cleaned_participant = validation.require_text("participant", participant, max_length=100)
     measured = validation.parse_decimal("value", value)
     stated = validation.parse_positive_decimal("uncertainty", uncertainty)
@@ -189,3 +193,55 @@ def list_results(store: Store, intercomparison_id: int) -> list[IntercomparisonR
         [("intercomparison_id", intercomparison_id)],
         "reported_on, id",
     )
+
+
+def list_intercomparisons(
+    store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[Intercomparison]:
+    """Comparisons by closing date, optionally one status only."""
+    records.validate_status("intercomparison", status, ("open", "closed", "cancelled"))
+    return records.list_filtered(
+        store,
+        Intercomparison,
+        "intercomparisons",
+        _COLUMNS,
+        [("status", status)],
+        "closes_on, code",
+        page=(limit, offset),
+    )
+
+
+def _finish(
+    store: Store, actor: str, intercomparison_id: int, closed_on: str, note: str, target: str
+) -> Intercomparison:
+    comparison = get_intercomparison(store, intercomparison_id)
+    _require_open(comparison)
+    closed = parse_date("closed_on", closed_on)
+    if closed < comparison.opened_on:
+        raise ValidationError(f"closed_on {closed} precedes opened_on {comparison.opened_on}")
+    cleaned_note = validation.require_text("note", note)
+    if target == "closed" and len(list_results(store, intercomparison_id)) < 2:
+        raise BlockedError("closing needs at least two participant results")
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "intercomparisons",
+            intercomparison_id,
+            {"status": target, "closed_on": closed.isoformat(), "note": cleaned_note},
+        )
+        _audit(store, actor, target, intercomparison_id, cleaned_note)
+    return get_intercomparison(store, intercomparison_id)
+
+
+def close_intercomparison(
+    store: Store, *, actor: str, intercomparison_id: int, closed_on: str, note: str
+) -> Intercomparison:
+    """Close a comparison for assessment; needs two or more results."""
+    return _finish(store, actor, intercomparison_id, closed_on, note, "closed")
+
+
+def cancel_intercomparison(
+    store: Store, *, actor: str, intercomparison_id: int, note: str, closed_on: str
+) -> Intercomparison:
+    """Cancel a comparison with a reason; results stay on record."""
+    return _finish(store, actor, intercomparison_id, closed_on, note, "cancelled")
