@@ -175,7 +175,11 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_five = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 5")
     )
-    assert chapter_two < chapter_three < chapter_four < chapter_five == len(headings) - 1
+    chapter_six = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 6")
+    )
+    assert chapter_two < chapter_three < chapter_four < chapter_five < chapter_six
+    assert chapter_six == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -195,6 +199,7 @@ def test_handbook_intro_names_both_chapters() -> None:
     assert "chapter 3" in intro
     assert "chapter 4" in intro
     assert "chapter 5" in intro
+    assert "chapter 6" in intro
     assert "pins the handbook" in intro
 
 
@@ -313,3 +318,47 @@ def test_handbook_chapter_five_guidance_pinned() -> None:
     assert "failed drill never resets it" in body
     assert "never drilled" in body
     assert "hope, not a control" in body
+
+
+def test_handbook_chapter_six_commands_named() -> None:
+    expected = {
+        "procedure improvement-open",
+        "procedure improvement-progress",
+        "procedure improvement-show",
+        "procedure improvement-updates",
+        "procedure improvement-position",
+        "procedure improvement-complete",
+        "procedure improvement-abandon",
+        "procedure improvements",
+        "procedure improvement-overdue",
+        "procedure improvement-dominant",
+        "procedure improvement-summary",
+        "certificate guarded-lookup",
+        "certificate lookup-sources",
+        "certificate lookup-attempts",
+        "certificate lookup-reset",
+        "certificate lookup-resets",
+        "intercomparison open",
+        "intercomparison record-result",
+        "intercomparison list",
+        "intercomparison show",
+        "intercomparison results",
+        "intercomparison close",
+        "intercomparison cancel",
+        "intercomparison assessment",
+        "intercomparison summary",
+    }
+    _chapter_commands("Chapter 6", expected, min_lines=40)
+
+
+def test_handbook_chapter_six_guidance_pinned() -> None:
+    body = _guide("handbook.md").split("## Chapter 6", 1)[1]
+    # The guards chapter 6 promises, pinned against quiet rewrites.
+    assert "Only one open improvement\nper procedure" in body
+    assert "refused\nwhile the live estimate is above target" in body
+    assert "blocked attempts are recorded without extending the window" in body
+    assert "never whether the\nnumber exists" in body
+    assert "reset clears the window but keeps the history" in body
+    assert "second result from the same participant is refused" in body
+    assert "at least two participants\nhave reported" in body
+    assert "claim problem as much as a measurement problem" in body
