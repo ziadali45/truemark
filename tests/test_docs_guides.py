@@ -347,6 +347,9 @@ def test_handbook_chapter_six_commands_named() -> None:
         "intercomparison cancel",
         "intercomparison assessment",
         "intercomparison summary",
+        "intercomparison participant-history",
+        "intercomparison overdue",
+        "intercomparison register-summary",
     }
     _chapter_commands("Chapter 6", expected, min_lines=40)
 

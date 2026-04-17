@@ -354,4 +354,9 @@ it is unsatisfactory however close the raw values look. Read
 assessment list, which puts the largest disagreement first.
 An unsatisfactory verdict with a tiny stated uncertainty is a
 claim problem as much as a measurement problem; fix the claim
-or the measurement, and record which one it was.
+or the measurement, and record which one it was. Follow one
+laboratory across rounds in `intercomparison participant-history`
+before judging a single verdict, chase rounds still open after
+their closing date in `intercomparison overdue`, and take
+`intercomparison register-summary` to the quality review for
+round and verdict totals across the whole register.

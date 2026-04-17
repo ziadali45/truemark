@@ -34,6 +34,7 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import intercomparison_assessment as assessment
+from truemark import intercomparison_report as report
 from truemark import intercomparisons as rounds
 
 _OPEN_SPEC = (
@@ -94,6 +95,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "assessment counts for one intercomparison",
             cc.producer(assessment.assessment_summary, _ID_SPEC),
         ),
+        cc.leaf(
+            "register-summary",
+            "round and verdict totals across the register",
+            lambda store, args: report.register_summary(store, as_of=cc.as_of_text(args)),
+            as_of=True,
+        ),
     ]
     tables = [
         cc.table(
@@ -119,6 +126,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             lambda store, args: assessment.assess_intercomparison(store, args.id),
             "participant value uncertainty difference en_number verdict",
             id_scoped=True,
+        ),
+        cc.table(
+            "participant-history",
+            "every round one participant entered, latest first",
+            lambda store, args: report.participant_history(store, args.participant),
+            "code measurand status closes_on value en_number verdict",
+            flags=("--participant",),
+        ),
+        cc.table(
+            "overdue",
+            "open rounds past their closing date",
+            lambda store, args: report.overdue_rounds(store, as_of=cc.as_of_text(args)),
+            "intercomparison_id code measurand closes_on days_overdue participants",
+            as_of=True,
         ),
     ]
     cc.register_leaves(group, leaves)
