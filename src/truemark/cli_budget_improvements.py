@@ -124,4 +124,18 @@ def register_improvements(
             lambda store, args: report.dominant_open(store),
             _COLUMNS,
         ),
+        cc.table(
+            "improvement-owners",
+            "open improvement work grouped by owner",
+            lambda store, args: report.owner_workload(store, as_of=cc.as_of_text(args)),
+            "owner open_count overdue_count completed_count largest_share_pct",
+            as_of=True,
+        ),
+        cc.table(
+            "improvement-stale",
+            "open improvements with no recent progress update",
+            lambda store, args: report.stale_improvements(store, as_of=cc.as_of_text(args)),
+            "id code component_name owner opened_on last_update_on days_since_update",
+            as_of=True,
+        ),
     )

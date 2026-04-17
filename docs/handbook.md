@@ -307,8 +307,10 @@ sounds. If the work is no longer worth doing, say so with
 stays readable. The review agenda is `procedure improvements`
 for the register, `procedure improvement-overdue` for open work
 past its due date, `procedure improvement-dominant` for open
-work ranked by variance share, and `procedure improvement-summary`
-for status and overdue totals. Work the dominant list first:
+work ranked by variance share, `procedure improvement-summary`
+for status and overdue totals, `procedure improvement-owners`
+for concentration by owner, and `procedure improvement-stale`
+for open work nobody has updated recently. Work the dominant list first:
 shrinking a small component beautifully does not move the
 expanded uncertainty anyone reports.
 

@@ -541,9 +541,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark procedure improvement-dominant`
 - `truemark procedure improvement-open`
 - `truemark procedure improvement-overdue`
+- `truemark procedure improvement-owners`
 - `truemark procedure improvement-position`
 - `truemark procedure improvement-progress`
 - `truemark procedure improvement-show`
+- `truemark procedure improvement-stale`
 - `truemark procedure improvement-summary`
 - `truemark procedure improvement-updates`
 - `truemark procedure improvements`

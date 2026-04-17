@@ -333,6 +333,8 @@ def test_handbook_chapter_six_commands_named() -> None:
         "procedure improvement-overdue",
         "procedure improvement-dominant",
         "procedure improvement-summary",
+        "procedure improvement-owners",
+        "procedure improvement-stale",
         "certificate guarded-lookup",
         "certificate lookup-sources",
         "certificate lookup-attempts",
