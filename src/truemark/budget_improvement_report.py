@@ -146,3 +146,96 @@ def dominant_open(store: Store, *, limit: int = 10) -> list[BudgetImprovement]:
     )
     ranked = sorted(rows, key=lambda item: (-item.baseline_share_pct, item.code))
     return ranked[:limit]
+
+
+class OwnerWorkload(NamedTuple):
+    owner: str
+    open_count: int
+    overdue_count: int
+    completed_count: int
+    largest_share_pct: Decimal
+
+
+def owner_workload(store: Store, *, as_of: str) -> list[OwnerWorkload]:
+    """Open and overdue improvement work grouped by owner.
+
+    The review question is concentration: one owner carrying
+    every dominant component is a scheduling risk, however good
+    the individual plans look. Owners with only closed work are
+    omitted; their record lives in the summary counts.
+    """
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT owner,"
+        " SUM(CASE WHEN status IN ('open', 'in_progress') THEN 1 ELSE 0 END) AS open_count,"
+        " SUM(CASE WHEN status IN ('open', 'in_progress') AND due_on < ?"
+        "     THEN 1 ELSE 0 END) AS overdue_count,"
+        " SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_count,"
+        " MAX(CASE WHEN status IN ('open', 'in_progress')"
+        "     THEN CAST(baseline_share_pct AS REAL) END) AS largest_share"
+        " FROM budget_improvements GROUP BY owner"
+        " HAVING open_count > 0 ORDER BY overdue_count DESC, open_count DESC, owner",
+        (day.isoformat(),),
+    )
+    return [
+        OwnerWorkload(
+            owner=str(row["owner"]),
+            open_count=int(row["open_count"] or 0),
+            overdue_count=int(row["overdue_count"] or 0),
+            completed_count=int(row["completed_count"] or 0),
+            largest_share_pct=Decimal(str(row["largest_share"] or 0)),
+        )
+        for row in rows
+    ]
+
+
+class StaleImprovement(NamedTuple):
+    id: int
+    code: str
+    component_name: str
+    owner: str
+    opened_on: date
+    last_update_on: date | None
+    days_since_update: int
+
+
+def stale_improvements(store: Store, *, as_of: str, stale_days: int = 30) -> list[StaleImprovement]:
+    """Open work with no progress update inside the stale window.
+
+    Silence is the failure mode improvement tracking exists to
+    catch: work can be in date and still abandoned in practice.
+    The clock runs from the latest update, or from opening when
+    nobody has recorded progress yet.
+    """
+    if isinstance(stale_days, bool) or stale_days < 1:
+        raise ValidationError(f"stale_days must be a positive integer, got {stale_days!r}")
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT i.id, i.code, i.component_name, i.owner, i.opened_on,"
+        " MAX(u.recorded_on) AS last_update_on"
+        " FROM budget_improvements i"
+        " LEFT JOIN budget_improvement_updates u ON u.improvement_id = i.id"
+        " WHERE i.status IN ('open', 'in_progress')"
+        " GROUP BY i.id, i.code, i.component_name, i.owner, i.opened_on"
+        " ORDER BY i.code",
+    )
+    stale = []
+    for row in rows:
+        opened = date.fromisoformat(str(row["opened_on"]))
+        last = row["last_update_on"]
+        last_day = date.fromisoformat(str(last)) if last else None
+        silent_since = last_day or opened
+        days = (day - silent_since).days
+        if days >= stale_days:
+            stale.append(
+                StaleImprovement(
+                    id=int(row["id"]),
+                    code=str(row["code"]),
+                    component_name=str(row["component_name"]),
+                    owner=str(row["owner"]),
+                    opened_on=opened,
+                    last_update_on=last_day,
+                    days_since_update=days,
+                )
+            )
+    return sorted(stale, key=lambda item: (-item.days_since_update, item.code))
