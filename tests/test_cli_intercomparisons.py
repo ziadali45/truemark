@@ -74,3 +74,22 @@ def test_intercomparison_cli_refusals(lab_db: Path, capsys: pytest.CaptureFixtur
     assert missing == 2
     bad_status = cli_exit(lab_db, capsys, "intercomparison", "list", "--status", "pending")
     assert bad_status == 2
+
+
+def test_intercomparison_register_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    command_json(lab_db, capsys, OPEN)
+    _result(lab_db, capsys, "lab-a", "25.004")
+    _result(lab_db, capsys, "lab-b", "25.012")
+    history = cli_json(
+        lab_db, capsys, "intercomparison", "participant-history", "--participant", "lab-b"
+    )
+    assert [row["code"] for row in history] == ["IC-CLI"]
+    assert history[0]["verdict"] == "unsatisfactory"
+    overdue = cli_json(lab_db, capsys, "intercomparison", "overdue", "--as-of", "2027-02-15")
+    assert overdue[0]["code"] == "IC-CLI" and overdue[0]["days_overdue"] == 15
+    assert overdue[0]["participants"] == 2
+    register = cli_json(
+        lab_db, capsys, "intercomparison", "register-summary", "--as-of", "2027-02-15"
+    )
+    assert register["open_rounds"] == 1 and register["overdue_rounds"] == 1
+    assert register["participants"] == 2 and register["unsatisfactory"] == 1
