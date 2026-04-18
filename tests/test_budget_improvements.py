@@ -4,8 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR
-from test_budgets import add_repeatability, add_resolution, make_procedure
+from helpers import ACTOR, make_procedure
+from test_budgets import add_repeatability, add_resolution
 from truemark.budget_improvement_report import (
     dominant_open,
     improvement_progress,

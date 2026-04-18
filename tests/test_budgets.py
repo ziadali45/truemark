@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_procedure
+from helpers import ACTOR
 from truemark.budgets import (
     StoredComponent,
     add_component,
@@ -17,6 +17,7 @@ from truemark.budgets import (
 )
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.procedures import set_procedure_active
+from truemark.specs import Procedure
 from truemark.store import Store
 from truemark.uncertainty import ComponentKind, Distribution
 
@@ -30,8 +31,7 @@ def test_parse_kind_and_distribution() -> None:
         parse_distribution("gaussian")
 
 
-def test_empty_budget_and_unknown_ids(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_empty_budget_and_unknown_ids(store: Store, procedure: Procedure) -> None:
     assert list_components(store, procedure.id) == []
     with pytest.raises(NotFoundError, match="component not found"):
         get_component(store, 999)
@@ -53,8 +53,7 @@ def add_repeatability(store: Store, procedure_id: int) -> StoredComponent:
     )
 
 
-def test_add_and_list_components(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_add_and_list_components(store: Store, procedure: Procedure) -> None:
     stored = add_repeatability(store, procedure.id)
     assert stored.component.estimate == Decimal("0.03")
     assert stored.source.startswith("10 repeated")
@@ -78,8 +77,7 @@ def add_resolution(store: Store, procedure_id: int, **overrides: str) -> StoredC
     )
 
 
-def test_add_component_refusals(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_add_component_refusals(store: Store, procedure: Procedure) -> None:
     add_repeatability(store, procedure.id)
     with pytest.raises(ConflictError, match="already exists"):
         add_repeatability(store, procedure.id)
@@ -92,8 +90,7 @@ def test_add_component_refusals(store: Store) -> None:
         add_resolution(store, procedure.id)
 
 
-def test_procedure_budget_combines_stored_components(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_procedure_budget_combines_stored_components(store: Store, procedure: Procedure) -> None:
     with pytest.raises(BlockedError, match="no uncertainty components"):
         procedure_budget(store, procedure.id)
     add_repeatability(store, procedure.id)
@@ -107,8 +104,7 @@ def test_procedure_budget_combines_stored_components(store: Store) -> None:
     assert budget.result.coverage_factor == 2
 
 
-def test_remove_component(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_remove_component(store: Store, procedure: Procedure) -> None:
     stored = add_repeatability(store, procedure.id)
     removed = remove_component(store, actor=ACTOR, component_id=stored.id)
     assert removed.component.name == "repeatability"

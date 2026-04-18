@@ -4,17 +4,17 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_standard
+from helpers import ACTOR
 from truemark.certificates import issue_certificate
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.nonconformances import list_nonconformances
 from truemark.recall import close_finding, get_finding, list_findings, record_finding
 from truemark.recall_impact import impact, raise_nonconformances
+from truemark.specs import CalibrationJob, ReferenceStandard
 from truemark.store import Store
 
 
-def test_record_and_list_finding(store: Store) -> None:
-    standard = make_standard(store)
+def test_record_and_list_finding(store: Store, standard: ReferenceStandard) -> None:
     finding = record_finding(
         store,
         actor=ACTOR,
@@ -33,8 +33,7 @@ def test_record_and_list_finding(store: Store) -> None:
     assert audit[0].action == "standard.finding"
 
 
-def test_record_finding_refusals(store: Store) -> None:
-    standard = make_standard(store)
+def test_record_finding_refusals(store: Store, standard: ReferenceStandard) -> None:
 
     def record(code: str = "FIND-1", **overrides: str) -> object:
         values = {"found_on": "2026-12-20", "deviation": "0.021"}
@@ -60,8 +59,10 @@ def test_record_finding_refusals(store: Store) -> None:
         get_finding(store, 999)
 
 
-def test_impact_includes_certificates_since_calibration(store: Store) -> None:
-    job = make_completed_job(store)
+def test_impact_includes_certificates_since_calibration(
+    store: Store, completed_job: CalibrationJob
+) -> None:
+    job = completed_job
     certificate = issue_certificate(
         store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11"
     )
@@ -80,8 +81,8 @@ def test_impact_includes_certificates_since_calibration(store: Store) -> None:
     assert report.customers == (f"CUST-{job.code}",)
 
 
-def test_raise_nonconformances_is_idempotent(store: Store) -> None:
-    job = make_completed_job(store)
+def test_raise_nonconformances_is_idempotent(store: Store, completed_job: CalibrationJob) -> None:
+    job = completed_job
     issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
     finding = record_finding(
         store,
@@ -104,8 +105,7 @@ def test_raise_nonconformances_is_idempotent(store: Store) -> None:
     assert "CERT-1" in raised[0].description
 
 
-def test_close_finding(store: Store) -> None:
-    standard = make_standard(store)
+def test_close_finding(store: Store, standard: ReferenceStandard) -> None:
     finding = record_finding(
         store,
         actor=ACTOR,
