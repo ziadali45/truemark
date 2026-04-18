@@ -20,6 +20,7 @@ from truemark import (
     verification_public,
 )
 from truemark import cli_common as cc
+from truemark.cli_lookup import register_lookup
 from truemark.dates import parse_date
 from truemark.jobs import get_job
 from truemark.store import Store
@@ -126,6 +127,7 @@ def register(
     )
     _register_tables(group)
     _register_id_leaves(group)
+    register_lookup(group)
 
 
 def _register_tables(

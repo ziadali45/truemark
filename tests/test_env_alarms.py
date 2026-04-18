@@ -6,7 +6,13 @@ import pytest
 
 from helpers import ACTOR
 from truemark.env_alarm_events import acknowledge_event, alarm_summary, list_events, resolve_event
-from truemark.env_alarms import create_rule, evaluate_alarms, list_rules, set_rule_active
+from truemark.env_alarms import (
+    AlarmEvaluation,
+    create_rule,
+    evaluate_alarms,
+    list_rules,
+    set_rule_active,
+)
 from truemark.environment import record_reading
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.store import Store
@@ -24,6 +30,12 @@ def _rule(store: Store, sustained: int = 2) -> int:
         sustained_count=sustained,
     )
     return rule.id
+
+
+def _evaluate(
+    store: Store, *, location: str | None = None, as_of: date | None = None
+) -> AlarmEvaluation:
+    return evaluate_alarms(store, actor=ACTOR, location=location, as_of=as_of)
 
 
 def _reading(store: Store, on: str, temp: str, humidity: str = "45") -> None:
@@ -70,10 +82,10 @@ def test_rule_validation(store: Store) -> None:
 def test_sustained_count_required_to_open(store: Store) -> None:
     _rule(store, sustained=2)
     _reading(store, "2026-12-01", "26")
-    first = evaluate_alarms(store, actor=ACTOR)
+    first = _evaluate(store)
     assert (first.opened, first.resolved, first.still_open) == (0, 0, 0)
     _reading(store, "2026-12-02", "25.5")
-    second = evaluate_alarms(store, actor=ACTOR)
+    second = _evaluate(store)
     assert second.opened == 1 and second.events[0].status == "open"
     assert second.events[0].breach_count == 2 and second.events[0].opened_on == date(2026, 12, 2)
     assert "above alarm maximum 24" in second.events[0].detail
@@ -82,11 +94,11 @@ def test_sustained_count_required_to_open(store: Store) -> None:
 def test_evaluation_dedupes_and_refreshes(store: Store) -> None:
     _rule(store, sustained=1)
     _reading(store, "2026-12-01", "26")
-    evaluate_alarms(store, actor=ACTOR)
-    again = evaluate_alarms(store, actor=ACTOR)
+    _evaluate(store)
+    again = _evaluate(store)
     assert again.opened == 0 and again.still_open == 1
     _reading(store, "2026-12-02", "27", humidity="70")
-    refreshed = evaluate_alarms(store, actor=ACTOR)
+    refreshed = _evaluate(store)
     assert refreshed.opened == 0 and len(list_events(store, status="open")) == 1
     event = list_events(store, status="open")[0]
     assert event.breach_count == 2 and "humidity_pct 70" in event.detail
@@ -95,19 +107,19 @@ def test_evaluation_dedupes_and_refreshes(store: Store) -> None:
 def test_auto_resolve_when_back_in_bounds(store: Store) -> None:
     _rule(store, sustained=1)
     _reading(store, "2026-12-01", "26")
-    evaluate_alarms(store, actor=ACTOR)
+    _evaluate(store)
     _reading(store, "2026-12-02", "21")
-    result = evaluate_alarms(store, actor=ACTOR)
+    result = _evaluate(store)
     assert result.resolved == 1 and result.events[0].resolution == "auto"
     assert result.events[0].resolved_on == date(2026, 12, 2)
     assert list_events(store, status="open") == []
-    assert evaluate_alarms(store, actor=ACTOR).resolved == 0
+    assert _evaluate(store).resolved == 0
 
 
 def test_acknowledge_then_manual_resolve(store: Store) -> None:
     _rule(store, sustained=1)
     _reading(store, "2026-12-01", "26")
-    event = evaluate_alarms(store, actor=ACTOR).events[0]
+    event = _evaluate(store).events[0]
     with pytest.raises(ValidationError, match="before opened_on"):
         acknowledge_event(store, actor="bob", event_id=event.id, on="2026-11-30")
     acked = acknowledge_event(store, actor="bob", event_id=event.id, on="2026-12-01")
@@ -130,17 +142,17 @@ def test_acknowledge_then_manual_resolve(store: Store) -> None:
 
 def test_no_readings_and_location_filter(store: Store) -> None:
     _rule(store, sustained=1)
-    assert evaluate_alarms(store, actor=ACTOR).opened == 0
+    assert _evaluate(store).opened == 0
     _reading(store, "2026-12-01", "26")
-    assert evaluate_alarms(store, actor=ACTOR, location="lab-b").opened == 0
-    assert evaluate_alarms(store, actor=ACTOR, as_of=date(2026, 11, 30)).opened == 0
-    assert evaluate_alarms(store, actor=ACTOR, location="lab-a").opened == 1
+    assert _evaluate(store, location="lab-b").opened == 0
+    assert _evaluate(store, as_of=date(2026, 11, 30)).opened == 0
+    assert _evaluate(store, location="lab-a").opened == 1
 
 
 def test_alarm_ageing_summary(store: Store) -> None:
     _rule(store, sustained=1)
     _reading(store, "2026-11-01", "26")
-    evaluate_alarms(store, actor=ACTOR)
+    _evaluate(store)
     summary = alarm_summary(store, as_of=date(2026, 12, 20))
     rows = {(row.dimension, row.bucket): row for row in summary}
     assert rows[("severity", "critical")].events == 1

@@ -7,7 +7,7 @@ from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 
 
-def list_batches(
+def list_archive_batches(
     store: Store,
     *,
     status: str | None = None,

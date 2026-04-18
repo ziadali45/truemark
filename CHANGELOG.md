@@ -5,6 +5,23 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Budget improvement tracking from sensitivity ranking: open owned
+  work against a dominant component with a snapshotted baseline,
+  record progress from the live budget, and complete only when the
+  live estimate meets target. Overdue, dominant and summary
+  reports. Schema migration 98.
+- Guarded public certificate lookup CLI: per-source rolling-window
+  rate limiting with attempt and reset history, source statistics
+  and audited resets that keep the evidence.
+- Measurement intercomparisons: rounds around a reference value,
+  one result per participant, En-number assessment, participant
+  history, overdue rounds and register summary. Schema
+  migration 99.
+- Operator handbook chapter 6: budget improvement, guarded lookup
+  and intercomparison procedure.
+
 ## [0.9.0] - 2024-12-26
 
 ### Added

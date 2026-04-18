@@ -5,8 +5,10 @@ consumables (chapter 1), for scheduling, competency cover,
 certificate lookup and uncertainty review (chapter 2), for
 breach forecasting, workload balancing and equipment replacement
 (chapter 3), for finding recurrence, record disposition and
-invoice disputes (chapter 4), and for transfer pricing,
-uncertainty studies and backup verification (chapter 5). Every
+invoice disputes (chapter 4), for transfer pricing,
+uncertainty studies and backup verification (chapter 5), and
+for budget improvement, guarded lookup and intercomparisons
+(chapter 6). Every
 command named here exists in the CLI; a test pins the handbook
 to the real command surface.
 
@@ -281,3 +283,82 @@ dangerous rows on it — and take `backup verify-summary` to the
 operations review. A schedule that keeps failing drills is not
 a scheduling problem; the backup itself is broken, and fixing
 it comes before the next due date, not after.
+
+## Chapter 6: budget improvement, guarded lookup and intercomparisons
+
+Sensitivity ranking names the component that dominates a
+procedure budget; chapter 6 turns that ranking into owned work.
+Open the work with `procedure improvement-open`, naming the
+component, the owner, the target estimate and the due date.
+The baseline estimate, its variance share and the expanded
+uncertainty are snapshotted at opening, so later budget edits
+cannot quietly move the starting line. Only one open improvement
+per procedure and component is allowed: a second plan would let
+the first be forgotten behind the newer date. Record progress
+with `procedure improvement-progress` whenever the budget
+changes; each update re-reads the live component, never a typed
+figure. Read one record with `procedure improvement-show`, its
+updates in `procedure improvement-updates`, and its position
+against baseline and target in `procedure improvement-position`.
+Completion through `procedure improvement-complete` is refused
+while the live estimate is above target, however good the story
+sounds. If the work is no longer worth doing, say so with
+`procedure improvement-abandon` and a reason; abandoned work
+stays readable. The review agenda is `procedure improvements`
+for the register, `procedure improvement-overdue` for open work
+past its due date, `procedure improvement-dominant` for open
+work ranked by variance share, `procedure improvement-summary`
+for status and overdue totals, `procedure improvement-owners`
+for concentration by owner, and `procedure improvement-stale`
+for open work nobody has updated recently. Work the dominant list first:
+shrinking a small component beautifully does not move the
+expanded uncertainty anyone reports.
+
+The public certificate lookup is a door strangers can knock on,
+so it is rate limited per source. `certificate guarded-lookup`
+answers only inside the rolling window; every attempt is logged,
+and blocked attempts are recorded without extending the window,
+so probing cannot lock out the next honest caller for longer.
+A blocked source is told when to retry, never whether the
+number exists. Review the pressure in `certificate lookup-sources`,
+which ranks sources in the current window by attempts, unknown
+numbers and blocked attempts, and read the evidence in
+`certificate lookup-attempts`, newest first, filterable by
+source and outcome. Unknown numbers matter as much as volume:
+a source guessing certificate numbers looks different from a
+customer checking their own. When a shared address is blocked
+by somebody else's probing, clear that one source with
+`certificate lookup-reset`, naming the actor and the reason.
+A reset clears the window but keeps the history, and every
+reset is listed in `certificate lookup-resets`; a source that
+needs resetting every week is a conversation, not a routine.
+Replay a past window with the `--now` flag when reviewing an
+incident, instead of arguing from memory about what the limit
+must have been at the time.
+
+An intercomparison checks this laboratory against others, not
+against its own paperwork. Open the round with
+`intercomparison open`, freezing the reference value, its
+uncertainty and the closing date before the artefact moves.
+Each participant reports once with `intercomparison record-result`;
+a second result from the same participant is refused, and so
+is a result reported after the closing date. Read the register
+in `intercomparison list`, one round in `intercomparison show`,
+and the reported values in `intercomparison results`. Close
+with `intercomparison close` only when at least two participants
+have reported, or cancel with `intercomparison cancel` and a
+reason; cancelled rounds keep their results on record. The
+verdicts in `intercomparison assessment` score each participant
+against the reference with the En number: at or under one the
+intervals overlap and the result is satisfactory, beyond one
+it is unsatisfactory however close the raw values look. Read
+`intercomparison summary` for the counts, then go back to the
+assessment list, which puts the largest disagreement first.
+An unsatisfactory verdict with a tiny stated uncertainty is a
+claim problem as much as a measurement problem; fix the claim
+or the measurement, and record which one it was. Follow one
+laboratory across rounds in `intercomparison participant-history`
+before judging a single verdict, chase rounds still open after
+their closing date in `intercomparison overdue`, and take
+`intercomparison register-summary` to the quality review for
+round and verdict totals across the whole register.

@@ -313,12 +313,6 @@ def cli_exit(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> int:
     return code
 
 
-def seeded_cli(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Seed the standard lab fixture and discard its output."""
-    seed_lab_cli(db)
-    drain(capsys)
-
-
 def create_standard_cli(
     db: Path,
     *,

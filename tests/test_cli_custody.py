@@ -4,13 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_exit, cli_json, run_cli, seeded_cli
+from helpers import cli_exit, cli_json, run_cli
 
 
-def test_custody_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
+def test_custody_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
     checked = cli_json(
-        db,
+        lab_db,
         capsys,
         "instrument",
         "check-in",
@@ -25,11 +24,11 @@ def test_custody_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
         "2026-12-17",
     )
     assert checked["location"] == "lab"
-    assert cli_json(db, capsys, "instrument", "custody", "1")["event_type"] == "check_in"
-    overdue = cli_json(db, capsys, "instrument", "overdue", "--as-of", "2026-12-20")
+    assert cli_json(lab_db, capsys, "instrument", "custody", "1")["event_type"] == "check_in"
+    overdue = cli_json(lab_db, capsys, "instrument", "overdue", "--as-of", "2026-12-20")
     assert overdue[0]["days_overdue"] == 3
     transferred = cli_exit(
-        db,
+        lab_db,
         capsys,
         "instrument",
         "transfer",
@@ -42,23 +41,24 @@ def test_custody_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
         "bench-2",
     )
     assert transferred == 0
-    history = cli_json(db, capsys, "instrument", "history", "1")
+    history = cli_json(lab_db, capsys, "instrument", "history", "1")
     assert [event["event_type"] for event in history] == ["check_in", "transfer"]
-    label = cli_json(db, capsys, "instrument", "label", "1")
+    label = cli_json(lab_db, capsys, "instrument", "label", "1")
     assert label["instrument_code"] == "CAL-1"
     assert label["customer_code"] == "ACME"
     assert (
         cli_exit(
-            db, capsys, "instrument", "check-out", "1", "--actor", "alice", "--on", "2026-12-16"
+            lab_db, capsys, "instrument", "check-out", "1", "--actor", "alice", "--on", "2026-12-16"
         )
         == 0
     )
-    assert cli_json(db, capsys, "instrument", "overdue", "--as-of", "2026-12-20") == []
-    assert run_cli(db, "instrument", "labels", "--as-of", "2026-12-20", "--csv") == 0
+    assert cli_json(lab_db, capsys, "instrument", "overdue", "--as-of", "2026-12-20") == []
+    assert run_cli(lab_db, "instrument", "labels", "--as-of", "2026-12-20", "--csv") == 0
     assert capsys.readouterr().out.startswith("customer_code,customer_name")
 
 
-def test_custody_without_events_is_not_found(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    seeded_cli(db, capsys)
-    assert run_cli(db, "instrument", "custody", "1") == 2
+def test_custody_without_events_is_not_found(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_cli(lab_db, "instrument", "custody", "1") == 2
     assert "no custody events" in capsys.readouterr().err

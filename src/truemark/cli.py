@@ -52,6 +52,7 @@ from truemark import (
     cli_feedback,
     cli_forecast,
     cli_instruments,
+    cli_intercomparisons,
     cli_intervals,
     cli_jobs,
     cli_loans,
@@ -154,6 +155,7 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_shifts,
     cli_objectives,
     cli_method_validation,
+    cli_intercomparisons,
 )
 
 

@@ -5,35 +5,33 @@ from typing import Any
 
 import pytest
 
-from helpers import add_point_cli, cli_exit, cli_json, create_job_cli, record_cli, seeded_cli
+from helpers import add_point_cli, cli_exit, cli_json, create_job_cli, record_cli
 
 
-def _awaiting(db: Path, capsys: pytest.CaptureFixture[str], *, measured: bool) -> None:
-    seeded_cli(db, capsys)
-    create_job_cli(db)
+def _awaiting(lab_db: Path, capsys: pytest.CaptureFixture[str], *, measured: bool) -> None:
+    create_job_cli(lab_db)
     if measured:
-        add_point_cli(db)
-        record_cli(db, "as_found", "10.9")
-        record_cli(db, "as_left", "10.1")
+        add_point_cli(lab_db)
+        record_cli(lab_db, "as_found", "10.9")
+        record_cli(lab_db, "as_left", "10.1")
     capsys.readouterr()
     for target in ("scheduled", "in_progress", "awaiting_review"):
-        cli_json(db, capsys, "job", "transition", "1", "--actor", "alice", "--to", target)
+        cli_json(lab_db, capsys, "job", "transition", "1", "--actor", "alice", "--to", target)
 
 
-def _complete(db: Path, capsys: pytest.CaptureFixture[str], on: str) -> Any:
-    return cli_json(
-        db, capsys, "job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", on
-    )
+def _complete(lab_db: Path, capsys: pytest.CaptureFixture[str], on: str) -> Any:
+    argv = ["job", "transition", "1", "--actor", "alice", "--to", "completed", "--on", on]
+    return cli_json(lab_db, capsys, *argv)
 
 
-def test_data_review_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _awaiting(db, capsys, measured=True)
+def test_data_review_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _awaiting(lab_db, capsys, measured=True)
 
     def dr(*argv: str) -> Any:
-        return cli_json(db, capsys, "data-review", *argv)
+        return cli_json(lab_db, capsys, "data-review", *argv)
 
     def refused(*argv: str) -> int:
-        return cli_exit(db, capsys, "data-review", *argv)
+        return cli_exit(lab_db, capsys, "data-review", *argv)
 
     # Self-review is refused; bob is the second person.
     assert (
@@ -77,20 +75,20 @@ def test_data_review_cli_flow(db: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert dr("workload")[0]["approved"] == 1
     stats = dr("stats", "--as-of", "2026-12-12")
     assert stats["approval_rate_pct"] == 100.0 and stats["avg_turnaround_days"] == 2.0
-    assert _complete(db, capsys, "2026-12-12")["status"] == "completed"
+    assert _complete(lab_db, capsys, "2026-12-12")["status"] == "completed"
 
 
 def test_pending_review_blocks_and_changes_send_job_back(
-    db: Path, capsys: pytest.CaptureFixture[str]
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _awaiting(db, capsys, measured=False)
+    _awaiting(lab_db, capsys, measured=False)
 
     def dr(*argv: str) -> Any:
-        return cli_json(db, capsys, "data-review", *argv)
+        return cli_json(lab_db, capsys, "data-review", *argv)
 
     dr("submit", "1", "--actor", "alice", "--reviewer", "bob", "--on", "2026-12-10")
     blocked = cli_exit(
-        db,
+        lab_db,
         capsys,
         "job",
         "transition",
@@ -114,10 +112,10 @@ def test_pending_review_blocks_and_changes_send_job_back(
         "no readings yet",
     )
     assert rejected["status"] == "changes_requested"
-    assert cli_json(db, capsys, "job", "show", "1")["status"] == "in_progress"
+    assert cli_json(lab_db, capsys, "job", "show", "1")["status"] == "in_progress"
     assert (
         cli_exit(
-            db,
+            lab_db,
             capsys,
             "data-review",
             "reject",

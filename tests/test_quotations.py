@@ -1,5 +1,7 @@
 """Quotations: priced lines, expiry, acceptance into jobs."""
 
+from typing import Any
+
 import pytest
 
 from helpers import ACTOR, make_customer, make_instrument
@@ -9,7 +11,7 @@ from truemark.errors import ConflictError, InvalidTransitionError, ValidationErr
 from truemark.jobs import get_job_by_code
 from truemark.measurements import list_points
 from truemark.procedures import add_procedure_point, set_procedure_price
-from truemark.quotations import QuotationStatus
+from truemark.quotations import QuotationStatus, QuoteLine
 from truemark.store import Store
 
 
@@ -25,18 +27,18 @@ def make_quote(store: Store) -> quotations.Quotation:
     )
 
 
+def _add_line(store: Store, quote_id: int, instrument_id: int, **kwargs: Any) -> QuoteLine:
+    return quotations_lines.add_quote_line(
+        store, actor=ACTOR, quotation_id=quote_id, instrument_id=instrument_id, **kwargs
+    )
+
+
 def test_line_price_snapshots_procedure_price(store: Store) -> None:
     quote = make_quote(store)
     instrument = make_instrument(store, quote.customer_id)
     procedure = make_procedure(store)
     set_procedure_price(store, actor=ACTOR, procedure_id=procedure.id, price_cents=12500)
-    line = quotations_lines.add_quote_line(
-        store,
-        actor=ACTOR,
-        quotation_id=quote.id,
-        instrument_id=instrument.id,
-        procedure_id=procedure.id,
-    )
+    line = _add_line(store, quote.id, instrument.id, procedure_id=procedure.id)
     assert line.unit_price_cents == 12500
     set_procedure_price(store, actor=ACTOR, procedure_id=procedure.id, price_cents=15000)
     refreshed = quotations.get_quotation(store, quote.id)
@@ -49,18 +51,10 @@ def test_line_refusals(store: Store) -> None:
     other_customer = make_customer(store, code="OTHER")
     foreign = make_instrument(store, other_customer.id, code="CAL-9")
     with pytest.raises(ValidationError, match="does not belong"):
-        quotations_lines.add_quote_line(
-            store,
-            actor=ACTOR,
-            quotation_id=quote.id,
-            instrument_id=foreign.id,
-            unit_price_cents=100,
-        )
+        _add_line(store, quote.id, foreign.id, unit_price_cents=100)
     instrument = make_instrument(store, quote.customer_id)
     with pytest.raises(ValidationError, match="required without a procedure"):
-        quotations_lines.add_quote_line(
-            store, actor=ACTOR, quotation_id=quote.id, instrument_id=instrument.id
-        )
+        _add_line(store, quote.id, instrument.id)
 
 
 def test_accept_creates_priced_jobs_with_points(store: Store) -> None:
@@ -78,14 +72,7 @@ def test_accept_creates_priced_jobs_with_points(store: Store) -> None:
         tolerance_minus="0.02",
         uncertainty="0.004",
     )
-    quotations_lines.add_quote_line(
-        store,
-        actor=ACTOR,
-        quotation_id=quote.id,
-        instrument_id=instrument.id,
-        procedure_id=procedure.id,
-        unit_price_cents=9900,
-    )
+    _add_line(store, quote.id, instrument.id, procedure_id=procedure.id, unit_price_cents=9900)
     with pytest.raises(InvalidTransitionError, match="only sent"):
         quotations_accept.accept_quotation(
             store, actor=ACTOR, quotation_id=quote.id, received_on="2026-12-10"
@@ -108,13 +95,7 @@ def test_accept_creates_priced_jobs_with_points(store: Store) -> None:
 def test_expiry_sweep_and_late_acceptance(store: Store) -> None:
     quote = make_quote(store)
     instrument = make_instrument(store, quote.customer_id)
-    quotations_lines.add_quote_line(
-        store,
-        actor=ACTOR,
-        quotation_id=quote.id,
-        instrument_id=instrument.id,
-        unit_price_cents=5000,
-    )
+    _add_line(store, quote.id, instrument.id, unit_price_cents=5000)
     quotations_accept.transition_quotation(
         store, actor=ACTOR, quotation_id=quote.id, target=QuotationStatus.SENT
     )

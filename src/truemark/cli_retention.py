@@ -162,7 +162,7 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "archive-batches",
             "list archive batches",
-            lambda store, args: approval.list_batches(
+            lambda store, args: approval.list_archive_batches(
                 store, status=args.status, **cc.page_kwargs(args)
             ),
             "id code record_type as_of retention_years eligible held archived status",

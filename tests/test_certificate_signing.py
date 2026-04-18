@@ -35,6 +35,10 @@ def make_certificate(store: Store, number: str = "CERT-1") -> Certificate:
     )
 
 
+def _sign(store: Store, certificate_id: int, signed_on: str = "2026-12-12") -> None:
+    sign_certificate(store, actor=ACTOR, certificate_id=certificate_id, signed_on=signed_on)
+
+
 def test_sign_and_verify_round_trip(store: Store, signing_env: None) -> None:
     certificate = make_certificate(store)
     assert signature_for(store, certificate.id) is None
@@ -54,30 +58,30 @@ def test_signing_refuses_without_env_key(store: Store, monkeypatch: pytest.Monke
     certificate = make_certificate(store)
     monkeypatch.delenv(KEY_ENV, raising=False)
     with pytest.raises(BlockedError, match="must be set"):
-        sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+        _sign(store, certificate.id)
     monkeypatch.setenv(KEY_ENV, "short")
     with pytest.raises(BlockedError, match="at least 16"):
-        sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+        _sign(store, certificate.id)
 
 
 def test_signing_refuses_resign_void_and_early_date(store: Store, signing_env: None) -> None:
     certificate = make_certificate(store)
     with pytest.raises(BlockedError, match="before certificate issue"):
-        sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-10")
-    sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+        _sign(store, certificate.id, "2026-12-10")
+    _sign(store, certificate.id)
     with pytest.raises(ConflictError, match="already signed"):
-        sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-13")
+        _sign(store, certificate.id, "2026-12-13")
     voided = void_certificate(store, actor=ACTOR, certificate_id=certificate.id, reason="bad print")
     assert voided.status == "void"
     other = make_certificate(store, "CERT-2")
     void_certificate(store, actor=ACTOR, certificate_id=other.id, reason="duplicate")
     with pytest.raises(BlockedError, match="void"):
-        sign_certificate(store, actor=ACTOR, certificate_id=other.id, signed_on="2026-12-12")
+        _sign(store, other.id)
 
 
 def test_tampered_payload_is_detected(store: Store, signing_env: None) -> None:
     certificate = make_certificate(store)
-    sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+    _sign(store, certificate.id)
     store.execute("UPDATE certificates SET result = 'fail' WHERE id = ?", (certificate.id,))
     verdict = verify_certificate(store, certificate.id)
     assert verdict.verdict == "tampered"
@@ -86,7 +90,7 @@ def test_tampered_payload_is_detected(store: Store, signing_env: None) -> None:
 
 def test_tampered_signature_is_detected(store: Store, signing_env: None) -> None:
     certificate = make_certificate(store)
-    sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+    _sign(store, certificate.id)
     store.execute(
         "UPDATE certificate_signatures SET signature = ? WHERE certificate_id = ?",
         ("0" * 64, certificate.id),
@@ -98,7 +102,7 @@ def test_tampered_signature_is_detected(store: Store, signing_env: None) -> None
 
 def test_amendment_chain_binds_predecessor(store: Store, signing_env: None) -> None:
     original = make_certificate(store)
-    sign_certificate(store, actor=ACTOR, certificate_id=original.id, signed_on="2026-12-12")
+    _sign(store, original.id)
     replacement = amend_certificate(
         store,
         actor=ACTOR,
@@ -112,7 +116,7 @@ def test_amendment_chain_binds_predecessor(store: Store, signing_env: None) -> N
     assert previous_link(store, get_certificate(store, replacement.id)) == payload_hash(
         store, get_certificate(store, original.id)
     )
-    sign_certificate(store, actor=ACTOR, certificate_id=replacement.id, signed_on="2026-12-15")
+    _sign(store, replacement.id, "2026-12-15")
     verdicts = verify_chain(store, replacement.id)
     assert [v.number for v in verdicts] == ["CERT-1", "CERT-1A"]
     assert all(v.verdict == "verified" for v in verdicts)
@@ -127,7 +131,7 @@ def test_verify_without_or_with_wrong_key_is_unverifiable(
     store: Store, signing_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     certificate = make_certificate(store)
-    sign_certificate(store, actor=ACTOR, certificate_id=certificate.id, signed_on="2026-12-12")
+    _sign(store, certificate.id)
     monkeypatch.delenv(KEY_ENV)
     assert verify_certificate(store, certificate.id).verdict == "unverifiable"
     monkeypatch.setenv(KEY_ENV, "rotated-signing-key-987654321")
@@ -139,7 +143,7 @@ def test_verify_without_or_with_wrong_key_is_unverifiable(
 def test_signature_summary_counts_coverage(store: Store, signing_env: None) -> None:
     first = make_certificate(store)
     make_certificate(store, "CERT-2")
-    sign_certificate(store, actor=ACTOR, certificate_id=first.id, signed_on="2026-12-12")
+    _sign(store, first.id)
     summary = signature_summary(store)
     assert summary.certificates == 2
     assert summary.signed == 1

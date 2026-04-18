@@ -7,6 +7,7 @@ from truemark import archive_approval as approval
 from truemark.archive_batches import assess_archive, get_batch
 from truemark.errors import BlockedError, ValidationError
 from truemark.legal_holds import (
+    LegalHold,
     active_hold_count,
     hold_age_days,
     list_holds,
@@ -16,6 +17,27 @@ from truemark.legal_holds import (
 )
 from truemark.retention_policy import list_policies, policy_years, set_policy
 from truemark.store import Store
+
+
+def _hold(
+    store: Store,
+    code: str,
+    record_type: str,
+    reason: str,
+    *,
+    record_id: int | None = None,
+    customer_id: int | None = None,
+) -> LegalHold:
+    return place_hold(
+        store,
+        actor=ACTOR,
+        code=code,
+        record_type=record_type,
+        reason=reason,
+        placed_on="2026-12-20",
+        record_id=record_id,
+        customer_id=customer_id,
+    )
 
 
 def test_policy_upsert_and_default(store: Store) -> None:
@@ -43,26 +65,10 @@ def test_policy_upsert_and_default(store: Store) -> None:
 def test_hold_scopes_and_release(store: Store) -> None:
     customer = make_customer(store)
     job = make_completed_job(store)
-    by_record = place_hold(
-        store,
-        actor=ACTOR,
-        code="LH-1",
-        record_type="calibration_jobs",
-        record_id=job.id,
-        reason="dispute",
-        placed_on="2026-12-20",
-    )
+    by_record = _hold(store, "LH-1", "calibration_jobs", "dispute", record_id=job.id)
     assert record_is_held(store, "calibration_jobs", job.id)
     assert not record_is_held(store, "calibration_jobs", job.id + 99)
-    by_customer = place_hold(
-        store,
-        actor=ACTOR,
-        code="LH-2",
-        record_type="invoices",
-        customer_id=customer.id,
-        reason="audit",
-        placed_on="2026-12-20",
-    )
+    by_customer = _hold(store, "LH-2", "invoices", "audit", customer_id=customer.id)
     assert record_is_held(store, "invoices", 7, customer_id=customer.id)
     assert not record_is_held(store, "invoices", 7, customer_id=customer.id + 1)
     assert active_hold_count(store, "calibration_jobs") == 1
@@ -82,14 +88,7 @@ def test_hold_scopes_and_release(store: Store) -> None:
             reason="early",
         )
     with pytest.raises(BlockedError):
-        place_hold(
-            store,
-            actor=ACTOR,
-            code="LH-3",
-            record_type="widgets",
-            reason="x",
-            placed_on="2026-12-20",
-        )
+        _hold(store, "LH-3", "widgets", "x")
 
 
 def test_archive_batch_lifecycle(store: Store) -> None:
@@ -114,7 +113,7 @@ def test_archive_batch_lifecycle(store: Store) -> None:
     )
     assert done.status == "completed"
     assert get_batch(store, batch.id).archived == 1
-    listed = approval.list_batches(store, status="completed")
+    listed = approval.list_archive_batches(store, status="completed")
     assert [item.code for item in listed] == ["ARC-1"]
     summary = approval.archive_summary(store)
     assert summary["records_archived"] == 1
@@ -123,15 +122,7 @@ def test_archive_batch_lifecycle(store: Store) -> None:
 
 def test_archive_held_records_and_reject(store: Store) -> None:
     job = make_completed_job(store)
-    place_hold(
-        store,
-        actor=ACTOR,
-        code="LH-9",
-        record_type="calibration_jobs",
-        record_id=job.id,
-        reason="litigation",
-        placed_on="2026-12-20",
-    )
+    _hold(store, "LH-9", "calibration_jobs", "litigation", record_id=job.id)
     batch = assess_archive(
         store,
         actor=ACTOR,

@@ -6,15 +6,9 @@ from decimal import Decimal
 import pytest
 
 from helpers import ACTOR, seeded_instrument
+from truemark import demand_report as report
 from truemark.demand_forecast import generate_forecast, get_forecast
 from truemark.demand_history import expected_for, monthly_history
-from truemark.demand_report import (
-    approve_forecast,
-    forecast_lines,
-    forecast_summary,
-    list_forecasts,
-    period_demand,
-)
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import apply_procedure, create_job
 from truemark.procedures import add_procedure_point, create_procedure
@@ -84,26 +78,26 @@ def test_generate_and_approve_forecast(store: Store) -> None:
     ]
     forecast = make_forecast(store)
     assert forecast.status == "draft"
-    lines = forecast_lines(store, forecast.id, procedure_id=procedure_id)
+    lines = report.forecast_lines(store, forecast.id, procedure_id=procedure_id)
     assert [line.period for line in lines] == ["2027-01", "2027-02"]
     # Mean 1.5, trend +1/month: Jan 2.50, Feb 3.50; band spread 0.5.
     assert [line.expected_jobs for line in lines] == [Decimal("2.50"), Decimal("3.50")]
     assert lines[0].low_jobs == Decimal("2.00") and lines[0].high_jobs == Decimal("3.00")
     assert lines[0].basis_jobs == 3
     assert lines[0].expected_minutes == 150
-    summary = forecast_summary(store, forecast.id)
+    summary = report.forecast_summary(store, forecast.id)
     assert (summary.procedures, summary.periods) == (1, 2)
     assert summary.expected_jobs == Decimal("6.00") and summary.expected_minutes == 360
-    periods = period_demand(store, forecast.id)
+    periods = report.period_demand(store, forecast.id)
     assert [row.period for row in periods] == ["2027-01", "2027-02"]
-    approved = approve_forecast(store, actor=ACTOR, forecast_id=forecast.id)
+    approved = report.approve_forecast(store, actor=ACTOR, forecast_id=forecast.id)
     assert approved.status == "approved"
     with pytest.raises(BlockedError):
-        approve_forecast(store, actor=ACTOR, forecast_id=forecast.id)
+        report.approve_forecast(store, actor=ACTOR, forecast_id=forecast.id)
     second = make_forecast(store, code="FC-2", horizon=1, on="2026-12-17")
-    approve_forecast(store, actor=ACTOR, forecast_id=second.id)
+    report.approve_forecast(store, actor=ACTOR, forecast_id=second.id)
     assert get_forecast(store, forecast.id).status == "superseded"
-    assert [row.code for row in list_forecasts(store, status="approved")] == ["FC-2"]
+    assert [row.code for row in report.list_forecasts(store, status="approved")] == ["FC-2"]
 
 
 def test_generate_forecast_validation(store: Store) -> None:
