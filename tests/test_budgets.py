@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR
+from helpers import ACTOR, make_procedure
 from truemark.budgets import (
     StoredComponent,
     add_component,
@@ -16,21 +16,9 @@ from truemark.budgets import (
     remove_component,
 )
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
-from truemark.procedures import create_procedure, set_procedure_active
-from truemark.specs import Procedure
+from truemark.procedures import set_procedure_active
 from truemark.store import Store
 from truemark.uncertainty import ComponentKind, Distribution
-
-
-def make_procedure(store: Store, code: str = "PROC-CAL") -> Procedure:
-    return create_procedure(
-        store,
-        actor=ACTOR,
-        code=code,
-        name="Caliper calibration",
-        instrument_type="caliper",
-        required_competency=3,
-    )
 
 
 def test_parse_kind_and_distribution() -> None:
