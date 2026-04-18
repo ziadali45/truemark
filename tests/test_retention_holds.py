@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer
+from helpers import ACTOR, make_completed_job
 from truemark import archive_approval as approval
 from truemark.archive_batches import assess_archive, get_batch
 from truemark.errors import BlockedError, ValidationError
@@ -16,6 +16,7 @@ from truemark.legal_holds import (
     release_hold,
 )
 from truemark.retention_policy import list_policies, policy_years, set_policy
+from truemark.specs import CalibrationJob, Customer
 from truemark.store import Store
 
 
@@ -62,9 +63,10 @@ def test_policy_upsert_and_default(store: Store) -> None:
         set_policy(store, actor=ACTOR, record_type="invoices", retention_years=51, on="2026-12-02")
 
 
-def test_hold_scopes_and_release(store: Store) -> None:
-    customer = make_customer(store)
-    job = make_completed_job(store)
+def test_hold_scopes_and_release(
+    store: Store, customer: Customer, completed_job: CalibrationJob
+) -> None:
+    job = completed_job
     by_record = _hold(store, "LH-1", "calibration_jobs", "dispute", record_id=job.id)
     assert record_is_held(store, "calibration_jobs", job.id)
     assert not record_is_held(store, "calibration_jobs", job.id + 99)
@@ -120,8 +122,8 @@ def test_archive_batch_lifecycle(store: Store) -> None:
     assert summary["total_batches"] == 1
 
 
-def test_archive_held_records_and_reject(store: Store) -> None:
-    job = make_completed_job(store)
+def test_archive_held_records_and_reject(store: Store, completed_job: CalibrationJob) -> None:
+    job = completed_job
     _hold(store, "LH-9", "calibration_jobs", "litigation", record_id=job.id)
     batch = assess_archive(
         store,

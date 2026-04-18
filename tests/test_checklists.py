@@ -16,7 +16,7 @@ from truemark.checklists_report import job_progress, open_checklists
 from truemark.errors import BlockedError, ChecklistIncompleteError, ConflictError, ValidationError
 from truemark.jobs import apply_procedure
 from truemark.jobs_lifecycle import transition_job
-from truemark.specs import JobStatus
+from truemark.specs import JobStatus, Procedure
 from truemark.store import Store
 
 
@@ -54,8 +54,7 @@ def _sign(
     return sign_step(store, result=result, on=on, note=note, **kwargs)
 
 
-def test_template_and_step_validation(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_template_and_step_validation(store: Store, procedure: Procedure) -> None:
     template_id = _template_with_steps(store, procedure.id)
     steps = list_steps(store, template_id)
     assert [(s.position, s.title, s.required) for s in steps] == [
