@@ -91,3 +91,17 @@ def test_improvement_cli_refusals(lab_db: Path, capsys: pytest.CaptureFixture[st
     assert missing == 2
     bad_status = cli_exit(lab_db, capsys, "procedure", "improvements", "--status", "pending")
     assert bad_status == 2
+
+
+def test_improvement_owner_and_stale_leaves(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _budgeted(lab_db, capsys)
+    _open(lab_db, capsys)
+    owners = cli_json(lab_db, capsys, "procedure", "improvement-owners", "--as-of", "2027-02-15")
+    assert owners[0]["owner"] == "sam" and owners[0]["open_count"] == 1
+    stale = cli_json(lab_db, capsys, "procedure", "improvement-stale", "--as-of", "2027-02-15")
+    assert [row["code"] for row in stale] == ["IMP-CLI"]
+    assert stale[0]["days_since_update"] == 57
+    fresh = cli_json(lab_db, capsys, "procedure", "improvement-stale", "--as-of", "2027-01-05")
+    assert fresh == []
