@@ -59,10 +59,10 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Reference standards | `standard create/list/show/retire` |
 | Instruments | `instrument create/list/show/retire` |
 | Jobs | `job create/list/show/assign/transition/apply-procedure/batch-create/batch-list/batch-show/batch-items/batch-run/batch-summary` |
-| Procedures | `procedure create/list/show/deactivate/add-point/points` |
+| Procedures | `procedure create/list/show/deactivate/add-point/points/improvement-*` |
 | Measurements | `measurement add/list/record` |
 | Nonconformances | `nonconformance open/list/close` |
-| Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary` |
+| Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary/guarded-lookup/lookup-*` |
 | Invoices | `invoice create/list/show/transition` |
 | Import | `import customers/instruments/standards/bundle` |
 | Export | `export jobs/certificates/invoices/due/bundle` |
@@ -103,6 +103,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Entry rules | `entry-rule create/list/show/update/check/deactivate` |
 | Error log | `error list/show/summary/prune` |
 | Loans | `loan create/list/show/checkout/return/invoice/cancel/charges/overdue/summary` |
+| Intercomparisons | `intercomparison open/record-result/close/cancel/list/show/results/assessment/summary/participant-history/overdue/register-summary` |
 
 ## Planning ahead
 
