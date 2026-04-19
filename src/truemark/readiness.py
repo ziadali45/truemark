@@ -29,10 +29,23 @@ from typing import NamedTuple
 
 from truemark import records, validation
 from truemark.dates import parse_date
-from truemark.errors import ValidationError
+from truemark.errors import BlockedError, NotFoundError, ValidationError
 from truemark.store import Store
 
-_COLUMNS = "id, code, accrediting_body, owner, status, opened_on, audit_on, opened_by, closed_on, note"
+_COLUMNS = ", ".join(
+    (
+        "id",
+        "code",
+        "accrediting_body",
+        "owner",
+        "status",
+        "opened_on",
+        "audit_on",
+        "opened_by",
+        "closed_on",
+        "note",
+    )
+)
 _ITEM_COLUMNS = (
     "id, readiness_id, item_key, category, title, required, status,"
     " evidence, checked_by, checked_on"
@@ -138,3 +151,124 @@ def open_readiness(
             )
         _audit(store, actor, "open", readiness_id, cleaned_code)
     return get_readiness(store, readiness_id)
+
+
+def list_readiness(
+    store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[Readiness]:
+    """Checklists by audit date, optionally one status only."""
+    records.validate_status("readiness checklist", status, ("open", "ready", "cancelled"))
+    return records.list_filtered(
+        store,
+        Readiness,
+        "audit_readiness",
+        _COLUMNS,
+        [("status", status)],
+        "audit_on, code",
+        page=(limit, offset),
+    )
+
+
+def list_items(store: Store, readiness_id: int) -> list[ReadinessItem]:
+    """Checklist items in seeded order; the checklist must exist."""
+    get_readiness(store, readiness_id)
+    return records.list_filtered(
+        store,
+        ReadinessItem,
+        "readiness_items",
+        _ITEM_COLUMNS,
+        [("readiness_id", readiness_id)],
+        "id",
+    )
+
+
+def _require_open(checklist: Readiness) -> None:
+    if checklist.status != "open":
+        raise BlockedError(f"readiness checklist {checklist.code} is {checklist.status}")
+
+
+def _find_item(store: Store, readiness_id: int, item_key: str) -> ReadinessItem:
+    cleaned = validation.require_code("item_key", item_key)
+    for item in list_items(store, readiness_id):
+        if item.item_key == cleaned:
+            return item
+    raise NotFoundError(f"readiness item {cleaned!r} not found")
+
+
+def _set_item(
+    store: Store,
+    *,
+    actor: str,
+    readiness_id: int,
+    item_key: str,
+    evidence: str,
+    checked_on: str,
+    target: str,
+) -> ReadinessItem:
+    checklist = get_readiness(store, readiness_id)
+    _require_open(checklist)
+    item = _find_item(store, readiness_id, item_key)
+    if target == "waived" and item.required:
+        raise BlockedError(f"required item {item.item_key} cannot be waived")
+    if item.status != "pending":
+        raise BlockedError(f"readiness item {item.item_key} is already {item.status}")
+    checked = parse_date("checked_on", checked_on)
+    if checked < checklist.opened_on:
+        raise ValidationError(f"checked_on {checked} precedes opened_on {checklist.opened_on}")
+    cleaned_evidence = validation.require_text("evidence", evidence, max_length=500)
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "readiness_items",
+            item.id,
+            {
+                "status": target,
+                "evidence": cleaned_evidence,
+                "checked_by": actor,
+                "checked_on": checked.isoformat(),
+            },
+        )
+        _audit(store, actor, target, readiness_id, item.item_key)
+    return _find_item(store, readiness_id, item.item_key)
+
+
+def complete_item(
+    store: Store,
+    *,
+    actor: str,
+    readiness_id: int,
+    item_key: str,
+    checked_on: str,
+    evidence: str,
+) -> ReadinessItem:
+    """Complete one item, naming the evidence an assessor can inspect."""
+    return _set_item(
+        store,
+        actor=actor,
+        readiness_id=readiness_id,
+        item_key=item_key,
+        evidence=evidence,
+        checked_on=checked_on,
+        target="done",
+    )
+
+
+def waive_item(
+    store: Store,
+    *,
+    actor: str,
+    readiness_id: int,
+    item_key: str,
+    reason: str,
+    checked_on: str,
+) -> ReadinessItem:
+    """Waive an optional item with a reason; required items refuse."""
+    return _set_item(
+        store,
+        actor=actor,
+        readiness_id=readiness_id,
+        item_key=item_key,
+        evidence=reason,
+        checked_on=checked_on,
+        target="waived",
+    )
