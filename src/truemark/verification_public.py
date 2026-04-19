@@ -42,6 +42,24 @@ class PublicLookup(NamedTuple):
     forgery_signal: bool
 
 
+def verdict_for(status: str, next_due_on: date, on: date) -> str:
+    """The plain-language validity verdict for one certificate.
+
+    Shared by the single-number public lookup and the bulk
+    validity export so the two public surfaces can never drift:
+    void and superseded report as themselves however their dates
+    look, a current certificate past its due date is past due,
+    and everything else current is in force.
+    """
+    if status == "void":
+        return "void"
+    if status == "superseded":
+        return "superseded"
+    if next_due_on < on:
+        return "past_due"
+    return "in_force"
+
+
 def _certificate_row(store: Store, number: str) -> sqlite3.Row | None:
     return store.query_one(
         "SELECT id, number, issued_on, result, next_due_on, status"
@@ -78,14 +96,7 @@ def public_lookup(
     issued_on = date.fromisoformat(str(row["issued_on"]))
     next_due_on = date.fromisoformat(str(row["next_due_on"]))
     status = str(row["status"])
-    if status == "void":
-        verdict = "void"
-    elif status == "superseded":
-        verdict = "superseded"
-    elif next_due_on < on:
-        verdict = "past_due"
-    else:
-        verdict = "in_force"
+    verdict = verdict_for(status, next_due_on, on)
     current = resolve_current(store, int(row["id"]))
     code_row = store.query_one(
         "SELECT status FROM verification_codes WHERE certificate_id = ?"
@@ -129,11 +140,6 @@ def lookup_verdict_counts(store: Store, *, as_of: str) -> dict[str, int]:
     )
     counts = {"in_force": 0, "past_due": 0, "superseded": 0, "void": 0}
     for row in rows:
-        status = str(row["status"])
-        if status in ("superseded", "void"):
-            counts[status] += 1
-        elif date.fromisoformat(str(row["next_due_on"])) < on:
-            counts["past_due"] += 1
-        else:
-            counts["in_force"] += 1
+        verdict = verdict_for(str(row["status"]), date.fromisoformat(str(row["next_due_on"])), on)
+        counts[verdict] += 1
     return counts
