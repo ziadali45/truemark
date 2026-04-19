@@ -178,8 +178,11 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_six = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 6")
     )
+    chapter_seven = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 7")
+    )
     assert chapter_two < chapter_three < chapter_four < chapter_five < chapter_six
-    assert chapter_six == len(headings) - 1
+    assert chapter_six < chapter_seven == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -367,3 +370,18 @@ def test_handbook_chapter_six_guidance_pinned() -> None:
     assert "second result from the same participant is refused" in body
     assert "at least two participants\nhave reported" in body
     assert "claim problem as much as a measurement problem" in body
+
+
+def test_handbook_chapter_seven_validity_named() -> None:
+    expected = {
+        "certificate validity-export",
+        "certificate validity-expiring",
+        "certificate validity-summary",
+        "certificate validity-buckets",
+        "certificate validity-csv",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=25)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "silently drops a void" in body
+    assert "already-late ones" in body
+    assert "check the row count it loaded" in body

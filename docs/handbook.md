@@ -8,7 +8,8 @@ breach forecasting, workload balancing and equipment replacement
 invoice disputes (chapter 4), for transfer pricing,
 uncertainty studies and backup verification (chapter 5), and
 for budget improvement, guarded lookup and intercomparisons
-(chapter 6). Every
+(chapter 6), and for validity export, audit readiness, customer
+onboarding and equipment history analytics (chapter 7). Every
 command named here exists in the CLI; a test pins the handbook
 to the real command surface.
 
@@ -362,3 +363,32 @@ before judging a single verdict, chase rounds still open after
 their closing date in `intercomparison overdue`, and take
 `intercomparison register-summary` to the quality review for
 round and verdict totals across the whole register.
+
+## Chapter 7: validity export, readiness, onboarding, history
+
+Partners who mirror certificate validity — a customer portal,
+an accreditation spot-check file, a recall mailing list — pull
+the whole register with `certificate validity-export`, never by
+scraping the single-number lookup. The export carries exactly
+the public-safe fields: number, verdict, days to due, result,
+issue and due dates, status, and the current number a
+superseded certificate resolves to. Void and superseded rows
+stay in the export; a mirror that silently drops a void
+certificate is worse than no mirror. Filter with `--verdict`
+to pull one slice, and always state `--as-of`: an export
+without a date cannot be replayed when a partner disputes a
+row. The verdict wording is shared with the public lookup, so
+an export row and a lookup answer for the same number on the
+same date always agree. Before a review, read
+`certificate validity-summary` for verdict totals, the 30- and
+90-day expiry horizons and the longest past-due age. Work
+reminders from `certificate validity-expiring`, which lists
+current certificates due inside the window and deliberately
+excludes the already-late ones — those belong on the recall
+list, not the reminder list. Plan bench workload from
+`certificate validity-buckets`, which reports every due band
+even when empty, so a missing band never has to be guessed at.
+Hand a receiving system `certificate validity-csv` and make it
+check the row count it loaded against the count the export
+claimed to send; a truncated mirror that loads cleanly is the
+failure this leaf exists to catch.
