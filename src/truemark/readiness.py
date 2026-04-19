@@ -272,3 +272,94 @@ def waive_item(
         checked_on=checked_on,
         target="waived",
     )
+
+
+class ReadinessScore(NamedTuple):
+    readiness_id: int
+    code: str
+    status: str
+    required_total: int
+    required_done: int
+    optional_total: int
+    optional_done: int
+    optional_waived: int
+    pending_required: int
+    score_pct: int
+    blockers: tuple[str, ...]
+
+
+def readiness_score(store: Store, readiness_id: int) -> ReadinessScore:
+    """Completion position: required evidence first, blockers named.
+
+    The score counts required items only. Optional items are
+    reported beside it, never inside it, so waiving every
+    optional item cannot inflate a readiness claim.
+    """
+    checklist = get_readiness(store, readiness_id)
+    items = list_items(store, readiness_id)
+    required = [item for item in items if item.required]
+    optional = [item for item in items if not item.required]
+    required_done = sum(1 for item in required if item.status == "done")
+    blockers = tuple(item.item_key for item in required if item.status == "pending")
+    return ReadinessScore(
+        readiness_id=checklist.id,
+        code=checklist.code,
+        status=checklist.status,
+        required_total=len(required),
+        required_done=required_done,
+        optional_total=len(optional),
+        optional_done=sum(1 for item in optional if item.status == "done"),
+        optional_waived=sum(1 for item in optional if item.status == "waived"),
+        pending_required=len(blockers),
+        score_pct=(100 * required_done // len(required)) if required else 100,
+        blockers=blockers,
+    )
+
+
+def blockers(store: Store, readiness_id: int) -> list[ReadinessItem]:
+    """Pending required items, in checklist order: the work that blocks ready."""
+    get_readiness(store, readiness_id)
+    return [
+        item
+        for item in list_items(store, readiness_id)
+        if item.required and item.status == "pending"
+    ]
+
+
+def _finish(
+    store: Store, actor: str, readiness_id: int, closed_on: str, note: str, target: str
+) -> Readiness:
+    checklist = get_readiness(store, readiness_id)
+    _require_open(checklist)
+    closed = parse_date("closed_on", closed_on)
+    if closed < checklist.opened_on:
+        raise ValidationError(f"closed_on {closed} precedes opened_on {checklist.opened_on}")
+    cleaned_note = validation.require_text("note", note)
+    if target == "ready":
+        pending = blockers(store, readiness_id)
+        if pending:
+            names = ", ".join(item.item_key for item in pending)
+            raise BlockedError(f"required items still pending: {names}")
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "audit_readiness",
+            readiness_id,
+            {"status": target, "closed_on": closed.isoformat(), "note": cleaned_note},
+        )
+        _audit(store, actor, target, readiness_id, cleaned_note)
+    return get_readiness(store, readiness_id)
+
+
+def close_readiness(
+    store: Store, *, actor: str, readiness_id: int, closed_on: str, note: str
+) -> Readiness:
+    """Close as ready; refused while required evidence is pending."""
+    return _finish(store, actor, readiness_id, closed_on, note, "ready")
+
+
+def cancel_readiness(
+    store: Store, *, actor: str, readiness_id: int, note: str, closed_on: str
+) -> Readiness:
+    """Cancel a checklist with a reason; items and evidence stay."""
+    return _finish(store, actor, readiness_id, closed_on, note, "cancelled")
