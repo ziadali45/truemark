@@ -21,6 +21,7 @@ from truemark import (
 )
 from truemark import cli_common as cc
 from truemark.cli_lookup import register_lookup
+from truemark.cli_validity import register_validity
 from truemark.dates import parse_date
 from truemark.jobs import get_job
 from truemark.store import Store
@@ -128,6 +129,7 @@ def register(
     _register_tables(group)
     _register_id_leaves(group)
     register_lookup(group)
+    register_validity(group)
 
 
 def _register_tables(

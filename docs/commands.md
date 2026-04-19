@@ -127,6 +127,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate verification-codes`
 - `truemark certificate verification-qr`
 - `truemark certificate verification-revoke`
+- `truemark certificate validity-buckets`
+- `truemark certificate validity-csv`
+- `truemark certificate validity-expiring`
+- `truemark certificate validity-export`
+- `truemark certificate validity-summary`
 - `truemark certificate verification-summary`
 - `truemark certificate verify`
 - `truemark certificate void`
