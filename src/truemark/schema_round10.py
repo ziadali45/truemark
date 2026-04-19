@@ -58,4 +58,32 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON intercomparison_results (intercomparison_id, participant);
         """,
     ),
+    (
+        100,
+        "accreditation audit readiness checklists",
+        """
+        CREATE TABLE audit_readiness (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            accrediting_body TEXT NOT NULL, owner TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'ready', 'cancelled')),
+            opened_on TEXT NOT NULL, audit_on TEXT NOT NULL,
+            opened_by TEXT NOT NULL, closed_on TEXT,
+            note TEXT NOT NULL DEFAULT '', CHECK (audit_on >= opened_on)
+        );
+        CREATE TABLE readiness_items (
+            id INTEGER PRIMARY KEY,
+            readiness_id INTEGER NOT NULL REFERENCES audit_readiness(id),
+            item_key TEXT NOT NULL, category TEXT NOT NULL,
+            title TEXT NOT NULL, required INTEGER NOT NULL DEFAULT 1
+                CHECK (required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'waived')),
+            evidence TEXT NOT NULL DEFAULT '', checked_by TEXT NOT NULL DEFAULT '',
+            checked_on TEXT, UNIQUE (readiness_id, item_key)
+        );
+        CREATE INDEX readiness_items_idx
+            ON readiness_items (readiness_id, status);
+        """,
+    ),
 )
