@@ -3,7 +3,7 @@
 import pytest
 
 from helpers import ACTOR
-from truemark import readiness
+from truemark import readiness, readiness_report
 from truemark.errors import BlockedError, NotFoundError, ValidationError
 from truemark.store import Store
 
@@ -123,3 +123,33 @@ def test_close_refused_until_required_done(store: Store) -> None:
     assert closed.status == "ready"
     with pytest.raises(BlockedError, match="is ready"):
         _complete(store, checklist.id, "records-retention", "late", on="2027-02-16")
+
+
+def test_cancel_keeps_items(store: Store) -> None:
+    checklist = _open(store)
+    cancelled = readiness.cancel_readiness(
+        store,
+        actor=ACTOR,
+        readiness_id=checklist.id,
+        note="visit postponed",
+        closed_on="2027-01-25",
+    )
+    assert cancelled.status == "cancelled"
+    assert len(readiness.list_items(store, checklist.id)) == 8
+
+
+def test_register_reports(store: Store) -> None:
+    first = _open(store, code="RDY-1", owner="sam")
+    _open(store, code="RDY-2", owner="lee")
+    _complete(store, first.id, "scope-current", "scope register rev 12")
+    overdue = readiness_report.overdue_readiness(store, as_of="2027-03-11")
+    assert [row.code for row in overdue] == ["RDY-1", "RDY-2"]
+    assert overdue[0].days_overdue == 10 and overdue[0].pending_required == 5
+    summary = readiness_report.readiness_summary(store, as_of="2027-03-11")
+    assert summary.open_checklists == 2 and summary.overdue_open == 2
+    assert summary.pending_required_items == 11 and summary.fully_ready_open == 0
+    owners = readiness_report.owner_workload(store)
+    assert [(row.owner, row.pending_required) for row in owners] == [("lee", 6), ("sam", 5)]
+    categories = readiness_report.category_blockers(store)
+    assert categories[0].category == "scope" and categories[0].pending_required == 3
+    assert categories[0].checklists_blocked == 2
