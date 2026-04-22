@@ -392,3 +392,29 @@ Hand a receiving system `certificate validity-csv` and make it
 check the row count it loaded against the count the export
 claimed to send; a truncated mirror that loads cleanly is the
 failure this leaf exists to catch.
+
+An assessment visit is lost in the weeks before it, so open
+the preparation with `readiness open` as soon as the audit
+date is known, naming the accrediting body and the owner who
+carries it. Opening seeds the standard evidence items; read
+them in `readiness items` and work the agenda in
+`readiness blockers`, which names only the pending required
+items. Complete each item with `readiness complete` and the
+evidence an assessor can ask for — a register revision, a
+certificate number, a minutes date — never with "done".
+Required items cannot be waived; optional ones may, through
+`readiness waive` with the reason the assessor will read.
+Watch the position in `readiness score`: the percentage
+counts required items only, so waiving optional work never
+inflates the claim. Close with `readiness close` when the
+blockers list is empty; it refuses while required evidence
+is pending, so a ready claim always matches the file. If the
+visit moves, `readiness cancel` with the reason and keep the
+preparation on record. Across visits, `readiness list` shows
+the register, `readiness show` one checklist,
+`readiness overdue` the open checklists already past their
+audit date, `readiness summary` the totals,
+`readiness owners` whose preparation load is heaviest, and
+`readiness categories` which evidence category keeps
+blocking. A category that blocks twice is a system problem,
+not a diary problem; fix the system before the next visit.

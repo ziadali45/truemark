@@ -385,3 +385,27 @@ def test_handbook_chapter_seven_validity_named() -> None:
     assert "silently drops a void" in body
     assert "already-late ones" in body
     assert "check the row count it loaded" in body
+
+
+def test_handbook_chapter_seven_readiness_named() -> None:
+    expected = {
+        "readiness open",
+        "readiness list",
+        "readiness show",
+        "readiness items",
+        "readiness complete",
+        "readiness waive",
+        "readiness score",
+        "readiness blockers",
+        "readiness close",
+        "readiness cancel",
+        "readiness overdue",
+        "readiness summary",
+        "readiness owners",
+        "readiness categories",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=50)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "Required items cannot be waived" in body
+    assert "counts required items only" in body
+    assert "A category that blocks twice is a system problem" in body
