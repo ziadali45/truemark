@@ -86,4 +86,33 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON readiness_items (readiness_id, status);
         """,
     ),
+    (
+        101,
+        "customer onboarding workflow",
+        """
+        CREATE TABLE customer_onboardings (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            owner TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_progress'
+                CHECK (status IN ('in_progress', 'active', 'abandoned')),
+            started_on TEXT NOT NULL, target_on TEXT NOT NULL,
+            started_by TEXT NOT NULL, finished_on TEXT,
+            note TEXT NOT NULL DEFAULT '', CHECK (target_on >= started_on)
+        );
+        CREATE TABLE onboarding_steps (
+            id INTEGER PRIMARY KEY,
+            onboarding_id INTEGER NOT NULL REFERENCES customer_onboardings(id),
+            step_key TEXT NOT NULL, title TEXT NOT NULL,
+            position INTEGER NOT NULL, required INTEGER NOT NULL DEFAULT 1
+                CHECK (required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'waived')),
+            note TEXT NOT NULL DEFAULT '', done_by TEXT NOT NULL DEFAULT '',
+            done_on TEXT, UNIQUE (onboarding_id, step_key)
+        );
+        CREATE INDEX onboarding_steps_idx
+            ON onboarding_steps (onboarding_id, position);
+        """,
+    ),
 )
