@@ -68,6 +68,7 @@ from truemark import (
     cli_procedures,
     cli_proficiency,
     cli_quotations,
+    cli_readiness,
     cli_reports,
     cli_retention,
     cli_review,
@@ -156,6 +157,7 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_objectives,
     cli_method_validation,
     cli_intercomparisons,
+    cli_readiness,
 )
 
 
