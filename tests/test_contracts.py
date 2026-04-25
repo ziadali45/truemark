@@ -15,6 +15,7 @@ from truemark.contracts_generate import (
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.errors import BlockedError
 from truemark.jobs import get_job_by_code
+from truemark.specs import Customer
 from truemark.store import Store
 
 
@@ -52,8 +53,7 @@ def test_contract_lifecycle_and_generation(store: Store) -> None:
     assert expire_contracts(store, actor=ACTOR, as_of="2028-01-15") == ["CON-1"]
 
 
-def test_activation_requires_items(store: Store) -> None:
-    customer = make_customer(store)
+def test_activation_requires_items(store: Store, customer: Customer) -> None:
     contract = create_contract(
         store,
         actor=ACTOR,

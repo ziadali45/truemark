@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument
+from helpers import ACTOR, make_instrument
 from test_credit import draft_invoice
 from truemark.billing import transition_invoice
 from truemark.credit_holds import (
@@ -21,7 +21,7 @@ from truemark.dunning_promises import record_promise
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.jobs import create_job
 from truemark.payments import invoice_balance, record_payment
-from truemark.specs import InvoiceStatus
+from truemark.specs import Customer, InvoiceStatus
 from truemark.store import Store
 
 
@@ -35,8 +35,7 @@ def _release(store: Store, hold_id: int, reason: str, on: str, **extra: object) 
     return release_hold(store, **fields, **extra)  # type: ignore[arg-type]
 
 
-def test_manual_hold_blocks_new_jobs_until_released(store: Store) -> None:
-    customer = make_customer(store)
+def test_manual_hold_blocks_new_jobs_until_released(store: Store, customer: Customer) -> None:
     instrument = make_instrument(store, customer.id)
     hold = _place(store, customer.id, "dispute", "2026-12-20")
     assert hold.status == "active" and hold.source == "manual"
@@ -61,8 +60,7 @@ def test_manual_hold_blocks_new_jobs_until_released(store: Store) -> None:
     assert [row.id for row in list_holds(store, customer.id)] == [hold.id]
 
 
-def test_hold_placement_refusals(store: Store) -> None:
-    customer = make_customer(store)
+def test_hold_placement_refusals(store: Store, customer: Customer) -> None:
     _other_id, invoice_id = draft_invoice(store, "INV-H1")
     with pytest.raises(ValidationError, match="reason"):
         _place(store, customer.id, " ", "2026-12-20")
