@@ -281,9 +281,7 @@ def complete_step(
     required and names the evidence, not the effort.
     """
     fields = {"note": note, "done_on": done_on, "target": "done"}
-    return _set_step(
-        store, actor=actor, onboarding_id=onboarding_id, step_key=step_key, **fields
-    )
+    return _set_step(store, actor=actor, onboarding_id=onboarding_id, step_key=step_key, **fields)
 
 
 def waive_step(
@@ -311,4 +309,162 @@ def waive_step(
         note=reason,
         done_on=done_on,
         target="waived",
+    )
+
+
+class OnboardingProgress(NamedTuple):
+    onboarding_id: int
+    code: str
+    status: str
+    required_total: int
+    required_done: int
+    next_step: str
+    pending_required: int
+    score_pct: int
+
+
+class OverdueOnboarding(NamedTuple):
+    onboarding_id: int
+    code: str
+    customer_id: int
+    owner: str
+    target_on: date
+    days_overdue: int
+    next_step: str
+
+
+class OnboardingSummary(NamedTuple):
+    as_of: date
+    in_progress: int
+    active: int
+    abandoned: int
+    overdue: int
+    ready_to_finish: int
+
+
+def onboarding_progress(store: Store, onboarding_id: int) -> OnboardingProgress:
+    """Where one track stands: required done, next step, score.
+
+    The next step is the only agenda item that matters in a
+    customer call; everything after it is blocked behind it by
+    design, and everything before it is evidence already filed.
+    """
+    track = get_onboarding(store, onboarding_id)
+    steps = list_steps(store, onboarding_id)
+    required = [step for step in steps if step.required]
+    required_done = sum(1 for step in required if step.status == "done")
+    pending = [step for step in steps if step.status == "pending"]
+    return OnboardingProgress(
+        onboarding_id=track.id,
+        code=track.code,
+        status=track.status,
+        required_total=len(required),
+        required_done=required_done,
+        next_step=pending[0].step_key if pending else "",
+        pending_required=sum(1 for step in required if step.status == "pending"),
+        score_pct=(100 * required_done // len(required)) if required else 100,
+    )
+
+
+def _finish_track(
+    store: Store, actor: str, onboarding_id: int, finished_on: str, note: str, target: str
+) -> Onboarding:
+    track = get_onboarding(store, onboarding_id)
+    _require_in_progress(track)
+    finished = parse_date("finished_on", finished_on)
+    if finished < track.started_on:
+        raise ValidationError(f"finished_on {finished} precedes started_on {track.started_on}")
+    cleaned_note = validation.require_text("note", note)
+    if target == "active":
+        pending = [
+            step.step_key
+            for step in list_steps(store, onboarding_id)
+            if step.required and step.status == "pending"
+        ]
+        if pending:
+            raise BlockedError(f"required steps still pending: {', '.join(pending)}")
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "customer_onboardings",
+            onboarding_id,
+            {"status": target, "finished_on": finished.isoformat(), "note": cleaned_note},
+        )
+        _audit(store, actor, target, onboarding_id, cleaned_note)
+    return get_onboarding(store, onboarding_id)
+
+
+def finish_onboarding(
+    store: Store, *, actor: str, onboarding_id: int, finished_on: str, note: str
+) -> Onboarding:
+    """Finish onboarding as active; refused while required steps pend."""
+    return _finish_track(store, actor, onboarding_id, finished_on, note, "active")
+
+
+def abandon_onboarding(
+    store: Store, *, actor: str, onboarding_id: int, note: str, finished_on: str
+) -> Onboarding:
+    """Abandon a track with a reason; steps and notes stay readable."""
+    return _finish_track(store, actor, onboarding_id, finished_on, note, "abandoned")
+
+
+def overdue_onboardings(store: Store, *, as_of: str) -> list[OverdueOnboarding]:
+    """In-progress tracks past their target date, most overdue first."""
+    on = parse_date("as_of", as_of)
+    rows: list[OverdueOnboarding] = []
+    for track in list_onboardings(store, status="in_progress"):
+        if track.target_on >= on:
+            continue
+        progress = onboarding_progress(store, track.id)
+        rows.append(
+            OverdueOnboarding(
+                onboarding_id=track.id,
+                code=track.code,
+                customer_id=track.customer_id,
+                owner=track.owner,
+                target_on=track.target_on,
+                days_overdue=(on - track.target_on).days,
+                next_step=progress.next_step,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.days_overdue, row.code))
+
+
+def onboarding_summary(store: Store, *, as_of: str) -> OnboardingSummary:
+    """Track totals by status, with overdue and ready-to-finish counts.
+
+    Ready-to-finish tracks are pure delay: every required
+    check is done and only the finishing call remains, so a
+    non-zero count here is a same-day fix for the owner.
+    """
+    on = parse_date("as_of", as_of)
+    tracks = list_onboardings(store)
+    live = [track for track in tracks if track.status == "in_progress"]
+    return OnboardingSummary(
+        as_of=on,
+        in_progress=len(live),
+        active=sum(1 for track in tracks if track.status == "active"),
+        abandoned=sum(1 for track in tracks if track.status == "abandoned"),
+        overdue=sum(1 for track in live if track.target_on < on),
+        ready_to_finish=sum(
+            1 for track in live if onboarding_progress(store, track.id).pending_required == 0
+        ),
+    )
+
+
+def customer_history(store: Store, customer_id: int) -> list[Onboarding]:
+    """Every onboarding track for one customer, latest first.
+
+    A returning customer reads their earlier abandoned track
+    before starting again: the credit note that stopped the
+    first attempt is the first question of the second.
+    """
+    customers.get_customer(store, customer_id)
+    return records.list_filtered(
+        store,
+        Onboarding,
+        "customer_onboardings",
+        _COLUMNS,
+        [("customer_id", customer_id)],
+        "started_on DESC, id DESC",
     )
