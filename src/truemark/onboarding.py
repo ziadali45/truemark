@@ -32,7 +32,7 @@ from typing import NamedTuple
 
 from truemark import customers, records, validation
 from truemark.dates import parse_date
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 _COLUMNS = ", ".join(
@@ -202,4 +202,113 @@ def list_steps(store: Store, onboarding_id: int) -> list[OnboardingStep]:
         _STEP_COLUMNS,
         [("onboarding_id", onboarding_id)],
         "position",
+    )
+
+
+def _require_in_progress(track: Onboarding) -> None:
+    if track.status != "in_progress":
+        raise BlockedError(f"onboarding {track.code} is {track.status}")
+
+
+def _find_step(store: Store, onboarding_id: int, step_key: str) -> OnboardingStep:
+    cleaned = validation.require_code("step_key", step_key)
+    for step in list_steps(store, onboarding_id):
+        if step.step_key == cleaned:
+            return step
+    raise NotFoundError(f"onboarding step {cleaned!r} not found")
+
+
+def _set_step(
+    store: Store,
+    *,
+    actor: str,
+    onboarding_id: int,
+    step_key: str,
+    note: str,
+    done_on: str,
+    target: str,
+) -> OnboardingStep:
+    track = get_onboarding(store, onboarding_id)
+    _require_in_progress(track)
+    step = _find_step(store, onboarding_id, step_key)
+    if target == "waived" and step.required:
+        raise BlockedError(f"required step {step.step_key} cannot be waived")
+    if step.status != "pending":
+        raise BlockedError(f"onboarding step {step.step_key} is already {step.status}")
+    earlier = [
+        other
+        for other in list_steps(store, onboarding_id)
+        if other.position < step.position and other.status == "pending"
+    ]
+    if earlier:
+        names = ", ".join(other.step_key for other in earlier)
+        raise BlockedError(f"earlier steps still pending: {names}")
+    done = parse_date("done_on", done_on)
+    if done < track.started_on:
+        raise ValidationError(f"done_on {done} precedes started_on {track.started_on}")
+    cleaned_note = validation.require_text("note", note, max_length=500)
+    with store.mutation(actor) as actor:
+        records.update_fields(
+            store,
+            "onboarding_steps",
+            step.id,
+            {
+                "status": target,
+                "note": cleaned_note,
+                "done_by": actor,
+                "done_on": done.isoformat(),
+            },
+        )
+        _audit(store, actor, target, onboarding_id, step.step_key)
+    return _find_step(store, onboarding_id, step.step_key)
+
+
+def complete_step(
+    store: Store,
+    *,
+    actor: str,
+    onboarding_id: int,
+    step_key: str,
+    done_on: str,
+    note: str,
+) -> OnboardingStep:
+    """Complete the next step; earlier pending steps refuse out-of-order work.
+
+    The note is the handover record: which contact confirmed
+    intake, which credit reference answered, which contract
+    version was signed. A bare tick helps nobody when the
+    customer disputes terms six months later, so the note is
+    required and names the evidence, not the effort.
+    """
+    fields = {"note": note, "done_on": done_on, "target": "done"}
+    return _set_step(
+        store, actor=actor, onboarding_id=onboarding_id, step_key=step_key, **fields
+    )
+
+
+def waive_step(
+    store: Store,
+    *,
+    actor: str,
+    onboarding_id: int,
+    step_key: str,
+    reason: str,
+    done_on: str,
+) -> OnboardingStep:
+    """Waive an optional step with a reason, in workflow order.
+
+    Portal access and a first booking are genuinely optional:
+    some customers order by purchase order and book when their
+    own shutdown calendar allows. Waiving records that choice
+    instead of leaving the step pending forever and training
+    everyone to ignore the register.
+    """
+    return _set_step(
+        store,
+        actor=actor,
+        onboarding_id=onboarding_id,
+        step_key=step_key,
+        note=reason,
+        done_on=done_on,
+        target="waived",
     )
