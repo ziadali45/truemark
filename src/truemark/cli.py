@@ -62,6 +62,7 @@ from truemark import (
     cli_nonconformances,
     cli_notifications,
     cli_objectives,
+    cli_onboarding,
     cli_oot,
     cli_portal,
     cli_pricing,
@@ -158,6 +159,7 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_method_validation,
     cli_intercomparisons,
     cli_readiness,
+    cli_onboarding,
 )
 
 
