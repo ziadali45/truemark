@@ -14,6 +14,7 @@ from truemark.reports_uncertainty import (
     unassessable_points,
     understated_points,
 )
+from truemark.specs import Procedure
 from truemark.store import Store
 from truemark.uncertainty import ComponentKind, Distribution
 
@@ -34,8 +35,7 @@ def seed_budget(store: Store, procedure_id: int) -> None:
         )
 
 
-def test_budget_register_shows_dominant_and_blanks(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_budget_register_shows_dominant_and_blanks(store: Store, procedure: Procedure) -> None:
     add_point(store, procedure.id, "P1")
     make_procedure(store, code="PROC-EMPTY")
     seed_budget(store, procedure.id)
@@ -52,9 +52,8 @@ def test_budget_register_shows_dominant_and_blanks(store: Store) -> None:
     assert empty.dominant_component == ""
 
 
-def test_understated_points_flag_open_jobs_only(store: Store) -> None:
+def test_understated_points_flag_open_jobs_only(store: Store, procedure: Procedure) -> None:
     job = make_typed_job(store)
-    procedure = make_procedure(store)
     add_point(store, procedure.id, "P1")  # point uncertainty 0.1
     seed_budget(store, procedure.id)  # expanded 0.1: not understated
     apply_procedure(store, actor=ACTOR, job_id=job.id, procedure_id=procedure.id)
@@ -75,9 +74,10 @@ def test_understated_points_flag_open_jobs_only(store: Store) -> None:
     assert flagged[0].budget_expanded_uncertainty > Decimal("0.1")
 
 
-def test_mixed_unit_budget_error_is_reported_not_swallowed(store: Store) -> None:
+def test_mixed_unit_budget_error_is_reported_not_swallowed(
+    store: Store, procedure: Procedure
+) -> None:
     job = make_typed_job(store)
-    procedure = make_procedure(store)
     add_point(store, procedure.id, "P1")
     add_procedure_point(
         store,
