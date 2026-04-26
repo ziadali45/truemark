@@ -409,3 +409,25 @@ def test_handbook_chapter_seven_readiness_named() -> None:
     assert "Required items cannot be waived" in body
     assert "counts required items only" in body
     assert "A category that blocks twice is a system problem" in body
+
+
+def test_handbook_chapter_seven_onboarding_named() -> None:
+    expected = {
+        "onboarding start",
+        "onboarding list",
+        "onboarding show",
+        "onboarding steps",
+        "onboarding complete",
+        "onboarding waive",
+        "onboarding progress",
+        "onboarding finish",
+        "onboarding abandon",
+        "onboarding overdue",
+        "onboarding summary",
+        "onboarding history",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=75)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "Steps complete\nonly in order" in body
+    assert "ready-to-finish" in body
+    assert "credit note that stopped the first attempt" in body

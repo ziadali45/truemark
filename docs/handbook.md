@@ -418,3 +418,27 @@ audit date, `readiness summary` the totals,
 `readiness categories` which evidence category keeps
 blocking. A category that blocks twice is a system problem,
 not a diary problem; fix the system before the next visit.
+
+A won customer is not a ready customer. Start the track with
+`onboarding start` when the deal is agreed, naming the owner
+and the target date promised to the customer. Steps complete
+only in order through `onboarding complete`: intake before
+credit, credit before contract, contract before instruments
+are registered, so enthusiasm cannot skip the checks that
+protect the laboratory. Read the sequence in
+`onboarding steps` and the position in `onboarding progress`,
+whose next step is the only agenda item for the customer
+call. Optional steps may be waived with `onboarding waive`
+and the reason; required steps cannot. Finish with
+`onboarding finish` only when required steps are done — it
+refuses otherwise — and abandon with `onboarding abandon`
+when credit fails or the customer walks away, keeping the
+notes for a return. Across the register, `onboarding list`
+shows every track, `onboarding show` one track,
+`onboarding overdue` the tracks past their promised date,
+`onboarding summary` the totals including ready-to-finish
+tracks that need only the finishing call, and
+`onboarding history` every attempt for one customer. Read
+the history before restarting a returning customer: the
+credit note that stopped the first attempt is the first
+question of the second.

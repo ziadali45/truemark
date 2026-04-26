@@ -55,6 +55,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Scheduling | `schedule risk/workload/standard-impact/escalation/forecast/optimise/moves/unassigned/balance/rebalance-*` |
 | Reporting | `report revenue-customer/revenue-period/standard-usage/technicians/customers/invoice-aging/nonconformance-aging` |
 | Customers | `customer create/list/show/activate/deactivate` |
+| Onboarding | `onboarding start/list/show/steps/complete/waive/progress/finish/abandon/overdue/summary/history` |
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
 | Instruments | `instrument create/list/show/retire` |
