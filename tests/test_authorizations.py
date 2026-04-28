@@ -10,6 +10,7 @@ from truemark.authorizations_report import authorization_matrix, unauthorized_pr
 from truemark.errors import BlockedError, CompetencyError
 from truemark.jobs import apply_procedure, assign_job
 from truemark.procedures import add_procedure_point, create_procedure
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -36,12 +37,11 @@ def _procedure(store: Store, code: str = "SOP-CAL", level: int = 2) -> int:
     return procedure.id
 
 
-def test_authorization_blocks_assignment_when_expired(store: Store) -> None:
+def test_authorization_blocks_assignment_when_expired(store: Store, job: CalibrationJob) -> None:
     seeded_instrument(store)
     tech = make_technician(store, level=3)
     other = make_technician(store, code="T02", level=3)
     procedure_id = _procedure(store)
-    job = make_job(store)
     job2 = make_job(store, code="JOB-2")
     apply_procedure(store, actor=ACTOR, job_id=job.id, procedure_id=procedure_id)
     apply_procedure(store, actor=ACTOR, job_id=job2.id, procedure_id=procedure_id)
