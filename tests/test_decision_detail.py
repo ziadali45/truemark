@@ -1,6 +1,6 @@
 """Decision margins and risk summary."""
 
-from helpers import ACTOR, make_job, make_point
+from helpers import ACTOR, make_point
 from truemark.decision_detail import job_margins, job_risk_summary
 from truemark.measurements import record_reading
 from truemark.specs import CalibrationJob
@@ -20,8 +20,7 @@ def test_margins_for_completed_job(store: Store, completed_job: CalibrationJob) 
     assert summary.failed == 1
 
 
-def test_borderline_point_flagged(store: Store) -> None:
-    job = make_job(store)
+def test_borderline_point_flagged(store: Store, job: CalibrationJob) -> None:
     point = make_point(store, job.id)
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.45")
     rows = job_margins(store, job.id)

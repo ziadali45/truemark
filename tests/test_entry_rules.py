@@ -5,10 +5,11 @@ from typing import Any
 
 import pytest
 
-from helpers import ACTOR, cli_json, drain, make_job, run_cli
+from helpers import ACTOR, cli_json, drain, run_cli
 from truemark import entry_rules as rules
 from truemark.errors import ConflictError, EntryRuleError, ValidationError
 from truemark.measurements import add_point, record_reading
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -77,9 +78,8 @@ def _point(store: Store, job_id: int, label: str, parameter: str = "") -> int:
     return add_point(store, actor=ACTOR, job_id=job_id, label=label, **spec).id
 
 
-def test_reading_refused_by_rule(store: Store) -> None:
+def test_reading_refused_by_rule(store: Store, job: CalibrationJob) -> None:
     _create(store)
-    job = make_job(store)
     point_id = _point(store, job.id, "P1", parameter="length")
     with pytest.raises(EntryRuleError, match="LEN-MM"):
         record_reading(store, actor=ACTOR, point_id=point_id, phase="as_found", value="999")
