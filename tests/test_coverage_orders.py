@@ -2,15 +2,15 @@
 
 import pytest
 
-from helpers import ACTOR, make_standard
+from helpers import ACTOR
 from test_standard_orders import make_order
 from truemark import standard_orders_receive as sor
 from truemark.errors import BlockedError, ValidationError
+from truemark.specs import ReferenceStandard
 from truemark.store import Store
 
 
-def test_order_guard_paths(store: Store) -> None:
-    standard = make_standard(store)
+def test_order_guard_paths(store: Store, standard: ReferenceStandard) -> None:
     order_id = make_order(store, standard.id, code="SO-G1")
     receive = {
         "actor": ACTOR,

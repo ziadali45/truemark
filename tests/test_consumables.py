@@ -2,13 +2,14 @@
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_job
+from helpers import ACTOR, make_instrument, make_job
 from truemark import consumables as items
 from truemark import consumables_report as report
 from truemark import consumables_stock as stock
 from truemark import customer_assets as assets
 from truemark.customers import set_customer_active
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.specs import Customer
 from truemark.store import Store
 
 
@@ -72,8 +73,7 @@ def test_stock_report_low_expiry_and_valuation(store: Store) -> None:
     assert [(lot.code, lot.quantity_remaining, lot.days_left) for lot in lots] == [("WIPE", 5, 21)]
 
 
-def test_customer_asset_reconciliation_and_resolution(store: Store) -> None:
-    customer = make_customer(store)
+def test_customer_asset_reconciliation_and_resolution(store: Store, customer: Customer) -> None:
     make_instrument(store, customer.id, code="CAL-1")
     make_instrument(store, customer.id, code="CAL-2")
     fields = {"actor": ACTOR, "code": "SNAP-1", "customer_id": customer.id}

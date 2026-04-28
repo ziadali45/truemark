@@ -4,13 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_json, make_completed_job, make_customer
+from helpers import ACTOR, cli_json, make_customer
 from helpers import run_cli as run
 from test_cli_billing import cli_json_error
 from truemark import actors, actors_policy
 from truemark.certificates import issue_certificate
 from truemark.customers import create_customer
 from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.specs import CalibrationJob
 from truemark.store import Store, actor_check_registered, register_actor_check
 
 
@@ -89,8 +90,10 @@ def test_segregation_setting(store: Store) -> None:
     assert actors_policy.segregation_enabled(store)
 
 
-def test_certificate_issuer_role_and_segregation(store: Store) -> None:
-    job = make_completed_job(store)
+def test_certificate_issuer_role_and_segregation(
+    store: Store, completed_job: CalibrationJob
+) -> None:
+    job = completed_job
     bootstrap(store)
     actors.register_actor(store, actor=ACTOR, code="bob", name="Bob", role="technician")
     actors.register_actor(store, actor=ACTOR, code="TECH-JOB-1", name="Sam", role="reviewer")
