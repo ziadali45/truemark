@@ -68,6 +68,25 @@ def _gaps(days: list[date]) -> list[int]:
     return [(later - earlier).days for earlier, later in pairwise(days)]
 
 
+def _result_counts(store: Store, where: str, params: tuple[object, ...]) -> tuple[int, int, int]:
+    """(total, passed, failed) for non-void certificates matching a filter."""
+    row = store.query_one(
+        "SELECT COUNT(*) AS total,"
+        " SUM(CASE WHEN c.result = 'pass' THEN 1 ELSE 0 END) AS passed,"
+        " SUM(CASE WHEN c.result = 'fail' THEN 1 ELSE 0 END) AS failed"
+        f" FROM certificates c {where}",
+        params,
+    )
+    if row is None:
+        return 0, 0, 0
+    return int(row["total"]), int(row["passed"] or 0), int(row["failed"] or 0)
+
+
+def _pass_rate(passed: int, failed: int) -> int | None:
+    decided = passed + failed
+    return (100 * passed // decided) if decided else None
+
+
 def instrument_stats(store: Store, instrument_id: int, *, as_of: str) -> InstrumentStats:
     """History position for one instrument as of a date.
 
@@ -91,18 +110,13 @@ def instrument_stats(store: Store, instrument_id: int, *, as_of: str) -> Instrum
         " FROM calibration_jobs WHERE instrument_id = ?",
         (instrument_id,),
     )
-    cert_row = store.query_one(
-        "SELECT COUNT(*) AS total,"
-        " SUM(CASE WHEN result = 'pass' THEN 1 ELSE 0 END) AS passed,"
-        " SUM(CASE WHEN result = 'fail' THEN 1 ELSE 0 END) AS failed"
-        " FROM certificates c JOIN calibration_jobs j ON j.id = c.job_id"
+    certificates, passed, failed = _result_counts(
+        store,
+        "JOIN calibration_jobs j ON j.id = c.job_id"
         " WHERE j.instrument_id = ? AND c.status != 'void'",
         (instrument_id,),
     )
     gaps = _gaps(_completion_days(store, instrument_id))
-    passed = int(cert_row["passed"] or 0) if cert_row is not None else 0
-    failed = int(cert_row["failed"] or 0) if cert_row is not None else 0
-    decided = passed + failed
     promised = int(job_row["promised"] or 0) if job_row is not None else 0
     on_time = int(job_row["on_time"] or 0) if job_row is not None else 0
     return InstrumentStats(
@@ -112,10 +126,10 @@ def instrument_stats(store: Store, instrument_id: int, *, as_of: str) -> Instrum
         status=instrument.status.value,
         jobs_total=int(job_row["total"]) if job_row is not None else 0,
         jobs_completed=int(job_row["completed"] or 0) if job_row is not None else 0,
-        certificates=int(cert_row["total"]) if cert_row is not None else 0,
+        certificates=certificates,
         passed=passed,
         failed=failed,
-        pass_rate_pct=(100 * passed // decided) if decided else None,
+        pass_rate_pct=_pass_rate(passed, failed),
         mean_gap_days=(sum(gaps) // len(gaps)) if gaps else None,
         longest_gap_days=max(gaps) if gaps else None,
         on_time_pct=(100 * on_time // promised) if promised else None,
@@ -166,15 +180,7 @@ def fleet_summary(store: Store, *, as_of: str) -> FleetSummary:
             and 0 <= (date.fromisoformat(str(row["next_due_on"])) - on).days <= days
         )
 
-    cert_row = store.query_one(
-        "SELECT COUNT(*) AS total,"
-        " SUM(CASE WHEN result = 'pass' THEN 1 ELSE 0 END) AS passed,"
-        " SUM(CASE WHEN result = 'fail' THEN 1 ELSE 0 END) AS failed"
-        " FROM certificates WHERE status != 'void'"
-    )
-    passed = int(cert_row["passed"] or 0) if cert_row is not None else 0
-    failed = int(cert_row["failed"] or 0) if cert_row is not None else 0
-    decided = passed + failed
+    certificates, passed, failed = _result_counts(store, "WHERE c.status != 'void'", ())
     return FleetSummary(
         as_of=on,
         instruments_active=len(active),
@@ -187,8 +193,8 @@ def fleet_summary(store: Store, *, as_of: str) -> FleetSummary:
         due_30_days=due_within(30),
         due_90_days=due_within(90),
         never_calibrated=sum(1 for row in active if row["last_calibrated_on"] is None),
-        certificates=int(cert_row["total"]) if cert_row is not None else 0,
-        pass_rate_pct=(100 * passed // decided) if decided else None,
+        certificates=certificates,
+        pass_rate_pct=_pass_rate(passed, failed),
     )
 
 
@@ -228,3 +234,90 @@ def due_risk(store: Store, *, as_of: str, within_days: int = 90) -> list[DueRisk
                 )
             )
     return risk
+
+
+class GapLeader(NamedTuple):
+    instrument_id: int
+    code: str
+    instrument_type: str
+    calibrations: int
+    longest_gap_days: int
+    mean_gap_days: int
+    interval_months: int
+
+
+class ResultMix(NamedTuple):
+    start: date
+    end: date
+    certificates: int
+    passed: int
+    failed: int
+    indeterminate: int
+    pass_rate_pct: int | None
+
+
+def gap_leaders(store: Store, *, limit: int = 20) -> list[GapLeader]:
+    """Instruments with the longest silence between calibrations.
+
+    Single-calibration instruments stay out: they are a
+    due-date question, not a gap question.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+        raise ValidationError(f"limit must be between 1 and 500, got {limit!r}")
+    rows = store.query_all(
+        "SELECT id, code, instrument_type, interval_months FROM instruments"
+        " WHERE status = 'active' ORDER BY code"
+    )
+    leaders: list[GapLeader] = []
+    for row in rows:
+        days = _completion_days(store, int(row["id"]))
+        gaps = _gaps(days)
+        if not gaps:
+            continue
+        leaders.append(
+            GapLeader(
+                instrument_id=int(row["id"]),
+                code=str(row["code"]),
+                instrument_type=str(row["instrument_type"]),
+                calibrations=len(days),
+                longest_gap_days=max(gaps),
+                mean_gap_days=sum(gaps) // len(gaps),
+                interval_months=int(row["interval_months"]),
+            )
+        )
+    ranked = sorted(leaders, key=lambda row: (-row.longest_gap_days, row.code))
+    return ranked[:limit]
+
+
+def result_mix(store: Store, *, start: str, end: str) -> ResultMix:
+    """Certificate outcomes issued inside a period, void excluded.
+
+    Indeterminate outcomes are counted beside pass and fail,
+    never folded into either: a rising indeterminate share is
+    an uncertainty problem, while a rising fail share is an
+    equipment problem, and the fixes are entirely different.
+    The pass rate therefore divides by decided outcomes only.
+    """
+    first = parse_date("start", start)
+    last = parse_date("end", end)
+    if last < first:
+        raise ValidationError(f"end {last} precedes start {first}")
+    row = store.query_one(
+        "SELECT COUNT(*) AS total,"
+        " SUM(CASE WHEN result = 'pass' THEN 1 ELSE 0 END) AS passed,"
+        " SUM(CASE WHEN result = 'fail' THEN 1 ELSE 0 END) AS failed,"
+        " SUM(CASE WHEN result = 'indeterminate' THEN 1 ELSE 0 END) AS indeterminate"
+        " FROM certificates WHERE status != 'void' AND issued_on BETWEEN ? AND ?",
+        (first.isoformat(), last.isoformat()),
+    )
+    passed = int(row["passed"] or 0) if row is not None else 0
+    failed = int(row["failed"] or 0) if row is not None else 0
+    return ResultMix(
+        start=first,
+        end=last,
+        certificates=int(row["total"]) if row is not None else 0,
+        passed=passed,
+        failed=failed,
+        indeterminate=int(row["indeterminate"] or 0) if row is not None else 0,
+        pass_rate_pct=_pass_rate(passed, failed),
+    )
