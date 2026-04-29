@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_standard, make_technician
+from helpers import ACTOR, make_customer, make_instrument, make_technician
 from truemark.bundle import (
     bundle_checksum,
     bundle_entities,
@@ -16,13 +16,13 @@ from truemark.customers import set_customer_active
 from truemark.errors import ConflictError, ValidationError
 from truemark.instruments import retire_instrument
 from truemark.procedures import add_procedure_point, create_procedure, set_procedure_active
+from truemark.specs import Customer, ReferenceStandard
 from truemark.standards import retire_standard
 from truemark.store import Store
 from truemark.technicians import set_technician_active
 
 
-def _seed(store: Store) -> None:
-    customer = make_customer(store)
+def _seed(store: Store, customer: Customer, standard: ReferenceStandard) -> None:
     instrument = make_instrument(store, customer.id)
     retired = make_instrument(store, customer.id, code="OLD-1")
     retire_instrument(store, actor=ACTOR, instrument_id=retired.id)
@@ -31,7 +31,6 @@ def _seed(store: Store) -> None:
     set_customer_active(store, actor=ACTOR, customer_id=dormant.id, active=False)
     technician = make_technician(store)
     set_technician_active(store, actor=ACTOR, technician_id=technician.id, active=False)
-    standard = make_standard(store)
     retire_standard(store, actor=ACTOR, standard_id=standard.id)
     procedure = create_procedure(
         store,
@@ -50,8 +49,10 @@ def _seed(store: Store) -> None:
     assert instrument.code == "CAL-1"
 
 
-def test_bundle_round_trip_reproduces_entity_payload(store: Store, tmp_path: Path) -> None:
-    _seed(store)
+def test_bundle_round_trip_reproduces_entity_payload(
+    store: Store, tmp_path: Path, customer: Customer, standard: ReferenceStandard
+) -> None:
+    _seed(store, customer, standard)
     output = tmp_path / "bundle.json"
     result = export_bundle(store, output=output)
     assert result.counts == {
