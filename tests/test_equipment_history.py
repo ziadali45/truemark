@@ -41,7 +41,8 @@ def test_fleet_summary_and_due_risk(store: Store, completed_job: CalibrationJob)
     risk = history.due_risk(store, as_of="2028-06-01")
     assert {row.code for row in risk} == {"INST-JOB-1", "CAL-9"}
     assert all(row.days_to_due < 0 for row in risk)
-    assert history.due_risk(store, as_of="2027-01-15", within_days=30) == []
+    soon = history.due_risk(store, as_of="2027-01-15", within_days=30)
+    assert [row.code for row in soon] == ["CAL-9"] and soon[0].days_to_due == 16
     with pytest.raises(ValidationError, match="within_days"):
         history.due_risk(store, as_of="2027-01-15", within_days=-1)
 
@@ -55,6 +56,7 @@ def test_gap_leaders_need_two_calibrations(store: Store, completed_job: Calibrat
         instrument_id=completed_job.instrument_id,
         received_on="2027-06-01",
         technician_id=completed_job.technician_id,
+        standard_id=completed_job.standard_id,
     )
     complete_job(store, again.id, on=date(2027, 6, 10))
     leaders = history.gap_leaders(store)
