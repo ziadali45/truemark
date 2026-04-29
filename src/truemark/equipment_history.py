@@ -321,3 +321,54 @@ def result_mix(store: Store, *, start: str, end: str) -> ResultMix:
         indeterminate=int(row["indeterminate"] or 0) if row is not None else 0,
         pass_rate_pct=_pass_rate(passed, failed),
     )
+
+
+class TypeSummary(NamedTuple):
+    instrument_type: str
+    instruments: int
+    overdue: int
+    never_calibrated: int
+    certificates: int
+    pass_rate_pct: int | None
+
+
+def type_summary(store: Store, *, as_of: str) -> list[TypeSummary]:
+    """Overdue load and pass rate by instrument type, busiest type first.
+
+    Type is where fleet policy lives: if micrometers carry
+    the overdue load while calipers stay current, the answer
+    is bench capacity or interval policy for micrometers, not
+    a general reminder campaign. Never-calibrated counts ride
+    along so a type full of unregistered history is visible
+    before its first assessor question arrives.
+    """
+    on = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT i.instrument_type AS kind, COUNT(DISTINCT i.id) AS instruments,"
+        " SUM(CASE WHEN i.next_due_on IS NOT NULL AND i.next_due_on < ?"
+        " THEN 1 ELSE 0 END) AS overdue,"
+        " SUM(CASE WHEN i.last_calibrated_on IS NULL THEN 1 ELSE 0 END) AS never_done"
+        " FROM instruments i WHERE i.status = 'active'"
+        " GROUP BY i.instrument_type ORDER BY instruments DESC, kind",
+        (on.isoformat(),),
+    )
+    summaries: list[TypeSummary] = []
+    for row in rows:
+        certificates, passed, failed = _result_counts(
+            store,
+            "JOIN calibration_jobs j ON j.id = c.job_id"
+            " JOIN instruments i ON i.id = j.instrument_id"
+            " WHERE i.instrument_type = ? AND c.status != 'void'",
+            (str(row["kind"]),),
+        )
+        summaries.append(
+            TypeSummary(
+                instrument_type=str(row["kind"]),
+                instruments=int(row["instruments"]),
+                overdue=int(row["overdue"] or 0),
+                never_calibrated=int(row["never_done"] or 0),
+                certificates=certificates,
+                pass_rate_pct=_pass_rate(passed, failed),
+            )
+        )
+    return summaries
