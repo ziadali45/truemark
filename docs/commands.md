@@ -336,6 +336,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark instrument custody`
 - `truemark instrument gaps`
 - `truemark instrument history`
+- `truemark instrument history-fleet`
+- `truemark instrument history-gaps`
+- `truemark instrument history-results`
+- `truemark instrument history-risk`
+- `truemark instrument history-stats`
+- `truemark instrument history-types`
 - `truemark instrument interval-advice`
 - `truemark instrument interval-fleet`
 - `truemark instrument label`
