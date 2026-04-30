@@ -431,3 +431,19 @@ def test_handbook_chapter_seven_onboarding_named() -> None:
     assert "Steps complete\nonly in order" in body
     assert "ready-to-finish" in body
     assert "credit note that stopped the first attempt" in body
+
+
+def test_handbook_chapter_seven_history_named() -> None:
+    expected = {
+        "instrument history-stats",
+        "instrument history-fleet",
+        "instrument history-risk",
+        "instrument history-gaps",
+        "instrument history-results",
+        "instrument history-types",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=100)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "worked unproven" in body
+    assert "never folded into either" in body
+    assert "change policy by type, not\nby anecdote" in body

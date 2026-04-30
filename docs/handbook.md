@@ -442,3 +442,28 @@ tracks that need only the finishing call, and
 the history before restarting a returning customer: the
 credit note that stopped the first attempt is the first
 question of the second.
+
+An instrument's timeline tells one story; the fleet history
+tells whether the interval policy itself is working. Read
+one instrument in `instrument history-stats`: jobs,
+certificates, pass rate, the mean and longest silence between
+calibrations, and the days left before the next due date. A
+longest gap far beyond the interval is not a reminder
+problem — it is a period the instrument worked unproven, and
+the certificates issued from it deserve a second look. Watch
+the whole register in `instrument history-fleet`, whose
+overdue count and thirty- and ninety-day horizons size the
+coming bench load before it arrives. Work the reminder queue
+from `instrument history-risk`, soonest first, with overdue
+rows leading because their days-to-due is already negative.
+Rank the silences in `instrument history-gaps` when an
+assessor asks which instruments drifted longest between
+calibrations. Judge a period in `instrument history-results`:
+indeterminate outcomes are counted beside pass and fail,
+never folded into either, because a rising indeterminate
+share is an uncertainty problem while a rising fail share is
+an equipment problem. Finally, change policy by type, not
+by anecdote: `instrument history-types` shows which
+instrument type carries the overdue load and the weakest
+pass rate, so capacity and intervals move where the
+evidence points.
