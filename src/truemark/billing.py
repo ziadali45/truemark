@@ -6,6 +6,7 @@ the check-then-write also runs inside ``BEGIN IMMEDIATE``.
 """
 
 import json
+import sqlite3
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -48,6 +49,25 @@ def _lines_for(store: Store, invoice_id: int) -> tuple[InvoiceLine, ...]:
     )
 
 
+def _invoice_from_row(
+    row: sqlite3.Row, lines: tuple[InvoiceLine, ...], total_cents: int
+) -> Invoice:
+    """One Invoice construction for the single and listing reads."""
+    return Invoice(
+        id=int(row["id"]),
+        customer_id=int(row["customer_id"]),
+        number=str(row["number"]),
+        status=InvoiceStatus(str(row["status"])),
+        issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
+        total_cents=total_cents,
+        lines=lines,
+        due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
+        tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
+        tax_cents=int(row["tax_cents"]),
+        currency=str(row["currency"]),
+    )
+
+
 def get_invoice(store: Store, invoice_id: int) -> Invoice:
     row = require_row(
         store,
@@ -57,19 +77,8 @@ def get_invoice(store: Store, invoice_id: int) -> Invoice:
         f"invoice not found: {invoice_id}",
     )
     lines = _lines_for(store, invoice_id)
-    return Invoice(
-        id=int(row["id"]),
-        customer_id=int(row["customer_id"]),
-        number=str(row["number"]),
-        status=InvoiceStatus(str(row["status"])),
-        issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
-        total_cents=sum(line.amount_cents for line in lines) + int(row["tax_cents"]),
-        lines=lines,
-        due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
-        tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
-        tax_cents=int(row["tax_cents"]),
-        currency=str(row["currency"]),
-    )
+    total = sum(line.amount_cents for line in lines) + int(row["tax_cents"])
+    return _invoice_from_row(row, lines, total)
 
 
 def create_invoice(
@@ -210,18 +219,8 @@ def list_invoices(
     for row in line_rows:
         lines_by_invoice.setdefault(int(row["invoice_id"]), []).append(from_row(InvoiceLine, row))
     return [
-        Invoice(
-            id=int(row["id"]),
-            customer_id=int(row["customer_id"]),
-            number=str(row["number"]),
-            status=InvoiceStatus(str(row["status"])),
-            issued_on=date.fromisoformat(str(row["issued_on"])) if row["issued_on"] else None,
-            total_cents=int(row["total_cents"]),
-            lines=tuple(lines_by_invoice.get(int(row["id"]), [])),
-            due_on=date.fromisoformat(str(row["due_on"])) if row["due_on"] else None,
-            tax_rate_pct=Decimal(str(row["tax_rate_pct"])),
-            tax_cents=int(row["tax_cents"]),
-            currency=str(row["currency"]),
+        _invoice_from_row(
+            row, tuple(lines_by_invoice.get(int(row["id"]), [])), int(row["total_cents"])
         )
         for row in rows
     ]

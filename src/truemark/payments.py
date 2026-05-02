@@ -62,16 +62,15 @@ def parse_method(value: str) -> str:
 
 def invoice_balance(store: Store, invoice_id: int) -> InvoiceBalance:
     invoice = get_invoice(store, invoice_id)
-    paid = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM payments WHERE invoice_id = ?",
-        (invoice_id,),
+    row = store.query_one(
+        "SELECT (SELECT COALESCE(SUM(amount_cents), 0) FROM payments"
+        " WHERE invoice_id = ?) AS paid,"
+        " (SELECT COALESCE(SUM(amount_cents), 0) FROM credit_notes"
+        " WHERE invoice_id = ?) AS credited",
+        (invoice_id, invoice_id),
     )
-    credited = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM credit_notes WHERE invoice_id = ?",
-        (invoice_id,),
-    )
-    paid_cents = int(paid["total"]) if paid else 0
-    credited_cents = int(credited["total"]) if credited else 0
+    paid_cents = int(row["paid"]) if row else 0
+    credited_cents = int(row["credited"]) if row else 0
     return InvoiceBalance(
         invoice_id=invoice.id,
         number=invoice.number,
