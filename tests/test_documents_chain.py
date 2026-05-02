@@ -2,7 +2,8 @@
 
 import pytest
 
-from truemark.documents import add_revision, create_document
+from helpers import make_document
+from truemark.documents import add_revision
 from truemark.documents_approve import approve_revision, list_revisions
 from truemark.documents_chain import (
     cancel_chain,
@@ -24,15 +25,7 @@ STEPS = [
 
 
 def _revision(store: Store, *, approve_first: bool = False) -> int:
-    document = create_document(
-        store,
-        actor="alice",
-        code="SOP-CHAIN",
-        title="Chain SOP",
-        kind="procedure",
-        owner="quality-manager",
-        created_on="2026-01-15",
-    )
+    document = make_document(store, code="SOP-CHAIN", title="Chain SOP")
     first = add_revision(
         store, actor="author-a", document_id=document.id, summary="v1", created_on="2026-01-20"
     )

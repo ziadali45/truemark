@@ -1,8 +1,8 @@
-"""Document review-due reporting.
+"""Document review-due and approval-aging reporting.
 
-Periodic review keeps controlled documents current; this report
-lists approved revisions whose next review falls inside the
-horizon (or is already overdue), soonest first. Draft and
+Periodic review keeps controlled documents current; the review
+report lists approved revisions whose next review falls inside
+the horizon (or is already overdue), soonest first. Draft and
 superseded revisions never appear: only the current approved
 revision of an active document can fall due for review.
 """
@@ -10,6 +10,7 @@ revision of an active document can fall due for review.
 from datetime import date
 from typing import NamedTuple
 
+from truemark import records
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -29,33 +30,19 @@ def review_due(store: Store, *, as_of: str, within_days: int = 90) -> list[Revie
     day = parse_date("as_of", as_of)
     if isinstance(within_days, bool) or within_days < 0:
         raise ValidationError(f"within_days must not be negative, got {within_days}")
-    rows = store.query_all(
-        """
-        SELECT d.code, d.title, r.revision, r.effective_on, r.next_review_on
-        FROM document_revisions r JOIN controlled_documents d ON d.id = r.document_id
-        WHERE r.status = 'approved' AND d.status = 'active'
-          AND julianday(r.next_review_on) - julianday(?) <= ?
-        ORDER BY r.next_review_on, d.code
-        """,
-        (day.isoformat(), within_days),
+    return records.list_records(
+        store,
+        ReviewDue,
+        "SELECT d.code AS document_code, d.title, r.revision, r.effective_on,"
+        " r.next_review_on,"
+        " CAST(julianday(r.next_review_on) - julianday(?) AS INTEGER) AS days_until_review,"
+        " r.next_review_on < ? AS overdue"
+        " FROM document_revisions r JOIN controlled_documents d ON d.id = r.document_id"
+        " WHERE r.status = 'approved' AND d.status = 'active'"
+        " AND julianday(r.next_review_on) - julianday(?) <= ?"
+        " ORDER BY r.next_review_on, d.code",
+        (day.isoformat(), day.isoformat(), day.isoformat(), within_days),
     )
-    result: list[ReviewDue] = []
-    for row in rows:
-        next_review = date.fromisoformat(str(row["next_review_on"]))
-        result.append(
-            ReviewDue(
-                document_code=str(row["code"]),
-                title=str(row["title"]),
-                revision=int(row["revision"]),
-                effective_on=date.fromisoformat(str(row["effective_on"]))
-                if row["effective_on"]
-                else None,
-                next_review_on=next_review,
-                days_until_review=(next_review - day).days,
-                overdue=next_review < day,
-            )
-        )
-    return result
 
 
 class OverdueApproval(NamedTuple):
@@ -78,9 +65,13 @@ def overdue_approvals(store: Store, *, as_of: str) -> list[OverdueApproval]:
     earlier reviewer still holds the revision.
     """
     day = parse_date("as_of", as_of)
-    rows = store.query_all(
-        "SELECT d.code, r.revision, c.id AS chain_id, s.id AS step_id, s.position,"
-        " s.role, s.assignee, s.due_on FROM document_approval_steps s"
+    return records.list_records(
+        store,
+        OverdueApproval,
+        "SELECT d.code AS document_code, r.revision, c.id AS chain_id, s.id AS step_id,"
+        " s.position, s.role, s.assignee, s.due_on,"
+        " CAST(julianday(?) - julianday(s.due_on) AS INTEGER) AS days_overdue"
+        " FROM document_approval_steps s"
         " JOIN document_approval_chains c ON c.id = s.chain_id AND c.status = 'open'"
         " JOIN document_revisions r ON r.id = c.revision_id"
         " JOIN controlled_documents d ON d.id = r.document_id"
@@ -89,22 +80,5 @@ def overdue_approvals(store: Store, *, as_of: str) -> list[OverdueApproval]:
         " WHERE e.chain_id = s.chain_id AND e.position < s.position"
         " AND e.status != 'approved')"
         " ORDER BY s.due_on, d.code, s.position",
-        (day.isoformat(),),
+        (day.isoformat(), day.isoformat()),
     )
-    result: list[OverdueApproval] = []
-    for row in rows:
-        due = date.fromisoformat(str(row["due_on"]))
-        result.append(
-            OverdueApproval(
-                document_code=str(row["code"]),
-                revision=int(row["revision"]),
-                chain_id=int(row["chain_id"]),
-                step_id=int(row["step_id"]),
-                position=int(row["position"]),
-                role=str(row["role"]),
-                assignee=str(row["assignee"]),
-                due_on=due,
-                days_overdue=(day - due).days,
-            )
-        )
-    return result
