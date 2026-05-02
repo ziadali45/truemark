@@ -8,11 +8,11 @@ from truemark.customers import (
     set_customer_active,
 )
 from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.specs import Customer
 from truemark.store import Store
 
 
-def test_create_and_fetch_customer(store: Store) -> None:
-    customer = make_customer(store)
+def test_create_and_fetch_customer(store: Store, customer: Customer) -> None:
     assert customer.id == 1
     assert customer.code == "ACME"
     assert customer.active is True

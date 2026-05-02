@@ -17,6 +17,7 @@ from truemark.check_plans import (
     target_label,
 )
 from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.specs import ReferenceStandard
 from truemark.standards import retire_standard
 from truemark.store import Store
 
@@ -78,8 +79,9 @@ def test_plan_target_must_be_exactly_one(store: Store) -> None:
         _plan(store, standard_id=99)
 
 
-def test_plan_rejects_retired_targets_and_bad_numbers(store: Store) -> None:
-    standard = make_standard(store)
+def test_plan_rejects_retired_targets_and_bad_numbers(
+    store: Store, standard: ReferenceStandard
+) -> None:
     retire_standard(store, actor=ACTOR, standard_id=standard.id)
     with pytest.raises(ConflictError, match="retired"):
         _plan(store, standard_id=standard.id)

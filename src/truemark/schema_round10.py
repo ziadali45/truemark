@@ -58,4 +58,61 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON intercomparison_results (intercomparison_id, participant);
         """,
     ),
+    (
+        100,
+        "accreditation audit readiness checklists",
+        """
+        CREATE TABLE audit_readiness (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            accrediting_body TEXT NOT NULL, owner TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'ready', 'cancelled')),
+            opened_on TEXT NOT NULL, audit_on TEXT NOT NULL,
+            opened_by TEXT NOT NULL, closed_on TEXT,
+            note TEXT NOT NULL DEFAULT '', CHECK (audit_on >= opened_on)
+        );
+        CREATE TABLE readiness_items (
+            id INTEGER PRIMARY KEY,
+            readiness_id INTEGER NOT NULL REFERENCES audit_readiness(id),
+            item_key TEXT NOT NULL, category TEXT NOT NULL,
+            title TEXT NOT NULL, required INTEGER NOT NULL DEFAULT 1
+                CHECK (required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'waived')),
+            evidence TEXT NOT NULL DEFAULT '', checked_by TEXT NOT NULL DEFAULT '',
+            checked_on TEXT, UNIQUE (readiness_id, item_key)
+        );
+        CREATE INDEX readiness_items_idx
+            ON readiness_items (readiness_id, status);
+        """,
+    ),
+    (
+        101,
+        "customer onboarding workflow",
+        """
+        CREATE TABLE customer_onboardings (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            owner TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'in_progress'
+                CHECK (status IN ('in_progress', 'active', 'abandoned')),
+            started_on TEXT NOT NULL, target_on TEXT NOT NULL,
+            started_by TEXT NOT NULL, finished_on TEXT,
+            note TEXT NOT NULL DEFAULT '', CHECK (target_on >= started_on)
+        );
+        CREATE TABLE onboarding_steps (
+            id INTEGER PRIMARY KEY,
+            onboarding_id INTEGER NOT NULL REFERENCES customer_onboardings(id),
+            step_key TEXT NOT NULL, title TEXT NOT NULL,
+            position INTEGER NOT NULL, required INTEGER NOT NULL DEFAULT 1
+                CHECK (required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'waived')),
+            note TEXT NOT NULL DEFAULT '', done_by TEXT NOT NULL DEFAULT '',
+            done_on TEXT, UNIQUE (onboarding_id, step_key)
+        );
+        CREATE INDEX onboarding_steps_idx
+            ON onboarding_steps (onboarding_id, position);
+        """,
+    ),
 )

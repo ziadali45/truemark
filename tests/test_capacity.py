@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from helpers import ACTOR, make_customer, make_instrument, make_job, make_technician
+from helpers import ACTOR, make_customer, make_instrument, make_technician
 from truemark.capacity import (
     capacity_report,
     job_estimate_minutes,
@@ -12,11 +12,11 @@ from truemark.capacity import (
     week_bounds,
 )
 from truemark.jobs import assign_job, create_job
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
-def test_load_and_suggestion(store: Store) -> None:
-    job = make_job(store)
+def test_load_and_suggestion(store: Store, job: CalibrationJob) -> None:
     technician = make_technician(store, code="T99")
     set_weekly_capacity(
         store, actor=ACTOR, technician_id=technician.id, weekly_capacity_minutes=600

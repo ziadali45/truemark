@@ -8,7 +8,8 @@ breach forecasting, workload balancing and equipment replacement
 invoice disputes (chapter 4), for transfer pricing,
 uncertainty studies and backup verification (chapter 5), and
 for budget improvement, guarded lookup and intercomparisons
-(chapter 6). Every
+(chapter 6), and for validity export, audit readiness, customer
+onboarding and equipment history analytics (chapter 7). Every
 command named here exists in the CLI; a test pins the handbook
 to the real command surface.
 
@@ -362,3 +363,107 @@ before judging a single verdict, chase rounds still open after
 their closing date in `intercomparison overdue`, and take
 `intercomparison register-summary` to the quality review for
 round and verdict totals across the whole register.
+
+## Chapter 7: validity export, readiness, onboarding, history
+
+Partners who mirror certificate validity — a customer portal,
+an accreditation spot-check file, a recall mailing list — pull
+the whole register with `certificate validity-export`, never by
+scraping the single-number lookup. The export carries exactly
+the public-safe fields: number, verdict, days to due, result,
+issue and due dates, status, and the current number a
+superseded certificate resolves to. Void and superseded rows
+stay in the export; a mirror that silently drops a void
+certificate is worse than no mirror. Filter with `--verdict`
+to pull one slice, and always state `--as-of`: an export
+without a date cannot be replayed when a partner disputes a
+row. The verdict wording is shared with the public lookup, so
+an export row and a lookup answer for the same number on the
+same date always agree. Before a review, read
+`certificate validity-summary` for verdict totals, the 30- and
+90-day expiry horizons and the longest past-due age. Work
+reminders from `certificate validity-expiring`, which lists
+current certificates due inside the window and deliberately
+excludes the already-late ones — those belong on the recall
+list, not the reminder list. Plan bench workload from
+`certificate validity-buckets`, which reports every due band
+even when empty, so a missing band never has to be guessed at.
+Hand a receiving system `certificate validity-csv` and make it
+check the row count it loaded against the count the export
+claimed to send; a truncated mirror that loads cleanly is the
+failure this leaf exists to catch.
+
+An assessment visit is lost in the weeks before it, so open
+the preparation with `readiness open` as soon as the audit
+date is known, naming the accrediting body and the owner who
+carries it. Opening seeds the standard evidence items; read
+them in `readiness items` and work the agenda in
+`readiness blockers`, which names only the pending required
+items. Complete each item with `readiness complete` and the
+evidence an assessor can ask for — a register revision, a
+certificate number, a minutes date — never with "done".
+Required items cannot be waived; optional ones may, through
+`readiness waive` with the reason the assessor will read.
+Watch the position in `readiness score`: the percentage
+counts required items only, so waiving optional work never
+inflates the claim. Close with `readiness close` when the
+blockers list is empty; it refuses while required evidence
+is pending, so a ready claim always matches the file. If the
+visit moves, `readiness cancel` with the reason and keep the
+preparation on record. Across visits, `readiness list` shows
+the register, `readiness show` one checklist,
+`readiness overdue` the open checklists already past their
+audit date, `readiness summary` the totals,
+`readiness owners` whose preparation load is heaviest, and
+`readiness categories` which evidence category keeps
+blocking. A category that blocks twice is a system problem,
+not a diary problem; fix the system before the next visit.
+
+A won customer is not a ready customer. Start the track with
+`onboarding start` when the deal is agreed, naming the owner
+and the target date promised to the customer. Steps complete
+only in order through `onboarding complete`: intake before
+credit, credit before contract, contract before instruments
+are registered, so enthusiasm cannot skip the checks that
+protect the laboratory. Read the sequence in
+`onboarding steps` and the position in `onboarding progress`,
+whose next step is the only agenda item for the customer
+call. Optional steps may be waived with `onboarding waive`
+and the reason; required steps cannot. Finish with
+`onboarding finish` only when required steps are done — it
+refuses otherwise — and abandon with `onboarding abandon`
+when credit fails or the customer walks away, keeping the
+notes for a return. Across the register, `onboarding list`
+shows every track, `onboarding show` one track,
+`onboarding overdue` the tracks past their promised date,
+`onboarding summary` the totals including ready-to-finish
+tracks that need only the finishing call, and
+`onboarding history` every attempt for one customer. Read
+the history before restarting a returning customer: the
+credit note that stopped the first attempt is the first
+question of the second.
+
+An instrument's timeline tells one story; the fleet history
+tells whether the interval policy itself is working. Read
+one instrument in `instrument history-stats`: jobs,
+certificates, pass rate, the mean and longest silence between
+calibrations, and the days left before the next due date. A
+longest gap far beyond the interval is not a reminder
+problem — it is a period the instrument worked unproven, and
+the certificates issued from it deserve a second look. Watch
+the whole register in `instrument history-fleet`, whose
+overdue count and thirty- and ninety-day horizons size the
+coming bench load before it arrives. Work the reminder queue
+from `instrument history-risk`, soonest first, with overdue
+rows leading because their days-to-due is already negative.
+Rank the silences in `instrument history-gaps` when an
+assessor asks which instruments drifted longest between
+calibrations. Judge a period in `instrument history-results`:
+indeterminate outcomes are counted beside pass and fail,
+never folded into either, because a rising indeterminate
+share is an uncertainty problem while a rising fail share is
+an equipment problem. Finally, change policy by type, not
+by anecdote: `instrument history-types` shows which
+instrument type carries the overdue load and the weakest
+pass rate, so capacity and intervals move where the
+evidence points.

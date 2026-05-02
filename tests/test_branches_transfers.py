@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_standard
+from helpers import ACTOR, make_customer, make_instrument
 from truemark.branches import create_branch
 from truemark.branches_assign import assign_standard_branch
 from truemark.branches_transfers import (
@@ -13,6 +13,7 @@ from truemark.branches_transfers import (
 )
 from truemark.custody import custody_history
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
+from truemark.specs import ReferenceStandard
 from truemark.store import Store
 
 
@@ -41,9 +42,10 @@ def _standard_branch(store: Store, standard_id: int) -> int:
     return int(row["branch_id"])
 
 
-def test_standard_transfer_moves_branch_on_receipt(store: Store) -> None:
+def test_standard_transfer_moves_branch_on_receipt(
+    store: Store, standard: ReferenceStandard
+) -> None:
     cairo_id, alex_id = _two_branches(store)
-    standard = make_standard(store)
     assign_standard_branch(store, actor=ACTOR, standard_id=standard.id, branch_id=cairo_id)
     transfer = _send(
         store, "TR-1", cairo_id, alex_id, standard_id=standard.id, expected_on="2026-12-22"
@@ -60,9 +62,8 @@ def test_standard_transfer_moves_branch_on_receipt(store: Store) -> None:
         receive_transfer(store, actor=ACTOR, transfer_id=transfer.id, received_on="2026-12-23")
 
 
-def test_second_open_transfer_refused(store: Store) -> None:
+def test_second_open_transfer_refused(store: Store, standard: ReferenceStandard) -> None:
     cairo_id, alex_id = _two_branches(store)
-    standard = make_standard(store)
     _send(store, "TR-1", cairo_id, alex_id, standard_id=standard.id)
     with pytest.raises(BlockedError, match="already in transit"):
         _send(store, "TR-2", cairo_id, alex_id, standard_id=standard.id, dispatched_on="2026-12-21")
@@ -80,9 +81,8 @@ def test_instrument_transfer_records_custody_at_destination(store: Store) -> Non
     assert get_transfer(store, transfer.id).entity_kind == "instrument"
 
 
-def test_transfer_validation(store: Store) -> None:
+def test_transfer_validation(store: Store, standard: ReferenceStandard) -> None:
     cairo_id, alex_id = _two_branches(store)
-    standard = make_standard(store)
     with pytest.raises(ValidationError, match="exactly one"):
         _send(store, "TR-1", cairo_id, alex_id)
     with pytest.raises(ValidationError, match="must differ"):

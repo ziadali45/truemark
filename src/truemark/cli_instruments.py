@@ -3,7 +3,14 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import cli_custody, history, instrument_criticality, instrument_risk, intervals
+from truemark import (
+    cli_custody,
+    cli_history,
+    history,
+    instrument_criticality,
+    instrument_risk,
+    intervals,
+)
 from truemark.instruments import (
     create_instrument,
     get_instrument,
@@ -124,3 +131,4 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     cli_custody.register(instruments)
+    cli_history.register_history(instruments)

@@ -6,11 +6,11 @@ import pytest
 
 from helpers import ACTOR, cli_json, make_customer, make_instrument, make_technician, quiet, run_cli
 from test_competencies import assess
-from test_procedures import make_procedure
 from truemark.capacity import set_estimated_minutes, set_weekly_capacity
 from truemark.competencies_report import coverage_gaps, expiring_competencies, jobs_at_risk
 from truemark.errors import ConflictError, ValidationError
 from truemark.jobs import create_job
+from truemark.specs import Procedure
 from truemark.store import Store
 
 
@@ -42,8 +42,7 @@ def test_coverage_gaps_and_jobs_at_risk(store: Store) -> None:
     assert [(row.job_code, row.technician_code) for row in risk] == [("JOB-G1", "TECH-G1")]
 
 
-def test_capacity_setters_and_errors(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_capacity_setters_and_errors(store: Store, procedure: Procedure) -> None:
     updated = set_estimated_minutes(
         store, actor=ACTOR, procedure_id=procedure.id, estimated_minutes=90
     )

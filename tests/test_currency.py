@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR
 from truemark.billing import create_invoice, transition_invoice
 from truemark.currency import (
     ExchangeRate,
@@ -15,7 +15,7 @@ from truemark.currency import (
     set_rate,
 )
 from truemark.errors import BlockedError, ValidationError
-from truemark.specs import InvoiceStatus
+from truemark.specs import CalibrationJob, InvoiceStatus
 from truemark.store import Store
 
 
@@ -73,8 +73,10 @@ def test_rate_validation_and_missing_rate(store: Store) -> None:
     assert outstanding_by_currency(store, base_currency="EGP", as_of="2026-12-15") == []
 
 
-def test_invoice_currency_writer_and_outstanding(store: Store) -> None:
-    job = make_completed_job(store)
+def test_invoice_currency_writer_and_outstanding(
+    store: Store, completed_job: CalibrationJob
+) -> None:
+    job = completed_job
     row = store.query_one(
         "SELECT i.customer_id AS cid FROM calibration_jobs j"
         " JOIN instruments i ON i.id = j.instrument_id WHERE j.id = ?",

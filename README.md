@@ -55,14 +55,15 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Scheduling | `schedule risk/workload/standard-impact/escalation/forecast/optimise/moves/unassigned/balance/rebalance-*` |
 | Reporting | `report revenue-customer/revenue-period/standard-usage/technicians/customers/invoice-aging/nonconformance-aging` |
 | Customers | `customer create/list/show/activate/deactivate` |
+| Onboarding | `onboarding start/list/show/steps/complete/waive/progress/finish/abandon/overdue/summary/history` |
 | Technicians | `technician create/list/show/deactivate` |
 | Reference standards | `standard create/list/show/retire` |
-| Instruments | `instrument create/list/show/retire` |
+| Instruments | `instrument create/list/show/retire/history-stats/history-fleet/history-risk/history-gaps/history-results/history-types` |
 | Jobs | `job create/list/show/assign/transition/apply-procedure/batch-create/batch-list/batch-show/batch-items/batch-run/batch-summary` |
 | Procedures | `procedure create/list/show/deactivate/add-point/points/improvement-*` |
 | Measurements | `measurement add/list/record` |
 | Nonconformances | `nonconformance open/list/close` |
-| Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary/guarded-lookup/lookup-*` |
+| Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary/guarded-lookup/lookup-*/validity-export/validity-expiring/validity-summary/validity-buckets/validity-csv` |
 | Invoices | `invoice create/list/show/transition` |
 | Import | `import customers/instruments/standards/bundle` |
 | Export | `export jobs/certificates/invoices/due/bundle` |
@@ -89,6 +90,7 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Assets | `asset acquire/list/show/transition/dispose/events/register/depreciation-*/book-values/write-off/replacement-*` |
 | Consumables | `consumable create/receive/issue/adjust/expire/stock/low-stock/expiring`, `customer-asset snapshot-create/declare/reconcile/resolve` |
 | Accreditation | `scope create/list/show/check/status/assess/assessments` |
+| Audit readiness | `readiness open/list/show/items/complete/waive/score/blockers/close/cancel/overdue/summary/owners/categories` |
 | Complaints | `complaint receive/list/show/acknowledge/investigate/respond/close/reject/events/ageing/summary/classify/classification/taxonomy/trend/unclassified/taxonomy-summary` |
 | Method validation | `method-validation create/list/show/add-criterion/criteria/record-result/results/verdicts/verdict/approve/reject/summary` |
 | Forecasting | `forecast generate/list/show/lines/approve/summary/periods/accuracy/accuracy-lines/scenario-create/scenarios/scenario/simulate/runs/run-weeks/compare-runs/sensitivity` |

@@ -12,7 +12,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR, make_customer, make_instrument, make_standard, make_technician
+from helpers import ACTOR, make_instrument, make_standard, make_technician
 from truemark.assets import acquire_asset
 from truemark.assets_lifecycle import transition_asset
 from truemark.check_plans import create_plan, set_plan_active
@@ -26,6 +26,7 @@ from truemark.check_results import (
 )
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.jobs import create_job
+from truemark.specs import Customer
 from truemark.standards import require_usable_standard
 from truemark.store import Store
 
@@ -66,7 +67,7 @@ def test_pass_on_the_limit_and_deviation_sign(store: Store) -> None:
     assert list_results(store, plan_id, outcome="fail") == []
 
 
-def test_failure_quarantines_and_blocks_standard(store: Store) -> None:
+def test_failure_quarantines_and_blocks_standard(store: Store, customer: Customer) -> None:
     plan_id = _standard_plan(store)  # STD-1 checked against the 25 mm block
     outcome = _record(store, plan_id, "2026-12-02", "25.02")
     assert outcome.result.outcome == "fail" and outcome.quarantined  # type: ignore[attr-defined]
@@ -75,7 +76,6 @@ def test_failure_quarantines_and_blocks_standard(store: Store) -> None:
     assert len(register) == 1 and register[0].opened_by == ACTOR
     with pytest.raises(BlockedError, match="quarantined"):
         require_usable_standard(store, 1, on=date(2026, 12, 3))
-    customer = make_customer(store)
     instrument = make_instrument(store, customer.id)
     technician = make_technician(store)
     with pytest.raises(BlockedError, match="quarantined"):

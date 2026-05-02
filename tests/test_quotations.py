@@ -5,13 +5,13 @@ from typing import Any
 import pytest
 
 from helpers import ACTOR, make_customer, make_instrument
-from test_procedures import make_procedure
 from truemark import quotations, quotations_accept, quotations_lines
 from truemark.errors import ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import get_job_by_code
 from truemark.measurements import list_points
 from truemark.procedures import add_procedure_point, set_procedure_price
 from truemark.quotations import QuotationStatus, QuoteLine
+from truemark.specs import Procedure
 from truemark.store import Store
 
 
@@ -33,10 +33,9 @@ def _add_line(store: Store, quote_id: int, instrument_id: int, **kwargs: Any) ->
     )
 
 
-def test_line_price_snapshots_procedure_price(store: Store) -> None:
+def test_line_price_snapshots_procedure_price(store: Store, procedure: Procedure) -> None:
     quote = make_quote(store)
     instrument = make_instrument(store, quote.customer_id)
-    procedure = make_procedure(store)
     set_procedure_price(store, actor=ACTOR, procedure_id=procedure.id, price_cents=12500)
     line = _add_line(store, quote.id, instrument.id, procedure_id=procedure.id)
     assert line.unit_price_cents == 12500
@@ -57,10 +56,9 @@ def test_line_refusals(store: Store) -> None:
         _add_line(store, quote.id, instrument.id)
 
 
-def test_accept_creates_priced_jobs_with_points(store: Store) -> None:
+def test_accept_creates_priced_jobs_with_points(store: Store, procedure: Procedure) -> None:
     quote = make_quote(store)
     instrument = make_instrument(store, quote.customer_id)
-    procedure = make_procedure(store)
     add_procedure_point(
         store,
         actor=ACTOR,

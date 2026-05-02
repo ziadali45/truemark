@@ -15,7 +15,7 @@ from truemark import environment, environment_limits, reports
 from truemark.errors import BlockedError, ValidationError
 from truemark.jobs import apply_procedure
 from truemark.jobs_lifecycle import transition_job
-from truemark.specs import JobStatus
+from truemark.specs import JobStatus, Procedure
 from truemark.store import Store
 
 
@@ -50,8 +50,7 @@ def test_reading_bounds_refused(store: Store) -> None:
         record(store, temperature="warm")
 
 
-def test_limits_and_assessment(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_limits_and_assessment(store: Store, procedure: Procedure) -> None:
     procedure = environment_limits.set_limits(
         store,
         actor=ACTOR,
@@ -75,8 +74,7 @@ def test_limits_and_assessment(store: Store) -> None:
     assert fine.ok
 
 
-def test_limits_validation(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_limits_validation(store: Store, procedure: Procedure) -> None:
     with pytest.raises(ValidationError):
         environment_limits.set_limits(
             store, actor=ACTOR, procedure_id=procedure.id, temp_min_c="25", temp_max_c="20"

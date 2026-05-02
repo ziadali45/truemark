@@ -5,16 +5,15 @@ from datetime import date
 import pytest
 
 from helpers import ACTOR
-from test_procedures import make_procedure
 from truemark import price_activation as activation
 from truemark.errors import BlockedError, ValidationError
 from truemark.price_lists import create_price_list, list_price_lists, price_items, set_price
 from truemark.procedures import set_procedure_price
+from truemark.specs import Procedure
 from truemark.store import Store
 
 
-def test_price_list_flow(store: Store) -> None:
-    procedure = make_procedure(store)
+def test_price_list_flow(store: Store, procedure: Procedure) -> None:
     set_procedure_price(store, actor=ACTOR, procedure_id=procedure.id, price_cents=10000)
     draft = create_price_list(
         store, actor=ACTOR, code="PL-2027", name="2027 list", effective_from="2027-01-01"

@@ -1,25 +1,9 @@
 import pytest
 
+from helpers import make_procedure
 from truemark.errors import ConflictError, NotFoundError, ValidationError
-from truemark.procedures import (
-    create_procedure,
-    get_procedure,
-    list_procedures,
-    set_procedure_active,
-)
-from truemark.specs import Procedure
+from truemark.procedures import get_procedure, list_procedures, set_procedure_active
 from truemark.store import Store
-
-
-def make_procedure(store: Store, code: str = "PROC-CAL", level: int = 3) -> Procedure:
-    return create_procedure(
-        store,
-        actor="alice",
-        code=code,
-        name="Caliper calibration",
-        instrument_type="caliper",
-        required_competency=level,
-    )
 
 
 def test_procedure_lifecycle(store: Store) -> None:

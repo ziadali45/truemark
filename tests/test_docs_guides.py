@@ -178,8 +178,11 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_six = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 6")
     )
+    chapter_seven = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 7")
+    )
     assert chapter_two < chapter_three < chapter_four < chapter_five < chapter_six
-    assert chapter_six == len(headings) - 1
+    assert chapter_six < chapter_seven == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -367,3 +370,80 @@ def test_handbook_chapter_six_guidance_pinned() -> None:
     assert "second result from the same participant is refused" in body
     assert "at least two participants\nhave reported" in body
     assert "claim problem as much as a measurement problem" in body
+
+
+def test_handbook_chapter_seven_validity_named() -> None:
+    expected = {
+        "certificate validity-export",
+        "certificate validity-expiring",
+        "certificate validity-summary",
+        "certificate validity-buckets",
+        "certificate validity-csv",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=25)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "silently drops a void" in body
+    assert "already-late ones" in body
+    assert "check the row count it loaded" in body
+
+
+def test_handbook_chapter_seven_readiness_named() -> None:
+    expected = {
+        "readiness open",
+        "readiness list",
+        "readiness show",
+        "readiness items",
+        "readiness complete",
+        "readiness waive",
+        "readiness score",
+        "readiness blockers",
+        "readiness close",
+        "readiness cancel",
+        "readiness overdue",
+        "readiness summary",
+        "readiness owners",
+        "readiness categories",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=50)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "Required items cannot be waived" in body
+    assert "counts required items only" in body
+    assert "A category that blocks twice is a system problem" in body
+
+
+def test_handbook_chapter_seven_onboarding_named() -> None:
+    expected = {
+        "onboarding start",
+        "onboarding list",
+        "onboarding show",
+        "onboarding steps",
+        "onboarding complete",
+        "onboarding waive",
+        "onboarding progress",
+        "onboarding finish",
+        "onboarding abandon",
+        "onboarding overdue",
+        "onboarding summary",
+        "onboarding history",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=75)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "Steps complete\nonly in order" in body
+    assert "ready-to-finish" in body
+    assert "credit note that stopped the first attempt" in body
+
+
+def test_handbook_chapter_seven_history_named() -> None:
+    expected = {
+        "instrument history-stats",
+        "instrument history-fleet",
+        "instrument history-risk",
+        "instrument history-gaps",
+        "instrument history-results",
+        "instrument history-types",
+    }
+    _chapter_commands("Chapter 7", expected, min_lines=100)
+    body = _guide("handbook.md").split("## Chapter 7", 1)[1]
+    assert "worked unproven" in body
+    assert "never folded into either" in body
+    assert "change policy by type, not\nby anecdote" in body

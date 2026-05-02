@@ -3,13 +3,13 @@
 from datetime import date
 from decimal import Decimal
 
-from helpers import ACTOR, make_point, make_standard, make_technician, seeded_instrument
+from helpers import ACTOR, make_point, make_technician, seeded_instrument
 from truemark.drift import point_history
 from truemark.drift_watchlist import drift_watchlist, instrument_drift
 from truemark.jobs import create_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import record_reading
-from truemark.specs import JobStatus
+from truemark.specs import JobStatus, ReferenceStandard
 from truemark.store import Store
 
 
@@ -40,10 +40,9 @@ def completed_job(
     transition_job(store, actor=ACTOR, job_id=job.id, target=JobStatus.COMPLETED, on=completed)
 
 
-def test_drift_summary_and_watchlist(store: Store) -> None:
+def test_drift_summary_and_watchlist(store: Store, standard: ReferenceStandard) -> None:
     instrument = seeded_instrument(store)
     technician = make_technician(store)
-    standard = make_standard(store)
     completed_job(
         store,
         instrument.id,

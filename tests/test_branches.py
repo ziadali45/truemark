@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR, make_job
+from helpers import ACTOR
 from truemark.branches import (
     create_branch,
     get_branch,
@@ -12,6 +12,7 @@ from truemark.branches import (
     set_branch_active,
 )
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
+from truemark.specs import CalibrationJob
 from truemark.store import Store
 
 
@@ -54,9 +55,8 @@ def test_list_branches_active_filter_and_pagination(store: Store) -> None:
     assert [b.code for b in list_branches(store, limit=1, offset=1)] == ["B2"]
 
 
-def test_deactivate_branch_with_open_jobs_is_blocked(store: Store) -> None:
+def test_deactivate_branch_with_open_jobs_is_blocked(store: Store, job: CalibrationJob) -> None:
     branch = create_branch(store, actor=ACTOR, code="CAI-1", name="Cairo")
-    job = make_job(store)
     store.execute("UPDATE calibration_jobs SET branch_id = ? WHERE id = ?", (branch.id, job.id))
     with pytest.raises(BlockedError, match="open job"):
         set_branch_active(store, actor=ACTOR, branch_id=branch.id, active=False)

@@ -4,11 +4,11 @@ from typing import Any
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_instrument
+from helpers import ACTOR, make_customer, make_instrument
 from truemark import custody, custody_dispatch
 from truemark.custody import CustodyEvent
 from truemark.errors import ConflictError, ValidationError
-from truemark.specs import Customer
+from truemark.specs import CalibrationJob, Customer
 from truemark.store import Store
 
 
@@ -76,13 +76,12 @@ def test_damaged_requires_notes(store: Store, customer: Customer) -> None:
         )
 
 
-def test_check_in_job_must_match_instrument(store: Store) -> None:
-    job = make_completed_job(store)
+def test_check_in_job_must_match_instrument(store: Store, completed_job: CalibrationJob) -> None:
     other = make_instrument(store, make_customer(store, code="OTHER").id, code="INST-2")
     with pytest.raises(ValidationError, match="different instrument"):
-        _check_in(store, other.id, "2026-12-10", job_id=job.id)
-    event = _check_in(store, job.instrument_id, "2026-12-10", job_id=job.id)
-    assert event.job_id == job.id
+        _check_in(store, other.id, "2026-12-10", job_id=completed_job.id)
+    event = _check_in(store, completed_job.instrument_id, "2026-12-10", job_id=completed_job.id)
+    assert event.job_id == completed_job.id
 
 
 def test_overdue_returns(store: Store, customer: Customer) -> None:

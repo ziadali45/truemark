@@ -19,6 +19,7 @@ from truemark.jobs import create_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import add_point, record_reading
 from truemark.nonconformances import open_nonconformance
+from truemark.procedures import create_procedure
 from truemark.proficiency import PtRound, create_round, open_round
 from truemark.specs import (
     CalibrationJob,
@@ -27,6 +28,7 @@ from truemark.specs import (
     JobStatus,
     MeasurementPoint,
     Nonconformance,
+    Procedure,
     ReferenceStandard,
     Severity,
     Technician,
@@ -82,6 +84,23 @@ def make_instrument(
         manufacturer="Acme Instruments",
         model="CD-6",
         last_calibrated_on="2026-01-31",
+    )
+
+
+def make_procedure(store: Store, code: str = "PROC-CAL", level: int = 3) -> Procedure:
+    """The caliper procedure most budget and checklist tests build on.
+
+    One shared factory replaces the identical local copies the
+    procedure and budget test modules each carried; ``level`` is
+    the required competency the procedure demands of its operator.
+    """
+    return create_procedure(
+        store,
+        actor=ACTOR,
+        code=code,
+        name="Caliper calibration",
+        instrument_type="caliper",
+        required_competency=level,
     )
 
 

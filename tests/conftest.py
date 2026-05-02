@@ -6,8 +6,15 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from helpers import make_completed_job, make_customer, make_job, seed_lab_cli
-from truemark.specs import CalibrationJob, Customer
+from helpers import (
+    make_completed_job,
+    make_customer,
+    make_job,
+    make_procedure,
+    make_standard,
+    seed_lab_cli,
+)
+from truemark.specs import CalibrationJob, Customer, Procedure, ReferenceStandard
 from truemark.store import Store
 
 
@@ -34,6 +41,18 @@ def job(store: Store) -> CalibrationJob:
 def completed_job(store: Store) -> CalibrationJob:
     """JOB-1 completed with one measured point, ready to certify."""
     return make_completed_job(store)
+
+
+@pytest.fixture()
+def standard(store: Store) -> ReferenceStandard:
+    """The default gauge-block reference standard, STD-1."""
+    return make_standard(store)
+
+
+@pytest.fixture()
+def procedure(store: Store) -> Procedure:
+    """The default caliper procedure, PROC-CAL at competency 3."""
+    return make_procedure(store)
 
 
 @pytest.fixture()
