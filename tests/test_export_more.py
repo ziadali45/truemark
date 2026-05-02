@@ -1,7 +1,7 @@
 """Exports for quotations, payments, actors, environment and custody."""
 
-from helpers import ACTOR, make_customer, make_instrument
-from test_payments import issued_invoice, pay_partly_and_credit
+from helpers import ACTOR, make_customer, make_instrument, make_issued_invoice
+from test_payments import pay_partly_and_credit
 from truemark import actors, custody, environment
 from truemark.export_more import (
     export_actors,
@@ -38,7 +38,7 @@ def test_export_quotations_and_payments(store: Store) -> None:
     assert result.data[0]["code"] == "Q-1"
     assert result.data[0]["unit_price_cents"] == 15000
 
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     pay_partly_and_credit(store, invoice_id)
     ledger = export_payments(store, file_format="json")
     assert [(row["kind"], row["amount_cents"]) for row in ledger.data] == [

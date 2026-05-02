@@ -4,8 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from helpers import ACTOR, cli_exit, cli_json, make_completed_job
-from truemark.billing import create_invoice, transition_invoice
+from helpers import (
+    ACTOR,
+    cli_exit,
+    cli_json,
+    make_completed_job,
+    make_invoice,
+    make_issued_invoice,
+)
 from truemark.errors import BlockedError, InvalidTransitionError, ValidationError
 from truemark.invoice_disputes import (
     dispute_aging,
@@ -19,38 +25,12 @@ from truemark.invoice_disputes import (
 )
 from truemark.payments import invoice_balance
 from truemark.payments_credit import list_credit_notes
-from truemark.specs import InvoiceStatus
 from truemark.store import Store
 
 
-def _invoice(store: Store, job_code: str = "JOB-D1", number: str = "INV-D1") -> int:
-    job = make_completed_job(store, code=job_code)
-    invoice = create_invoice(
-        store,
-        actor=ACTOR,
-        customer_id=job_customer(store, job.id),
-        number=number,
-        job_ids=[job.id],
-    )
-    transition_invoice(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice.id,
-        target=InvoiceStatus.ISSUED,
-        on="2026-01-05",
-    )
-    return invoice.id
-
-
-def job_customer(store: Store, job_id: int) -> int:
-    row = store.query_one(
-        "SELECT i.customer_id FROM calibration_jobs j"
-        " JOIN instruments i ON i.id = j.instrument_id WHERE j.id = ?",
-        (job_id,),
-    )
-    if row is None:
-        raise AssertionError("seeded job has no customer")
-    return int(row["customer_id"])
+def _invoice(store: Store) -> int:
+    """The January dispute invoice: JOB-D1 billed as INV-D1, issued."""
+    return make_issued_invoice(store, job_code="JOB-D1", number="INV-D1", issued_on="2026-01-05")
 
 
 def _open(store: Store, invoice_id: int, code: str = "DSP-1", cents: int = 5000) -> int:
@@ -90,13 +70,7 @@ def test_open_dispute_guards_balance_and_status(store: Store) -> None:
     listed = list_disputes(store, invoice_id=invoice_id, status="open")
     assert [row.id for row in listed] == [dispute_id, listed[1].id]
     draft_job = make_completed_job(store, code="JOB-D2")
-    draft = create_invoice(
-        store,
-        actor=ACTOR,
-        customer_id=job_customer(store, draft_job.id),
-        number="INV-D2",
-        job_ids=[draft_job.id],
-    )
+    draft = make_invoice(store, draft_job.id, number="INV-D2")
     with pytest.raises(BlockedError, match="only issued"):
         _open(store, draft.id, code="DSP-6", cents=100)
 
