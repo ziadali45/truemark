@@ -115,4 +115,37 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON onboarding_steps (onboarding_id, position);
         """,
     ),
+    (
+        102,
+        "invoice payment plans",
+        """
+        CREATE TABLE invoice_payment_plans (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'cancelled')),
+            created_on TEXT NOT NULL, created_by TEXT NOT NULL,
+            closed_on TEXT, note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX payment_plans_active_idx
+            ON invoice_payment_plans (invoice_id) WHERE status = 'active';
+        CREATE TABLE payment_plan_installments (
+            id INTEGER PRIMARY KEY,
+            plan_id INTEGER NOT NULL REFERENCES invoice_payment_plans(id),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            due_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'paid', 'cancelled')),
+            payment_id INTEGER REFERENCES payments(id),
+            paid_on TEXT, note TEXT NOT NULL DEFAULT '',
+            UNIQUE (plan_id, position),
+            CHECK ((status = 'paid') = (payment_id IS NOT NULL))
+        );
+        CREATE INDEX installments_plan_idx
+            ON payment_plan_installments (plan_id, position);
+        CREATE INDEX installments_due_idx
+            ON payment_plan_installments (status, due_on);
+        """,
+    ),
 )
