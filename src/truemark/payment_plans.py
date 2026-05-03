@@ -7,6 +7,19 @@ active plan per invoice: renegotiating means cancelling the old
 schedule first, so two promises never compete. Paying an
 instalment records a real payment against the invoice in the
 same transaction, so the plan and the ledger cannot drift.
+
+Instalments pay strictly in position order: a customer who
+skips March and pays April has not kept the agreement, and
+the register should say March is overdue rather than quietly
+relabel April's money. A credit note issued mid-plan shrinks
+the balance under the schedule; the next instalment then
+refuses to overpay, and the operator cancels and re-plans
+the smaller balance instead of editing amounts in place.
+Rescheduling moves one due date with its reason kept on the
+row, because the third moved date is the conversation the
+credit controller needs to see. Cancelling never touches
+paid instalments: money received stays received, and only
+the unkept promise is withdrawn.
 """
 
 from datetime import date, timedelta
@@ -15,7 +28,7 @@ from typing import NamedTuple
 from truemark import records, validation
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError, ValidationError
-from truemark.payments import invoice_balance
+from truemark.payments import invoice_balance, record_payment
 from truemark.store import Store
 
 _PLAN_COLUMNS = "id, code, invoice_id, status, created_on, created_by, closed_on, note"
@@ -138,3 +151,75 @@ def create_plan(
         detail = f"{cleaned_code}:{balance.number}:{len(amounts)}x{balance.balance_cents}"
         records.audit_change(store, actor, "payment_plan.create", "invoice", invoice_id, detail)
     return get_plan(store, plan_id)
+
+
+def _require_active_plan(store: Store, plan_id: int) -> PaymentPlan:
+    plan = get_plan(store, plan_id)
+    if plan.status != "active":
+        raise BlockedError(f"payment plan {plan.code} is {plan.status}")
+    return plan
+
+
+def _pending_installment(
+    store: Store, plan_id: int, position: int
+) -> tuple[PaymentPlan, PlanInstallment]:
+    plan = _require_active_plan(store, plan_id)
+    for installment in plan_installments(store, plan_id):
+        if installment.position == position:
+            if installment.status != "pending":
+                raise BlockedError(
+                    f"instalment {position} of plan {plan.code} is {installment.status}"
+                )
+            return plan, installment
+    raise ValidationError(f"plan {plan.code} has no instalment at position {position}")
+
+
+def pay_installment(
+    store: Store,
+    *,
+    actor: str,
+    plan_id: int,
+    position: int,
+    method: str,
+    paid_on: str,
+    reference: str | None = None,
+) -> PlanInstallment:
+    """Pay the earliest pending instalment; records a real payment."""
+    paid = parse_date("paid_on", paid_on)
+    with store.mutation(actor) as actor:
+        plan, installment = _pending_installment(store, plan_id, position)
+        earlier = [
+            row.position
+            for row in plan_installments(store, plan_id)
+            if row.position < position and row.status == "pending"
+        ]
+        if earlier:
+            raise BlockedError(f"earlier instalments still pending: {earlier}")
+        if paid < plan.created_on:
+            raise ValidationError(f"paid_on {paid} precedes plan creation {plan.created_on}")
+        payment = record_payment(
+            store,
+            actor=actor,
+            invoice_id=plan.invoice_id,
+            amount_cents=installment.amount_cents,
+            method=method,
+            received_on=paid.isoformat(),
+            reference=reference,
+        )
+        paid_fields = {"status": "paid", "payment_id": payment.id, "paid_on": paid.isoformat()}
+        records.update_fields(store, "payment_plan_installments", installment.id, paid_fields)
+        remaining = [row for row in plan_installments(store, plan_id) if row.status == "pending"]
+        if not remaining:
+            done = {"status": "completed", "closed_on": paid.isoformat()}
+            records.update_fields(store, "invoice_payment_plans", plan_id, done)
+        detail = f"{plan.code}#{position}:{installment.amount_cents}"
+        records.audit_change(store, actor, "payment_plan.pay", "invoice", plan.invoice_id, detail)
+    return _pending_or_paid(store, plan_id, position)
+
+
+def _pending_or_paid(store: Store, plan_id: int, position: int) -> PlanInstallment:
+    rows = plan_installments(store, plan_id)
+    found = next((row for row in rows if row.position == position), None)
+    if found is None:
+        raise ValidationError(f"plan {plan_id} has no instalment at position {position}")
+    return found
