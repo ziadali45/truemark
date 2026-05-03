@@ -278,11 +278,17 @@ def job_customer_id(store: Store, job_id: int) -> int:
 
 
 def make_invoice(
-    store: Store, job_id: int, number: str = "INV-1", customer_id: int | None = None
+    store: Store,
+    job_id: int,
+    number: str = "INV-1",
+    customer_id: int | None = None,
+    currency: str = "EGP",
 ) -> Invoice:
     """Draft invoice for one job, billed to its own customer unless stated."""
     owner = job_customer_id(store, job_id) if customer_id is None else customer_id
-    return create_invoice(store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id])
+    return create_invoice(
+        store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id], currency=currency
+    )
 
 
 def make_issued_invoice(
