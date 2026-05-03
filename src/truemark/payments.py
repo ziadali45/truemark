@@ -17,7 +17,7 @@ from truemark.billing import get_invoice, transition_invoice
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.money import require_cents
-from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
+from truemark.records import audit_change, get_record, insert_fields, list_filtered
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice
@@ -134,20 +134,11 @@ def record_payment(
         )
         if balance.balance_cents == amount_cents and balance.status == "issued":
             transition_invoice(store, actor=actor, invoice_id=invoice_id, target=InvoiceStatus.PAID)
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM payments WHERE id = ?",
-        (payment_id,),
-        f"payment not found: {payment_id}",
-    )
-    return from_row(Payment, row)
+    return get_record(store, Payment, "payments", _COLUMNS, payment_id, "payment")
 
 
 def list_payments(store: Store, invoice_id: int) -> list[Payment]:
     get_invoice(store, invoice_id)
-    return list_records(
-        store,
-        Payment,
-        f"SELECT {_COLUMNS} FROM payments WHERE invoice_id = ? ORDER BY received_on, id",
-        (invoice_id,),
+    return list_filtered(
+        store, Payment, "payments", _COLUMNS, [("invoice_id", invoice_id)], "received_on, id"
     )
