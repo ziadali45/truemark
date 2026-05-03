@@ -223,3 +223,57 @@ def _pending_or_paid(store: Store, plan_id: int, position: int) -> PlanInstallme
     if found is None:
         raise ValidationError(f"plan {plan_id} has no instalment at position {position}")
     return found
+
+
+def reschedule_installment(
+    store: Store, *, actor: str, plan_id: int, position: int, due_on: str, reason: str
+) -> PlanInstallment:
+    """Move one pending instalment, keeping the reason on the row.
+
+    Only the date moves; the amount and position stay, so a
+    rescheduled plan still sums to the balance it promised.
+    Moving a date earlier is allowed when the customer can
+    pay sooner — the register records the new promise either
+    way, and overdue reporting follows the latest date.
+    """
+    due = parse_date("due_on", due_on)
+    cleaned_reason = validation.require_text("reason", reason, max_length=500)
+    with store.mutation(actor) as actor:
+        plan, installment = _pending_installment(store, plan_id, position)
+        if due < plan.created_on:
+            raise ValidationError(f"due_on {due} precedes plan creation {plan.created_on}")
+        moved = {"due_on": due.isoformat(), "note": cleaned_reason}
+        records.update_fields(store, "payment_plan_installments", installment.id, moved)
+        detail = f"{plan.code}#{position} due {due.isoformat()}"
+        action = "payment_plan.reschedule"
+        records.audit_change(store, actor, action, "invoice", plan.invoice_id, detail)
+    return _pending_or_paid(store, plan_id, position)
+
+
+def cancel_plan(
+    store: Store, *, actor: str, plan_id: int, cancelled_on: str, reason: str
+) -> PaymentPlan:
+    """Cancel an active plan; paid instalments and payments stay.
+
+    Cancellation is the renegotiation path: the old schedule
+    is withdrawn with its reason, then a fresh plan can be
+    created against whatever balance remains that day.
+    """
+    cancelled = parse_date("cancelled_on", cancelled_on)
+    reason_text = validation.require_text("reason", reason, max_length=500)
+    with store.mutation(actor) as actor:
+        plan = _require_active_plan(store, plan_id)
+        if cancelled < plan.created_on:
+            raise ValidationError(
+                f"cancelled_on {cancelled} precedes plan creation {plan.created_on}"
+            )
+        for installment in plan_installments(store, plan_id):
+            if installment.status == "pending":
+                dropped = {"status": "cancelled"}
+                records.update_fields(store, "payment_plan_installments", installment.id, dropped)
+        closed = {"status": "cancelled", "closed_on": cancelled.isoformat(), "note": reason_text}
+        records.update_fields(store, "invoice_payment_plans", plan_id, closed)
+        records.audit_change(
+            store, actor, "payment_plan.cancel", "invoice", plan.invoice_id, reason_text
+        )
+    return get_plan(store, plan_id)

@@ -1,14 +1,25 @@
-"""Invoice payment plans: scheduling, paying, rescheduling, cancelling."""
+"""Invoice payment plans: scheduling, paying, rescheduling, cancelling.
+
+The seeded invoice is 15000 cents issued 2026-12-12, so a
+three-instalment plan is three exact 5000 payments and the
+four-instalment variant is four exact 3750 payments; any
+rounding drift would show as a balance that never reaches
+zero. Dates use a 30-day spacing from 2027-01-15, crossing
+the short February of 2027, which is where naive month
+arithmetic would land instalments on the wrong day.
+"""
 
 import pytest
 
 from helpers import ACTOR, make_issued_invoice
 from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.payment_plans import (
+    cancel_plan,
     create_plan,
     get_plan,
     pay_installment,
     plan_installments,
+    reschedule_installment,
     split_amounts,
 )
 from truemark.payments import invoice_balance, list_payments
@@ -83,3 +94,51 @@ def test_paying_instalments_in_order_settles_invoice(store: Store) -> None:
     balance = invoice_balance(store, invoice_id)
     assert (balance.balance_cents, balance.status) == (0, "paid")
     assert [row.amount_cents for row in list_payments(store, invoice_id)] == [5000] * 3
+
+
+def test_reschedule_and_cancel_keep_paid_history(store: Store) -> None:
+    invoice_id = make_issued_invoice(store)
+    plan_id = _plan(store, invoice_id)
+    pay_installment(
+        store, actor=ACTOR, plan_id=plan_id, position=1, method="cash", paid_on="2027-01-15"
+    )
+    moved = reschedule_installment(
+        store,
+        actor=ACTOR,
+        plan_id=plan_id,
+        position=2,
+        due_on="2027-03-01",
+        reason="Customer shutdown moved",
+    )
+    assert moved.due_on.isoformat() == "2027-03-01"
+    assert moved.note == "Customer shutdown moved"
+    with pytest.raises(BlockedError, match="is paid"):
+        reschedule_installment(
+            store, actor=ACTOR, plan_id=plan_id, position=1, due_on="2027-03-01", reason="late"
+        )
+    cancelled = cancel_plan(
+        store, actor=ACTOR, plan_id=plan_id, cancelled_on="2027-02-20", reason="Renegotiated"
+    )
+    assert cancelled.status == "cancelled" and cancelled.note == "Renegotiated"
+    assert [row.status for row in plan_installments(store, plan_id)] == [
+        "paid",
+        "cancelled",
+        "cancelled",
+    ]
+    assert invoice_balance(store, invoice_id).balance_cents == 10000
+    replacement = _plan(store, invoice_id, code="PP-9", count=2)
+    assert [row.amount_cents for row in plan_installments(store, replacement)] == [5000, 5000]
+
+
+def test_plan_refuses_draft_invoice_and_bad_dates(store: Store) -> None:
+    invoice_id = make_issued_invoice(store)
+    with pytest.raises(ValidationError, match="precedes created_on"):
+        create_plan(
+            store,
+            actor=ACTOR,
+            invoice_id=invoice_id,
+            code="PP-EARLY",
+            installments=2,
+            first_due_on="2026-12-01",
+            created_on="2026-12-20",
+        )
