@@ -22,6 +22,7 @@ from truemark.payment_plans import (
     reschedule_installment,
     split_amounts,
 )
+from truemark.payment_plans_report import list_plans, plan_progress
 from truemark.payments import invoice_balance, list_payments
 from truemark.store import Store
 
@@ -142,3 +143,23 @@ def test_plan_refuses_draft_invoice_and_bad_dates(store: Store) -> None:
             first_due_on="2026-12-01",
             created_on="2026-12-20",
         )
+
+
+def test_progress_counts_money_not_instalments(store: Store) -> None:
+    invoice_id = make_issued_invoice(store)
+    plan_id = _plan(store, invoice_id, count=4)
+    pay_installment(
+        store, actor=ACTOR, plan_id=plan_id, position=1, method="card", paid_on="2027-01-15"
+    )
+    progress = plan_progress(store, plan_id)
+    assert progress.scheduled_cents == 15000
+    assert progress.paid_cents == 3750
+    assert progress.pending_cents == 11250
+    assert (progress.paid_count, progress.pending_count) == (1, 3)
+    assert progress.next_due_on is not None
+    assert progress.next_due_on.isoformat() == "2027-02-14"
+    assert progress.paid_pct == 25
+    assert [plan.code for plan in list_plans(store, status="active")] == ["PP-1"]
+    assert list_plans(store, status="completed") == []
+    with pytest.raises(ValidationError, match="unknown payment plan status"):
+        list_plans(store, status="paused")
