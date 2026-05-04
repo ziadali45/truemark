@@ -539,6 +539,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark oot raise-nc`
 - `truemark oot show`
 - `truemark oot summary`
+- `truemark payment-plan cancel`
+- `truemark payment-plan create`
+- `truemark payment-plan installments`
+- `truemark payment-plan list`
+- `truemark payment-plan overdue`
+- `truemark payment-plan pay`
+- `truemark payment-plan progress`
+- `truemark payment-plan reschedule`
+- `truemark payment-plan show`
+- `truemark payment-plan summary`
 - `truemark portal export`
 - `truemark portal exports`
 - `truemark portal pack`
