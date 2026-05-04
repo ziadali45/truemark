@@ -148,4 +148,40 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON payment_plan_installments (status, due_on);
         """,
     ),
+    (
+        103,
+        "technician skill-gap training plans",
+        """
+        CREATE TABLE training_plans (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            technician_id INTEGER NOT NULL REFERENCES technicians(id),
+            instrument_type TEXT NOT NULL,
+            target_level INTEGER NOT NULL CHECK (target_level BETWEEN 1 AND 5),
+            baseline_level INTEGER NOT NULL CHECK (baseline_level BETWEEN 0 AND 5),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            mentor TEXT NOT NULL, opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL, opened_by TEXT NOT NULL,
+            closed_on TEXT, note TEXT NOT NULL DEFAULT '',
+            CHECK (due_on >= opened_on), CHECK (target_level > baseline_level)
+        );
+        CREATE UNIQUE INDEX training_plans_open_idx
+            ON training_plans (technician_id, instrument_type) WHERE status = 'open';
+        CREATE TABLE training_plan_items (
+            id INTEGER PRIMARY KEY,
+            plan_id INTEGER NOT NULL REFERENCES training_plans(id),
+            item_key TEXT NOT NULL, title TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('course', 'supervised', 'assessment', 'reading')),
+            position INTEGER NOT NULL CHECK (position >= 1),
+            required INTEGER NOT NULL DEFAULT 1 CHECK (required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'waived')),
+            evidence TEXT NOT NULL DEFAULT '', done_by TEXT NOT NULL DEFAULT '',
+            done_on TEXT, UNIQUE (plan_id, item_key)
+        );
+        CREATE INDEX training_plan_items_idx
+            ON training_plan_items (plan_id, position);
+        """,
+    ),
 )
