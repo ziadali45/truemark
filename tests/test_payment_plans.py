@@ -6,7 +6,10 @@ four-instalment variant is four exact 3750 payments; any
 rounding drift would show as a balance that never reaches
 zero. Dates use a 30-day spacing from 2027-01-15, crossing
 the short February of 2027, which is where naive month
-arithmetic would land instalments on the wrong day.
+arithmetic would land instalments on the wrong day. The
+overdue boundary is pinned at the due date itself: due
+2027-02-14 is clean that day and six days overdue on
+2027-02-20, so the queue never chases a same-day promise.
 """
 
 import pytest
@@ -22,7 +25,12 @@ from truemark.payment_plans import (
     reschedule_installment,
     split_amounts,
 )
-from truemark.payment_plans_report import list_plans, plan_progress
+from truemark.payment_plans_report import (
+    list_plans,
+    overdue_installments,
+    plan_progress,
+    plan_summary,
+)
 from truemark.payments import invoice_balance, list_payments
 from truemark.store import Store
 
@@ -163,3 +171,23 @@ def test_progress_counts_money_not_instalments(store: Store) -> None:
     assert list_plans(store, status="completed") == []
     with pytest.raises(ValidationError, match="unknown payment plan status"):
         list_plans(store, status="paused")
+
+
+def test_overdue_queue_and_summary_totals(store: Store) -> None:
+    invoice_id = make_issued_invoice(store)
+    plan_id = _plan(store, invoice_id)
+    pay_installment(
+        store, actor=ACTOR, plan_id=plan_id, position=1, method="card", paid_on="2027-01-15"
+    )
+    overdue = overdue_installments(store, as_of="2027-02-20")
+    assert [(row.position, row.days_overdue, row.invoice_number) for row in overdue] == [
+        (2, 6, "INV-1")
+    ]
+    assert overdue_installments(store, as_of="2027-02-14") == []
+    summary = plan_summary(store, as_of="2027-02-20")
+    assert (summary.active, summary.completed, summary.cancelled) == (1, 0, 0)
+    assert summary.pending_cents == 10000
+    assert (summary.overdue_count, summary.overdue_cents) == (1, 5000)
+    cancel_plan(store, actor=ACTOR, plan_id=plan_id, cancelled_on="2027-02-21", reason="Gone")
+    after = plan_summary(store, as_of="2027-02-22")
+    assert (after.active, after.cancelled, after.pending_cents) == (0, 1, 0)
