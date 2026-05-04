@@ -16,7 +16,15 @@ import pytest
 from helpers import ACTOR, make_competency, make_technician
 from truemark.errors import BlockedError, ConflictError
 from truemark.store import Store
-from truemark.training_plans import baseline_level, open_plan, plan_items, seeded_items
+from truemark.training_plans import (
+    TrainingPlanItem,
+    baseline_level,
+    complete_item,
+    open_plan,
+    plan_items,
+    seeded_items,
+    waive_item,
+)
 
 
 def _assess(store: Store, technician_id: int, level: int = 2, expires: str = "2027-01-01") -> None:
@@ -78,3 +86,31 @@ def test_open_plan_seeds_items_from_measured_gap(store: Store) -> None:
         _open(store, technician.id, code="TP-2")
     with pytest.raises(BlockedError, match="not a gap"):
         _open(store, technician.id, code="TP-3", target=2)
+
+
+def _complete(
+    store: Store, plan_id: int, key: str, evidence: str, on: str = "2026-07-01"
+) -> TrainingPlanItem:
+    fields = dict(actor=ACTOR, plan_id=plan_id, item_key=key, evidence=evidence)
+    return complete_item(store, done_on=on, **fields)
+
+
+def test_items_complete_in_order_with_evidence(store: Store) -> None:
+    technician = make_technician(store)
+    _assess(store, technician.id)
+    plan_id = _open(store, technician.id)
+    with pytest.raises(BlockedError, match="earlier items"):
+        _complete(store, plan_id, "supervised-practice", "ten supervised jobs")
+    done = _complete(store, plan_id, "theory-course", "course certificate TC-9")
+    assert done.status == "done" and done.evidence == "course certificate TC-9"
+    with pytest.raises(BlockedError, match="cannot be waived"):
+        waive_fields = dict(actor=ACTOR, plan_id=plan_id, item_key="supervised-practice")
+        waive_item(store, reason="busy", done_on="2026-07-02", **waive_fields)
+    _complete(store, plan_id, "supervised-practice", "mentor sign-off MS-4", on="2026-08-01")
+    reading_fields = dict(actor=ACTOR, plan_id=plan_id, item_key="guided-reading")
+    waived = waive_item(
+        store, reason="read during theory course", done_on="2026-08-02", **reading_fields
+    )
+    assert waived.status == "waived"
+    statuses = [item.status for item in plan_items(store, plan_id)]
+    assert statuses == ["done", "done", "waived", "pending"]

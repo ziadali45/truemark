@@ -16,7 +16,7 @@ from typing import NamedTuple
 from truemark import records, validation
 from truemark.competencies import current_competency
 from truemark.dates import parse_date
-from truemark.errors import BlockedError, ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 from truemark.technicians import get_technician
 
@@ -180,3 +180,85 @@ def open_plan(
             store, actor, "training_plan.open", "technician", technician_id, detail
         )
     return get_plan(store, plan_id)
+
+
+def _require_open_plan(store: Store, plan_id: int) -> TrainingPlan:
+    plan = get_plan(store, plan_id)
+    if plan.status != "open":
+        raise BlockedError(f"training plan {plan.code} is {plan.status}")
+    return plan
+
+
+def _find_item(store: Store, plan_id: int, item_key: str) -> TrainingPlanItem:
+    cleaned = validation.require_code("item_key", item_key)
+    for item in plan_items(store, plan_id):
+        if item.item_key == cleaned:
+            return item
+    raise NotFoundError(f"training plan item {cleaned!r} not found")
+
+
+def _set_item(
+    store: Store,
+    *,
+    actor: str,
+    plan_id: int,
+    item_key: str,
+    evidence: str,
+    done_on: str,
+    target: str,
+) -> TrainingPlanItem:
+    plan = _require_open_plan(store, plan_id)
+    item = _find_item(store, plan_id, item_key)
+    if target == "waived" and item.required:
+        raise BlockedError(f"required item {item.item_key} cannot be waived")
+    if item.status != "pending":
+        raise BlockedError(f"training item {item.item_key} is already {item.status}")
+    earlier = [
+        other.item_key
+        for other in plan_items(store, plan_id)
+        if other.position < item.position and other.status == "pending"
+    ]
+    if earlier:
+        raise BlockedError(f"earlier items still pending: {', '.join(earlier)}")
+    done = parse_date("done_on", done_on)
+    if done < plan.opened_on:
+        raise ValidationError(f"done_on {done} precedes opened_on {plan.opened_on}")
+    cleaned_evidence = validation.require_text("evidence", evidence, max_length=500)
+    with store.mutation(actor) as actor:
+        fields = dict(
+            status=target, evidence=cleaned_evidence, done_by=actor, done_on=done.isoformat()
+        )
+        records.update_fields(store, "training_plan_items", item.id, fields)
+        detail = f"{plan.code}:{item.item_key}"
+        item_action = f"training_plan.{target}"
+        records.audit_change(store, actor, item_action, "technician", plan.technician_id, detail)
+    return _find_item(store, plan_id, item_key)
+
+
+def complete_item(
+    store: Store, *, actor: str, plan_id: int, item_key: str, done_on: str, evidence: str
+) -> TrainingPlanItem:
+    """Complete the next item with evidence a mentor can check.
+
+    Evidence names the artefact — a certificate number, a
+    mentor sign-off, a job code — never the effort spent.
+    Reassessment evidence is the new assessment itself,
+    recorded through the competency register before finish.
+    """
+    fields = dict(actor=actor, plan_id=plan_id, item_key=item_key, evidence=evidence)
+    return _set_item(store, done_on=done_on, target="done", **fields)
+
+
+def waive_item(
+    store: Store, *, actor: str, plan_id: int, item_key: str, reason: str, done_on: str
+) -> TrainingPlanItem:
+    """Waive an optional item with the reason kept as evidence.
+
+    Guided reading is the usual waiver: a technician who
+    covered the procedure text inside the theory course
+    should not re-read it for the register. Required items
+    — course, supervised practice, reassessment — can
+    never be waived, however busy the bench schedule gets.
+    """
+    fields = dict(actor=actor, plan_id=plan_id, item_key=item_key, evidence=reason)
+    return _set_item(store, done_on=done_on, target="waived", **fields)

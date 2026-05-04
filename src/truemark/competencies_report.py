@@ -37,13 +37,10 @@ def expiring_competencies(
         days_left = (record.expires_on - on).days
         if days_left > within_days:
             continue
-        latest[(record.technician_id, record.instrument_type)] = ExpiringCompetency(
-            technician_code=get_technician(store, record.technician_id).code,
-            instrument_type=record.instrument_type,
-            level=record.level,
-            expires_on=record.expires_on,
-            days_left=days_left,
-        )
+        holder_code = get_technician(store, record.technician_id).code
+        entry_fields = (holder_code, record.instrument_type, record.level)
+        entry = ExpiringCompetency(*entry_fields, record.expires_on, days_left)
+        latest[(record.technician_id, record.instrument_type)] = entry
     return sorted(latest.values(), key=lambda entry: (entry.days_left, entry.technician_code))
 
 
@@ -79,13 +76,8 @@ def coverage_gaps(store: Store, *, as_of: str) -> list[CoverageGap]:
         )
         if count >= 2:
             continue
-        gaps.append(
-            CoverageGap(
-                instrument_type=instrument_type,
-                competent_technicians=count,
-                risk="uncovered" if count == 0 else "single_point_of_failure",
-            )
-        )
+        risk = "uncovered" if count == 0 else "single_point_of_failure"
+        gaps.append(CoverageGap(instrument_type, count, risk))
     return sorted(gaps, key=lambda gap: (gap.competent_technicians, gap.instrument_type))
 
 
@@ -124,15 +116,8 @@ def jobs_at_risk(store: Store, *, as_of: str) -> list[JobAtRisk]:
         horizon = promised if promised is not None else date.fromordinal(on.toordinal() + 30)
         if current.expires_on >= horizon:
             continue
-        at_risk.append(
-            JobAtRisk(
-                job_code=str(row["job_code"]),
-                technician_code=get_technician(store, technician_id).code,
-                instrument_type=instrument_type,
-                competency_expires_on=current.expires_on,
-                promised_on=promised,
-            )
-        )
+        risk_fields = (str(row["job_code"]), get_technician(store, technician_id).code)
+        at_risk.append(JobAtRisk(*risk_fields, instrument_type, current.expires_on, promised))
     return at_risk
 
 
@@ -146,12 +131,7 @@ def competency_matrix(store: Store, *, as_of: str) -> list[MatrixRow]:
             continue
         for instrument_type in types:
             current = current_competency(store, technician.id, instrument_type, on=on)
-            rows.append(
-                MatrixRow(
-                    technician_code=technician.code,
-                    instrument_type=instrument_type,
-                    level=current.level if current else None,
-                    expires_on=current.expires_on if current else None,
-                )
-            )
+            level = current.level if current else None
+            expiry = current.expires_on if current else None
+            rows.append(MatrixRow(technician.code, instrument_type, level, expiry))
     return rows
