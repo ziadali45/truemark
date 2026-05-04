@@ -3,15 +3,24 @@
 Baselines are pinned against expiry: an assessment that
 lapsed before the plan opens counts as zero, because the
 technician cannot be assigned that work today however
-strong the expired record looks on paper.
+strong the expired record looks on paper. Opening a plan
+at or below the baseline is refused as not-a-gap, because
+a plan that cannot fail teaches the register to lie about
+development work that was never needed in the first place.
 """
 
 from datetime import date
 
-from helpers import ACTOR, make_technician
-from truemark.competencies import record_competency
+import pytest
+
+from helpers import ACTOR, make_competency, make_technician
+from truemark.errors import BlockedError, ConflictError
 from truemark.store import Store
-from truemark.training_plans import baseline_level, seeded_items
+from truemark.training_plans import baseline_level, open_plan, plan_items, seeded_items
+
+
+def _assess(store: Store, technician_id: int, level: int = 2, expires: str = "2027-01-01") -> None:
+    make_competency(store, technician_id, level=level, expires_on=expires)
 
 
 def test_seeded_items_grow_with_gap() -> None:
@@ -33,16 +42,39 @@ def test_seeded_items_grow_with_gap() -> None:
 def test_baseline_is_current_assessed_level_or_zero(store: Store) -> None:
     technician = make_technician(store)
     assert baseline_level(store, technician.id, "caliper", date(2026, 6, 1)) == 0
-    record_competency(
-        store,
-        actor=ACTOR,
-        technician_id=technician.id,
-        instrument_type="caliper",
-        level=2,
-        assessed_on="2026-01-01",
-        expires_on="2026-12-31",
-        assessor="qa-lead",
-    )
+    _assess(store, technician.id, expires="2026-12-31")
     assert baseline_level(store, technician.id, "caliper", date(2026, 6, 1)) == 2
     assert baseline_level(store, technician.id, "caliper", date(2027, 6, 1)) == 0
     assert baseline_level(store, technician.id, "micrometer", date(2026, 6, 1)) == 0
+
+
+def _open(store: Store, technician_id: int, code: str = "TP-1", target: int = 4) -> int:
+    plan = open_plan(
+        store,
+        actor=ACTOR,
+        technician_id=technician_id,
+        code=code,
+        instrument_type="caliper",
+        target_level=target,
+        mentor="qa-lead",
+        opened_on="2026-06-01",
+        due_on="2026-12-01",
+    )
+    return plan.id
+
+
+def test_open_plan_seeds_items_from_measured_gap(store: Store) -> None:
+    technician = make_technician(store)
+    _assess(store, technician.id)
+    plan_id = _open(store, technician.id)
+    items = plan_items(store, plan_id)
+    assert [item.item_key for item in items] == [
+        "theory-course",
+        "supervised-practice",
+        "guided-reading",
+        "reassessment",
+    ]
+    with pytest.raises(ConflictError, match="already has open"):
+        _open(store, technician.id, code="TP-2")
+    with pytest.raises(BlockedError, match="not a gap"):
+        _open(store, technician.id, code="TP-3", target=2)

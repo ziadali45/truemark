@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ValidationError
-from truemark.records import audit_change, insert_fields, list_page
+from truemark.records import audit_change, get_record, insert_fields, list_page
 from truemark.store import Store
 from truemark.technicians import get_technician
 from truemark.validation import require_choice, require_text
@@ -71,13 +71,8 @@ def record_training(
         )
         detail = f"{technician.code}:{course.strip()}:{outcome}"
         audit_change(store, actor, "training.record", "technician", technician_id, detail)
-    rows = list_page(
-        store,
-        TrainingRecord,
-        f"SELECT {_COLUMNS} FROM training_records WHERE id = ?",
-        (record_id,),
-    )
-    return rows[0]
+    label = "training record"
+    return get_record(store, TrainingRecord, "training_records", _COLUMNS, record_id, label)
 
 
 def list_training(
@@ -87,13 +82,9 @@ def list_training(
         get_technician(store, technician_id)
     clause = " WHERE technician_id = ?" if technician_id is not None else ""
     params = (technician_id,) if technician_id is not None else ()
-    return list_page(
-        store,
-        TrainingRecord,
-        f"SELECT {_COLUMNS} FROM training_records{clause} ORDER BY completed_on DESC, id DESC",
-        params,
-        page=(limit, offset),
-    )
+    training_sql = f"SELECT {_COLUMNS} FROM training_records{clause}"
+    training_sql += " ORDER BY completed_on DESC, id DESC"
+    return list_page(store, TrainingRecord, training_sql, params, page=(limit, offset))
 
 
 def training_summary(store: Store, *, since: str | None = None) -> list[TrainingSummary]:
