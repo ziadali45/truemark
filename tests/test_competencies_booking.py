@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_technician
-from truemark.competencies import current_competency, record_competency
+from helpers import ACTOR, make_competency, make_technician
+from truemark.competencies import current_competency
 from truemark.competencies_booking import (
     book_renewal,
     book_renewals_due,
@@ -31,10 +31,9 @@ def _lab(store: Store) -> tuple[int, int]:
         (second.id, "torque", 2, "2026-02-01", "2027-02-15"),
     )
     for technician_id, kind, level, assessed, expires in holders:
-        record_competency(
+        make_competency(
             store,
-            actor=ACTOR,
-            technician_id=technician_id,
+            technician_id,
             instrument_type=kind,
             level=level,
             assessed_on=assessed,

@@ -13,6 +13,7 @@ from truemark.audits import InternalAudit, create_audit, start_audit
 from truemark.billing import create_invoice, transition_invoice
 from truemark.capacity import set_weekly_capacity
 from truemark.cli import main
+from truemark.competencies import Competency, record_competency
 from truemark.contracts import ServiceContract, create_contract
 from truemark.customers import create_customer
 from truemark.documents import ControlledDocument, create_document
@@ -305,6 +306,28 @@ def make_issued_invoice(
         store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on=issued_on
     )
     return invoice.id
+
+
+def make_competency(
+    store: Store,
+    technician_id: int,
+    instrument_type: str = "caliper",
+    level: int = 3,
+    assessed_on: str = "2026-01-01",
+    expires_on: str = "2027-01-01",
+    assessor: str = "qa-lead",
+) -> Competency:
+    """One competency assessment; defaults are the caliper level-3 record."""
+    return record_competency(
+        store,
+        actor=ACTOR,
+        technician_id=technician_id,
+        instrument_type=instrument_type,
+        level=level,
+        assessed_on=assessed_on,
+        expires_on=expires_on,
+        assessor=assessor,
+    )
 
 
 def make_document(
