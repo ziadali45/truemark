@@ -19,7 +19,10 @@ from truemark.store import Store
 from truemark.training_plans import (
     TrainingPlanItem,
     baseline_level,
+    cancel_plan,
     complete_item,
+    finish_plan,
+    get_plan,
     open_plan,
     plan_items,
     seeded_items,
@@ -114,3 +117,42 @@ def test_items_complete_in_order_with_evidence(store: Store) -> None:
     assert waived.status == "waived"
     statuses = [item.status for item in plan_items(store, plan_id)]
     assert statuses == ["done", "done", "waived", "pending"]
+
+
+def test_finish_refused_until_reassessment_reaches_target(store: Store) -> None:
+    technician = make_technician(store)
+    _assess(store, technician.id)
+    plan_id = _open(store, technician.id)
+    for key, evidence in (
+        ("theory-course", "TC-9"),
+        ("supervised-practice", "MS-4"),
+        ("guided-reading", "read"),
+        ("reassessment", "booked"),
+    ):
+        if key == "guided-reading":
+            fields = dict(actor=ACTOR, plan_id=plan_id, item_key=key)
+            waive_item(store, reason=evidence, done_on="2026-08-02", **fields)
+        else:
+            _complete(store, plan_id, key, evidence, on="2026-09-01")
+    with pytest.raises(BlockedError, match="below target 4"):
+        finish_plan(store, actor=ACTOR, plan_id=plan_id, finished_on="2026-09-02", note="done")
+    make_competency(
+        store, technician.id, level=4, assessed_on="2026-09-03", expires_on="2027-09-03"
+    )
+    finished = finish_plan(
+        store, actor=ACTOR, plan_id=plan_id, finished_on="2026-09-04", note="gap closed"
+    )
+    assert finished.status == "completed" and finished.note == "gap closed"
+
+
+def test_cancel_plan_keeps_evidence(store: Store) -> None:
+    technician = make_technician(store)
+    _assess(store, technician.id)
+    plan_id = _open(store, technician.id, code="TP-C")
+    _complete(store, plan_id, "theory-course", "TC-1")
+    cancelled = cancel_plan(
+        store, actor=ACTOR, plan_id=plan_id, cancelled_on="2026-08-01", note="role changed"
+    )
+    assert cancelled.status == "cancelled"
+    assert plan_items(store, plan_id)[0].evidence == "TC-1"
+    assert get_plan(store, plan_id).closed_on is not None

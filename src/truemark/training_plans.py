@@ -262,3 +262,60 @@ def waive_item(
     """
     fields = dict(actor=actor, plan_id=plan_id, item_key=item_key, evidence=reason)
     return _set_item(store, done_on=done_on, target="waived", **fields)
+
+
+def _close_plan(
+    store: Store, actor: str, plan_id: int, closed_on: str, note: str, target: str
+) -> TrainingPlan:
+    plan = _require_open_plan(store, plan_id)
+    closed = parse_date("closed_on", closed_on)
+    if closed < plan.opened_on:
+        raise ValidationError(f"closed_on {closed} precedes opened_on {plan.opened_on}")
+    cleaned_note = validation.require_text("note", note, max_length=500)
+    if target == "completed":
+        pending = [
+            item.item_key
+            for item in plan_items(store, plan_id)
+            if item.required and item.status == "pending"
+        ]
+        if pending:
+            raise BlockedError(f"required items still pending: {', '.join(pending)}")
+        reached = baseline_level(store, plan.technician_id, plan.instrument_type, closed)
+        if reached < plan.target_level:
+            raise BlockedError(
+                f"current {plan.instrument_type} level {reached} is below "
+                f"target {plan.target_level}; reassessment must reach it first"
+            )
+    with store.mutation(actor) as actor:
+        fields = dict(status=target, closed_on=closed.isoformat(), note=cleaned_note)
+        records.update_fields(store, "training_plans", plan_id, fields)
+        detail = f"{plan.code}:{cleaned_note}"
+        close_action = f"training_plan.{target}"
+        records.audit_change(store, actor, close_action, "technician", plan.technician_id, detail)
+    return get_plan(store, plan_id)
+
+
+def finish_plan(
+    store: Store, *, actor: str, plan_id: int, finished_on: str, note: str
+) -> TrainingPlan:
+    """Finish only when required items are done and target is assessed.
+
+    The reassessment gate is the point of the plan: course
+    attendance and supervised hours are inputs, and the
+    assessed level is the output the laboratory can assign
+    work against. Finishing on inputs alone would close
+    gaps on paper while the bench still cannot staff them.
+    """
+    return _close_plan(store, actor, plan_id, finished_on, note, "completed")
+
+
+def cancel_plan(
+    store: Store, *, actor: str, plan_id: int, cancelled_on: str, note: str
+) -> TrainingPlan:
+    """Cancel an open plan with a reason; item evidence stays.
+
+    Role changes and leavers cancel plans; the completed
+    items remain readable so a returning technician resumes
+    from evidence instead of repeating a finished course.
+    """
+    return _close_plan(store, actor, plan_id, cancelled_on, note, "cancelled")
