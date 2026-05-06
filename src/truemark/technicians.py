@@ -40,9 +40,8 @@ def create_technician(
 
 
 def get_technician(store: Store, technician_id: int) -> Technician:
-    return records.get_record(
-        store, Technician, "technicians", _COLUMNS, technician_id, "technician"
-    )
+    args = (store, Technician, "technicians", _COLUMNS, technician_id, "technician")
+    return records.get_record(*args)
 
 
 def get_technician_by_code(store: Store, code: str) -> Technician:
@@ -52,15 +51,9 @@ def get_technician_by_code(store: Store, code: str) -> Technician:
 def list_technicians(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Technician]:
-    return records.list_filtered(
-        store,
-        Technician,
-        "technicians",
-        _COLUMNS,
-        [("active", 1 if active_only else None)],
-        "code",
-        (limit, offset),
-    )
+    technician_filter = [("active", 1 if active_only else None)]
+    args = (store, Technician, "technicians", _COLUMNS, technician_filter, "code")
+    return records.list_filtered(*args, (limit, offset))
 
 
 def set_technician_active(
