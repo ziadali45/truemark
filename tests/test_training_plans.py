@@ -28,7 +28,13 @@ from truemark.training_plans import (
     seeded_items,
     waive_item,
 )
-from truemark.training_plans_report import list_plans, plan_progress, skill_gaps
+from truemark.training_plans_report import (
+    list_plans,
+    overdue_plans,
+    plan_progress,
+    skill_gaps,
+    training_summary,
+)
 
 
 def _assess(store: Store, technician_id: int, level: int = 2, expires: str = "2027-01-01") -> None:
@@ -160,6 +166,7 @@ def test_cancel_plan_keeps_evidence(store: Store) -> None:
 
 
 def test_skill_gaps_read_procedure_demand(store: Store) -> None:
+    """Demand comes from procedures; plans flag, never hide, gaps."""
     make_procedure(store, code="PROC-CAL", level=4)
     technician = make_technician(store)
     _assess(store, technician.id)
@@ -172,3 +179,11 @@ def test_skill_gaps_read_procedure_demand(store: Store) -> None:
     assert (progress.baseline_level, progress.current_level, progress.score_pct) == (2, 2, 0)
     assert progress.next_item == "theory-course"
     assert [plan.code for plan in list_plans(store, status="open")] == ["TP-1"]
+    overdue = overdue_plans(store, as_of="2026-12-11")
+    assert [(row.code, row.days_overdue, row.mentor) for row in overdue] == [
+        ("TP-1", 10, "qa-lead")
+    ]
+    assert overdue_plans(store, as_of="2026-12-01") == []
+    summary = training_summary(store, as_of="2026-12-11")
+    assert (summary.open_plans, summary.overdue, summary.gaps) == (1, 1, 1)
+    assert summary.gaps_with_plan == 1

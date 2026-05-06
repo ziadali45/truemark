@@ -54,15 +54,9 @@ def get_customer_by_code(store: Store, code: str) -> Customer:
 def list_customers(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Customer]:
-    return list_filtered(
-        store,
-        Customer,
-        "customers",
-        _COLUMNS,
-        [("active", 1 if active_only else None)],
-        "code",
-        (limit, offset),
-    )
+    customer_filter = [("active", 1 if active_only else None)]
+    args = (store, Customer, "customers", _COLUMNS, customer_filter, "code")
+    return list_filtered(*args, (limit, offset))
 
 
 def set_customer_active(store: Store, *, actor: str, customer_id: int, active: bool) -> Customer:
