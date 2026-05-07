@@ -101,14 +101,10 @@ def list_standards(
     offset: int = 0,
 ) -> list[ReferenceStandard]:
     expiry = expiring_before.isoformat() if expiring_before else None
-    return list_page(
-        store,
-        ReferenceStandard,
-        f"SELECT {_COLUMNS} FROM reference_standards"
-        " WHERE (? IS NULL OR expires_on <= ?) ORDER BY expires_on, code",
-        (expiry, expiry),
-        page=(limit, offset),
-    )
+    standards_sql = f"SELECT {_COLUMNS} FROM reference_standards"
+    standards_sql += " WHERE (? IS NULL OR expires_on <= ?) ORDER BY expires_on, code"
+    standards_page = (limit, offset)
+    return list_page(store, ReferenceStandard, standards_sql, (expiry, expiry), page=standards_page)
 
 
 def require_usable_standard(store: Store, standard_id: int, *, on: date) -> ReferenceStandard:

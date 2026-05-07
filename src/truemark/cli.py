@@ -83,6 +83,7 @@ from truemark import (
     cli_standards,
     cli_subcontract,
     cli_tax,
+    cli_training_plans,
     cli_transfer,
 )
 from truemark.cli_common import Handler, RawHandler, add_leaf, fields_outcome
@@ -162,6 +163,7 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_readiness,
     cli_onboarding,
     cli_payment_plans,
+    cli_training_plans,
 )
 
 
