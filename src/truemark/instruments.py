@@ -112,15 +112,10 @@ def list_instruments(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Instrument]:
-    return list_filtered(
-        store,
-        Instrument,
-        "instruments",
-        _COLUMNS,
-        [("customer_id", customer_id), ("status", None if include_retired else "active")],
-        "customer_id, code",
-        (limit, offset),
-    )
+    status_filter = None if include_retired else "active"
+    instrument_filters = [("customer_id", customer_id), ("status", status_filter)]
+    args = (store, Instrument, "instruments", _COLUMNS, instrument_filters, "customer_id, code")
+    return list_filtered(*args, (limit, offset))
 
 
 def record_calibration(
