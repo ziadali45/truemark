@@ -5,6 +5,7 @@ import pytest
 from helpers import ACTOR, make_document
 from truemark.document_sections import add_section, copy_sections, list_sections, remove_section
 from truemark.documents import add_revision
+from truemark.documents_diff import diff_revisions, diff_rows
 from truemark.errors import BlockedError, ConflictError
 from truemark.store import Store
 
@@ -50,3 +51,22 @@ def test_copy_sections_into_next_draft(store: Store) -> None:
     foreign = _draft(store, other.id)
     with pytest.raises(BlockedError, match="same document"):
         copy_sections(store, actor=ACTOR, revision_id=foreign, from_revision_id=first)
+
+
+def test_diff_classifies_section_changes(store: Store) -> None:
+    document = make_document(store)
+    first = _draft(store, document.id)
+    _add(store, first, "scope", "covers calipers only")
+    _add(store, first, "method", "three readings")
+    _add(store, first, "records", "keep five years")
+    second = _draft(store, document.id, summary="second")
+    copy_sections(store, actor=ACTOR, revision_id=second, from_revision_id=first)
+    remove_section(store, actor=ACTOR, revision_id=second, section_key="records")
+    _add(store, second, "acceptance", "within tolerance")
+    diff = diff_revisions(store, first, second)
+    assert (diff.added, diff.removed, diff.changed, diff.unchanged) == (1, 1, 0, 2)
+    assert diff.word_delta == -1
+    assert [row.change for row in diff_rows(store, first, second)] == ["added", "removed"]
+    other = make_document(store, code="SOP-TOR-01", title="Torque SOP")
+    with pytest.raises(BlockedError, match="different documents"):
+        diff_revisions(store, first, _draft(store, other.id))
