@@ -5,6 +5,8 @@ import pytest
 from helpers import ACTOR, make_document
 from truemark.document_sections import add_section, copy_sections, list_sections, remove_section
 from truemark.documents import add_revision
+from truemark.documents_approval_report import approval_aging, approval_summary, approval_workload
+from truemark.documents_chain import chain_steps, decide_step, start_chain
 from truemark.documents_diff import diff_revisions, diff_rows
 from truemark.errors import BlockedError, ConflictError
 from truemark.store import Store
@@ -70,3 +72,26 @@ def test_diff_classifies_section_changes(store: Store) -> None:
     other = make_document(store, code="SOP-TOR-01", title="Torque SOP")
     with pytest.raises(BlockedError, match="different documents"):
         diff_revisions(store, first, _draft(store, other.id))
+
+
+def test_approval_workload_summary_and_aging(store: Store) -> None:
+    document = make_document(store)
+    revision_id = _draft(store, document.id)
+    steps = [("reviewer", "rev-a", "2026-02-05"), ("approver", "qm", "2026-02-20")]
+    chain = start_chain(
+        store, actor=ACTOR, revision_id=revision_id, steps=steps, started_on="2026-02-01"
+    )
+    workload = approval_workload(store, as_of="2026-02-10")
+    assert workload[0].assignee == "rev-a" and workload[0].overdue == 1
+    assert workload[1].assignee == "qm" and workload[1].pending == 1
+    aging = approval_aging(store, as_of="2026-02-10")
+    assert [(row.bucket, row.steps) for row in aging if row.steps] == [
+        ("current", 1),
+        ("1-7 days", 1),
+    ]
+    first_step = chain_steps(store, chain.id)[0]
+    rejection = dict(actor="rev-a", step_id=first_step.id, decision="reject")
+    decide_step(store, decided_on="2026-02-11", comment="tolerance clause unclear", **rejection)
+    summary = approval_summary(store, as_of="2026-02-12")
+    assert (summary.rejected_chains, summary.rejection_pct) == (1, 100)
+    assert summary.avg_cycle_days == 10 and summary.pending_steps == 0
