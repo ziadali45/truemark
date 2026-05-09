@@ -184,4 +184,21 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON training_plan_items (plan_id, position);
         """,
     ),
+    (
+        104,
+        "document revision sections for version diff",
+        """
+        CREATE TABLE document_revision_sections (
+            id INTEGER PRIMARY KEY,
+            revision_id INTEGER NOT NULL REFERENCES document_revisions(id),
+            section_key TEXT NOT NULL, title TEXT NOT NULL,
+            body TEXT NOT NULL DEFAULT '',
+            position INTEGER NOT NULL CHECK (position >= 1),
+            UNIQUE (revision_id, section_key),
+            UNIQUE (revision_id, position)
+        );
+        CREATE INDEX revision_sections_idx
+            ON document_revision_sections (revision_id, position);
+        """,
+    ),
 )
