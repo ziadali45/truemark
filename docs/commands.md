@@ -249,6 +249,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-review stats`
 - `truemark data-review submit`
 - `truemark data-review workload`
+- `truemark document approval-aging`
+- `truemark document approval-summary`
+- `truemark document approval-workload`
 - `truemark document approvals-overdue`
 - `truemark document approve`
 - `truemark document chain-cancel`
@@ -257,11 +260,17 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document chain-start`
 - `truemark document chain-steps`
 - `truemark document create`
+- `truemark document diff`
+- `truemark document diff-summary`
 - `truemark document list`
 - `truemark document obsolete`
 - `truemark document review-due`
 - `truemark document revise`
 - `truemark document revisions`
+- `truemark document section-add`
+- `truemark document section-copy`
+- `truemark document section-remove`
+- `truemark document sections`
 - `truemark document withdraw`
 - `truemark due`
 - `truemark entry-rule check`
