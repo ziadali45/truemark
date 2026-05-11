@@ -198,14 +198,7 @@ def _find_item(store: Store, plan_id: int, item_key: str) -> TrainingPlanItem:
 
 
 def _set_item(
-    store: Store,
-    *,
-    actor: str,
-    plan_id: int,
-    item_key: str,
-    evidence: str,
-    done_on: str,
-    target: str,
+    store: Store, actor: str, plan_id: int, item_key: str, evidence: str, done_on: str, target: str
 ) -> TrainingPlanItem:
     plan = _require_open_plan(store, plan_id)
     item = _find_item(store, plan_id, item_key)
@@ -245,8 +238,7 @@ def complete_item(
     Reassessment evidence is the new assessment itself,
     recorded through the competency register before finish.
     """
-    fields = dict(actor=actor, plan_id=plan_id, item_key=item_key, evidence=evidence)
-    return _set_item(store, done_on=done_on, target="done", **fields)
+    return _set_item(store, actor, plan_id, item_key, evidence, done_on, "done")
 
 
 def waive_item(
@@ -260,8 +252,7 @@ def waive_item(
     — course, supervised practice, reassessment — can
     never be waived, however busy the bench schedule gets.
     """
-    fields = dict(actor=actor, plan_id=plan_id, item_key=item_key, evidence=reason)
-    return _set_item(store, done_on=done_on, target="waived", **fields)
+    return _set_item(store, actor, plan_id, item_key, reason, done_on, "waived")
 
 
 def _close_plan(

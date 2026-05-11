@@ -76,9 +76,12 @@ def diff_revisions(store: Store, from_revision_id: int, to_revision_id: int) -> 
             )
         )
     names = ("added", "removed", "changed", "unchanged")
-    counts = tuple(sum(1 for row in rows if row.change == name) for name in names)
+    added, removed, changed, unchanged = (
+        sum(1 for row in rows if row.change == name) for name in names
+    )
     identity = (source.document_id, source.revision, target.revision)
-    return RevisionDiff(*identity, *counts, sum(row.word_delta for row in rows), tuple(rows))
+    totals = (added, removed, changed, unchanged, sum(row.word_delta for row in rows))
+    return RevisionDiff(*identity, *totals, tuple(rows))
 
 
 def diff_rows(store: Store, from_revision_id: int, to_revision_id: int) -> list[SectionDiff]:
