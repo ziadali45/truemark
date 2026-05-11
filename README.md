@@ -65,12 +65,14 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Nonconformances | `nonconformance open/list/close` |
 | Certificates | `certificate issue/list/check/verification-code/verification-codes/verification-qr/verify/verification-revoke/verification-summary/guarded-lookup/lookup-*/validity-export/validity-expiring/validity-summary/validity-buckets/validity-csv` |
 | Invoices | `invoice create/list/show/transition` |
+| Payment plans | `payment-plan create/pay/reschedule/cancel/show/progress/installments/list/overdue/summary` |
+| Training plans | `training-plan gaps/open/complete/waive/finish/cancel/show/items/list/progress/overdue/summary` |
 | Import | `import customers/instruments/standards/bundle` |
 | Export | `export jobs/certificates/invoices/due/bundle` |
 | Backup | `backup create/verify`, `restore` |
 | Branches | `branch create/list/show/assign-*`, `transfer dispatch/receive/cancel/list` |
 | Proficiency | `pt create-round/open/close/record/scored/report` |
-| Quality system | `internal-audit plan/start/complete`, `capa create/complete/verify`, `document create/approve/review-due` |
+| Quality system | `internal-audit plan/start/complete`, `capa create/complete/verify`, `document create/approve/review-due/section-add/sections/section-copy/section-remove/diff/diff-summary/approval-workload/approval-aging/approval-summary` |
 | Credentials | `certification record/list/revoke/expiring`, `training record/list`, `authorization grant/status/matrix` |
 | Notifications | `notification generate-due/generate-certificates/generate-overdue/export/acknowledge` |
 | Snapshots | `snapshot capture/list/show/compare` |

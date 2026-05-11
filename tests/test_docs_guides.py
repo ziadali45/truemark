@@ -450,3 +450,44 @@ def test_handbook_chapter_seven_history_named() -> None:
     assert "worked unproven" in body
     assert "never folded into either" in body
     assert "change policy by type, not\nby anecdote" in body
+
+
+def test_handbook_chapter_eight_plans_and_depth_named() -> None:
+    expected = {
+        "payment-plan create",
+        "payment-plan pay",
+        "payment-plan reschedule",
+        "payment-plan cancel",
+        "payment-plan show",
+        "payment-plan progress",
+        "payment-plan installments",
+        "payment-plan list",
+        "payment-plan overdue",
+        "payment-plan summary",
+        "training-plan gaps",
+        "training-plan open",
+        "training-plan complete",
+        "training-plan waive",
+        "training-plan finish",
+        "training-plan cancel",
+        "training-plan show",
+        "training-plan items",
+        "training-plan list",
+        "training-plan progress",
+        "training-plan overdue",
+        "training-plan summary",
+        "document section-add",
+        "document section-remove",
+        "document section-copy",
+        "document sections",
+        "document diff",
+        "document diff-summary",
+        "document approval-workload",
+        "document approval-aging",
+        "document approval-summary",
+    }
+    _chapter_commands("Chapter 8", expected, min_lines=50)
+    body = _guide("handbook.md").split("## Chapter 8", 1)[1]
+    assert "remainder\ncents ride on the last one" in body
+    assert "expired\ncounts as zero" in body
+    assert "sections freeze once approval starts" in body
