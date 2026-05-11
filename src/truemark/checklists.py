@@ -119,15 +119,8 @@ def list_templates(
     offset: int = 0,
 ) -> list[ChecklistTemplate]:
     filters = [("procedure_id", procedure_id), ("active", 1 if active_only else None)]
-    return list_filtered(
-        store,
-        ChecklistTemplate,
-        "checklist_templates",
-        _TEMPLATE_COLUMNS,
-        filters,
-        "procedure_id, code",
-        (limit, offset),
-    )
+    args = (store, ChecklistTemplate, "checklist_templates", _TEMPLATE_COLUMNS, filters)
+    return list_filtered(*args, "procedure_id, code", (limit, offset))
 
 
 def set_template_active(

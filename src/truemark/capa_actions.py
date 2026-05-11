@@ -109,15 +109,9 @@ def list_actions(
     offset: int = 0,
 ) -> list[CapaAction]:
     records.validate_status("CAPA", status, ("open", "done", "verified", "cancelled"))
-    return records.list_filtered(
-        store,
-        CapaAction,
-        "capa_actions",
-        _COLUMNS,
-        [("status", status), ("owner", owner)],
-        "due_on, code",
-        (limit, offset),
-    )
+    capa_filters = [("status", status), ("owner", owner)]
+    args = (store, CapaAction, "capa_actions", _COLUMNS, capa_filters, "due_on, code")
+    return records.list_filtered(*args, (limit, offset))
 
 
 def complete_action(
