@@ -135,6 +135,16 @@ the author. Final approval supersedes the previous revision.
 `document chain-reschedule` and `document approvals-overdue`
 manage and chase open chains.
 
+Draft revisions carry ordered sections: `document section-add`,
+`document section-remove`, `document section-copy` and
+`document sections` edit and read them while the revision is
+a draft, and they freeze once approval starts.
+`document diff` and `document diff-summary` compare two
+revisions section by section before sign-off.
+`document approval-workload`, `document approval-aging` and
+`document approval-summary` report pending steps per
+assignee, ageing past due, rejection share and cycle days.
+
 ## Certifications, training, authorizations
 
 `certification record` stores an external credential with issuer

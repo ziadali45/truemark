@@ -467,3 +467,62 @@ by anecdote: `instrument history-types` shows which
 instrument type carries the overdue load and the weakest
 pass rate, so capacity and intervals move where the
 evidence points.
+
+## Chapter 8: payment plans, skill gaps and document depth
+
+An issued invoice a customer cannot settle at once becomes
+a schedule, not a promise in a notebook. `payment-plan create`
+splits the whole open balance into instalments — remainder
+cents ride on the last one, so the schedule always sums to
+the balance it replaced — and only one active plan may sit
+on an invoice. Work the morning queue from
+`payment-plan overdue`, which names the invoice, position
+and days late. `payment-plan pay` settles the earliest
+pending instalment only and records the money in the
+invoice ledger in the same transaction; paying out of order
+would rewrite which promise was kept. Move a date with
+`payment-plan reschedule` and its reason, or end the plan
+with `payment-plan cancel`, keeping paid history intact.
+`payment-plan show`, `payment-plan installments` and
+`payment-plan list` read the register, `payment-plan progress`
+weights progress by money rather than count, and
+`payment-plan summary` totals pending and overdue cents
+across active plans only.
+
+Skill gaps read demand from active procedures, so start at
+`training-plan gaps`: every active technician below the
+highest level any procedure demands, largest gap first,
+flagged when a plan already exists. `training-plan open`
+measures the baseline from current assessments — expired
+counts as zero — seeds items sized to the gap, and names a
+mentor; one open plan per technician and instrument type.
+Complete items in order with evidence through
+`training-plan complete`; waive only optional items with
+`training-plan waive` and a reason. `training-plan finish`
+refuses until required items are done and a fresh
+assessment reaches the target, because attendance is an
+input and assessed level is the output work is assigned
+against. `training-plan cancel` keeps the evidence for a
+returning technician. Read `training-plan show`,
+`training-plan items`, `training-plan list` and
+`training-plan progress` for one plan, chase mentors from
+`training-plan overdue`, and take `training-plan summary`
+to the quality review: gaps without a plan are demand the
+laboratory cannot staff and has not assigned anyone to close.
+
+Document revisions now carry their text. Seed a draft with
+`document section-copy` from the previous revision, edit
+with `document section-add` and `document section-remove`
+while it is still a draft, and read `document sections` in
+order; sections freeze once approval starts. Before
+sign-off, `document diff` lists the moving sections between
+two revisions and `document diff-summary` totals added,
+removed, changed and unchanged with word movement, so a
+one-line tolerance edit never looks like a rewritten
+method. Chain depth reads from `document approval-workload`
+(pending steps per assignee, overdue first),
+`document approval-aging` (pending steps by days past due)
+and `document approval-summary`, which pairs rejection
+share with mean cycle days over decided chains only —
+a fast chain that rejects everything is authors learning
+the standard at the approver's desk.
