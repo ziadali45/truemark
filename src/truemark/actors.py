@@ -109,15 +109,9 @@ def get_actor_by_code(store: Store, code: str) -> Actor:
 def list_actors(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Actor]:
-    return records.list_filtered(
-        store,
-        Actor,
-        "actors",
-        _COLUMNS,
-        [("active", 1 if active_only else None)],
-        "code",
-        (limit, offset),
-    )
+    actor_filter = [("active", 1 if active_only else None)]
+    args = (store, Actor, "actors", _COLUMNS, actor_filter, "code")
+    return records.list_filtered(*args, (limit, offset))
 
 
 def set_actor_active(store: Store, *, actor: str, actor_id: int, active: bool) -> Actor:

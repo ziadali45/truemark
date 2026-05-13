@@ -1,11 +1,12 @@
 """Credit notes against invoice balances."""
 
+from truemark import records
 from truemark.billing import get_invoice, transition_invoice
 from truemark.dates import parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import ValidationError
 from truemark.money import require_cents
 from truemark.payments import CreditNote, require_open_balance
-from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
+from truemark.records import audit_change, get_record, insert_fields, list_filtered
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import require_code, require_text
@@ -32,8 +33,7 @@ def issue_credit_note(
     issued = parse_date("issued_on", issued_on)
     with store.mutation(actor) as actor:
         balance = require_open_balance(store, invoice_id, amount_cents)
-        if store.query_one("SELECT id FROM credit_notes WHERE code = ?", (code,)):
-            raise ConflictError(f"credit note code already exists: {code}")
+        records.ensure_unique_code(store, "credit_notes", code, "credit note")
         credit_id = insert_fields(
             store,
             "credit_notes",
@@ -56,20 +56,11 @@ def issue_credit_note(
         )
         if balance.balance_cents == amount_cents and balance.status == "issued":
             transition_invoice(store, actor=actor, invoice_id=invoice_id, target=InvoiceStatus.PAID)
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM credit_notes WHERE id = ?",
-        (credit_id,),
-        f"credit note not found: {credit_id}",
-    )
-    return from_row(CreditNote, row)
+    return get_record(store, CreditNote, "credit_notes", _COLUMNS, credit_id, "credit note")
 
 
 def list_credit_notes(store: Store, invoice_id: int) -> list[CreditNote]:
     get_invoice(store, invoice_id)
-    return list_records(
-        store,
-        CreditNote,
-        f"SELECT {_COLUMNS} FROM credit_notes WHERE invoice_id = ? ORDER BY issued_on, id",
-        (invoice_id,),
+    return list_filtered(
+        store, CreditNote, "credit_notes", _COLUMNS, [("invoice_id", invoice_id)], "issued_on, id"
     )

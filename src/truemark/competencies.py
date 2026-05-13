@@ -87,16 +87,11 @@ def list_competencies(
 ) -> list[Competency]:
     if technician_id is not None:
         get_technician(store, technician_id)
-    where, params = records.where_clause(
-        [("technician_id", technician_id), ("instrument_type", instrument_type)]
-    )
-    return records.list_records(
-        store,
-        Competency,
-        f"SELECT {_COLUMNS} FROM technician_competencies{where}"
-        " ORDER BY technician_id, instrument_type, assessed_on",
-        params,
-    )
+    filters = [("technician_id", technician_id), ("instrument_type", instrument_type)]
+    where, params = records.where_clause(filters)
+    order = " ORDER BY technician_id, instrument_type, assessed_on"
+    sql = f"SELECT {_COLUMNS} FROM technician_competencies{where}{order}"
+    return records.list_records(store, Competency, sql, params)
 
 
 def current_competency(

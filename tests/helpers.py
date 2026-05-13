@@ -10,12 +10,15 @@ import pytest
 
 from truemark.audit_findings import AuditFinding, raise_finding
 from truemark.audits import InternalAudit, create_audit, start_audit
+from truemark.billing import create_invoice, transition_invoice
 from truemark.capacity import set_weekly_capacity
 from truemark.cli import main
+from truemark.competencies import Competency, record_competency
 from truemark.contracts import ServiceContract, create_contract
 from truemark.customers import create_customer
-from truemark.instruments import create_instrument
-from truemark.jobs import create_job
+from truemark.documents import ControlledDocument, create_document
+from truemark.instruments import create_instrument, get_instrument
+from truemark.jobs import create_job, get_job
 from truemark.jobs_lifecycle import transition_job
 from truemark.measurements import add_point, record_reading
 from truemark.nonconformances import open_nonconformance
@@ -25,6 +28,8 @@ from truemark.specs import (
     CalibrationJob,
     Customer,
     Instrument,
+    Invoice,
+    InvoiceStatus,
     JobStatus,
     MeasurementPoint,
     Nonconformance,
@@ -266,6 +271,79 @@ def make_completed_job(store: Store, code: str = "JOB-1", as_left: str = "10.1")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_found", value="10.9")
     record_reading(store, actor=ACTOR, point_id=point.id, phase="as_left", value=as_left)
     return complete_job(store, job.id)
+
+
+def job_customer_id(store: Store, job_id: int) -> int:
+    """The customer owning a job's instrument, for billing seeds."""
+    return get_instrument(store, get_job(store, job_id).instrument_id).customer_id
+
+
+def make_invoice(
+    store: Store,
+    job_id: int,
+    number: str = "INV-1",
+    customer_id: int | None = None,
+    currency: str = "EGP",
+) -> Invoice:
+    """Draft invoice for one job, billed to its own customer unless stated."""
+    owner = job_customer_id(store, job_id) if customer_id is None else customer_id
+    return create_invoice(
+        store, actor=ACTOR, customer_id=owner, number=number, job_ids=[job_id], currency=currency
+    )
+
+
+def make_issued_invoice(
+    store: Store,
+    *,
+    job_code: str = "JOB-1",
+    number: str = "INV-1",
+    issued_on: str = "2026-12-12",
+) -> int:
+    """A completed job billed and issued; returns the invoice id (15000 cents)."""
+    job = make_completed_job(store, code=job_code)
+    invoice = make_invoice(store, job.id, number=number)
+    transition_invoice(
+        store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on=issued_on
+    )
+    return invoice.id
+
+
+def make_competency(
+    store: Store,
+    technician_id: int,
+    instrument_type: str = "caliper",
+    level: int = 3,
+    assessed_on: str = "2026-01-01",
+    expires_on: str = "2027-01-01",
+    assessor: str = "qa-lead",
+) -> Competency:
+    """One competency assessment; defaults are the caliper level-3 record."""
+    return record_competency(
+        store,
+        actor=ACTOR,
+        technician_id=technician_id,
+        instrument_type=instrument_type,
+        level=level,
+        assessed_on=assessed_on,
+        expires_on=expires_on,
+        assessor=assessor,
+    )
+
+
+def make_document(
+    store: Store, code: str = "SOP-CAL-01", title: str = "Caliper SOP"
+) -> ControlledDocument:
+    """The controlled procedure document document tests build revisions on."""
+    return create_document(
+        store,
+        actor=ACTOR,
+        code=code,
+        title=title,
+        kind="procedure",
+        owner="quality-manager",
+        created_on="2026-01-15",
+        review_interval_months=12,
+    )
 
 
 def make_pt_round(store: Store, code: str = "PT-2026-1", opened_on: str = "2026-11-01") -> PtRound:

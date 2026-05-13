@@ -2,11 +2,10 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_job, make_nonconformance
-from truemark.billing import create_invoice, transition_invoice
+from helpers import ACTOR, make_completed_job, make_invoice, make_job, make_nonconformance
+from truemark.billing import transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.errors import DatabaseError, NotFoundError, ValidationError
-from truemark.instruments import get_instrument
 from truemark.jobs import get_job
 from truemark.reports import (
     certificate_register,
@@ -31,10 +30,7 @@ from truemark.store import Store
 def test_lab_summary_exact_numbers(store: Store) -> None:
     job = make_completed_job(store)
     issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
-    customer_id = get_instrument(store, get_job(store, job.id).instrument_id).customer_id
-    invoice = create_invoice(
-        store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id]
-    )
+    invoice = make_invoice(store, job.id, number="INV-1")
     transition_invoice(
         store,
         actor=ACTOR,
@@ -81,10 +77,7 @@ def test_lab_summary_missing_aggregate_row_is_typed_error(
 
 
 def _issue_invoice(store: Store, job_id: int, number: str, on: str, *, paid: bool) -> None:
-    customer_id = get_instrument(store, get_job(store, job_id).instrument_id).customer_id
-    invoice = create_invoice(
-        store, actor=ACTOR, customer_id=customer_id, number=number, job_ids=[job_id]
-    )
+    invoice = make_invoice(store, job_id, number=number)
     transition_invoice(
         store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on=on
     )

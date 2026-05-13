@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpers import ACTOR
+from helpers import ACTOR, make_document
 from truemark.documents import add_revision, create_document, list_documents
 from truemark.documents_approve import (
     approve_revision,
@@ -16,22 +16,8 @@ from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 
 
-def _document(store: Store) -> int:
-    document = create_document(
-        store,
-        actor=ACTOR,
-        code="SOP-CAL-01",
-        title="Caliper SOP",
-        kind="procedure",
-        owner="quality-manager",
-        created_on="2026-01-15",
-        review_interval_months=12,
-    )
-    return document.id
-
-
 def test_revision_approval_supersedes_previous(store: Store) -> None:
-    document_id = _document(store)
+    document_id = make_document(store).id
     first = add_revision(
         store,
         actor="author-a",
@@ -69,7 +55,7 @@ def test_revision_approval_supersedes_previous(store: Store) -> None:
 
 
 def test_author_cannot_approve_own_revision(store: Store) -> None:
-    document_id = _document(store)
+    document_id = make_document(store).id
     revision = add_revision(
         store, actor="author-a", document_id=document_id, summary="Draft", created_on="2026-01-20"
     )
@@ -78,7 +64,7 @@ def test_author_cannot_approve_own_revision(store: Store) -> None:
 
 
 def test_withdraw_and_obsolete(store: Store) -> None:
-    document_id = _document(store)
+    document_id = make_document(store).id
     revision = add_revision(
         store, actor="author-a", document_id=document_id, summary="Draft", created_on="2026-01-20"
     )
@@ -96,7 +82,7 @@ def test_withdraw_and_obsolete(store: Store) -> None:
 
 
 def test_review_due_report(store: Store) -> None:
-    document_id = _document(store)
+    document_id = make_document(store).id
     revision = add_revision(
         store, actor="author-a", document_id=document_id, summary="Initial", created_on="2025-01-20"
     )

@@ -176,14 +176,9 @@ def list_onboardings(
     should find the earlier attempt without a second query.
     """
     records.validate_status("onboarding", status, ("in_progress", "active", "abandoned"))
+    table, order = "customer_onboardings", "target_on, code"
     return records.list_filtered(
-        store,
-        Onboarding,
-        "customer_onboardings",
-        _COLUMNS,
-        [("status", status)],
-        "target_on, code",
-        page=(limit, offset),
+        store, Onboarding, table, _COLUMNS, [("status", status)], order, page=(limit, offset)
     )
 
 
@@ -195,13 +190,9 @@ def list_steps(store: Store, onboarding_id: int) -> list[OnboardingStep]:
     instruments are registered against agreed terms.
     """
     get_onboarding(store, onboarding_id)
+    step_filter = [("onboarding_id", onboarding_id)]
     return records.list_filtered(
-        store,
-        OnboardingStep,
-        "onboarding_steps",
-        _STEP_COLUMNS,
-        [("onboarding_id", onboarding_id)],
-        "position",
+        store, OnboardingStep, "onboarding_steps", _STEP_COLUMNS, step_filter, "position"
     )
 
 
@@ -460,11 +451,8 @@ def customer_history(store: Store, customer_id: int) -> list[Onboarding]:
     first attempt is the first question of the second.
     """
     customers.get_customer(store, customer_id)
+    history_filter = [("customer_id", customer_id)]
+    history_order = "started_on DESC, id DESC"
     return records.list_filtered(
-        store,
-        Onboarding,
-        "customer_onboardings",
-        _COLUMNS,
-        [("customer_id", customer_id)],
-        "started_on DESC, id DESC",
+        store, Onboarding, "customer_onboardings", _COLUMNS, history_filter, history_order
     )

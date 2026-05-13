@@ -82,15 +82,10 @@ def list_procedures(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[Procedure]:
-    return list_filtered(
-        store,
-        Procedure,
-        "procedures",
-        _COLUMNS,
-        [("instrument_type", instrument_type), ("active", 1 if active_only else None)],
-        "instrument_type, code",
-        (limit, offset),
-    )
+    active_filter = 1 if active_only else None
+    procedure_filters = [("instrument_type", instrument_type), ("active", active_filter)]
+    args = (store, Procedure, "procedures", _COLUMNS, procedure_filters, "instrument_type, code")
+    return list_filtered(*args, (limit, offset))
 
 
 def set_procedure_active(store: Store, *, actor: str, procedure_id: int, active: bool) -> Procedure:

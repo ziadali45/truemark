@@ -4,26 +4,12 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job
+from helpers import ACTOR, job_customer_id, make_issued_invoice
 from truemark import payments, payments_credit, reports
-from truemark.billing import create_invoice, get_invoice, transition_invoice
+from truemark.billing import get_invoice
 from truemark.errors import ConflictError, ValidationError
-from truemark.instruments import get_instrument
-from truemark.jobs import get_job
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
-
-
-def issued_invoice(store: Store) -> int:
-    job = make_completed_job(store)
-    customer_id = get_instrument(store, get_job(store, job.id).instrument_id).customer_id
-    invoice = create_invoice(
-        store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id]
-    )
-    transition_invoice(
-        store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on="2026-12-12"
-    )
-    return invoice.id
 
 
 def _pay(
@@ -62,7 +48,7 @@ def pay_partly_and_credit(store: Store, invoice_id: int) -> None:
 
 
 def test_partial_then_full_payment_marks_paid(store: Store) -> None:
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     _pay(store, invoice_id, method="bank_transfer", reference="TXN-1")
     balance = payments.invoice_balance(store, invoice_id)
     assert (balance.paid_cents, balance.balance_cents, balance.status) == (5000, 10000, "issued")
@@ -77,7 +63,7 @@ def test_partial_then_full_payment_marks_paid(store: Store) -> None:
 
 
 def test_overpayment_and_bad_method_refused(store: Store) -> None:
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     with pytest.raises(ValidationError, match="exceeds"):
         _pay(store, invoice_id, 15001)
     with pytest.raises(ValidationError, match="method must be one of"):
@@ -85,7 +71,7 @@ def test_overpayment_and_bad_method_refused(store: Store) -> None:
 
 
 def test_credit_note_reduces_balance(store: Store) -> None:
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     note = payments_credit.issue_credit_note(
         store,
         actor=ACTOR,
@@ -113,7 +99,7 @@ def test_credit_note_reduces_balance(store: Store) -> None:
 
 
 def test_aging_outstanding_is_net_of_payments(store: Store) -> None:
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     _pay(store, invoice_id)
     aging = reports.invoice_aging(store, as_of=date(2026, 12, 20))
     current = aging[0]
@@ -123,9 +109,9 @@ def test_aging_outstanding_is_net_of_payments(store: Store) -> None:
 
 
 def test_customer_statement_and_overdue(store: Store) -> None:
-    invoice_id = issued_invoice(store)
+    invoice_id = make_issued_invoice(store)
     pay_partly_and_credit(store, invoice_id)
-    customer_id = get_instrument(store, get_job(store, 1).instrument_id).customer_id
+    customer_id = job_customer_id(store, 1)
     statement = reports.customer_statement(
         store, customer_id=customer_id, start=date(2026, 12, 1), end=date(2026, 12, 31)
     )

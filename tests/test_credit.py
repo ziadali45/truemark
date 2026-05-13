@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job
-from truemark.billing import create_invoice, transition_invoice
+from helpers import ACTOR, job_customer_id, make_completed_job, make_invoice
+from truemark.billing import transition_invoice
 from truemark.credit import credit_exposure_report, customer_exposure_cents, set_credit_terms
 from truemark.errors import BlockedError
 from truemark.specs import InvoiceStatus
@@ -14,13 +14,8 @@ from truemark.store import Store
 
 def draft_invoice(store: Store, number: str) -> tuple[int, int]:
     job = make_completed_job(store, code=f"JOB-{number}")
-    row = store.query_one("SELECT customer_id FROM instruments WHERE id = ?", (job.instrument_id,))
-    assert row is not None
-    customer_id = int(row["customer_id"])
-    invoice = create_invoice(
-        store, actor=ACTOR, customer_id=customer_id, number=number, job_ids=[job.id]
-    )
-    return customer_id, invoice.id
+    invoice = make_invoice(store, job.id, number=number)
+    return job_customer_id(store, job.id), invoice.id
 
 
 def test_credit_limit_blocks_issue_and_stamps_due_date(store: Store) -> None:

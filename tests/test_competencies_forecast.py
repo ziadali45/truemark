@@ -4,8 +4,7 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_technician
-from truemark.competencies import record_competency
+from helpers import make_competency, make_technician
 from truemark.competencies_forecast import coverage_at, coverage_cliffs, renewals_due
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -13,15 +12,7 @@ from truemark.store import Store
 
 def _assess(store: Store, code: str, instrument_type: str, expires_on: str) -> None:
     tech = make_technician(store, code=code)
-    record_competency(
-        store,
-        actor=ACTOR,
-        technician_id=tech.id,
-        instrument_type=instrument_type,
-        level=3,
-        assessed_on="2026-01-01",
-        expires_on=expires_on,
-    )
+    make_competency(store, tech.id, instrument_type=instrument_type, expires_on=expires_on)
 
 
 def test_cliff_dates_follow_expiry_order(store: Store) -> None:

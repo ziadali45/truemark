@@ -109,15 +109,9 @@ def list_certifications(
         get_technician(store, technician_id)
     if status is not None:
         validate_status("certification", status, ("active", "revoked"))
-    return list_filtered(
-        store,
-        Certification,
-        "technician_certifications",
-        _COLUMNS,
-        [("technician_id", technician_id), ("status", status)],
-        "expires_on, code",
-        (limit, offset),
-    )
+    cert_filters = [("technician_id", technician_id), ("status", status)]
+    args = (store, Certification, "technician_certifications", _COLUMNS, cert_filters)
+    return list_filtered(*args, "expires_on, code", (limit, offset))
 
 
 def revoke_certification(

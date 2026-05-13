@@ -17,7 +17,7 @@ from truemark.billing import get_invoice, transition_invoice
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.money import require_cents
-from truemark.records import audit_change, from_row, insert_fields, list_records, require_row
+from truemark.records import audit_change, get_record, insert_fields, list_filtered
 from truemark.specs import InvoiceStatus
 from truemark.store import Store
 from truemark.validation import optional_text, require_choice
@@ -62,16 +62,15 @@ def parse_method(value: str) -> str:
 
 def invoice_balance(store: Store, invoice_id: int) -> InvoiceBalance:
     invoice = get_invoice(store, invoice_id)
-    paid = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM payments WHERE invoice_id = ?",
-        (invoice_id,),
+    row = store.query_one(
+        "SELECT (SELECT COALESCE(SUM(amount_cents), 0) FROM payments"
+        " WHERE invoice_id = ?) AS paid,"
+        " (SELECT COALESCE(SUM(amount_cents), 0) FROM credit_notes"
+        " WHERE invoice_id = ?) AS credited",
+        (invoice_id, invoice_id),
     )
-    credited = store.query_one(
-        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM credit_notes WHERE invoice_id = ?",
-        (invoice_id,),
-    )
-    paid_cents = int(paid["total"]) if paid else 0
-    credited_cents = int(credited["total"]) if credited else 0
+    paid_cents = int(row["paid"]) if row else 0
+    credited_cents = int(row["credited"]) if row else 0
     return InvoiceBalance(
         invoice_id=invoice.id,
         number=invoice.number,
@@ -135,20 +134,11 @@ def record_payment(
         )
         if balance.balance_cents == amount_cents and balance.status == "issued":
             transition_invoice(store, actor=actor, invoice_id=invoice_id, target=InvoiceStatus.PAID)
-    row = require_row(
-        store,
-        f"SELECT {_COLUMNS} FROM payments WHERE id = ?",
-        (payment_id,),
-        f"payment not found: {payment_id}",
-    )
-    return from_row(Payment, row)
+    return get_record(store, Payment, "payments", _COLUMNS, payment_id, "payment")
 
 
 def list_payments(store: Store, invoice_id: int) -> list[Payment]:
     get_invoice(store, invoice_id)
-    return list_records(
-        store,
-        Payment,
-        f"SELECT {_COLUMNS} FROM payments WHERE invoice_id = ? ORDER BY received_on, id",
-        (invoice_id,),
+    return list_filtered(
+        store, Payment, "payments", _COLUMNS, [("invoice_id", invoice_id)], "received_on, id"
     )

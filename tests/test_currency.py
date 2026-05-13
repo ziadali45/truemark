@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from helpers import ACTOR
+from helpers import ACTOR, job_customer_id, make_invoice
 from truemark.billing import create_invoice, transition_invoice
 from truemark.currency import (
     ExchangeRate,
@@ -77,20 +77,7 @@ def test_invoice_currency_writer_and_outstanding(
     store: Store, completed_job: CalibrationJob
 ) -> None:
     job = completed_job
-    row = store.query_one(
-        "SELECT i.customer_id AS cid FROM calibration_jobs j"
-        " JOIN instruments i ON i.id = j.instrument_id WHERE j.id = ?",
-        (job.id,),
-    )
-    assert row is not None
-    invoice = create_invoice(
-        store,
-        actor=ACTOR,
-        customer_id=int(row["cid"]),
-        number="INV-USD-1",
-        job_ids=[job.id],
-        currency="usd",
-    )
+    invoice = make_invoice(store, job.id, number="INV-USD-1", currency="usd")
     assert invoice.currency == "USD"
     transition_invoice(
         store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on="2026-12-12"
@@ -105,7 +92,7 @@ def test_invoice_currency_writer_and_outstanding(
         create_invoice(
             store,
             actor=ACTOR,
-            customer_id=int(row["cid"]),
+            customer_id=job_customer_id(store, job.id),
             number="INV-BAD",
             job_ids=[job.id],
             currency="dollars",

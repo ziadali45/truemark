@@ -3,7 +3,15 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import documents, documents_approve, documents_chain, documents_report
+from truemark import (
+    document_sections,
+    documents,
+    documents_approval_report,
+    documents_approve,
+    documents_chain,
+    documents_diff,
+    documents_report,
+)
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -134,5 +142,89 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "document_code title revision next_review_on days_until_review overdue",
             as_of=True,
             within_days=90,
+        ),
+    )
+    add_section = cc.producer(
+        document_sections.add_section,
+        "actor revision_id:id section_key title body position#?",
+    )
+    cc.leaves(
+        group,
+        cc.actor_leaf(
+            "section-add",
+            "add a section to a draft revision",
+            add_section,
+            flags=("--section-key", "--title", "--body"),
+            optional_flags=("--position",),
+        ),
+        cc.actor_leaf(
+            "section-remove",
+            "remove a section from a draft revision",
+            cc.producer(document_sections.remove_section, "actor revision_id:id section_key"),
+            flags=("--section-key",),
+        ),
+        cc.actor_leaf(
+            "section-copy",
+            "seed a draft with another revision's sections",
+            lambda store, ns: document_sections.copy_sections(
+                store, actor=ns.actor, revision_id=ns.id, from_revision_id=int(ns.from_revision)
+            ),
+            flags=("--from-revision",),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "sections",
+            "sections of one revision in reading order",
+            lambda store, ns: document_sections.list_sections(store, ns.id),
+            "position section_key title body",
+            id_scoped=True,
+        ),
+        cc.table(
+            "diff",
+            "moving sections between two revisions",
+            lambda store, ns: documents_diff.diff_rows(
+                store, int(ns.from_revision), int(ns.to_revision)
+            ),
+            "section_key change old_title new_title old_words new_words word_delta",
+            flags=("--from-revision", "--to-revision"),
+        ),
+        cc.table(
+            "approval-workload",
+            "pending approval steps per assignee",
+            lambda store, ns: documents_approval_report.approval_workload(
+                store, as_of=cc.as_of_text(ns)
+            ),
+            "assignee pending overdue oldest_due_on next_due_on",
+            as_of=True,
+        ),
+        cc.table(
+            "approval-aging",
+            "pending approval steps by days past due",
+            lambda store, ns: documents_approval_report.approval_aging(
+                store, as_of=cc.as_of_text(ns)
+            ),
+            "bucket steps",
+            as_of=True,
+        ),
+    )
+    cc.leaves(
+        group,
+        cc.leaf(
+            "diff-summary",
+            "section change totals between two revisions",
+            lambda store, ns: documents_diff.diff_revisions(
+                store, int(ns.from_revision), int(ns.to_revision)
+            )._replace(rows=()),
+            flags=("--from-revision", "--to-revision"),
+        ),
+        cc.leaf(
+            "approval-summary",
+            "chain totals, rejection share and cycle days",
+            lambda store, ns: documents_approval_report.approval_summary(
+                store, as_of=cc.as_of_text(ns)
+            ),
+            as_of=True,
         ),
     )

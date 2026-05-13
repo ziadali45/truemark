@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_technician, seeded_instrument
-from truemark.competencies import current_competency, record_competency
+from helpers import ACTOR, make_competency, make_technician, seeded_instrument
+from truemark.competencies import current_competency
 from truemark.competencies_report import competency_matrix, expiring_competencies
 from truemark.errors import CompetencyError
 from truemark.jobs import create_job
@@ -13,16 +13,7 @@ from truemark.store import Store
 
 
 def assess(store: Store, technician_id: int, instrument_type: str = "caliper") -> None:
-    fields = {
-        "actor": ACTOR,
-        "technician_id": technician_id,
-        "instrument_type": instrument_type,
-        "level": 3,
-        "assessed_on": "2026-01-01",
-        "expires_on": "2027-01-01",
-        "assessor": "qa-lead",
-    }
-    record_competency(store, **fields)
+    make_competency(store, technician_id, instrument_type=instrument_type)
 
 
 def make_job_for(store: Store, instrument_id: int, technician_id: int, code: str) -> str:

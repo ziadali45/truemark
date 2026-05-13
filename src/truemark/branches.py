@@ -72,15 +72,9 @@ def get_branch_by_code(store: Store, code: str) -> Branch:
 def list_branches(
     store: Store, *, active_only: bool = False, limit: int | None = None, offset: int = 0
 ) -> list[Branch]:
-    return records.list_filtered(
-        store,
-        Branch,
-        "branches",
-        _COLUMNS,
-        [("active", 1 if active_only else None)],
-        "code",
-        (limit, offset),
-    )
+    branch_filter = [("active", 1 if active_only else None)]
+    args = (store, Branch, "branches", _COLUMNS, branch_filter, "code")
+    return records.list_filtered(*args, (limit, offset))
 
 
 def set_branch_active(store: Store, *, actor: str, branch_id: int, active: bool) -> Branch:

@@ -130,15 +130,11 @@ def list_jobs(
     offset: int = 0,
 ) -> list[CalibrationJob]:
     status_value = status.value if status else None
-    return list_page(
-        store,
-        CalibrationJob,
-        f"SELECT {_COLUMNS} FROM calibration_jobs"
-        " WHERE (? IS NULL OR status = ?) AND (? IS NULL OR instrument_id = ?)"
-        " ORDER BY received_on, code",
-        (status_value, status_value, instrument_id, instrument_id),
-        page=(limit, offset),
-    )
+    jobs_sql = f"SELECT {_COLUMNS} FROM calibration_jobs"
+    jobs_sql += " WHERE (? IS NULL OR status = ?) AND (? IS NULL OR instrument_id = ?)"
+    jobs_sql += " ORDER BY received_on, code"
+    job_params = (status_value, status_value, instrument_id, instrument_id)
+    return list_page(store, CalibrationJob, jobs_sql, job_params, page=(limit, offset))
 
 
 def require_competency(store: Store, job: CalibrationJob, technician_id: int) -> None:

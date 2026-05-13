@@ -4,17 +4,18 @@ from helpers import (
     ACTOR,
     make_completed_job,
     make_customer,
+    make_invoice,
     make_job,
     make_nonconformance,
     make_standard,
     make_technician,
 )
-from truemark.billing import create_invoice, list_invoices
+from truemark.billing import list_invoices
 from truemark.certificates import issue_certificate, list_certificates
 from truemark.customers import list_customers
 from truemark.errors import ValidationError
-from truemark.instruments import get_instrument, list_instruments
-from truemark.jobs import get_job, list_jobs
+from truemark.instruments import list_instruments
+from truemark.jobs import list_jobs
 from truemark.nonconformances import list_nonconformances
 from truemark.procedures import create_procedure, list_procedures
 from truemark.standards import list_standards
@@ -68,13 +69,9 @@ def test_job_instrument_certificate_pages(store: Store) -> None:
 
 def test_invoice_procedure_nonconformance_pages(store: Store) -> None:
     job = make_completed_job(store, code="JOB-1")
-    customer_id = get_instrument(store, get_job(store, job.id).instrument_id).customer_id
-    create_invoice(store, actor=ACTOR, customer_id=customer_id, number="INV-1", job_ids=[job.id])
+    make_invoice(store, job.id, number="INV-1")
     other = make_completed_job(store, code="JOB-2")
-    other_customer = get_instrument(store, get_job(store, other.id).instrument_id).customer_id
-    create_invoice(
-        store, actor=ACTOR, customer_id=other_customer, number="INV-2", job_ids=[other.id]
-    )
+    make_invoice(store, other.id, number="INV-2")
     page = list_invoices(store, limit=1, offset=1)
     assert [invoice.number for invoice in page] == ["INV-2"]
     assert page[0].lines[0].description == "Calibration JOB-2"

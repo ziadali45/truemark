@@ -80,15 +80,9 @@ def list_audits(
     store: Store, *, status: str | None = None, limit: int | None = None, offset: int = 0
 ) -> list[InternalAudit]:
     records.validate_status("audit", status, _STATUSES)
-    return records.list_filtered(
-        store,
-        InternalAudit,
-        "internal_audits",
-        _COLUMNS,
-        [("status", status)],
-        "planned_on, code",
-        (limit, offset),
-    )
+    audit_filter = [("status", status)]
+    args = (store, InternalAudit, "internal_audits", _COLUMNS, audit_filter, "planned_on, code")
+    return records.list_filtered(*args, (limit, offset))
 
 
 def start_audit(store: Store, *, actor: str, audit_id: int, started_on: str) -> InternalAudit:
