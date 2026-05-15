@@ -2,7 +2,14 @@ from datetime import date
 
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_invoice, make_job, make_nonconformance
+from helpers import (
+    ACTOR,
+    issue_invoice,
+    make_completed_job,
+    make_invoice,
+    make_job,
+    make_nonconformance,
+)
 from truemark.billing import transition_invoice
 from truemark.certificates import issue_certificate
 from truemark.errors import DatabaseError, NotFoundError, ValidationError
@@ -31,13 +38,7 @@ def test_lab_summary_exact_numbers(store: Store) -> None:
     job = make_completed_job(store)
     issue_certificate(store, actor=ACTOR, job_id=job.id, number="CERT-1", issued_on="2026-12-11")
     invoice = make_invoice(store, job.id, number="INV-1")
-    transition_invoice(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice.id,
-        target=InvoiceStatus.ISSUED,
-        on="2026-12-12",
-    )
+    issue_invoice(store, invoice.id)
     summary = lab_summary(store, as_of=date(2026, 12, 20))
     assert summary.customers == 1
     assert summary.active_instruments == 1
