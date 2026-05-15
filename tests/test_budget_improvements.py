@@ -48,6 +48,21 @@ def _open(store: Store, procedure_id: int, **overrides: str) -> BudgetImprovemen
     return open_improvement(store, actor=ACTOR, procedure_id=procedure_id, **fields)
 
 
+def open_resolution_improvement(
+    store: Store, procedure_id: int, due_on: str = "2027-03-31"
+) -> BudgetImprovement:
+    """The second seeded improvement: lee shrinking the resolution term."""
+    return _open(
+        store,
+        procedure_id,
+        code="IMP-RES",
+        component_name="resolution",
+        owner="lee",
+        target_estimate="0.02",
+        due_on=due_on,
+    )
+
+
 def _progress(store: Store, improvement_id: int, on: str, note: str | None = None):
     return record_progress(
         store, actor="sam", improvement_id=improvement_id, recorded_on=on, note=note
@@ -148,14 +163,7 @@ def test_progress_and_completion_follow_live_budget(store: Store) -> None:
 def test_abandon_and_listing_filters(store: Store) -> None:
     procedure_id = _budgeted_procedure(store)
     improvement = _open(store, procedure_id)
-    other = _open(
-        store,
-        procedure_id,
-        code="IMP-RES",
-        component_name="resolution",
-        owner="lee",
-        target_estimate="0.02",
-    )
+    other = open_resolution_improvement(store, procedure_id)
     abandoned = _abandon(store, other.id, "2027-01-10", "resolution is instrument-limited")
     assert abandoned.status == "abandoned"
     assert [item.code for item in list_improvements(store, status="open")] == ["IMP-REP"]
@@ -169,15 +177,7 @@ def test_abandon_and_listing_filters(store: Store) -> None:
 def test_summary_overdue_and_dominant(store: Store) -> None:
     procedure_id = _budgeted_procedure(store)
     _open(store, procedure_id)
-    _open(
-        store,
-        procedure_id,
-        code="IMP-RES",
-        component_name="resolution",
-        owner="lee",
-        target_estimate="0.02",
-        due_on="2027-06-30",
-    )
+    open_resolution_improvement(store, procedure_id, due_on="2027-06-30")
     summary = improvement_summary(store, as_of="2027-04-15")
     assert (summary.open_count, summary.in_progress_count) == (2, 0)
     assert summary.overdue_count == 1 and summary.owners == 2
