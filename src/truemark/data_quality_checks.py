@@ -110,6 +110,57 @@ CHECKS: tuple[CheckSpec, ...] = (
         " AND TRIM(manufacturer) = '' ORDER BY code",
         (),
     ),
+    _spec(
+        "job",
+        "stale_open",
+        "open job received more than the threshold days ago",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(?) - julianday(received_on) AS INTEGER) AS age_days,"
+        " 'job ' || code || ' open since ' || received_on AS detail"
+        f" FROM calibration_jobs WHERE status IN {_OPEN_JOBS}"
+        " AND julianday(?) - julianday(received_on) > ? ORDER BY received_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "job",
+        "unassigned_open",
+        "open job with no technician after the threshold days",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(?) - julianday(received_on) AS INTEGER) AS age_days,"
+        " 'job ' || code || ' has no technician' AS detail"
+        f" FROM calibration_jobs WHERE status IN {_OPEN_JOBS}"
+        " AND technician_id IS NULL"
+        " AND julianday(?) - julianday(received_on) > ? ORDER BY received_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "job",
+        "missing_promised",
+        "open job with no promised date after the threshold days",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(?) - julianday(received_on) AS INTEGER) AS age_days,"
+        " 'job ' || code || ' has no promised date' AS detail"
+        f" FROM calibration_jobs WHERE status IN {_OPEN_JOBS}"
+        " AND promised_on IS NULL"
+        " AND julianday(?) - julianday(received_on) > ? ORDER BY received_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "job",
+        "past_promised",
+        "open job past its promised date by more than the threshold",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(?) - julianday(promised_on) AS INTEGER) AS age_days,"
+        " 'job ' || code || ' was promised ' || promised_on AS detail"
+        f" FROM calibration_jobs WHERE status IN {_OPEN_JOBS}"
+        " AND promised_on IS NOT NULL"
+        " AND julianday(?) - julianday(promised_on) > ? ORDER BY promised_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
 )
 
 
