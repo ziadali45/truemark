@@ -161,6 +161,89 @@ CHECKS: tuple[CheckSpec, ...] = (
         " AND julianday(?) - julianday(promised_on) > ? ORDER BY promised_on, code",
         ("as_of", "as_of", "threshold"),
     ),
+    _spec(
+        "invoice",
+        "overdue_unpaid",
+        "issued invoice with a balance past due by more than the threshold",
+        True,
+        "SELECT i.id AS entity_id, i.number AS entity_code,"
+        " CAST(julianday(?) - julianday(i.due_on) AS INTEGER) AS age_days,"
+        " 'invoice ' || i.number || ' due ' || i.due_on || ' still owes '"
+        " || ((SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_lines"
+        "      WHERE invoice_id = i.id) + i.tax_cents"
+        "     - (SELECT COALESCE(SUM(amount_cents), 0) FROM payments"
+        "        WHERE invoice_id = i.id)"
+        "     - (SELECT COALESCE(SUM(amount_cents), 0) FROM credit_notes"
+        "        WHERE invoice_id = i.id)) || ' cents' AS detail"
+        " FROM invoices i WHERE i.status = 'issued' AND i.due_on IS NOT NULL"
+        " AND julianday(?) - julianday(i.due_on) > ?"
+        " AND (SELECT COALESCE(SUM(amount_cents), 0) FROM invoice_lines"
+        "      WHERE invoice_id = i.id) + i.tax_cents"
+        "     - (SELECT COALESCE(SUM(amount_cents), 0) FROM payments"
+        "        WHERE invoice_id = i.id)"
+        "     - (SELECT COALESCE(SUM(amount_cents), 0) FROM credit_notes"
+        "        WHERE invoice_id = i.id) > 0 ORDER BY i.due_on, i.number",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "invoice",
+        "issued_without_due",
+        "issued invoice carrying no due date",
+        False,
+        "SELECT id AS entity_id, number AS entity_code, NULL AS age_days,"
+        " 'invoice ' || number || ' was issued with no due date' AS detail"
+        " FROM invoices WHERE status = 'issued' AND due_on IS NULL ORDER BY number",
+        (),
+    ),
+    _spec(
+        "standard",
+        "expired_active",
+        "active reference standard expired more than the threshold days ago",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(?) - julianday(expires_on) AS INTEGER) AS age_days,"
+        " 'standard ' || code || ' expired ' || expires_on AS detail"
+        " FROM reference_standards WHERE active = 1"
+        " AND julianday(?) - julianday(expires_on) > ? ORDER BY expires_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "standard",
+        "expiring_soon",
+        "active reference standard expiring within the threshold days",
+        True,
+        "SELECT id AS entity_id, code AS entity_code,"
+        " CAST(julianday(expires_on) - julianday(?) AS INTEGER) AS age_days,"
+        " 'standard ' || code || ' expires ' || expires_on AS detail"
+        " FROM reference_standards WHERE active = 1"
+        " AND julianday(expires_on) - julianday(?) BETWEEN 0 AND ?"
+        " ORDER BY expires_on, code",
+        ("as_of", "as_of", "threshold"),
+    ),
+    _spec(
+        "technician",
+        "missing_email",
+        "active technician with no email address on file",
+        False,
+        "SELECT id AS entity_id, code AS entity_code, NULL AS age_days,"
+        " 'technician ' || code || ' has no email address' AS detail"
+        " FROM technicians WHERE active = 1 AND TRIM(email) = '' ORDER BY code",
+        (),
+    ),
+    _spec(
+        "technician",
+        "inactive_with_open_jobs",
+        "inactive technician still assigned open jobs",
+        False,
+        "SELECT t.id AS entity_id, t.code AS entity_code,"
+        " CAST(julianday(?) - julianday(MIN(j.received_on)) AS INTEGER) AS age_days,"
+        " 'inactive technician ' || t.code || ' holds ' || COUNT(j.id)"
+        " || ' open job(s)' AS detail FROM technicians t"
+        " JOIN calibration_jobs j ON j.technician_id = t.id"
+        f" WHERE t.active = 0 AND j.status IN {_OPEN_JOBS}"
+        " GROUP BY t.id, t.code ORDER BY t.code",
+        ("as_of",),
+    ),
 )
 
 
