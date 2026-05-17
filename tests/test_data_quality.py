@@ -1,0 +1,109 @@
+"""Data-quality check catalogue and rule creation."""
+
+from datetime import date, timedelta
+
+import pytest
+
+from helpers import ACTOR, make_customer, make_instrument, make_job
+from truemark.customers import create_customer
+from truemark.data_quality import DataQualityRule, create_rule, get_rule, get_rule_by_code
+from truemark.data_quality_checks import CHECKS, entity_kinds, find_check, run_check
+from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.store import Store
+
+AS_OF = date(2027, 1, 20)
+
+
+def _candidates(store: Store, entity: str, check: str, threshold: int = 0) -> list:
+    spec = find_check(entity, check)
+    return run_check(store, spec, as_of=AS_OF, threshold_days=threshold)
+
+
+def make_rule(store: Store, code: str = "DQ-STALE", **overrides: object) -> DataQualityRule:
+    """One stale-job rule; overrides bend a single field per test."""
+    fields: dict[str, object] = {
+        "entity_kind": "job",
+        "check_kind": "stale_open",
+        "severity": "high",
+        "threshold_days": 30,
+    }
+    fields.update(overrides)
+    return create_rule(store, actor=ACTOR, code=code, **fields)  # type: ignore[arg-type]
+
+
+def test_catalogue_covers_six_entity_kinds_with_unique_pairs() -> None:
+    pairs = [(spec.entity_kind, spec.check_kind) for spec in CHECKS]
+    assert len(pairs) == len(set(pairs)) == 16
+    assert entity_kinds() == ("customer", "instrument", "job", "invoice", "standard", "technician")
+    assert all(spec.description for spec in CHECKS)
+
+
+def test_unknown_check_names_the_catalogue() -> None:
+    with pytest.raises(ValidationError, match="unknown data-quality check"):
+        find_check("customer", "missing_phone")
+    with pytest.raises(ValidationError, match=r"job\.stale_open"):
+        find_check("job", "vanished")
+
+
+def test_customer_contact_checks(store: Store) -> None:
+    create_customer(store, actor=ACTOR, code="NOEMAIL", name="No Email Ltd")
+    make_customer(store, code="REACHABLE")
+    missing_email = _candidates(store, "customer", "missing_email")
+    assert [(row.entity_code, row.age_days) for row in missing_email] == [("NOEMAIL", None)]
+    assert missing_email[0].detail == "customer NOEMAIL has no email address"
+    missing_address = _candidates(store, "customer", "missing_address")
+    assert [row.entity_code for row in missing_address] == ["NOEMAIL", "REACHABLE"]
+
+
+def test_instrument_due_check_respects_threshold_boundary(store: Store) -> None:
+    instrument = make_instrument(store, make_customer(store).id)
+    assert instrument.next_due_on is not None
+    due = instrument.next_due_on
+    spec = find_check("instrument", "overdue_calibration")
+    assert run_check(store, spec, as_of=due, threshold_days=0) == []
+    ten_late = run_check(store, spec, as_of=due + timedelta(days=10), threshold_days=9)
+    assert [(row.entity_code, row.age_days) for row in ten_late] == [("CAL-1", 10)]
+    assert ten_late[0].detail.startswith("instrument CAL-1 was due ")
+    assert run_check(store, spec, as_of=due + timedelta(days=10), threshold_days=10) == []
+
+
+def test_job_age_checks_measure_from_received_and_promised(store: Store) -> None:
+    make_job(store)
+    stale = _candidates(store, "job", "stale_open", threshold=30)
+    assert [(row.entity_code, row.age_days) for row in stale] == [("JOB-1", 50)]
+    assert _candidates(store, "job", "stale_open", threshold=50) == []
+    past = _candidates(store, "job", "past_promised", threshold=30)
+    assert [(row.entity_code, row.age_days) for row in past] == [("JOB-1", 36)]
+    assert _candidates(store, "job", "unassigned_open") == []
+    assert _candidates(store, "job", "missing_promised") == []
+
+
+def test_create_rule_normalises_and_reads_back(store: Store) -> None:
+    rule = make_rule(store, severity="HIGH", created_on="2027-01-05", note="weekly review")
+    assert rule.severity == "high" and rule.active is True
+    assert rule.created_on == date(2027, 1, 5) and rule.created_by == ACTOR
+    assert get_rule(store, rule.id) == rule
+    assert get_rule_by_code(store, "DQ-STALE") == rule
+    with pytest.raises(NotFoundError, match="data quality rule not found"):
+        get_rule(store, 999)
+
+
+def test_create_rule_refuses_bad_bindings(store: Store) -> None:
+    with pytest.raises(ValidationError, match="takes no threshold"):
+        make_rule(store, "DQ-EMAIL", entity_kind="customer", check_kind="missing_email")
+    with pytest.raises(ValidationError, match="between 0 and 3650"):
+        make_rule(store, "DQ-OLD", threshold_days=4000)
+    with pytest.raises(ValidationError, match="severity must be one of"):
+        make_rule(store, "DQ-SEV", severity="urgent")
+    with pytest.raises(ValidationError, match="threshold_days must be an integer"):
+        make_rule(store, "DQ-BOOL", threshold_days=True)
+
+
+def test_duplicate_binding_and_code_conflict(store: Store) -> None:
+    make_rule(store)
+    with pytest.raises(ConflictError, match=r"already binds job\.stale_open"):
+        make_rule(store, "DQ-STALE-2")
+    with pytest.raises(ConflictError, match="code already exists"):
+        make_rule(store, check_kind="past_promised")
+    critical = make_rule(store, "DQ-STALE-CRIT", severity="critical")
+    assert critical.severity == "critical" and critical.threshold_days == 30
