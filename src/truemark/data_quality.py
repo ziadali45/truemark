@@ -25,7 +25,7 @@ _RULE = (
     " active, created_on, created_by, note"
 )
 _RUN = "id, as_of, run_on, run_by, rules_evaluated, findings_count, suppressed_count, note"
-_FINDING = (
+FINDING_COLUMNS = (
     "id, run_id, rule_id, entity_kind, entity_id, entity_code, severity,"
     " detail, age_days, status, resolution_note, resolved_by, resolved_on"
 )

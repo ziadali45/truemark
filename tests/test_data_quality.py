@@ -21,6 +21,13 @@ from truemark.data_quality import (
     set_rule_active,
 )
 from truemark.data_quality_checks import CHECKS, entity_kinds, find_check, run_check
+from truemark.data_quality_findings import (
+    acknowledge_finding,
+    get_finding,
+    resolve_finding,
+    run_findings,
+    waive_finding,
+)
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
@@ -229,3 +236,44 @@ def test_evaluate_refuses_empty_rule_set_and_backdating(store: Store) -> None:
     clean = evaluate(store, actor=ACTOR, as_of="2026-12-20")
     assert clean.findings_count == 0 and clean.rules_evaluated == 1
 
+
+def _seeded_run(store: Store) -> int:
+    make_job(store)
+    create_customer(store, actor=ACTOR, code="NOEMAIL", name="No Email Ltd")
+    make_rule(store)
+    make_email_rule(store)
+    return evaluate(store, actor=ACTOR, as_of="2027-01-20").id
+
+
+def test_run_findings_order_worst_first_and_filter(store: Store) -> None:
+    run_id = _seeded_run(store)
+    findings = run_findings(store, run_id)
+    assert [(row.severity, row.entity_code) for row in findings] == [
+        ("high", "JOB-1"),
+        ("low", "NOEMAIL"),
+    ]
+    assert findings[0].status == "open" and findings[0].age_days == 50
+    assert findings[0].detail == "job JOB-1 open since 2026-12-01"
+    assert findings[1].detail == "customer NOEMAIL has no email address"
+    assert findings[1].age_days is None and findings[1].entity_kind == "customer"
+    assert [row.entity_code for row in run_findings(store, run_id, severity="low")] == ["NOEMAIL"]
+    assert run_findings(store, run_id, status="resolved") == []
+    with pytest.raises(ValidationError, match="unknown data quality finding status"):
+        run_findings(store, run_id, status="pending")
+    with pytest.raises(NotFoundError, match="data quality run not found"):
+        run_findings(store, 999)
+
+
+def test_finding_lifecycle_acknowledge_then_resolve(store: Store) -> None:
+    finding = run_findings(store, _seeded_run(store))[0]
+    claim = dict(actor=ACTOR, finding_id=finding.id, on="2027-01-21", note="chasing bench")
+    claimed = acknowledge_finding(store, **claim)
+    assert claimed.status == "acknowledged" and claimed.resolved_on is None
+    assert claimed.resolved_by == ACTOR and claimed.resolution_note == "chasing bench"
+    with pytest.raises(ConflictError, match="already acknowledged"):
+        acknowledge_finding(store, actor=ACTOR, finding_id=finding.id, note="again")
+    done = resolve_finding(store, actor=ACTOR, finding_id=finding.id, on="2027-01-25", note="fixed")
+    assert done.status == "resolved" and done.resolved_on == date(2027, 1, 25)
+    assert get_finding(store, finding.id) == done
+    with pytest.raises(BlockedError, match="already resolved"):
+        waive_finding(store, actor=ACTOR, finding_id=finding.id, note="too late")
