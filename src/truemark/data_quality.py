@@ -71,6 +71,22 @@ class DataQualityFinding(NamedTuple):
     resolved_on: date | None
 
 
+def _severity(value: str) -> str:
+    return validation.require_choice("severity", value.strip().lower(), SEVERITIES)
+
+
+def _binding_holder(
+    store: Store, entity: str, check: str, threshold: int, level: str, exclude_id: int = 0
+) -> str | None:
+    """Code of the rule already holding this exact binding, if any."""
+    row = store.query_one(
+        "SELECT code FROM data_quality_rules WHERE entity_kind = ? AND check_kind = ?"
+        " AND threshold_days = ? AND severity = ? AND id != ?",
+        (entity, check, threshold, level, exclude_id),
+    )
+    return str(row["code"]) if row is not None else None
+
+
 def _validated_threshold(entity_kind: str, check_kind: str, threshold_days: int) -> int:
     spec = find_check(entity_kind, check_kind)
     if isinstance(threshold_days, bool) or not isinstance(threshold_days, int):
@@ -98,7 +114,7 @@ def create_rule(
     cleaned = validation.require_code("code", code)
     entity = validation.require_text("entity_kind", entity_kind, max_length=32)
     check = validation.require_text("check_kind", check_kind, max_length=64)
-    level = validation.require_choice("severity", severity.strip().lower(), SEVERITIES)
+    level = _severity(severity)
     threshold = _validated_threshold(entity, check, threshold_days)
     day = parse_date("created_on", created_on) if created_on else date.today()
     fields: dict[str, object] = {
@@ -111,15 +127,10 @@ def create_rule(
         "note": validation.optional_text("note", note),
     }
     with store.mutation(actor) as actor:
-        clash = store.query_one(
-            "SELECT code FROM data_quality_rules WHERE entity_kind = ?"
-            " AND check_kind = ? AND threshold_days = ? AND severity = ?",
-            (entity, check, threshold, level),
-        )
-        if clash is not None:
+        holder = _binding_holder(store, entity, check, threshold, level)
+        if holder is not None:
             raise ConflictError(
-                f"rule {clash['code']} already binds {entity}.{check}"
-                f" at {threshold} days as {level}"
+                f"rule {holder} already binds {entity}.{check} at {threshold} days as {level}"
             )
         rule_id = records.create_coded(
             store,
@@ -143,3 +154,43 @@ def get_rule_by_code(store: Store, code: str) -> DataQualityRule:
     return records.get_by_code(
         store, DataQualityRule, "data_quality_rules", _RULE, code, "data quality rule"
     )
+
+
+def list_rules(
+    store: Store,
+    *,
+    entity_kind: str | None = None,
+    severity: str | None = None,
+    active_only: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[DataQualityRule]:
+    """Rules in code order, optionally narrowed to one slice."""
+    level = _severity(severity) if severity is not None else None
+    filters = [
+        ("entity_kind", entity_kind.strip() if entity_kind else None),
+        ("severity", level),
+        ("active", 1 if active_only else None),
+    ]
+    return records.list_filtered(
+        store, DataQualityRule, "data_quality_rules", _RULE, filters, "code", (limit, offset)
+    )
+
+
+def set_rule_active(store: Store, *, actor: str, rule_id: int, active: bool) -> DataQualityRule:
+    """Switch a rule in or out of evaluation, audited either way."""
+    with store.mutation(actor) as actor:
+        rule = get_rule(store, rule_id)
+        records.flip_active(
+            store,
+            actor=actor,
+            table="data_quality_rules",
+            entity_type="data_quality_rule",
+            entity_id=rule_id,
+            code=rule.code,
+            current=rule.active,
+            active=active,
+            action="data_quality_rule.activate" if active else "data_quality_rule.deactivate",
+            label="data quality rule",
+        )
+    return get_rule(store, rule_id)

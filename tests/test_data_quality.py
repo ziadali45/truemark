@@ -6,7 +6,14 @@ import pytest
 
 from helpers import ACTOR, make_customer, make_instrument, make_job
 from truemark.customers import create_customer
-from truemark.data_quality import DataQualityRule, create_rule, get_rule, get_rule_by_code
+from truemark.data_quality import (
+    DataQualityRule,
+    create_rule,
+    get_rule,
+    get_rule_by_code,
+    list_rules,
+    set_rule_active,
+)
 from truemark.data_quality_checks import CHECKS, entity_kinds, find_check, run_check
 from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
@@ -107,3 +114,34 @@ def test_duplicate_binding_and_code_conflict(store: Store) -> None:
         make_rule(store, check_kind="past_promised")
     critical = make_rule(store, "DQ-STALE-CRIT", severity="critical")
     assert critical.severity == "critical" and critical.threshold_days == 30
+
+
+def test_list_rules_filters_by_entity_severity_and_active(store: Store) -> None:
+    make_rule(store)
+    quiet = make_rule(
+        store,
+        "DQ-EMAIL",
+        entity_kind="customer",
+        check_kind="missing_email",
+        severity="low",
+        threshold_days=0,
+    )
+    set_rule_active(store, actor=ACTOR, rule_id=quiet.id, active=False)
+    assert [rule.code for rule in list_rules(store)] == ["DQ-EMAIL", "DQ-STALE"]
+    assert [rule.code for rule in list_rules(store, entity_kind="job")] == ["DQ-STALE"]
+    assert [rule.code for rule in list_rules(store, severity="LOW")] == ["DQ-EMAIL"]
+    assert [rule.code for rule in list_rules(store, active_only=True)] == ["DQ-STALE"]
+    with pytest.raises(ValidationError, match="severity must be one of"):
+        list_rules(store, severity="urgent")
+
+
+def test_set_rule_active_refuses_no_op_flip(store: Store) -> None:
+    rule = make_rule(store)
+    with pytest.raises(ConflictError, match="already active"):
+        set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=True)
+    off = set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=False)
+    assert off.active is False
+    with pytest.raises(ConflictError, match="already inactive"):
+        set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=False)
+    back = set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=True)
+    assert back.active is True
