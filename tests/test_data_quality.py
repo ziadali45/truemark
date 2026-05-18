@@ -12,6 +12,8 @@ from truemark.data_quality import (
     get_rule,
     get_rule_by_code,
     list_rules,
+    preview_rule,
+    retune_rule,
     set_rule_active,
 )
 from truemark.data_quality_checks import CHECKS, entity_kinds, find_check, run_check
@@ -145,3 +147,39 @@ def test_set_rule_active_refuses_no_op_flip(store: Store) -> None:
         set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=False)
     back = set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=True)
     assert back.active is True
+
+
+def test_retune_rule_moves_threshold_and_refuses_clashes(store: Store) -> None:
+    rule = make_rule(store)
+    make_rule(store, "DQ-STALE-60", threshold_days=60)
+    with pytest.raises(ConflictError, match="is unchanged"):
+        retune_rule(store, actor=ACTOR, rule_id=rule.id)
+    with pytest.raises(ConflictError, match="already holds that binding"):
+        retune_rule(store, actor=ACTOR, rule_id=rule.id, threshold_days=60)
+    moved = retune_rule(
+        store,
+        actor=ACTOR,
+        rule_id=rule.id,
+        severity="critical",
+        threshold_days=14,
+        note="tightened after review",
+    )
+    assert (moved.severity, moved.threshold_days) == ("critical", 14)
+    assert moved.note == "tightened after review"
+    assert moved.entity_kind == "job" and moved.check_kind == "stale_open"
+    noted = retune_rule(store, actor=ACTOR, rule_id=rule.id, note="owner: quality lead")
+    assert noted.note == "owner: quality lead" and noted.threshold_days == 14
+    with pytest.raises(ValidationError, match="severity must be one of"):
+        retune_rule(store, actor=ACTOR, rule_id=rule.id, severity="urgent")
+
+
+def test_preview_rule_flags_without_storing(store: Store) -> None:
+    make_job(store)
+    rule = make_rule(store)
+    flagged = preview_rule(store, rule.id, as_of="2027-01-20")
+    assert [(row.entity_code, row.age_days) for row in flagged] == [("JOB-1", 50)]
+    assert flagged[0].detail == "job JOB-1 open since 2026-12-01"
+    assert flagged[0].entity_kind == "job" and flagged[0].entity_id == 1
+    assert preview_rule(store, rule.id, as_of="2026-12-20") == []
+    with pytest.raises(NotFoundError, match="data quality rule not found"):
+        preview_rule(store, 999, as_of="2027-01-20")

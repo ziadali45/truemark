@@ -13,7 +13,7 @@ from datetime import date
 from typing import NamedTuple
 
 from truemark import records, validation
-from truemark.data_quality_checks import find_check
+from truemark.data_quality_checks import Candidate, find_check, run_check
 from truemark.dates import parse_date
 from truemark.errors import ConflictError, ValidationError
 from truemark.store import Store
@@ -194,3 +194,50 @@ def set_rule_active(store: Store, *, actor: str, rule_id: int, active: bool) -> 
             label="data quality rule",
         )
     return get_rule(store, rule_id)
+
+
+def retune_rule(
+    store: Store,
+    *,
+    actor: str,
+    rule_id: int,
+    severity: str | None = None,
+    threshold_days: int | None = None,
+    note: str | None = None,
+) -> DataQualityRule:
+    """Retune severity/threshold/note; the binding identity is fixed.
+
+    Changing what a rule measures would rewrite the meaning of
+    its past findings, so entity and check never move here: a
+    different check is a different rule with its own history.
+    """
+    with store.mutation(actor) as actor:
+        rule = get_rule(store, rule_id)
+        level = _severity(severity) if severity is not None else rule.severity
+        threshold = rule.threshold_days
+        if threshold_days is not None:
+            threshold = _validated_threshold(rule.entity_kind, rule.check_kind, threshold_days)
+        if level == rule.severity and threshold == rule.threshold_days and note is None:
+            raise ConflictError(f"rule {rule.code} is unchanged")
+        holder = _binding_holder(
+            store, rule.entity_kind, rule.check_kind, threshold, level, rule_id
+        )
+        if holder is not None:
+            raise ConflictError(f"rule {holder} already holds that binding")
+        fields: dict[str, object] = {"severity": level, "threshold_days": threshold}
+        if note is not None:
+            fields["note"] = validation.optional_text("note", note)
+        records.update_fields(store, "data_quality_rules", rule_id, fields)
+        detail = f"{rule.code}: {rule.severity}/{rule.threshold_days}d -> {level}/{threshold}d"
+        records.audit_change(
+            store, actor, "data_quality_rule.update", "data_quality_rule", rule_id, detail
+        )
+    return get_rule(store, rule_id)
+
+
+def preview_rule(store: Store, rule_id: int, *, as_of: str | None = None) -> list[Candidate]:
+    """What one rule would flag today, without storing a run."""
+    rule = get_rule(store, rule_id)
+    day = parse_date("as_of", as_of) if as_of else date.today()
+    spec = find_check(rule.entity_kind, rule.check_kind)
+    return run_check(store, spec, as_of=day, threshold_days=rule.threshold_days)
