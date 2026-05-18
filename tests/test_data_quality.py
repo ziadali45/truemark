@@ -9,15 +9,19 @@ from truemark.customers import create_customer
 from truemark.data_quality import (
     DataQualityRule,
     create_rule,
+    evaluate,
     get_rule,
     get_rule_by_code,
+    get_run,
+    latest_run,
     list_rules,
+    list_runs,
     preview_rule,
     retune_rule,
     set_rule_active,
 )
 from truemark.data_quality_checks import CHECKS, entity_kinds, find_check, run_check
-from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 AS_OF = date(2027, 1, 20)
@@ -38,6 +42,18 @@ def make_rule(store: Store, code: str = "DQ-STALE", **overrides: object) -> Data
     }
     fields.update(overrides)
     return create_rule(store, actor=ACTOR, code=code, **fields)  # type: ignore[arg-type]
+
+
+def make_email_rule(store: Store) -> DataQualityRule:
+    """The low-severity customer-email rule several tests seed."""
+    return make_rule(
+        store,
+        "DQ-EMAIL",
+        entity_kind="customer",
+        check_kind="missing_email",
+        severity="low",
+        threshold_days=0,
+    )
 
 
 def test_catalogue_covers_six_entity_kinds_with_unique_pairs() -> None:
@@ -120,14 +136,7 @@ def test_duplicate_binding_and_code_conflict(store: Store) -> None:
 
 def test_list_rules_filters_by_entity_severity_and_active(store: Store) -> None:
     make_rule(store)
-    quiet = make_rule(
-        store,
-        "DQ-EMAIL",
-        entity_kind="customer",
-        check_kind="missing_email",
-        severity="low",
-        threshold_days=0,
-    )
+    quiet = make_email_rule(store)
     set_rule_active(store, actor=ACTOR, rule_id=quiet.id, active=False)
     assert [rule.code for rule in list_rules(store)] == ["DQ-EMAIL", "DQ-STALE"]
     assert [rule.code for rule in list_rules(store, entity_kind="job")] == ["DQ-STALE"]
@@ -183,3 +192,40 @@ def test_preview_rule_flags_without_storing(store: Store) -> None:
     assert preview_rule(store, rule.id, as_of="2026-12-20") == []
     with pytest.raises(NotFoundError, match="data quality rule not found"):
         preview_rule(store, 999, as_of="2027-01-20")
+
+
+def test_evaluate_stores_one_snapshot_across_rules(store: Store) -> None:
+    make_job(store)
+    create_customer(store, actor=ACTOR, code="NOEMAIL", name="No Email Ltd")
+    make_rule(store)
+    make_email_rule(store)
+    run = evaluate(store, actor=ACTOR, as_of="2027-01-20", note="weekly sweep")
+    assert run.rules_evaluated == 2 and run.findings_count == 2
+    assert run.as_of == date(2027, 1, 20) and run.run_on == date(2027, 1, 20)
+    assert run.run_by == ACTOR and run.suppressed_count == 0
+    assert get_run(store, run.id) == run
+    assert latest_run(store) == run
+    assert [item.id for item in list_runs(store)] == [run.id]
+    second = evaluate(store, actor=ACTOR, as_of="2027-01-27")
+    assert [item.id for item in list_runs(store)] == [second.id, run.id]
+    assert [item.id for item in list_runs(store, limit=1)] == [second.id]
+    assert latest_run(store) == second
+    assert second.findings_count == 2 and second.note == ""
+    with pytest.raises(NotFoundError, match="data quality run not found"):
+        get_run(store, 999)
+
+
+def test_evaluate_refuses_empty_rule_set_and_backdating(store: Store) -> None:
+    assert latest_run(store) is None
+    with pytest.raises(BlockedError, match="no active data-quality rules"):
+        evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    rule = make_rule(store)
+    set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=False)
+    with pytest.raises(BlockedError, match="no active data-quality rules"):
+        evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    set_rule_active(store, actor=ACTOR, rule_id=rule.id, active=True)
+    with pytest.raises(ValidationError, match="run_on must not precede as_of"):
+        evaluate(store, actor=ACTOR, as_of="2027-01-20", run_on="2027-01-19")
+    clean = evaluate(store, actor=ACTOR, as_of="2026-12-20")
+    assert clean.findings_count == 0 and clean.rules_evaluated == 1
+
