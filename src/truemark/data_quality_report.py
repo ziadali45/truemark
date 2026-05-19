@@ -111,3 +111,94 @@ def severity_breakdown(store: Store, run_id: int | None = None) -> list[Breakdow
 def entity_breakdown(store: Store, run_id: int | None = None) -> list[BreakdownRow]:
     """Findings per entity kind in one run, most open first."""
     return _breakdown(store, run_id, "entity_kind")
+
+
+class RuleEffectiveness(NamedTuple):
+    rule_code: str
+    entity_kind: str
+    check_kind: str
+    severity: str
+    runs: int
+    findings: int
+    open_findings: int
+    resolved: int
+    waived: int
+    resolution_pct: float | None
+
+
+def rule_effectiveness(store: Store) -> list[RuleEffectiveness]:
+    """Per-rule yield across every run: noisy rules surface here.
+
+    A rule that fires constantly and is mostly waived is
+    measuring the wrong thing; a rule that never fires may be
+    guarding a door nobody uses. Both read off this table.
+    """
+    rows = store.query_all(
+        "SELECT r.code, r.entity_kind, r.check_kind, r.severity,"
+        " COUNT(DISTINCT f.run_id) AS runs, COUNT(f.id) AS findings,"
+        " SUM(f.status IN ('open', 'acknowledged')) AS open_findings,"
+        " SUM(f.status = 'resolved') AS resolved, SUM(f.status = 'waived') AS waived"
+        " FROM data_quality_rules r"
+        " LEFT JOIN data_quality_findings f ON f.rule_id = r.id"
+        " GROUP BY r.id, r.code, r.entity_kind, r.check_kind, r.severity"
+        " ORDER BY findings DESC, r.code"
+    )
+    result: list[RuleEffectiveness] = []
+    for row in rows:
+        findings = int(row["findings"])
+        closed = int(row["resolved"] or 0) + int(row["waived"] or 0)
+        result.append(
+            RuleEffectiveness(
+                rule_code=str(row["code"]),
+                entity_kind=str(row["entity_kind"]),
+                check_kind=str(row["check_kind"]),
+                severity=str(row["severity"]),
+                runs=int(row["runs"]),
+                findings=findings,
+                open_findings=int(row["open_findings"] or 0),
+                resolved=int(row["resolved"] or 0),
+                waived=int(row["waived"] or 0),
+                resolution_pct=round(100.0 * closed / findings, 1) if findings else None,
+            )
+        )
+    return result
+
+
+class TrendRow(NamedTuple):
+    run_id: int
+    as_of: str
+    rules_evaluated: int
+    findings_count: int
+    open_findings: int
+    findings_delta: int | None
+
+
+def run_trend(store: Store, *, limit: int = 12) -> list[TrendRow]:
+    """Recent runs oldest-first with the finding-count movement."""
+    if isinstance(limit, bool) or not 1 <= limit <= 100:
+        raise BlockedError("limit must be between 1 and 100")
+    rows = store.query_all(
+        "SELECT r.id, r.as_of, r.rules_evaluated, r.findings_count,"
+        " SUM(f.status IN ('open', 'acknowledged')) AS open_findings"
+        " FROM data_quality_runs r"
+        " LEFT JOIN data_quality_findings f ON f.run_id = r.id"
+        " GROUP BY r.id, r.as_of, r.rules_evaluated, r.findings_count"
+        " ORDER BY r.id DESC LIMIT ?",
+        (limit,),
+    )
+    trend: list[TrendRow] = []
+    previous: int | None = None
+    for row in reversed(rows):
+        findings = int(row["findings_count"])
+        trend.append(
+            TrendRow(
+                run_id=int(row["id"]),
+                as_of=str(row["as_of"]),
+                rules_evaluated=int(row["rules_evaluated"]),
+                findings_count=findings,
+                open_findings=int(row["open_findings"] or 0),
+                findings_delta=None if previous is None else findings - previous,
+            )
+        )
+        previous = findings
+    return trend
