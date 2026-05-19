@@ -48,3 +48,34 @@ def test_preview_and_bad_rule_cli(lab_db: Path, capsys: pytest.CaptureFixture[st
     assert code == 2
     code, _out = run_command(lab_db, capsys, "data-quality rule-show 999")
     assert code == 2
+
+
+def test_evaluate_and_work_findings_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    capsys.readouterr()
+    command_json(lab_db, capsys, CREATE)
+    run = command_json(lab_db, capsys, "data-quality evaluate --actor alice --on 2027-02-01")
+    assert run["findings_count"] == 1 and run["rules_evaluated"] == 1
+    runs = cli_json(lab_db, capsys, "data-quality", "runs")
+    assert [row["id"] for row in runs] == [1]
+    shown = cli_json(lab_db, capsys, "data-quality", "run-show", "1")
+    assert shown["as_of"] == "2027-02-01"
+    summary = cli_json(lab_db, capsys, "data-quality", "summary")
+    assert summary["open_count"] == 1 and summary["high_open"] == 1
+    rows = cli_json(lab_db, capsys, "data-quality", "findings", "1")
+    assert rows[0]["entity_code"] == "JOB-1" and rows[0]["status"] == "open"
+    finding = cli_json(lab_db, capsys, "data-quality", "finding-show", "1")
+    assert finding["severity"] == "high"
+    claimed = command_json(
+        lab_db,
+        capsys,
+        "data-quality acknowledge 1 --actor alice --on 2027-02-02 --note chasing",
+    )
+    assert claimed["status"] == "acknowledged"
+    done = command_json(
+        lab_db,
+        capsys,
+        "data-quality resolve 1 --actor alice --on 2027-02-03 --note completed",
+    )
+    assert done["status"] == "resolved"
+    assert cli_json(lab_db, capsys, "data-quality", "summary")["resolution_pct"] == 100.0

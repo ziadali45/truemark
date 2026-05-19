@@ -12,6 +12,8 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import data_quality as dq
+from truemark import data_quality_findings as findings
+from truemark import data_quality_report as report
 from truemark.data_quality_checks import CHECKS
 
 _CREATE = (
@@ -83,5 +85,100 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "entity_kind entity_id entity_code age_days detail",
             id_scoped=True,
             as_of=True,
+        ),
+    )
+    _register_runs(group)
+
+
+def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    cc.leaves(
+        group,
+        cc.leaf(
+            "evaluate",
+            "run every active rule and store the findings",
+            cc.producer(dq.evaluate, "actor as_of:on run_on note?"),
+            actor=True,
+            optional_flags=("--on", "--run-on", "--note"),
+        ),
+        cc.show_leaf("run-show", "show one evaluation run", cc.producer(dq.get_run, "run_id:id")),
+        cc.leaf(
+            "summary",
+            "finding counts for a run (latest by default)",
+            lambda store, args: report.run_summary(store, args.run),
+            ids=("--run",),
+        ),
+        cc.show_leaf(
+            "finding-show",
+            "show one finding",
+            cc.producer(findings.get_finding, "finding_id:id"),
+        ),
+        cc.actor_leaf(
+            "acknowledge",
+            "claim a finding for follow-up",
+            cc.producer(findings.acknowledge_finding, _FINDING),
+            flags=("--note",),
+            optional_flags=("--on",),
+        ),
+        cc.actor_leaf(
+            "resolve",
+            "close a finding because the data was fixed",
+            cc.producer(findings.resolve_finding, _FINDING),
+            flags=("--note",),
+            optional_flags=("--on",),
+        ),
+        cc.actor_leaf(
+            "waive",
+            "close a finding as accepted, with a reason",
+            cc.producer(findings.waive_finding, _FINDING),
+            flags=("--note",),
+            optional_flags=("--on",),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "runs",
+            "evaluation runs, newest first",
+            lambda store, args: dq.list_runs(store, **cc.page_kwargs(args)),
+            "id as_of run_on run_by rules_evaluated findings_count suppressed_count",
+            paged=True,
+        ),
+        cc.table(
+            "findings",
+            "findings of one run, worst first",
+            lambda store, args: findings.run_findings(
+                store, args.id, status=args.status, severity=args.severity, **cc.page_kwargs(args)
+            ),
+            "id rule_id entity_kind entity_code severity age_days status detail",
+            id_scoped=True,
+            status=True,
+            paged=True,
+            optional_flags=("--severity",),
+        ),
+        cc.table(
+            "severity",
+            "findings per severity for a run",
+            lambda store, args: report.severity_breakdown(store, args.run),
+            "key findings open_findings oldest_age_days",
+            ids=("--run",),
+        ),
+        cc.table(
+            "entities",
+            "findings per entity kind for a run",
+            lambda store, args: report.entity_breakdown(store, args.run),
+            "key findings open_findings oldest_age_days",
+            ids=("--run",),
+        ),
+        cc.table(
+            "effectiveness",
+            "per-rule yield across every run",
+            lambda store, args: report.rule_effectiveness(store),
+            "rule_code entity_kind check_kind severity runs findings open_findings resolution_pct",
+        ),
+        cc.table(
+            "trend",
+            "recent runs with finding-count movement",
+            lambda store, args: report.run_trend(store),
+            "run_id as_of rules_evaluated findings_count open_findings findings_delta",
         ),
     )
