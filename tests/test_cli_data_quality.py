@@ -1,0 +1,50 @@
+"""Data-quality CLI leaves through the real entry point."""
+
+from pathlib import Path
+
+import pytest
+
+from helpers import cli_json, command_json, create_job_cli, run_command
+
+CREATE = (
+    "data-quality rule-create --actor alice --code DQ-STALE --entity job"
+    " --check stale_open --severity high --threshold 30 --on 2027-01-05"
+)
+
+
+def test_rule_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    catalog = cli_json(lab_db, capsys, "data-quality", "catalog")
+    assert len(catalog) == 16
+    assert catalog[0]["entity_kind"] == "customer"
+    created = command_json(lab_db, capsys, CREATE)
+    assert created["code"] == "DQ-STALE" and created["threshold_days"] == 30
+    shown = cli_json(lab_db, capsys, "data-quality", "rule-show", "1")
+    assert shown["severity"] == "high" and shown["active"] is True
+    rules = cli_json(lab_db, capsys, "data-quality", "rules", "--entity", "job")
+    assert [row["code"] for row in rules] == ["DQ-STALE"]
+    assert cli_json(lab_db, capsys, "data-quality", "rules", "--entity", "invoice") == []
+    retuned = command_json(
+        lab_db, capsys, "data-quality rule-retune 1 --actor alice --threshold 14"
+    )
+    assert retuned["threshold_days"] == 14
+    off = command_json(lab_db, capsys, "data-quality rule-deactivate 1 --actor alice")
+    assert off["active"] is False
+    assert cli_json(lab_db, capsys, "data-quality", "rules", "--active-only") == []
+    on = command_json(lab_db, capsys, "data-quality rule-activate 1 --actor alice")
+    assert on["active"] is True
+
+
+def test_preview_and_bad_rule_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    capsys.readouterr()
+    command_json(lab_db, capsys, CREATE)
+    preview = cli_json(lab_db, capsys, "data-quality", "preview", "1", "--as-of", "2027-02-01")
+    assert [(row["entity_code"], row["age_days"]) for row in preview] == [("JOB-1", 62)]
+    code, _out = run_command(
+        lab_db,
+        capsys,
+        "data-quality rule-create --actor alice --code DQ-BAD --entity job --check nope",
+    )
+    assert code == 2
+    code, _out = run_command(lab_db, capsys, "data-quality rule-show 999")
+    assert code == 2

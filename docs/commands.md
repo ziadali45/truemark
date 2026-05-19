@@ -236,6 +236,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark currency list`
 - `truemark currency outstanding`
 - `truemark currency set-rate`
+- `truemark data-quality catalog`
+- `truemark data-quality preview`
+- `truemark data-quality rule-activate`
+- `truemark data-quality rule-create`
+- `truemark data-quality rule-deactivate`
+- `truemark data-quality rule-retune`
+- `truemark data-quality rule-show`
+- `truemark data-quality rules`
 - `truemark data-review add-finding`
 - `truemark data-review approve`
 - `truemark data-review checklist`
