@@ -249,6 +249,22 @@ def _summarise(
     return total_demand, total_available, final_backlog, breach_weeks, peak, required_fte
 
 
+def weekly_inputs(store: Store, scenario: CapacityScenario) -> list[tuple[_date, int, int]]:
+    """Weekly (start, base demand, available) before the multiplier.
+
+    The what-if layer re-simulates these inputs under different
+    levers; exposing them keeps one demand/availability model.
+    """
+    return _weekly_inputs(store, scenario)
+
+
+def summarise_weeks(
+    scenario: CapacityScenario, weeks: list[SimulatedWeek]
+) -> tuple[int, int, int, int, Decimal, Decimal]:
+    """Totals for simulated weeks: demand, available, backlog, breaches, peak, FTE."""
+    return _summarise(scenario, weeks)
+
+
 def run_scenario(
     store: Store,
     *,
