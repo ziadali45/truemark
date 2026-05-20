@@ -248,4 +248,44 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON data_quality_findings (entity_kind, entity_id, status);
         """,
     ),
+    (
+        106,
+        "capacity what-if plans against a scenario",
+        """
+        CREATE TABLE capacity_whatifs (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            scenario_id INTEGER NOT NULL REFERENCES capacity_scenarios(id),
+            name TEXT NOT NULL,
+            extra_minutes_per_week INTEGER NOT NULL DEFAULT 0
+                CHECK (extra_minutes_per_week BETWEEN 0 AND 100800),
+            available_pct TEXT NOT NULL DEFAULT '0',
+            demand_multiplier TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'adopted', 'discarded')),
+            created_on TEXT NOT NULL, created_by TEXT NOT NULL,
+            decided_on TEXT, decision_note TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX capacity_whatifs_scenario_idx
+            ON capacity_whatifs (scenario_id, status);
+        """,
+    ),
+    (
+        107,
+        "data quality finding suppressions with expiry",
+        """
+        CREATE TABLE data_quality_suppressions (
+            id INTEGER PRIMARY KEY,
+            rule_id INTEGER NOT NULL REFERENCES data_quality_rules(id),
+            entity_id INTEGER NOT NULL, entity_code TEXT NOT NULL,
+            reason TEXT NOT NULL, suppressed_by TEXT NOT NULL,
+            suppressed_on TEXT NOT NULL, until_on TEXT NOT NULL,
+            lifted_by TEXT NOT NULL DEFAULT '', lifted_on TEXT,
+            CHECK (until_on >= suppressed_on),
+            UNIQUE (rule_id, entity_id, until_on)
+        );
+        CREATE INDEX dq_suppressions_rule_idx
+            ON data_quality_suppressions (rule_id, until_on);
+        """,
+    ),
 )
