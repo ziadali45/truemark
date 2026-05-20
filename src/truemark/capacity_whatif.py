@@ -149,8 +149,8 @@ def lever_table(store: Store, scenario_id: int) -> list[LeverRow]:
         ("base", inputs, base_multiplier),
         ("+1 technician", inputs, base_multiplier),
         ("+2 technicians", inputs, base_multiplier),
-        ("+10% available", _scale_available(inputs, Decimal("1.1")), base_multiplier),
-        ("+20% available", _scale_available(inputs, Decimal("1.2")), base_multiplier),
+        ("+10% available", scale_available(inputs, Decimal("1.1")), base_multiplier),
+        ("+20% available", scale_available(inputs, Decimal("1.2")), base_multiplier),
         ("-10% demand", inputs, base_multiplier * Decimal("0.9")),
         ("-20% demand", inputs, base_multiplier * Decimal("0.8")),
     ]
@@ -174,7 +174,8 @@ def lever_table(store: Store, scenario_id: int) -> list[LeverRow]:
     return rows
 
 
-def _scale_available(inputs: Inputs, factor: Decimal) -> Inputs:
+def scale_available(inputs: Inputs, factor: Decimal) -> Inputs:
+    """Weekly inputs with available minutes scaled by a factor."""
     scaled: Inputs = []
     for day, demand, available in inputs:
         grown = (Decimal(available) * factor).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
