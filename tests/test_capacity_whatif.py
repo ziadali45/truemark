@@ -13,8 +13,17 @@ from truemark.capacity_whatif import (
     required_demand_cut_pct,
     required_extra_minutes,
 )
-from truemark.capacity_whatif_plans import WhatIfPlan, create_plan, get_plan, list_plans
-from truemark.errors import ConflictError, NotFoundError, ValidationError
+from truemark.capacity_whatif_plans import (
+    WhatIfPlan,
+    adopt_plan,
+    compare_plans,
+    create_plan,
+    discard_plan,
+    evaluate_plan,
+    get_plan,
+    list_plans,
+)
+from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 
@@ -131,3 +140,56 @@ def test_create_plan_refuses_empty_or_bad_levers(store: Store) -> None:
     _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=10)
     with pytest.raises(ConflictError, match="code already exists"):
         _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=20)
+
+
+def test_evaluate_plan_reports_delta_against_base(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    overtime = _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=10)
+    evaluated = evaluate_plan(store, overtime.id)
+    assert evaluated.clears is True and evaluated.breach_weeks == 0
+    assert evaluated.breach_delta_weeks == -1
+    assert evaluated.total_demand_minutes == 30
+    weak = _plan(store, scenario_id, "PLAN-WEAK", available_pct="10")
+    weak_eval = evaluate_plan(store, weak.id)
+    assert weak_eval.clears is False and weak_eval.breach_weeks == 1
+    cut = _plan(store, scenario_id, "PLAN-CUT", demand_multiplier="0.6")
+    cut_eval = evaluate_plan(store, cut.id)
+    assert cut_eval.total_demand_minutes == 18 and cut_eval.clears is True
+    compared = compare_plans(store, scenario_id)
+    assert [row.plan_code for row in compared] == ["PLAN-CUT", "PLAN-OT", "PLAN-WEAK"]
+    assert evaluated.plan_code == "PLAN-OT" and evaluated.scenario_id == scenario_id
+    assert evaluated.final_backlog_minutes == 0
+    assert evaluated.backlog_delta_minutes == 0
+    assert weak_eval.peak_utilisation_pct > evaluated.peak_utilisation_pct
+    assert cut_eval.breach_delta_weeks == -1 and cut_eval.clears is True
+    assert compared[0].clears is True and compared[-1].clears is False
+    with pytest.raises(NotFoundError, match="capacity what-if plan not found"):
+        evaluate_plan(store, 999)
+
+
+def test_adopt_and_discard_plan_decisions(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    plan = _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=10, created_on="2027-01-07")
+    with pytest.raises(ValidationError, match="must not precede"):
+        adopt_plan(store, actor=ACTOR, plan_id=plan.id, on="2027-01-06", note="early")
+    adopted = adopt_plan(
+        store, actor=ACTOR, plan_id=plan.id, on="2027-01-08", note="clears week one"
+    )
+    assert adopted.status == "adopted" and adopted.decision_note == "clears week one"
+    assert adopted.decided_on is not None and adopted.decided_on.isoformat() == "2027-01-08"
+    with pytest.raises(BlockedError, match="already adopted"):
+        discard_plan(store, actor=ACTOR, plan_id=plan.id, note="changed mind")
+    weak = _plan(store, scenario_id, "PLAN-WEAK", available_pct="10")
+    discarded = discard_plan(store, actor=ACTOR, plan_id=weak.id, note="not enough")
+    assert discarded.status == "discarded"
+    compared = compare_plans(store, scenario_id)
+    assert [row.plan_code for row in compared] == ["PLAN-OT"]
+    assert discarded.decision_note == "not enough"
+    assert discarded.decided_on is not None
+    assert list_plans(store, status="adopted")[0].code == "PLAN-OT"
+    assert list_plans(store, status="discarded")[0].code == "PLAN-WEAK"
+    assert evaluate_plan(store, plan.id).clears is True
+    assert evaluate_plan(store, weak.id).breach_weeks == 1
+    assert adopted.decided_on is not None and discarded.decided_on is not None
+    assert adopted.decided_on.isoformat() == "2027-01-08"
+    assert get_plan(store, weak.id).status == "discarded"
