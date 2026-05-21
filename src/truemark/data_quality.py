@@ -237,6 +237,16 @@ def preview_rule(store: Store, rule_id: int, *, as_of: str | None = None) -> lis
     return run_check(store, spec, as_of=day, threshold_days=rule.threshold_days)
 
 
+def _suppressed_keys(store: Store, as_of: date) -> set[tuple[int, int]]:
+    """(rule_id, entity_id) pairs under an in-force suppression."""
+    rows = store.query_all(
+        "SELECT rule_id, entity_id FROM data_quality_suppressions"
+        " WHERE lifted_on IS NULL AND suppressed_on <= ? AND until_on >= ?",
+        (as_of.isoformat(), as_of.isoformat()),
+    )
+    return {(int(row["rule_id"]), int(row["entity_id"])) for row in rows}
+
+
 def evaluate(
     store: Store,
     *,
@@ -258,18 +268,23 @@ def evaluate(
     rules = list_rules(store, active_only=True)
     if not rules:
         raise BlockedError("no active data-quality rules to evaluate")
+    suppressed = _suppressed_keys(store, day)
     gathered: list[tuple[DataQualityRule, Candidate]] = []
+    skipped = 0
     for rule in rules:
         spec = find_check(rule.entity_kind, rule.check_kind)
         for candidate in run_check(store, spec, as_of=day, threshold_days=rule.threshold_days):
-            gathered.append((rule, candidate))
+            if (rule.id, candidate.entity_id) in suppressed:
+                skipped += 1
+            else:
+                gathered.append((rule, candidate))
     fields: dict[str, object] = dict(
         as_of=day.isoformat(),
         run_on=ran.isoformat(),
         run_by=actor.strip(),
         rules_evaluated=len(rules),
         findings_count=len(gathered),
-        suppressed_count=0,
+        suppressed_count=skipped,
         note=validation.optional_text("note", note),
     )
     with store.mutation(actor) as actor:
