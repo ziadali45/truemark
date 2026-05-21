@@ -107,6 +107,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity breakeven`
 - `truemark capacity demand-cut`
 - `truemark capacity levers`
+- `truemark capacity plan-adopt`
+- `truemark capacity plan-compare`
+- `truemark capacity plan-create`
+- `truemark capacity plan-discard`
+- `truemark capacity plan-evaluate`
+- `truemark capacity plan-show`
+- `truemark capacity plans`
 - `truemark capacity required-minutes`
 - `truemark certificate amend`
 - `truemark certificate chain`
