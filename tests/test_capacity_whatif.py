@@ -112,7 +112,7 @@ def test_create_and_list_whatif_plans(store: Store) -> None:
     assert uplifted.extra_minutes_per_week == 0
     assert uplifted.scenario_id == scenario_id and uplifted.status == "draft"
     assert plan.created_on.isoformat() == "2027-01-07"
-    assert other.created_on >= plan.created_on
+    assert other.id > plan.id and uplifted.id > other.id
     listed = list_plans(store, scenario_id=scenario_id, status="draft")
     assert [row.code for row in listed] == ["PLAN-CUT", "PLAN-OT", "PLAN-UP"]
     assert list_plans(store, status="adopted") == []
