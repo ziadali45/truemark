@@ -28,7 +28,12 @@ from truemark.data_quality_findings import (
     run_findings,
     waive_finding,
 )
-from truemark.data_quality_suppressions import get_suppression, suppress
+from truemark.data_quality_suppressions import (
+    get_suppression,
+    lift_suppression,
+    list_suppressions,
+    suppress,
+)
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
@@ -302,3 +307,32 @@ def test_suppression_skips_candidate_and_counts_it(store: Store) -> None:
     assert [row.entity_code for row in run_findings(store, second.id)] == ["JOB-1"]
     expired = evaluate(store, actor=ACTOR, as_of="2027-04-15")
     assert expired.findings_count == 2 and expired.suppressed_count == 0
+
+
+def test_suppression_conflicts_expiry_and_lift(store: Store) -> None:
+    _seeded_run(store)
+    email_rule = get_rule_by_code(store, "DQ-EMAIL")
+    fields = dict(
+        actor=ACTOR,
+        rule_id=email_rule.id,
+        entity_id=2,
+        entity_code="NOEMAIL",
+        reason="declined",
+        on="2027-01-21",
+        until_on="2027-03-31",
+    )
+    suppression = suppress(store, **fields)  # type: ignore[arg-type]
+    with pytest.raises(ConflictError, match="already suppressed"):
+        suppress(store, **fields)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError, match="until_on must not precede"):
+        suppress(store, **{**fields, "entity_id": 9, "until_on": "2027-01-01"})  # type: ignore[arg-type]
+    active = list_suppressions(store, active_as_of="2027-02-01")
+    assert [row.id for row in active] == [suppression.id]
+    assert list_suppressions(store, active_as_of="2027-05-01") == []
+    assert list_suppressions(store, rule_id=email_rule.id)[0].id == suppression.id
+    lifted = lift_suppression(store, actor=ACTOR, suppression_id=suppression.id, on="2027-02-10")
+    assert lifted.lifted_by == ACTOR and lifted.lifted_on == date(2027, 2, 10)
+    with pytest.raises(BlockedError, match="already lifted"):
+        lift_suppression(store, actor=ACTOR, suppression_id=suppression.id)
+    again = evaluate(store, actor=ACTOR, as_of="2027-02-15")
+    assert again.suppressed_count == 0 and again.findings_count == 2

@@ -14,7 +14,7 @@ from typing import NamedTuple
 from truemark import records, validation
 from truemark.data_quality import get_rule
 from truemark.dates import parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 
 _COLUMNS = (
@@ -116,3 +116,28 @@ def list_suppressions(
     return records.list_page(
         store, Suppression, sql + " ORDER BY id DESC", params, page=(limit, offset)
     )
+
+
+def lift_suppression(
+    store: Store, *, actor: str, suppression_id: int, on: str | None = None
+) -> Suppression:
+    """End a suppression early; the entity is measured again."""
+    day = parse_date("on", on) if on else date.today()
+    with store.mutation(actor) as actor:
+        suppression = get_suppression(store, suppression_id)
+        if suppression.lifted_on is not None:
+            raise BlockedError(f"suppression {suppression_id} was already lifted")
+        if day < suppression.suppressed_on:
+            raise ValidationError("on must not precede the suppression date")
+        fields = {"lifted_by": actor, "lifted_on": day.isoformat()}
+        records.update_fields(store, "data_quality_suppressions", suppression_id, fields)
+        detail = f"{suppression.entity_code} suppression lifted"
+        records.audit_change(
+            store,
+            actor,
+            "data_quality_suppression.lift",
+            "data_quality_rule",
+            suppression.rule_id,
+            detail,
+        )
+    return get_suppression(store, suppression_id)
