@@ -28,6 +28,7 @@ from truemark.data_quality_findings import (
     run_findings,
     waive_finding,
 )
+from truemark.data_quality_suppressions import get_suppression, suppress
 from truemark.errors import BlockedError, ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
@@ -277,3 +278,27 @@ def test_finding_lifecycle_acknowledge_then_resolve(store: Store) -> None:
     assert get_finding(store, finding.id) == done
     with pytest.raises(BlockedError, match="already resolved"):
         waive_finding(store, actor=ACTOR, finding_id=finding.id, note="too late")
+
+
+def test_suppression_skips_candidate_and_counts_it(store: Store) -> None:
+    run_id = _seeded_run(store)
+    assert run_id == 1
+    email_rule = get_rule_by_code(store, "DQ-EMAIL")
+    customer = run_findings(store, run_id, severity="low")[0]
+    suppression = suppress(
+        store,
+        actor=ACTOR,
+        rule_id=email_rule.id,
+        entity_id=customer.entity_id,
+        entity_code="NOEMAIL",
+        reason="customer declined email",
+        on="2027-01-21",
+        until_on="2027-03-31",
+    )
+    assert suppression.lifted_on is None
+    assert get_suppression(store, suppression.id) == suppression
+    second = evaluate(store, actor=ACTOR, as_of="2027-02-01")
+    assert second.findings_count == 1 and second.suppressed_count == 1
+    assert [row.entity_code for row in run_findings(store, second.id)] == ["JOB-1"]
+    expired = evaluate(store, actor=ACTOR, as_of="2027-04-15")
+    assert expired.findings_count == 2 and expired.suppressed_count == 0
