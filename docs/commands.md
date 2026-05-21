@@ -104,6 +104,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capa list`
 - `truemark capa overdue`
 - `truemark capa verify`
+- `truemark capacity breakeven`
+- `truemark capacity demand-cut`
+- `truemark capacity levers`
+- `truemark capacity required-minutes`
 - `truemark certificate amend`
 - `truemark certificate chain`
 - `truemark certificate check`
