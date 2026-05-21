@@ -13,7 +13,8 @@ from truemark.capacity_whatif import (
     required_demand_cut_pct,
     required_extra_minutes,
 )
-from truemark.errors import NotFoundError, ValidationError
+from truemark.capacity_whatif_plans import WhatIfPlan, create_plan, get_plan, list_plans
+from truemark.errors import ConflictError, NotFoundError, ValidationError
 from truemark.store import Store
 
 
@@ -89,3 +90,44 @@ def test_clear_scenario_answers_zeroes(store: Store) -> None:
     assert breakeven.capped is True and breakeven.breakeven_multiplier == Decimal("10")
     with pytest.raises(NotFoundError, match="capacity scenario not found"):
         breakeven_multiplier(store, 999)
+
+
+def _plan(store: Store, scenario_id: int, code: str, **levers: object) -> WhatIfPlan:
+    fields = {"actor": ACTOR, "code": code, "scenario_id": scenario_id, "name": code}
+    return create_plan(store, **{**fields, **levers})  # type: ignore[arg-type]
+
+
+def test_create_and_list_whatif_plans(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    plan = _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=10, created_on="2027-01-07")
+    assert plan.status == "draft" and plan.available_pct == Decimal("0")
+    assert plan.demand_multiplier is None and plan.decided_on is None
+    assert get_plan(store, plan.id) == plan
+    other = _plan(store, scenario_id, "PLAN-CUT", demand_multiplier="0.7")
+    assert other.demand_multiplier == Decimal("0.7")
+    assert plan.name == "PLAN-OT" and plan.extra_minutes_per_week == 10
+    assert plan.created_by == ACTOR and plan.decision_note == ""
+    uplifted = _plan(store, scenario_id, "PLAN-UP", available_pct="12.5")
+    assert uplifted.available_pct == Decimal("12.5")
+    assert uplifted.extra_minutes_per_week == 0
+    assert uplifted.scenario_id == scenario_id and uplifted.status == "draft"
+    assert plan.created_on.isoformat() == "2027-01-07"
+    assert other.created_on >= plan.created_on
+    listed = list_plans(store, scenario_id=scenario_id, status="draft")
+    assert [row.code for row in listed] == ["PLAN-CUT", "PLAN-OT", "PLAN-UP"]
+    assert list_plans(store, status="adopted") == []
+    with pytest.raises(ValidationError, match="unknown capacity what-if plan status"):
+        list_plans(store, status="pending")
+
+
+def test_create_plan_refuses_empty_or_bad_levers(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    with pytest.raises(ValidationError, match="must move at least one lever"):
+        _plan(store, scenario_id, "PLAN-NIL")
+    with pytest.raises(ValidationError, match="available_pct must be between"):
+        _plan(store, scenario_id, "PLAN-BIG", available_pct="900")
+    with pytest.raises(NotFoundError, match="capacity scenario not found"):
+        _plan(store, 999, "PLAN-ORPHAN", extra_minutes_per_week=10)
+    _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=10)
+    with pytest.raises(ConflictError, match="code already exists"):
+        _plan(store, scenario_id, "PLAN-OT", extra_minutes_per_week=20)
