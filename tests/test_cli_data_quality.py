@@ -79,3 +79,47 @@ def test_evaluate_and_work_findings_cli(lab_db: Path, capsys: pytest.CaptureFixt
     )
     assert done["status"] == "resolved"
     assert cli_json(lab_db, capsys, "data-quality", "summary")["resolution_pct"] == 100.0
+
+
+def test_suppression_cli_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    capsys.readouterr()
+    command_json(lab_db, capsys, CREATE)
+    suppression = command_json(
+        lab_db,
+        capsys,
+        "data-quality suppress --actor alice --rule 1 --entity 1 --code JOB-1"
+        " --reason parts-on-order --on 2027-01-21 --until 2027-03-31",
+    )
+    assert suppression["until_on"] == "2027-03-31" and suppression["lifted_on"] is None
+    listed = cli_json(lab_db, capsys, "data-quality", "suppressions", "--rule", "1")
+    assert [row["entity_code"] for row in listed] == ["JOB-1"]
+    active = cli_json(
+        lab_db, capsys, "data-quality", "suppressions", "--active-as-of", "2027-02-01"
+    )
+    assert [row["id"] for row in active] == [1]
+    run = command_json(lab_db, capsys, "data-quality evaluate --actor alice --on 2027-02-01")
+    assert run["findings_count"] == 0 and run["suppressed_count"] == 1
+    lifted = command_json(
+        lab_db, capsys, "data-quality suppression-lift 1 --actor alice --on 2027-02-10"
+    )
+    assert lifted["lifted_on"] == "2027-02-10"
+
+
+def test_report_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    capsys.readouterr()
+    command_json(lab_db, capsys, CREATE)
+    command_json(lab_db, capsys, "data-quality evaluate --actor alice --on 2027-02-01")
+    severity = cli_json(lab_db, capsys, "data-quality", "severity")
+    assert severity[0]["key"] == "high" and severity[0]["findings"] == 1
+    entities = cli_json(lab_db, capsys, "data-quality", "entities", "--run", "1")
+    assert entities[0]["key"] == "job"
+    effectiveness = cli_json(lab_db, capsys, "data-quality", "effectiveness")
+    assert effectiveness[0]["rule_code"] == "DQ-STALE"
+    trend = cli_json(lab_db, capsys, "data-quality", "trend")
+    assert trend[0]["run_id"] == 1 and trend[0]["findings_delta"] is None
+    waived = command_json(
+        lab_db, capsys, "data-quality waive 1 --actor alice --on 2027-02-02 --note accepted"
+    )
+    assert waived["status"] == "waived"

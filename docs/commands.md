@@ -266,6 +266,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality runs`
 - `truemark data-quality severity`
 - `truemark data-quality summary`
+- `truemark data-quality suppress`
+- `truemark data-quality suppression-lift`
+- `truemark data-quality suppressions`
 - `truemark data-quality trend`
 - `truemark data-quality waive`
 - `truemark data-review add-finding`

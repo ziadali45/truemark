@@ -14,6 +14,7 @@ from truemark import cli_common as cc
 from truemark import data_quality as dq
 from truemark import data_quality_findings as findings
 from truemark import data_quality_report as report
+from truemark import data_quality_suppressions as suppressions
 from truemark.data_quality_checks import CHECKS
 
 _CREATE = (
@@ -180,5 +181,40 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
             "recent runs with finding-count movement",
             lambda store, args: report.run_trend(store),
             "run_id as_of rules_evaluated findings_count open_findings findings_delta",
+        ),
+        cc.table(
+            "suppressions",
+            "time-boxed finding suppressions",
+            lambda store, args: suppressions.list_suppressions(
+                store,
+                rule_id=args.rule,
+                active_as_of=args.active_as_of,
+                **cc.page_kwargs(args),
+            ),
+            "id rule_id entity_code reason suppressed_on until_on lifted_on",
+            paged=True,
+            ids=("--rule",),
+            optional_flags=("--active-as-of",),
+        ),
+    )
+    cc.leaves(
+        group,
+        cc.leaf(
+            "suppress",
+            "suppress one entity under a rule until a date",
+            cc.producer(
+                suppressions.suppress,
+                "actor rule_id:rule entity_id:entity# entity_code:code reason on until_on:until",
+            ),
+            actor=True,
+            required_ids=("--rule",),
+            flags=("--entity", "--code", "--reason", "--until"),
+            optional_flags=("--on",),
+        ),
+        cc.actor_leaf(
+            "suppression-lift",
+            "end a suppression early",
+            cc.producer(suppressions.lift_suppression, "actor suppression_id:id on"),
+            optional_flags=("--on",),
         ),
     )
