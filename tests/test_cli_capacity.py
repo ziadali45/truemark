@@ -67,3 +67,17 @@ def test_saved_plan_cli_flow(lab_db: Path, capsys: Capsys) -> None:
         lab_db, capsys, "capacity plan-discard 2 --actor alice --note not-enough"
     )
     assert weak["code"] == "PLAN-WEAK" and discarded["status"] == "discarded"
+
+
+def test_staffing_ramp_cli(lab_db: Path, capsys: Capsys) -> None:
+    _tight_scenario_cli(lab_db, capsys)
+    outcome = command_json(lab_db, capsys, "capacity ramp 1 --extra 10 --start 1 --ramp 1")
+    assert outcome["clears"] is True and outcome["total_extra_minutes"] == 40
+    gradual = command_json(lab_db, capsys, "capacity ramp 1 --extra 10 --start 1 --ramp 2")
+    assert gradual["clears"] is False and gradual["breach_weeks"] == 1
+    weeks = command_json(lab_db, capsys, "capacity ramp-weeks 1 --extra 10 --start 2 --ramp 2")
+    assert [row["extra_minutes"] for row in weeks] == [0, 5, 10, 10]
+    latest = command_json(lab_db, capsys, "capacity latest-start 1 --extra 10 --ramp 1")
+    assert latest["latest_start_week"] == 1 and latest["clears"] is True
+    never = command_json(lab_db, capsys, "capacity latest-start 1 --extra 5 --ramp 1")
+    assert never["latest_start_week"] is None and never["clears"] is False

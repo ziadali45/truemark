@@ -11,9 +11,11 @@ import argparse
 from decimal import Decimal
 from typing import NamedTuple
 
+from truemark import capacity_ramp as ramp
 from truemark import capacity_whatif as whatif
 from truemark import capacity_whatif_plans as plans
 from truemark import cli_common as cc
+from truemark.store import Store
 
 _CREATE = (
     "actor code scenario_id:scenario name extra_minutes_per_week:extra#~0"
@@ -24,6 +26,15 @@ _CREATE = (
 class DemandCut(NamedTuple):
     scenario_id: int
     required_demand_cut_pct: Decimal | None
+
+
+class LatestStart(NamedTuple):
+    scenario_id: int
+    latest_start_week: int | None
+    clears: bool
+
+
+_RAMP = "scenario_id:id start_week:start#~1 ramp_weeks:ramp#~4 full_extra_minutes:extra#"
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -75,6 +86,50 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     _register_plans(group)
+    _register_ramp(group)
+
+
+def _latest(store: Store, args: argparse.Namespace) -> LatestStart:
+    outcome = ramp.latest_start(
+        store,
+        args.id,
+        ramp_weeks=int(args.ramp or 4),
+        full_extra_minutes=int(args.extra),
+    )
+    week = outcome.start_week if outcome else None
+    return LatestStart(args.id, week, outcome is not None)
+
+
+def _register_ramp(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    cc.leaves(
+        group,
+        cc.show_leaf(
+            "ramp",
+            "whether a staffing ramp clears every breach",
+            cc.producer(ramp.ramp_outcome, _RAMP),
+            flags=("--extra",),
+            optional_flags=("--start", "--ramp"),
+        ),
+        cc.show_leaf(
+            "latest-start",
+            "last ramp start week that still clears",
+            _latest,
+            flags=("--extra",),
+            optional_flags=("--ramp",),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "ramp-weeks",
+            "week-by-week staffing ramp detail",
+            cc.producer(ramp.ramp_weeks_detail, _RAMP),
+            "week extra_minutes available_minutes backlog_minutes breach",
+            id_scoped=True,
+            flags=("--extra",),
+            optional_flags=("--start", "--ramp"),
+        ),
+    )
 
 
 def _register_plans(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

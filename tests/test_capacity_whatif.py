@@ -6,6 +6,7 @@ import pytest
 
 from helpers import ACTOR, make_job, make_technician
 from truemark.capacity import set_weekly_capacity
+from truemark.capacity_ramp import latest_start, ramp_outcome, ramp_weeks_detail
 from truemark.capacity_sim import create_scenario
 from truemark.capacity_whatif import (
     breakeven_multiplier,
@@ -193,3 +194,30 @@ def test_adopt_and_discard_plan_decisions(store: Store) -> None:
     assert adopted.decided_on is not None and discarded.decided_on is not None
     assert adopted.decided_on.isoformat() == "2027-01-08"
     assert get_plan(store, weak.id).status == "discarded"
+
+
+def test_staffing_ramp_grows_into_full_minutes(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    instant = ramp_outcome(store, scenario_id, start_week=1, ramp_weeks=1, full_extra_minutes=10)
+    assert instant.clears is True and instant.total_extra_minutes == 40
+    gradual = ramp_outcome(store, scenario_id, start_week=1, ramp_weeks=2, full_extra_minutes=10)
+    assert gradual.clears is False and gradual.breach_weeks == 1
+    assert gradual.peak_backlog_minutes == 5 and gradual.final_backlog_minutes == 0
+    detail = ramp_weeks_detail(
+        store, scenario_id, start_week=2, ramp_weeks=2, full_extra_minutes=10
+    )
+    assert [week.extra_minutes for week in detail] == [0, 5, 10, 10]
+    assert detail[0].breach is True and detail[1].backlog_minutes == 0
+
+
+def test_latest_start_and_ramp_validation(store: Store) -> None:
+    scenario_id = _tight_scenario(store)
+    latest = latest_start(store, scenario_id, ramp_weeks=1, full_extra_minutes=10)
+    assert latest is not None and latest.start_week == 1 and latest.clears is True
+    assert latest_start(store, scenario_id, ramp_weeks=1, full_extra_minutes=5) is None
+    with pytest.raises(ValidationError, match="start_week"):
+        ramp_outcome(store, scenario_id, start_week=9, ramp_weeks=1, full_extra_minutes=10)
+    with pytest.raises(ValidationError, match="ramp_weeks"):
+        ramp_outcome(store, scenario_id, start_week=1, ramp_weeks=0, full_extra_minutes=10)
+    with pytest.raises(ValidationError, match="full_extra_minutes"):
+        ramp_outcome(store, scenario_id, start_week=1, ramp_weeks=1, full_extra_minutes=0)

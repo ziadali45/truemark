@@ -106,6 +106,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capa verify`
 - `truemark capacity breakeven`
 - `truemark capacity demand-cut`
+- `truemark capacity latest-start`
 - `truemark capacity levers`
 - `truemark capacity plan-adopt`
 - `truemark capacity plan-compare`
@@ -114,6 +115,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity plan-evaluate`
 - `truemark capacity plan-show`
 - `truemark capacity plans`
+- `truemark capacity ramp`
+- `truemark capacity ramp-weeks`
 - `truemark capacity required-minutes`
 - `truemark certificate amend`
 - `truemark certificate chain`
