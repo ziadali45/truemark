@@ -526,3 +526,54 @@ and `document approval-summary`, which pairs rejection
 share with mean cycle days over decided chains only —
 a fast chain that rejects everything is authors learning
 the standard at the approver's desk.
+
+
+## Chapter 9: data quality and capacity what-if
+
+The register itself is now measured. `data-quality catalog`
+lists the sixteen checks a rule may bind — missing emails
+and addresses, overdue and never-calibrated instruments,
+stale, unassigned and past-promised jobs, overdue invoices,
+expired and expiring standards, technician gaps — and
+`data-quality rule-pack` installs the starter eleven at
+severities that match the harm, skipping anything already
+present so a tuned register keeps its tuning. Bind your own
+with `data-quality rule-create`, preview before storing
+anything with `data-quality preview`, and retune severity or
+threshold with `data-quality rule-retune` as the laboratory
+learns what noise looks like. `data-quality evaluate` runs
+every active rule as of a date and stores the run with its
+findings, worst first in `data-quality findings`; work them
+from the snapshot — `data-quality acknowledge` to claim,
+`data-quality resolve` when the data is fixed,
+`data-quality waive` with a reason when the defect is
+accepted. A known defect with an end date is a suppression,
+not a waiver: `data-quality suppress` names the entity, the
+reason and the until date, evaluation skips it and counts
+what it stepped over, and `data-quality suppression-lift`
+ends it early when the parts arrive. Read the shape of the
+problem from `data-quality summary`, `data-quality severity`
+and `data-quality entities`, judge the rules themselves
+from `data-quality effectiveness` — a rule that never fires
+is either guarding well or measuring nothing — and watch
+the count move in `data-quality trend`.
+
+Capacity scenarios answer inverse questions now. Against a
+stored scenario, `capacity breakeven` finds the highest
+demand multiplier with no breach week, `capacity
+required-minutes` the uniform extra minutes a week that
+clear every breach (with the full-time-equivalent reading),
+and `capacity demand-cut` the demand reduction that does
+the same from the other side; `capacity levers` prices the
+single-lever alternatives — one more technician, a tenth
+more available time, a fifth less demand — against the base
+so the cheapest clearance is visible before anyone commits.
+A lever bundle worth deciding on is saved with `capacity
+plan-create`, re-simulated with `capacity plan-evaluate`,
+ranked against its rivals in `capacity plan-compare`, and
+closed with `capacity plan-adopt` or `capacity plan-discard`
+and a note, so the decision and the numbers that justified
+it stay on record together. Plans never change the scenario
+they measure: adopting one records intent, and the roster,
+hiring or overtime change that follows is made where those
+records live.
