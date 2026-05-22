@@ -13,6 +13,7 @@ import argparse
 from truemark import cli_common as cc
 from truemark import data_quality as dq
 from truemark import data_quality_findings as findings
+from truemark import data_quality_pack as pack
 from truemark import data_quality_report as report
 from truemark import data_quality_suppressions as suppressions
 from truemark.data_quality_checks import CHECKS
@@ -215,6 +216,13 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
             "suppression-lift",
             "end a suppression early",
             cc.producer(suppressions.lift_suppression, "actor suppression_id:id on"),
+            optional_flags=("--on",),
+        ),
+        cc.leaf(
+            "rule-pack",
+            "install the starter rule pack (idempotent)",
+            cc.producer(pack.install_default_rules, "actor on"),
+            actor=True,
             optional_flags=("--on",),
         ),
     )

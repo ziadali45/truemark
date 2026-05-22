@@ -123,3 +123,10 @@ def test_report_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> 
         lab_db, capsys, "data-quality waive 1 --actor alice --on 2027-02-02 --note accepted"
     )
     assert waived["status"] == "waived"
+
+
+def test_rule_pack_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    installed = command_json(lab_db, capsys, "data-quality rule-pack --actor alice --on 2027-01-05")
+    assert installed["created"] == 11 and installed["skipped"] == 0
+    again = command_json(lab_db, capsys, "data-quality rule-pack --actor alice")
+    assert again["created"] == 0 and again["skipped"] == 11

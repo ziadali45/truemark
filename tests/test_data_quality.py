@@ -28,6 +28,7 @@ from truemark.data_quality_findings import (
     run_findings,
     waive_finding,
 )
+from truemark.data_quality_pack import DEFAULT_RULES, install_default_rules
 from truemark.data_quality_suppressions import (
     get_suppression,
     lift_suppression,
@@ -336,3 +337,32 @@ def test_suppression_conflicts_expiry_and_lift(store: Store) -> None:
         lift_suppression(store, actor=ACTOR, suppression_id=suppression.id)
     again = evaluate(store, actor=ACTOR, as_of="2027-02-15")
     assert again.suppressed_count == 0 and again.findings_count == 2
+
+
+def test_default_rule_pack_installs_once(store: Store) -> None:
+    result = install_default_rules(store, actor=ACTOR, on="2027-01-05")
+    assert result.created == len(DEFAULT_RULES) == 11 and result.skipped == 0
+    assert result.rule_codes[0] == "DQ-CUST-EMAIL"
+    again = install_default_rules(store, actor=ACTOR, on="2027-01-06")
+    assert again.created == 0 and again.skipped == 11 and again.rule_codes == ()
+    rules = list_rules(store, active_only=True)
+    assert len(rules) == 11
+    expired = get_rule_by_code(store, "DQ-STD-EXPIRED")
+    assert expired.severity == "critical" and expired.entity_kind == "standard"
+
+
+def test_default_pack_respects_existing_binding(store: Store) -> None:
+    create_rule(
+        store,
+        actor=ACTOR,
+        code="MY-STALE",
+        entity_kind="job",
+        check_kind="stale_open",
+        severity="medium",
+        threshold_days=30,
+    )
+    result = install_default_rules(store, actor=ACTOR)
+    assert result.created == 10 and result.skipped == 1
+    assert "DQ-JOB-STALE" not in result.rule_codes
+    run = evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    assert run.rules_evaluated == 11

@@ -259,6 +259,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality rule-activate`
 - `truemark data-quality rule-create`
 - `truemark data-quality rule-deactivate`
+- `truemark data-quality rule-pack`
 - `truemark data-quality rule-retune`
 - `truemark data-quality rule-show`
 - `truemark data-quality rules`
