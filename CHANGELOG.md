@@ -3,7 +3,7 @@
 All notable changes to Truemark are documented here. The format follows
 Keep a Changelog and versions follow Semantic Versioning.
 
-## [Unreleased]
+## [0.10.0] - 2024-12-26
 
 ### Added
 
@@ -21,6 +21,25 @@ Keep a Changelog and versions follow Semantic Versioning.
   migration 99.
 - Operator handbook chapter 6: budget improvement, guarded lookup
   and intercomparison procedure.
+- Validity export, audit readiness, customer onboarding and
+  record history depth. Handbook chapter 7. Schema
+  migrations 100-101.
+- Invoice payment plans with instalment tracking, technician
+  training plans with assessed completion, and document revision
+  sections with diff summaries. Handbook chapter 8. Schema
+  migrations 102-104.
+- Data-quality rules engine: a sixteen-check catalogue bound to
+  rules with severity and threshold, a starter rule pack,
+  evaluation runs with stored findings, acknowledge/resolve/waive
+  lifecycle, time-boxed suppressions counted at evaluation, and
+  severity/entity/effectiveness/trend reports. Schema
+  migrations 105 and 107.
+- Capacity what-if analysis: breakeven demand multiplier,
+  required extra minutes, required demand cut, single-lever
+  table, saved lever-bundle plans with adopt/discard decisions,
+  and staffing-ramp simulation with latest-start answers.
+  Schema migration 106. Handbook chapter 9 covers data quality
+  and capacity what-if.
 
 ## [0.9.0] - 2024-12-26
 
