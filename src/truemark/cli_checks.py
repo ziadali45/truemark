@@ -58,6 +58,16 @@ def _set_active(active: bool) -> Any:
     return handler
 
 
+def _summary(store: Store, args: Args) -> Any:
+    return check_report.compliance_summary(
+        store, as_of=cc.as_of_date(args), within_days=args.within_days
+    )
+
+
+def _due(store: Store, args: Args) -> Any:
+    return check_report.due_checks(store, as_of=cc.as_of_date(args), within_days=args.within_days)
+
+
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "check", "intermediate checks and quarantine")
     opts: dict[str, Any] = {"actor": True, "ids": ("--standard", "--asset")}
@@ -67,37 +77,25 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     opts = {"actor": True, "on": True, "required_ids": ("--plan",)}
     opts.update(flags=("--measured", "--expected"), optional_flags=("--note",))
     leaves.append(cc.leaf("record", "record a check result", _record, **opts))
-    summary = lambda store, args: check_report.compliance_summary(  # noqa: E731
-        store, as_of=cc.as_of_date(args), within_days=args.within_days
-    )
     leaves.append(
-        cc.leaf("summary", "check compliance headline", summary, as_of=True, within_days=7)
+        cc.leaf("summary", "check compliance headline", _summary, as_of=True, within_days=7)
     )
     parsers = cc.register_leaves(group, leaves)
     parsers["plan-create"].add_argument("--interval-days", type=int, required=True)
-    plans = lambda store, args: check_plans.list_plans(  # noqa: E731
-        store,
-        standard_id=args.standard,
-        asset_id=args.asset,
-        active_only=args.active_only,
-        **cc.page_kwargs(args),
+    plans = cc.producer(
+        check_plans.list_plans, "standard_id:standard asset_id:asset active_only limit offset"
     )
     cols = "id code standard_id asset_id interval_days acceptance_limit unit active"
     opts = {"paged": True, "active_only": True, "ids": ("--standard", "--asset")}
     tables = [cc.table("plans", "list check plans", plans, cols, **opts)]
-    due = lambda store, args: check_report.due_checks(  # noqa: E731
-        store, as_of=cc.as_of_date(args), within_days=args.within_days
-    )
     cols = "plan_id code target last_pass_on due_on days_overdue state"
-    tables.append(cc.table("due", "plans due or overdue", due, cols, as_of=True, within_days=7))
-    quarantines = lambda store, args: check_results.list_quarantines(  # noqa: E731
-        store, status=args.status, **cc.page_kwargs(args)
-    )
+    tables.append(cc.table("due", "plans due or overdue", _due, cols, as_of=True, within_days=7))
+    quarantines = cc.producer(check_results.list_quarantines, "status limit offset")
     cols = "id plan_id standard_id asset_id status opened_on opened_by released_by"
     tables.append(
         cc.table("quarantines", "quarantine register", quarantines, cols, paged=True, status=True)
     )
-    trend = lambda store, args: check_report.trend_report(store, plan_id=args.plan)  # noqa: E731
+    trend = cc.producer(check_report.trend_report, "plan_id:plan")
     cols = (
         "plan_id code target results passes fails compliance_pct drift"
         " consecutive_fails quarantined"
@@ -105,14 +103,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     tables.append(cc.table("trend", "drift and compliance per plan", trend, cols))
     parsers = cc.register_tables(group, tables)
     parsers["trend"].add_argument("--plan", type=int, help="only this plan id")
-    show = lambda store, args: check_plans.get_plan(store, args.id)  # noqa: E731
+    show = cc.producer(check_plans.get_plan, "plan_id:id")
     id_leaves = [cc.leaf("plan-show", "show one check plan", show)]
     id_leaves.append(cc.leaf("plan-retire", "retire a check plan", _set_active(False), actor=True))
     id_leaves.append(cc.leaf("plan-activate", "revive a check plan", _set_active(True), actor=True))
     cc.register_leaves(group, id_leaves, id_scoped=True)
-    results = lambda store, args: check_results.list_results(  # noqa: E731
-        store, args.id, outcome=args.outcome
-    )
+    results = cc.producer(check_results.list_results, "plan_id:id outcome")
     cols = "id performed_on performed_by measured expected deviation outcome"
     parsers = cc.register_tables(
         group, [cc.table("results", "results for a plan", results, cols)], id_scoped=True
