@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from truemark.data_quality import DataQualityRun, get_run, latest_run
 from truemark.errors import BlockedError
+from truemark.sql_ident import BreakdownColumn, breakdown_column
 from truemark.store import Store
 
 
@@ -80,9 +81,8 @@ def run_summary(store: Store, run_id: int | None = None) -> RunSummary:
     )
 
 
-def _breakdown(store: Store, run_id: int | None, column: str) -> list[BreakdownRow]:
-    if column not in ("severity", "entity_kind"):
-        raise BlockedError(f"unsupported breakdown column: {column}")
+def _breakdown(store: Store, run_id: int | None, column: BreakdownColumn) -> list[BreakdownRow]:
+    column = breakdown_column(column)
     run = _resolve_run(store, run_id)
     rows = store.query_all(
         f"SELECT {column} AS key, COUNT(*) AS findings,"

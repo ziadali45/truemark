@@ -1,9 +1,13 @@
 """The SQL identifier allowlists refuse anything unlisted."""
 
+from typing import cast
+
 import pytest
 
 from truemark.errors import ValidationError
+from truemark.reports_common import invoice_balance_sql, invoice_collected_sql
 from truemark.sql_ident import (
+    InvoiceAlias,
     breakdown_column,
     checked_identifier,
     invoice_alias,
@@ -55,3 +59,21 @@ def test_plain_identifier_accepts_a_bare_column_name() -> None:
 def test_plain_identifier_refuses_punctuation_and_spaces(bad: str) -> None:
     with pytest.raises(ValidationError, match="column"):
         plain_identifier(bad, label="column")
+
+
+def test_balance_expression_correlates_on_the_checked_alias() -> None:
+    assert "bl.invoice_id = inv.id" in invoice_balance_sql("inv")
+    assert "inv.tax_cents" in invoice_balance_sql("inv")
+
+
+def test_collected_expression_correlates_on_the_checked_alias() -> None:
+    assert "cp.invoice_id = i.id" in invoice_collected_sql()
+    assert "i.status = 'paid'" in invoice_collected_sql()
+
+
+def test_composed_expressions_refuse_a_smuggled_alias() -> None:
+    smuggled = cast(InvoiceAlias, "i.id) OR 1=1 --")
+    with pytest.raises(ValidationError, match="invoice alias"):
+        invoice_balance_sql(smuggled)
+    with pytest.raises(ValidationError, match="invoice alias"):
+        invoice_collected_sql(smuggled)

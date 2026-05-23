@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, TypeVar, Union, cast, get_args, get_origin, 
 
 from truemark.errors import ConflictError, InvalidTransitionError, NotFoundError, ValidationError
 from truemark.schema import MIGRATIONS
+from truemark.sql_ident import plain_identifier
 from truemark.store import Store
 from truemark.validation import page_clause
 
@@ -40,19 +41,15 @@ def _table(name: str) -> str:
     return name
 
 
-_IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
-
-
 def _column(name: str) -> str:
     """One SQL identifier, refused unless it is a plain column name.
 
     Callers pass internal constants, but the check makes that a
     enforced invariant rather than a convention: nothing with
-    punctuation, spaces or keywords can reach SQL text.
+    punctuation, spaces or keywords can reach SQL text. The shape
+    rule itself lives in sql_ident with the other allowlists.
     """
-    if not _IDENTIFIER.match(name):
-        raise ValidationError(f"unknown column: {name}")
-    return name
+    return plain_identifier(name, label="column")
 
 
 def _columns(spec: str) -> str:
