@@ -7,9 +7,11 @@ very database being replaced).
 """
 
 import argparse
+import inspect
+import re
 from collections.abc import Callable
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 
 from truemark.dates import parse_date
 from truemark.money import parse_cents
@@ -372,6 +374,94 @@ def table(
     return verb, help_text, produce, columns, opts
 
 
+class ProducerToken(NamedTuple):
+    """One parsed producer-spec token, checked at registration."""
+
+    kwarg: str
+    attr: str
+    constant: Any = None
+    fallback: str = ""
+    convert: str = ""
+    optional: bool = False
+
+
+_TOKEN = re.compile(
+    r"^(?P<kwarg>[a-z_][a-z0-9_]*)"
+    r"(?::(?P<attr>[a-z_][a-z0-9_]*))?"
+    r"(?P<suffix>\$[?]?|#[?]?|[?])?"
+    r"(?:~(?P<fallback>[A-Za-z0-9_.\-]+))?$"
+)
+_CONSTANT = re.compile(r"^(?P<kwarg>[a-z_][a-z0-9_]*)=(?P<value>[A-Za-z0-9_.\-]+)$")
+
+
+def parse_producer_spec(spec: str) -> tuple[ProducerToken, ...]:
+    """Parse and validate a producer spec once, at registration.
+
+    The spec mini-language used to be re-read on every call with
+    no checking, so a mistyped token failed only when a user ran
+    that leaf; duplicate kwargs would silently overwrite each other.
+    """
+    tokens: list[ProducerToken] = []
+    seen: set[str] = set()
+    for raw in spec.split():
+        constant_match = _CONSTANT.match(raw)
+        if constant_match is not None:
+            kwarg = constant_match.group("kwarg")
+            value = constant_match.group("value")
+            token = ProducerToken(
+                kwarg=kwarg,
+                attr="",
+                constant={"true": True, "false": False}.get(value, value),
+            )
+        else:
+            match = _TOKEN.match(raw)
+            if match is None:
+                raise ValueError(f"invalid producer spec token: {raw!r} in {spec!r}")
+            suffix = match.group("suffix") or ""
+            convert = suffix[0] if suffix[:1] in ("$", "#") else ""
+            token = ProducerToken(
+                kwarg=match.group("kwarg"),
+                attr=match.group("attr") or match.group("kwarg"),
+                fallback=match.group("fallback") or "",
+                convert=convert,
+                optional=suffix.endswith("?"),
+            )
+            if convert and token.fallback and not token.fallback.lstrip("-").isdigit():
+                raise ValueError(f"producer token {raw!r} needs a numeric fallback")
+        if token.kwarg in seen:
+            raise ValueError(f"duplicate producer kwarg {token.kwarg!r} in {spec!r}")
+        seen.add(token.kwarg)
+        tokens.append(token)
+    return tuple(tokens)
+
+
+def _check_spec_against_signature(
+    fn: Callable[..., Any], tokens: tuple[ProducerToken, ...], spec: str
+) -> None:
+    """Refuse spec kwargs the target function does not accept.
+
+    The spec is a string, so the type checker cannot see a renamed
+    domain parameter drift from its leaf; this check restores that.
+    """
+    try:
+        parameters = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()):
+        return
+    accepted = {
+        name
+        for name, parameter in parameters.items()
+        if parameter.kind
+        in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+    }
+    accepted.discard("store")
+    for token in tokens:
+        if token.kwarg not in accepted:
+            name = getattr(fn, "__qualname__", repr(fn))
+            raise ValueError(f"producer spec {spec!r}: {name} takes no {token.kwarg!r}")
+
+
 def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Namespace], Any]:
     """Producer from a kwarg spec: ``kwarg[:attr][?|~default]`` tokens.
 
@@ -381,34 +471,31 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
     and ``active=false`` passes a constant the leaf itself decides.
     A trailing ``$`` parses a dollar amount into cents and ``#``
     parses an integer; ``$?``/``#?`` pass None when the flag is
-    absent, for optional money and count arguments.
+    absent, for optional money and count arguments. The spec is
+    parsed and checked against ``fn``'s signature here, once.
     """
+    tokens = parse_producer_spec(spec)
+    _check_spec_against_signature(fn, tokens, spec)
 
     def produce(store: Store, args: argparse.Namespace) -> Any:
         fields: dict[str, Any] = {}
-        for token in spec.split():
-            if "=" in token:
-                kwarg, _, constant = token.partition("=")
-                fields[kwarg] = {"true": True, "false": False}.get(constant, constant)
+        for token in tokens:
+            if token.attr == "":
+                fields[token.kwarg] = token.constant
                 continue
-            main, _, fallback = token.partition("~")
-            kwarg, _, rest = main.partition(":")
-            attr = (rest or kwarg).rstrip("?$#")
-            value = getattr(args, attr)
-            if "$" in main:
-                value = parse_cents(attr, value) if value else None
-            elif "#" in main:
+            value = getattr(args, token.attr)
+            if token.convert == "$":
+                value = parse_cents(token.attr, value) if value else None
+            elif token.convert == "#":
                 value = int(value) if value not in (None, "") else None
-            converted = "$" in main or "#" in main
-            if converted and value is None and fallback:
-                value = int(fallback)
-            fields[kwarg.rstrip("?$#")] = (
-                value
-                if converted
-                else value or fallback
-                if fallback or main.endswith("?")
-                else value
-            )
+            if token.convert:
+                if value is None and token.fallback:
+                    value = int(token.fallback)
+                fields[token.kwarg] = value
+            elif token.fallback or token.optional:
+                fields[token.kwarg] = value or token.fallback
+            else:
+                fields[token.kwarg] = value
         return fn(store, **fields)
 
     return produce
