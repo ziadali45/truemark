@@ -93,7 +93,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     checkout = cc.producer(loans.checkout_loan, "actor loan_id:id checked_out_on:on")
     cancel = cc.producer(loans.cancel_loan, "actor loan_id:id")
     invoice = cc.producer(loans_billing.invoice_loan, "actor loan_id:id number currency~EGP")
-    charges = lambda s, a: loans_billing.charges_for(s, a.id, as_of=a.as_of or None)  # noqa: E731
+    charges = cc.producer(loans_billing.charges_for, "loan_id:id as_of")
     cc.register_leaves(
         group,
         [

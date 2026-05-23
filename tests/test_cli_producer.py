@@ -39,3 +39,15 @@ def test_parse_producer_spec_refuses_bad_tokens(spec: str) -> None:
 def test_producer_refuses_kwarg_the_function_does_not_take() -> None:
     with pytest.raises(ValueError, match="takes no 'owner'"):
         producer(_record, "actor owner")
+
+
+def test_no_assigned_lambda_noqa_remains_in_cli_modules() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src" / "truemark"
+    offenders = [
+        path.name
+        for path in sorted(root.glob("cli_*.py"))
+        if "noqa: E731" in path.read_text(encoding="utf-8")
+    ]
+    assert offenders == []

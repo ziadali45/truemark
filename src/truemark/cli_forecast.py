@@ -124,10 +124,10 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
         "id run_on demand_multiplier total_demand_minutes final_backlog_minutes"
         " breach_weeks peak_utilisation_pct required_extra_fte"
     )
-    runs = lambda store, args: sim.list_runs(store, args.id)  # noqa: E731
+    runs = cc.producer(sim.list_runs, "scenario_id:id")
     cc.add_id_table_leaf(group, "runs", "saved runs for a scenario", runs, cc.cols(cols))
     cols = "week_start demand_minutes available_minutes backlog_minutes utilisation_pct breach"
-    weeks = lambda store, args: sim.run_weeks(store, args.id)  # noqa: E731
+    weeks = cc.producer(sim.run_weeks, "run_id:id")
     cc.add_id_table_leaf(group, "run-weeks", "weekly rows for a run", weeks, cc.cols(cols))
     cols = (
         "multiplier total_demand_minutes final_backlog_minutes breach_weeks"
