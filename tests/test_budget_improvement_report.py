@@ -2,29 +2,21 @@
 
 import pytest
 
-from test_budget_improvements import _budgeted_procedure, _open, _progress
+from test_budget_improvements import (
+    _budgeted_procedure,
+    _open,
+    _progress,
+    open_resolution_improvement,
+)
 from truemark.budget_improvement_report import owner_workload, stale_improvements
-from truemark.budget_improvements import BudgetImprovement
 from truemark.errors import ValidationError
 from truemark.store import Store
-
-
-def _open_resolution(store: Store, procedure_id: int, due_on: str) -> BudgetImprovement:
-    return _open(
-        store,
-        procedure_id,
-        code="IMP-RES",
-        component_name="resolution",
-        owner="lee",
-        target_estimate="0.02",
-        due_on=due_on,
-    )
 
 
 def test_owner_workload_groups_open_work(store: Store) -> None:
     procedure_id = _budgeted_procedure(store)
     _open(store, procedure_id)
-    _open_resolution(store, procedure_id, "2027-01-31")
+    open_resolution_improvement(store, procedure_id, "2027-01-31")
     workload = owner_workload(store, as_of="2027-02-15")
     assert [row.owner for row in workload] == ["lee", "sam"]
     assert workload[0].open_count == 1 and workload[0].overdue_count == 1
@@ -36,7 +28,7 @@ def test_owner_workload_groups_open_work(store: Store) -> None:
 def test_stale_improvements_use_latest_update(store: Store) -> None:
     procedure_id = _budgeted_procedure(store)
     quiet = _open(store, procedure_id)
-    active = _open_resolution(store, procedure_id, "2027-03-31")
+    active = open_resolution_improvement(store, procedure_id, "2027-03-31")
     _progress(store, active.id, "2027-02-10", "fixture fitted")
     stale = stale_improvements(store, as_of="2027-02-15")
     assert [row.code for row in stale] == ["IMP-REP"]

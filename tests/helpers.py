@@ -292,6 +292,13 @@ def make_invoice(
     )
 
 
+def issue_invoice(store: Store, invoice_id: int, on: str = "2026-12-12") -> Invoice:
+    """Issue one draft invoice on a stated date; the shared seed step."""
+    return transition_invoice(
+        store, actor=ACTOR, invoice_id=invoice_id, target=InvoiceStatus.ISSUED, on=on
+    )
+
+
 def make_issued_invoice(
     store: Store,
     *,
@@ -302,9 +309,7 @@ def make_issued_invoice(
     """A completed job billed and issued; returns the invoice id (15000 cents)."""
     job = make_completed_job(store, code=job_code)
     invoice = make_invoice(store, job.id, number=number)
-    transition_invoice(
-        store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED, on=issued_on
-    )
+    issue_invoice(store, invoice.id, on=issued_on)
     return invoice.id
 
 

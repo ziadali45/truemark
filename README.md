@@ -108,6 +108,8 @@ Every leaf command accepts `--json`; every mutation requires `--actor`.
 | Error log | `error list/show/summary/prune` |
 | Loans | `loan create/list/show/checkout/return/invoice/cancel/charges/overdue/summary` |
 | Intercomparisons | `intercomparison open/record-result/close/cancel/list/show/results/assessment/summary/participant-history/overdue/register-summary` |
+| Data quality | `data-quality catalog/rule-pack/rule-create/rules/rule-show/rule-activate/rule-deactivate/rule-retune/preview/evaluate/runs/run-show/summary/findings/finding-show/acknowledge/resolve/waive/severity/entities/effectiveness/trend/suppress/suppressions/suppression-lift` |
+| Capacity what-if | `capacity breakeven/required-minutes/demand-cut/levers/plan-create/plans/plan-show/plan-evaluate/plan-compare/plan-adopt/plan-discard/ramp/ramp-weeks/latest-start` |
 
 ## Planning ahead
 

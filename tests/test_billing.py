@@ -1,6 +1,6 @@
 import pytest
 
-from helpers import ACTOR, make_completed_job, make_customer, make_invoice
+from helpers import ACTOR, issue_invoice, make_completed_job, make_customer, make_invoice
 from truemark import errors
 from truemark.billing import create_invoice, list_invoices, transition_invoice
 from truemark.specs import CalibrationJob, InvoiceStatus
@@ -38,13 +38,7 @@ def test_invoice_lifecycle(store: Store, completed_job: CalibrationJob) -> None:
         transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)
     with pytest.raises(errors.ValidationError, match="issued_on"):
         transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.ISSUED)
-    issued = transition_invoice(
-        store,
-        actor=ACTOR,
-        invoice_id=invoice.id,
-        target=InvoiceStatus.ISSUED,
-        on="2026-12-12",
-    )
+    issued = issue_invoice(store, invoice.id)
     assert issued.issued_on is not None
     assert issued.issued_on.isoformat() == "2026-12-12"
     paid = transition_invoice(store, actor=ACTOR, invoice_id=invoice.id, target=InvoiceStatus.PAID)

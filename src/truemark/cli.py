@@ -34,6 +34,7 @@ from truemark import (
     cli_branches,
     cli_budget_templates,
     cli_capa,
+    cli_capacity,
     cli_certificates,
     cli_certifications,
     cli_checklists,
@@ -44,6 +45,7 @@ from truemark import (
     cli_contracts,
     cli_currency,
     cli_customers,
+    cli_data_quality,
     cli_data_review,
     cli_documents,
     cli_entry_rules,
@@ -164,6 +166,8 @@ _GROUPS = (  # command groups in registration order; each owns its leaves
     cli_onboarding,
     cli_payment_plans,
     cli_training_plans,
+    cli_data_quality,
+    cli_capacity,
 )
 
 

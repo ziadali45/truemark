@@ -201,4 +201,91 @@ ROUND10_MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             ON document_revision_sections (revision_id, position);
         """,
     ),
+    (
+        105,
+        "data quality rules, evaluation runs and findings",
+        """
+        CREATE TABLE data_quality_rules (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            entity_kind TEXT NOT NULL, check_kind TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'medium'
+                CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            threshold_days INTEGER NOT NULL DEFAULT 0
+                CHECK (threshold_days BETWEEN 0 AND 3650),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            created_on TEXT NOT NULL, created_by TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            UNIQUE (entity_kind, check_kind, threshold_days, severity)
+        );
+        CREATE INDEX dq_rules_active_idx
+            ON data_quality_rules (active, entity_kind, check_kind);
+        CREATE TABLE data_quality_runs (
+            id INTEGER PRIMARY KEY, as_of TEXT NOT NULL,
+            run_on TEXT NOT NULL, run_by TEXT NOT NULL,
+            rules_evaluated INTEGER NOT NULL CHECK (rules_evaluated >= 0),
+            findings_count INTEGER NOT NULL CHECK (findings_count >= 0),
+            suppressed_count INTEGER NOT NULL DEFAULT 0
+                CHECK (suppressed_count >= 0),
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE data_quality_findings (
+            id INTEGER PRIMARY KEY,
+            run_id INTEGER NOT NULL REFERENCES data_quality_runs(id),
+            rule_id INTEGER NOT NULL REFERENCES data_quality_rules(id),
+            entity_kind TEXT NOT NULL, entity_id INTEGER NOT NULL,
+            entity_code TEXT NOT NULL, severity TEXT NOT NULL
+                CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            detail TEXT NOT NULL, age_days INTEGER,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved', 'waived')),
+            resolution_note TEXT NOT NULL DEFAULT '',
+            resolved_by TEXT NOT NULL DEFAULT '', resolved_on TEXT,
+            UNIQUE (run_id, rule_id, entity_id)
+        );
+        CREATE INDEX dq_findings_run_idx
+            ON data_quality_findings (run_id, status, severity);
+        CREATE INDEX dq_findings_entity_idx
+            ON data_quality_findings (entity_kind, entity_id, status);
+        """,
+    ),
+    (
+        106,
+        "capacity what-if plans against a scenario",
+        """
+        CREATE TABLE capacity_whatifs (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            scenario_id INTEGER NOT NULL REFERENCES capacity_scenarios(id),
+            name TEXT NOT NULL,
+            extra_minutes_per_week INTEGER NOT NULL DEFAULT 0
+                CHECK (extra_minutes_per_week BETWEEN 0 AND 100800),
+            available_pct TEXT NOT NULL DEFAULT '0',
+            demand_multiplier TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'adopted', 'discarded')),
+            created_on TEXT NOT NULL, created_by TEXT NOT NULL,
+            decided_on TEXT, decision_note TEXT NOT NULL DEFAULT '',
+            note TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX capacity_whatifs_scenario_idx
+            ON capacity_whatifs (scenario_id, status);
+        """,
+    ),
+    (
+        107,
+        "data quality finding suppressions with expiry",
+        """
+        CREATE TABLE data_quality_suppressions (
+            id INTEGER PRIMARY KEY,
+            rule_id INTEGER NOT NULL REFERENCES data_quality_rules(id),
+            entity_id INTEGER NOT NULL, entity_code TEXT NOT NULL,
+            reason TEXT NOT NULL, suppressed_by TEXT NOT NULL,
+            suppressed_on TEXT NOT NULL, until_on TEXT NOT NULL,
+            lifted_by TEXT NOT NULL DEFAULT '', lifted_on TEXT,
+            CHECK (until_on >= suppressed_on),
+            UNIQUE (rule_id, entity_id, until_on)
+        );
+        CREATE INDEX dq_suppressions_rule_idx
+            ON data_quality_suppressions (rule_id, until_on);
+        """,
+    ),
 )
