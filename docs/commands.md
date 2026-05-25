@@ -763,8 +763,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope assess`
 - `truemark scope assessments`
 - `truemark scope check`
+- `truemark scope cmc-profile`
+- `truemark scope coverage`
 - `truemark scope create`
+- `truemark scope expiry`
+- `truemark scope gaps`
 - `truemark scope list`
+- `truemark scope readiness-totals`
+- `truemark scope scorecard`
 - `truemark scope show`
 - `truemark scope status`
 - `truemark schedule escalation`
