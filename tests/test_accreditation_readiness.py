@@ -6,12 +6,15 @@ import pytest
 
 from helpers import ACTOR
 from truemark.accreditation import create_scope
+from truemark.accreditation_assessments import record_assessment
 from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
     cmc_profile,
     coverage_gaps,
     expiry_horizon,
     parameter_coverage,
+    readiness_scorecard,
+    readiness_totals,
 )
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -155,3 +158,51 @@ def test_cmc_profile_relative_ppm_grows_with_value(store: Store) -> None:
     assert points[0].cmc == Decimal("0")
     assert points[1].cmc == Decimal("0.05")
     assert points[2].cmc == Decimal("0.1")
+
+
+def test_scorecard_ranks_not_ready_then_at_risk_then_ready(store: Store) -> None:
+    ready = create_scope(
+        store,
+        actor=ACTOR,
+        code="SCOPE-READY",
+        parameter="length",
+        range_low="0",
+        range_high="300",
+        unit="mm",
+        cmc_value="0.01",
+        valid_from="2026-01-01",
+        valid_to="2029-12-31",
+        accrediting_body="National Accreditation Body",
+        certificate_ref="CERT-1",
+    )
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=ready.id,
+        assessed_on="2026-06-01",
+        assessor="external assessor",
+        outcome="confirmed",
+        next_assessment_on="2027-06-01",
+    )
+    add_scope(store, "SCOPE-NEW", low="300", high="600")
+    lapsed = add_scope(store, "SCOPE-LAPSED", low="600", high="900", valid_to="2026-06-30")
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=lapsed,
+        assessed_on="2025-06-01",
+        assessor="external assessor",
+        outcome="confirmed",
+        next_assessment_on="2026-06-01",
+    )
+    card = readiness_scorecard(store, as_of="2026-12-26")
+    assert [(row.scope_code, row.verdict) for row in card] == [
+        ("SCOPE-LAPSED", "not-ready"),
+        ("SCOPE-NEW", "at-risk"),
+        ("SCOPE-READY", "ready"),
+    ]
+    assert "never assessed" in card[1].reasons
+    assert card[0].assessment_overdue_days == 208
+    totals = readiness_totals(store, as_of="2026-12-26")
+    assert (totals.ready, totals.at_risk, totals.not_ready) == (1, 1, 1)
+    assert totals.assessments_overdue == 1
