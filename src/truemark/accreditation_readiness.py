@@ -194,3 +194,121 @@ def cmc_profile(store: Store, scope_id: int) -> list[CmcPoint]:
             )
         )
     return points
+
+
+class ScopeReadiness(NamedTuple):
+    scope_code: str
+    parameter: str
+    status: str
+    verdict: str
+    reasons: str
+    last_assessment_on: date | None
+    last_outcome: str
+    next_assessment_on: date | None
+    assessment_overdue_days: int
+
+
+def _readiness_reasons(
+    scope: AccreditationScope, day: date, next_due: date | None, assessed: bool
+) -> list[str]:
+    reasons: list[str] = []
+    if scope.status != "active":
+        reasons.append(f"scope is {scope.status}")
+    elif not scope.is_valid_on(day):
+        reasons.append("scope is outside its validity window")
+    if not assessed:
+        reasons.append("never assessed")
+    if next_due is not None and next_due < day:
+        reasons.append(f"assessment overdue since {next_due}")
+    if scope.valid_to is not None and 0 <= (scope.valid_to - day).days <= 180:
+        reasons.append(f"validity ends {scope.valid_to}")
+    if not scope.accrediting_body:
+        reasons.append("no accrediting body recorded")
+    if not scope.certificate_ref:
+        reasons.append("no certificate reference recorded")
+    return reasons
+
+
+def readiness_scorecard(store: Store, *, as_of: str) -> list[ScopeReadiness]:
+    """Every scope judged ready, at-risk or not-ready, with reasons.
+
+    Not-ready means the claim cannot stand today: suspended,
+    withdrawn, expired, or an assessment date already missed.
+    At-risk means it stands but the next visit will probe it:
+    never assessed, validity ending inside two quarters, or
+    the paperwork fields an assessor reads first left blank.
+    Worst verdict first, then soonest assessment due.
+    """
+    day = parse_date("as_of", as_of)
+    latest_rows = store.query_all(
+        "SELECT a.scope_id, a.assessed_on, a.outcome, a.next_assessment_on"
+        " FROM scope_assessments a"
+        " WHERE a.id = (SELECT MAX(b.id) FROM scope_assessments b"
+        "               WHERE b.scope_id = a.scope_id"
+        "                 AND b.assessed_on = (SELECT MAX(c.assessed_on)"
+        "                                      FROM scope_assessments c"
+        "                                      WHERE c.scope_id = a.scope_id))"
+    )
+    latest_by_scope = {int(row["scope_id"]): row for row in latest_rows}
+    rows: list[ScopeReadiness] = []
+    for scope in list_scopes(store):
+        latest = latest_by_scope.get(scope.id)
+        next_text = latest["next_assessment_on"] if latest else None
+        next_due = date.fromisoformat(str(next_text)) if next_text else None
+        reasons = _readiness_reasons(scope, day, next_due, latest is not None)
+        blocking = scope.status != "active" or not scope.is_valid_on(day)
+        missed = next_due is not None and next_due < day
+        verdict = "not-ready" if blocking or missed else "at-risk" if reasons else "ready"
+        rows.append(
+            ScopeReadiness(
+                scope_code=scope.code,
+                parameter=scope.parameter,
+                status=scope.status,
+                verdict=verdict,
+                reasons="; ".join(reasons),
+                last_assessment_on=(
+                    date.fromisoformat(str(latest["assessed_on"])) if latest else None
+                ),
+                last_outcome=str(latest["outcome"]) if latest else "",
+                next_assessment_on=next_due,
+                assessment_overdue_days=(day - next_due).days if missed and next_due else 0,
+            )
+        )
+    rank = {"not-ready": 0, "at-risk": 1, "ready": 2}
+    return sorted(
+        rows,
+        key=lambda row: (
+            rank[row.verdict],
+            row.next_assessment_on is None,
+            row.next_assessment_on or day,
+            row.scope_code,
+        ),
+    )
+
+
+class ReadinessTotals(NamedTuple):
+    as_of: date
+    scopes: int
+    ready: int
+    at_risk: int
+    not_ready: int
+    assessments_overdue: int
+    expiring_within_180_days: int
+
+
+def readiness_totals(store: Store, *, as_of: str) -> ReadinessTotals:
+    """Scorecard headline counts for the quality review."""
+    day = parse_date("as_of", as_of)
+    card = readiness_scorecard(store, as_of=as_of)
+    horizon = expiry_horizon(store, as_of=as_of, within_days=180)
+    return ReadinessTotals(
+        as_of=day,
+        scopes=len(card),
+        ready=sum(1 for row in card if row.verdict == "ready"),
+        at_risk=sum(1 for row in card if row.verdict == "at-risk"),
+        not_ready=sum(1 for row in card if row.verdict == "not-ready"),
+        assessments_overdue=sum(1 for row in card if row.assessment_overdue_days > 0),
+        expiring_within_180_days=sum(
+            1 for row in horizon if row.days_left is not None and row.days_left >= 0
+        ),
+    )
