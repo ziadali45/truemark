@@ -6,7 +6,13 @@ import pytest
 
 from helpers import ACTOR
 from truemark.accreditation import create_scope
-from truemark.accreditation_readiness import coverage_gaps, expiry_horizon
+from truemark.accreditation_checks import set_scope_status
+from truemark.accreditation_readiness import (
+    cmc_profile,
+    coverage_gaps,
+    expiry_horizon,
+    parameter_coverage,
+)
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -107,3 +113,45 @@ def test_coverage_gaps_refuses_an_inverted_interval(store: Store) -> None:
             range_high="0",
             as_of="2026-12-26",
         )
+
+
+def test_parameter_coverage_counts_standing_and_fallen_scopes(store: Store) -> None:
+    add_scope(store, "SCOPE-LOW", low="0", high="300", valid_to="2027-12-31")
+    fallen = add_scope(store, "SCOPE-HIGH", low="300", high="600")
+    set_scope_status(store, actor=ACTOR, scope_id=fallen, status="suspended")
+    add_scope(store, "SCOPE-MASS", parameter="mass", unit="kg", low="0", high="50")
+    rows = parameter_coverage(store, as_of="2026-12-26")
+    length = next(row for row in rows if row.parameter == "length")
+    assert (length.active_scopes, length.suspended_scopes, length.withdrawn_scopes) == (1, 1, 0)
+    assert length.covered_low == Decimal("0")
+    assert length.covered_high == Decimal("300")
+    assert str(length.nearest_expiry) == "2027-12-31"
+    mass = next(row for row in rows if row.parameter == "mass")
+    assert mass.covered_high == Decimal("50")
+
+
+def test_cmc_profile_reads_low_middle_and_high(store: Store) -> None:
+    scope_id = add_scope(store, "SCOPE-LEN", low="0", high="300")
+    points = cmc_profile(store, scope_id)
+    assert [point.at_value for point in points] == [Decimal("0"), Decimal("150"), Decimal("300")]
+    assert {point.cmc for point in points} == {Decimal("0.01")}
+    assert points[0].scope_code == "SCOPE-LEN"
+
+
+def test_cmc_profile_relative_ppm_grows_with_value(store: Store) -> None:
+    scope = create_scope(
+        store,
+        actor=ACTOR,
+        code="SCOPE-PPM",
+        parameter="voltage",
+        range_low="0",
+        range_high="1000",
+        unit="V",
+        cmc_value="100",
+        cmc_kind="relative_ppm",
+        valid_from="2026-01-01",
+    )
+    points = cmc_profile(store, scope.id)
+    assert points[0].cmc == Decimal("0")
+    assert points[1].cmc == Decimal("0.05")
+    assert points[2].cmc == Decimal("0.1")
