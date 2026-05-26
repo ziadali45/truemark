@@ -68,3 +68,19 @@ def test_onboarding_register_leaves(lab_db: Path, capsys: pytest.CaptureFixture[
     )
     assert abandoned["status"] == "abandoned"
     assert cli_json(lab_db, capsys, "onboarding", "overdue", "--as-of", "2027-02-20") == []
+
+
+def test_onboarding_analytics_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    command_json(lab_db, capsys, START)
+    funnel = cli_json(lab_db, capsys, "onboarding", "funnel")
+    assert funnel[0]["reached"] == 1 and funnel[0]["completion_pct"] == 0.0
+    owners = cli_json(lab_db, capsys, "onboarding", "owners", "--as-of", "2027-02-11")
+    assert owners[0]["owner"] == "sam" and owners[0]["overdue"] == 1
+    stalled = cli_json(lab_db, capsys, "onboarding", "stalled", "--as-of", "2027-02-11")
+    assert stalled[0]["code"] == "ONB-CLI"
+    cohorts = cli_json(lab_db, capsys, "onboarding", "cohorts")
+    assert cohorts[0]["cohort"] == "2027-01"
+    durations = cli_json(lab_db, capsys, "onboarding", "step-durations")
+    assert durations[0]["settled"] == 0
+    times = cli_json(lab_db, capsys, "onboarding", "cycle-times")
+    assert times["finished_tracks"] == 0

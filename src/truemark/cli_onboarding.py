@@ -19,9 +19,13 @@ second week is an owner problem, not a customer problem.
 """
 
 import argparse
+from typing import Any
 
 from truemark import cli_common as cc
-from truemark import onboarding
+from truemark import onboarding, onboarding_analytics
+from truemark.store import Store
+
+Args = argparse.Namespace
 
 _START_SPEC = "actor customer_id:customer code owner started_on target_on note?"
 _COMPLETE_SPEC = "actor onboarding_id:id step_key done_on:on note"
@@ -122,4 +126,63 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             lambda store, args: onboarding.onboarding_summary(store, as_of=cc.as_of_text(args)),
             as_of=True,
         ),
+    )
+    _register_analytics(group)
+
+
+def _owners(store: Store, args: Args) -> Any:
+    return onboarding_analytics.owner_load(store, as_of=cc.as_of_text(args))
+
+
+def _stalled(store: Store, args: Args) -> Any:
+    return onboarding_analytics.stall_report(
+        store, as_of=cc.as_of_text(args), quiet_days=args.quiet_days
+    )
+
+
+def _register_analytics(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    cc.tables(
+        group,
+        cc.table(
+            "funnel",
+            "per-step reach and completion",
+            cc.producer(onboarding_analytics.step_funnel, ""),
+            "position step_key required reached done waived pending completion_pct",
+        ),
+        cc.table(
+            "owners",
+            "live load and track record per owner",
+            _owners,
+            "owner in_progress overdue ready_to_finish active abandoned",
+            as_of=True,
+        ),
+        cc.table(
+            "cohorts",
+            "tracks grouped by starting month",
+            cc.producer(onboarding_analytics.monthly_cohorts, ""),
+            "cohort started active abandoned in_progress activation_pct",
+        ),
+        cc.table(
+            "step-durations",
+            "days each step takes once it is next",
+            cc.producer(onboarding_analytics.step_durations, ""),
+            "position step_key settled median_days slowest_days",
+        ),
+    )
+    stalled = cc.add_table_leaf(
+        group,
+        "stalled",
+        "in-progress tracks gone quiet",
+        _stalled,
+        cc.cols("code owner next_step days_quiet days_overdue bucket"),
+        as_of=True,
+    )
+    stalled.add_argument("--quiet-days", type=int, default=14, help="quiet threshold")
+    cc.add_leaf(
+        group,
+        "cycle-times",
+        "activation time and target honesty",
+        cc.fields_handler(cc.producer(onboarding_analytics.cycle_times, "")),
     )
