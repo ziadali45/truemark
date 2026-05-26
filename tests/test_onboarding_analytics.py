@@ -2,14 +2,19 @@
 
 from helpers import ACTOR, make_customer
 from truemark import onboarding
-from truemark.onboarding_analytics import cycle_times, step_funnel
+from truemark.onboarding_analytics import cycle_times, owner_load, stall_report, step_funnel
 from truemark.store import Store
 
 REQUIRED = ("intake-details", "credit-check", "contract-signed", "instrument-register")
 
 
 def start_track(
-    store: Store, code: str, *, owner: str = "sam", started: str = "2027-01-05"
+    store: Store,
+    code: str,
+    *,
+    owner: str = "sam",
+    started: str = "2027-01-05",
+    target: str = "2027-02-01",
 ) -> onboarding.Onboarding:
     customer = make_customer(store, code=f"CUST-{code}")
     return onboarding.start_onboarding(
@@ -19,7 +24,7 @@ def start_track(
         code=code,
         owner=owner,
         started_on=started,
-        target_on="2027-02-01",
+        target_on=target,
     )
 
 
@@ -95,3 +100,31 @@ def test_cycle_times_empty_register_reads_none(store: Store) -> None:
     assert times.finished_tracks == 0
     assert times.median_days_to_active is None
     assert times.on_target_pct is None
+
+
+def test_owner_load_ranks_overdue_owners_first(store: Store) -> None:
+    start_track(store, "ONB-LATE", owner="lee")
+    ready = start_track(store, "ONB-READY", owner="sam")
+    for key in REQUIRED:
+        complete(store, ready.id, key)
+    done = start_track(store, "ONB-DONE", owner="sam")
+    activate(store, done.id, "2027-01-19")
+    rows = owner_load(store, as_of="2027-02-10")
+    assert [row.owner for row in rows] == ["lee", "sam"]
+    assert rows[0].overdue == 1
+    assert rows[1].ready_to_finish == 1
+    assert rows[1].active == 1
+    assert rows[1].median_days_to_active == 14.0
+
+
+def test_stall_report_measures_quiet_from_last_settled_step(store: Store) -> None:
+    track = start_track(store, "ONB-QUIET")
+    complete(store, track.id, "intake-details", done_on="2027-01-20")
+    fresh = start_track(store, "ONB-FRESH", started="2027-02-05", target="2027-03-01")
+    complete(store, fresh.id, "intake-details", done_on="2027-02-06")
+    rows = stall_report(store, as_of="2027-02-10", quiet_days=14)
+    assert [row.code for row in rows] == ["ONB-QUIET"]
+    assert rows[0].next_step == "credit-check"
+    assert rows[0].days_quiet == 21
+    assert rows[0].bucket == "overdue"
+    assert rows[0].days_overdue == 9

@@ -12,7 +12,15 @@ with in a sales review without touching the workflow.
 from statistics import median
 from typing import NamedTuple
 
-from truemark.onboarding import STEPS, list_onboardings
+from truemark.dates import parse_date
+from truemark.errors import ValidationError
+from truemark.onboarding import (
+    STEPS,
+    Onboarding,
+    list_onboardings,
+    list_steps,
+    onboarding_progress,
+)
 from truemark.store import Store
 
 
@@ -124,3 +132,93 @@ def cycle_times(store: Store) -> CycleTimes:
         on_target_pct=round(100.0 * on_target / len(active), 1) if active else None,
         median_days_to_abandon=float(median(abandon_days)) if abandon_days else None,
     )
+
+
+class OwnerLoad(NamedTuple):
+    owner: str
+    in_progress: int
+    overdue: int
+    ready_to_finish: int
+    active: int
+    abandoned: int
+    median_days_to_active: float | None
+
+
+def owner_load(store: Store, *, as_of: str) -> list[OwnerLoad]:
+    """Live load and track record per onboarding owner.
+
+    Overdue and ready-to-finish sit beside the totals because
+    they are the two rows an owner can change today; median
+    activation time keeps a heavy-but-fast owner from reading
+    the same as a light-but-slow one.
+    """
+    day = parse_date("as_of", as_of)
+    by_owner: dict[str, list[Onboarding]] = {}
+    for track in list_onboardings(store):
+        by_owner.setdefault(track.owner, []).append(track)
+    rows: list[OwnerLoad] = []
+    for owner, tracks in sorted(by_owner.items()):
+        live = [track for track in tracks if track.status == "in_progress"]
+        spans = [
+            (track.finished_on - track.started_on).days
+            for track in tracks
+            if track.status == "active" and track.finished_on is not None
+        ]
+        rows.append(
+            OwnerLoad(
+                owner=owner,
+                in_progress=len(live),
+                overdue=sum(1 for track in live if track.target_on < day),
+                ready_to_finish=sum(
+                    1
+                    for track in live
+                    if onboarding_progress(store, track.id).pending_required == 0
+                ),
+                active=sum(1 for track in tracks if track.status == "active"),
+                abandoned=sum(1 for track in tracks if track.status == "abandoned"),
+                median_days_to_active=float(median(spans)) if spans else None,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.overdue, -row.in_progress, row.owner))
+
+
+class StalledTrack(NamedTuple):
+    code: str
+    owner: str
+    next_step: str
+    days_quiet: int
+    days_overdue: int
+    bucket: str
+
+
+def stall_report(store: Store, *, as_of: str, quiet_days: int = 14) -> list[StalledTrack]:
+    """In-progress tracks with no step settled recently.
+
+    Quiet is measured from the last settled step, or from the
+    start when nothing has settled — a track opened a month
+    ago with intake still pending is stalled, however recent
+    its target date looks.
+    """
+    if isinstance(quiet_days, bool) or not 1 <= quiet_days <= 365:
+        raise ValidationError("quiet_days must be between 1 and 365")
+    day = parse_date("as_of", as_of)
+    rows: list[StalledTrack] = []
+    for track in list_onboardings(store, status="in_progress"):
+        steps = list_steps(store, track.id)
+        settled_on = [step.done_on for step in steps if step.done_on is not None]
+        last_activity = max(settled_on) if settled_on else track.started_on
+        quiet = (day - last_activity).days
+        if quiet < quiet_days:
+            continue
+        pending = [step.step_key for step in steps if step.status == "pending"]
+        rows.append(
+            StalledTrack(
+                code=track.code,
+                owner=track.owner,
+                next_step=pending[0] if pending else "",
+                days_quiet=quiet,
+                days_overdue=max(0, (day - track.target_on).days),
+                bucket="overdue" if day > track.target_on else "quiet",
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.days_quiet, row.code))
