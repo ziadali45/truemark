@@ -2,7 +2,14 @@
 
 from helpers import ACTOR, make_customer
 from truemark import onboarding
-from truemark.onboarding_analytics import cycle_times, owner_load, stall_report, step_funnel
+from truemark.onboarding_analytics import (
+    cycle_times,
+    monthly_cohorts,
+    owner_load,
+    stall_report,
+    step_durations,
+    step_funnel,
+)
 from truemark.store import Store
 
 REQUIRED = ("intake-details", "credit-check", "contract-signed", "instrument-register")
@@ -128,3 +135,31 @@ def test_stall_report_measures_quiet_from_last_settled_step(store: Store) -> Non
     assert rows[0].days_quiet == 21
     assert rows[0].bucket == "overdue"
     assert rows[0].days_overdue == 9
+
+
+def test_monthly_cohorts_activation_over_finished_tracks(store: Store) -> None:
+    january = start_track(store, "ONB-JAN", started="2027-01-05")
+    activate(store, january.id, "2027-01-19")
+    lost = start_track(store, "ONB-JAN-LOST", started="2027-01-20", target="2027-02-20")
+    onboarding.abandon_onboarding(
+        store, actor=ACTOR, onboarding_id=lost.id, finished_on="2027-02-01", note="no budget"
+    )
+    start_track(store, "ONB-FEB", started="2027-02-03", target="2027-03-01")
+    rows = monthly_cohorts(store)
+    assert [row.cohort for row in rows] == ["2027-01", "2027-02"]
+    assert rows[0].activation_pct == 50.0
+    assert rows[0].median_days_to_active == 14.0
+    assert rows[1].in_progress == 1
+    assert rows[1].activation_pct is None
+
+
+def test_step_durations_measure_from_previous_settled_step(store: Store) -> None:
+    track = start_track(store, "ONB-PACE")
+    complete(store, track.id, "intake-details", done_on="2027-01-09")
+    complete(store, track.id, "credit-check", done_on="2027-01-23")
+    rows = step_durations(store)
+    assert rows[0].median_days == 4.0
+    assert rows[1].median_days == 14.0
+    assert rows[1].slowest_days == 14
+    assert rows[2].settled == 0
+    assert rows[2].median_days is None

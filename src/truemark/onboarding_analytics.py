@@ -9,6 +9,7 @@ nothing here moves a customer, so the numbers can be argued
 with in a sales review without touching the workflow.
 """
 
+from datetime import date
 from statistics import median
 from typing import NamedTuple
 
@@ -222,3 +223,100 @@ def stall_report(store: Store, *, as_of: str, quiet_days: int = 14) -> list[Stal
             )
         )
     return sorted(rows, key=lambda row: (-row.days_quiet, row.code))
+
+
+class CohortRow(NamedTuple):
+    cohort: str
+    started: int
+    active: int
+    abandoned: int
+    in_progress: int
+    activation_pct: float | None
+    median_days_to_active: float | None
+
+
+def monthly_cohorts(store: Store, *, limit: int = 12) -> list[CohortRow]:
+    """Tracks grouped by the month they started, newest last.
+
+    A cohort still mostly in progress reads as unfinished,
+    not failed: activation share is over tracks that have
+    finished either way, so last month is not punished for
+    customers who are simply mid-flight.
+    """
+    if isinstance(limit, bool) or not 1 <= limit <= 60:
+        raise ValidationError("limit must be between 1 and 60")
+    groups: dict[str, list[Onboarding]] = {}
+    for track in list_onboardings(store):
+        key = f"{track.started_on.year:04d}-{track.started_on.month:02d}"
+        groups.setdefault(key, []).append(track)
+    rows: list[CohortRow] = []
+    for cohort in sorted(groups)[-limit:]:
+        tracks = groups[cohort]
+        active = [track for track in tracks if track.status == "active"]
+        abandoned = [track for track in tracks if track.status == "abandoned"]
+        spans = [
+            (track.finished_on - track.started_on).days
+            for track in active
+            if track.finished_on is not None
+        ]
+        finished = len(active) + len(abandoned)
+        rows.append(
+            CohortRow(
+                cohort=cohort,
+                started=len(tracks),
+                active=len(active),
+                abandoned=len(abandoned),
+                in_progress=sum(1 for track in tracks if track.status == "in_progress"),
+                activation_pct=round(100.0 * len(active) / finished, 1) if finished else None,
+                median_days_to_active=float(median(spans)) if spans else None,
+            )
+        )
+    return rows
+
+
+class StepDuration(NamedTuple):
+    position: int
+    step_key: str
+    settled: int
+    median_days: float | None
+    slowest_days: int | None
+
+
+def step_durations(store: Store) -> list[StepDuration]:
+    """Days each step takes once it becomes the next step.
+
+    Measured from the previous settled step (or the track
+    start for intake) to this step's settled date. The step
+    with the longest median is where the calendar goes, which
+    is usually a different answer from where tracks stall.
+    """
+    starts = {track.id: track.started_on for track in list_onboardings(store)}
+    rows = store.query_all(
+        "SELECT onboarding_id, position, step_key, done_on FROM onboarding_steps"
+        " WHERE done_on IS NOT NULL ORDER BY onboarding_id, position"
+    )
+    spans: dict[int, list[int]] = {}
+    keys: dict[int, str] = {}
+    previous: dict[int, date] = {}
+    for row in rows:
+        track_id = int(row["onboarding_id"])
+        position = int(row["position"])
+        done_on = parse_date("done_on", str(row["done_on"]))
+        anchor = previous.get(track_id, starts.get(track_id))
+        if anchor is not None:
+            spans.setdefault(position, []).append((done_on - anchor).days)
+        previous[track_id] = done_on
+        keys[position] = str(row["step_key"])
+    result: list[StepDuration] = []
+    for position, (step_key, _title, _required) in enumerate(STEPS, start=1):
+        days = sorted(spans.get(position, []))
+        result.append(
+            StepDuration(
+                position=position,
+                step_key=keys.get(position, step_key),
+                settled=len(days),
+                median_days=float(median(days)) if days else None,
+                slowest_days=days[-1] if days else None,
+            )
+        )
+    return result
