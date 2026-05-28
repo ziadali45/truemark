@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json
+from helpers import cli_json, command_json
 
 
 def test_scope_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -53,48 +53,18 @@ def test_scope_flow(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_scope_readiness_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    scope = cli_json(
-        lab_db,
-        capsys,
-        "scope",
-        "create",
-        "--actor",
-        "alice",
-        "--code",
-        "SCOPE-READY",
-        "--parameter",
-        "length",
-        "--range-low",
-        "0",
-        "--range-high",
-        "300",
-        "--unit",
-        "mm",
-        "--cmc",
-        "0.01",
-        "--valid-from",
-        "2026-01-01",
-        "--valid-to",
-        "2027-03-31",
+    create = (
+        "scope create --actor alice --code SCOPE-READY --parameter length"
+        " --range-low 0 --range-high 300 --unit mm --cmc 0.01"
+        " --valid-from 2026-01-01 --valid-to 2027-03-31"
     )
+    scope = command_json(lab_db, capsys, create)
     expiry = cli_json(lab_db, capsys, "scope", "expiry", "--as-of", "2026-12-26")
     assert expiry[0]["bucket"] == "within-180-days"
-    gaps = cli_json(
-        lab_db,
-        capsys,
-        "scope",
-        "gaps",
-        "--parameter",
-        "length",
-        "--unit",
-        "mm",
-        "--range-low",
-        "0",
-        "--range-high",
-        "500",
-        "--as-of",
-        "2026-12-26",
+    gaps_command = (
+        "scope gaps --parameter length --unit mm --range-low 0 --range-high 500 --as-of 2026-12-26"
     )
+    gaps = command_json(lab_db, capsys, gaps_command)
     assert gaps[0]["gap_low"] == "300"
     card = cli_json(lab_db, capsys, "scope", "scorecard", "--as-of", "2026-12-26")
     assert card[0]["verdict"] == "at-risk"
