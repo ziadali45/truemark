@@ -17,7 +17,6 @@ from truemark.errors import ValidationError
 from truemark.store import Store
 from truemark.validation import require_choice
 
-
 SEVERITY_WEIGHT = {"critical": 100, "high": 60, "medium": 30, "low": 10}
 OPEN_STATUSES = ("open", "acknowledged")
 
