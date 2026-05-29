@@ -6,6 +6,7 @@ from helpers import ACTOR
 from test_data_quality import _seeded_run
 from truemark.data_quality_findings import acknowledge_finding, run_findings
 from truemark.data_quality_remediation import (
+    bulk_transition,
     priority_score,
     queue_summary,
     remediation_queue,
@@ -57,3 +58,31 @@ def test_queue_summary_names_top_entity_and_rule(store: Store) -> None:
 def test_queue_without_runs_is_blocked(store: Store) -> None:
     with pytest.raises(BlockedError, match="no data-quality runs yet"):
         remediation_queue(store)
+
+
+def test_bulk_acknowledge_claims_open_and_skips_claimed(store: Store) -> None:
+    run_id = _seeded_run(store)
+    first = run_findings(store, run_id)[0]
+    acknowledge_finding(store, actor=ACTOR, finding_id=first.id, on="2027-01-21", note="mine")
+    outcome = bulk_transition(
+        store, actor=ACTOR, action="acknowledged", note="triage", on="2027-01-22"
+    )
+    assert (outcome.considered, outcome.changed, outcome.skipped) == (2, 1, 1)
+    assert all(row.status == "acknowledged" for row in remediation_queue(store))
+
+
+def test_bulk_resolve_closes_filtered_slice_only(store: Store) -> None:
+    _seeded_run(store)
+    outcome = bulk_transition(
+        store,
+        actor=ACTOR,
+        action="resolved",
+        note="job completed",
+        severity="high",
+        on="2027-01-25",
+    )
+    with pytest.raises(ValidationError, match="bulk action"):
+        bulk_transition(store, actor=ACTOR, action="waived", note="accept all")
+    assert (outcome.action, outcome.changed) == ("resolved", 1)
+    remaining = remediation_queue(store)
+    assert [row.severity for row in remaining] == ["low"]

@@ -12,6 +12,7 @@ instead of forty identical clicks.
 from typing import NamedTuple
 
 from truemark.data_quality import SEVERITIES
+from truemark.data_quality_findings import acknowledge_finding, resolve_finding
 from truemark.data_quality_report import resolve_run
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -124,4 +125,62 @@ def queue_summary(store: Store, *, run_id: int | None = None) -> QueueSummary:
         aged_over_90_days=sum(1 for row in queue if (row.age_days or 0) > 90),
         top_entity_kind=top(by_entity),
         top_rule_code=top(by_rule),
+    )
+
+
+class BulkOutcome(NamedTuple):
+    run_id: int
+    action: str
+    considered: int
+    changed: int
+    skipped: int
+    finding_ids: str
+
+
+def bulk_transition(
+    store: Store,
+    *,
+    actor: str,
+    action: str,
+    note: str,
+    run_id: int | None = None,
+    severity: str | None = None,
+    entity_kind: str | None = None,
+    on: str | None = None,
+    limit: int = 50,
+) -> BulkOutcome:
+    """Claim or close a filtered queue slice, one audit per finding.
+
+    Each finding goes through the same transition guard as the
+    single-finding leaves, so a bulk resolve cannot close what
+    a single resolve would refuse; already-claimed findings
+    are skipped and counted, never silently re-claimed. Waiving
+    in bulk is deliberately not offered: accepting a defect is
+    a per-finding decision with its own reason.
+    """
+    transitions = {
+        "acknowledged": acknowledge_finding,
+        "resolved": resolve_finding,
+    }
+    if action not in transitions:
+        raise ValidationError(f"bulk action must be acknowledged or resolved, got {action!r}")
+    run = resolve_run(store, run_id)
+    queue = remediation_queue(
+        store, run_id=run.id, severity=severity, entity_kind=entity_kind, limit=limit
+    )
+    changed: list[int] = []
+    skipped = 0
+    for row in queue:
+        if action == "acknowledged" and row.status == "acknowledged":
+            skipped += 1
+            continue
+        transitions[action](store, actor=actor, finding_id=row.finding_id, on=on, note=note)
+        changed.append(row.finding_id)
+    return BulkOutcome(
+        run_id=run.id,
+        action=action,
+        considered=len(queue),
+        changed=len(changed),
+        skipped=skipped,
+        finding_ids=",".join(str(finding_id) for finding_id in changed),
     )
