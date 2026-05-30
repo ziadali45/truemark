@@ -4,11 +4,14 @@ import pytest
 
 from helpers import ACTOR
 from test_data_quality import _seeded_run
+from truemark.data_quality import evaluate
 from truemark.data_quality_findings import acknowledge_finding, run_findings
 from truemark.data_quality_remediation import (
+    ageing_buckets,
     bulk_transition,
     priority_score,
     queue_summary,
+    recurring_findings,
     remediation_queue,
 )
 from truemark.errors import BlockedError, ValidationError
@@ -86,3 +89,22 @@ def test_bulk_resolve_closes_filtered_slice_only(store: Store) -> None:
     assert (outcome.action, outcome.changed) == ("resolved", 1)
     remaining = remediation_queue(store)
     assert [row.severity for row in remaining] == ["low"]
+
+
+def test_recurring_findings_span_runs(store: Store) -> None:
+    _seeded_run(store)
+    assert recurring_findings(store) == []
+    evaluate(store, actor=ACTOR, as_of="2027-01-27")
+    rows = recurring_findings(store)
+    assert len(rows) == 2
+    assert all(row.runs_seen == 2 and row.still_open == 1 for row in rows)
+    assert {row.rule_code for row in rows} == {"DQ-STALE", "DQ-EMAIL"}
+
+
+def test_ageing_buckets_band_open_findings(store: Store) -> None:
+    _seeded_run(store)
+    buckets = {row.bucket: row for row in ageing_buckets(store)}
+    assert buckets["31-90 days"].findings == 1
+    assert buckets["31-90 days"].high == 1
+    assert buckets["age unknown"].findings == 1
+    assert buckets["over 180 days"].findings == 0

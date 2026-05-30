@@ -184,3 +184,105 @@ def bulk_transition(
         skipped=skipped,
         finding_ids=",".join(str(finding_id) for finding_id in changed),
     )
+
+
+class RecurringFinding(NamedTuple):
+    rule_code: str
+    entity_kind: str
+    entity_code: str
+    runs_seen: int
+    still_open: int
+    first_run_id: int
+    latest_run_id: int
+
+
+def recurring_findings(
+    store: Store, *, min_runs: int = 2, limit: int = 50
+) -> list[RecurringFinding]:
+    """Same rule, same entity, run after run: the fix is not landing.
+
+    A finding resolved in one run and raised again in the
+    next is a process defect wearing a data defect's clothes;
+    still-open counts only the latest run's slice so history
+    does not inflate the present queue.
+    """
+    if isinstance(min_runs, bool) or not 2 <= min_runs <= 100:
+        raise ValidationError("min_runs must be between 2 and 100")
+    if isinstance(limit, bool) or not 1 <= limit <= 500:
+        raise ValidationError("limit must be between 1 and 500")
+    rows = store.query_all(
+        "SELECT r.code AS rule_code, f.entity_kind, f.entity_code,"
+        " COUNT(DISTINCT f.run_id) AS runs_seen,"
+        " MIN(f.run_id) AS first_run, MAX(f.run_id) AS latest_run,"
+        " SUM(f.status IN ('open', 'acknowledged')"
+        "     AND f.run_id = (SELECT MAX(id) FROM data_quality_runs)) AS still_open"
+        " FROM data_quality_findings f"
+        " JOIN data_quality_rules r ON r.id = f.rule_id"
+        " GROUP BY r.code, f.entity_kind, f.entity_code"
+        " HAVING COUNT(DISTINCT f.run_id) >= ?"
+        " ORDER BY runs_seen DESC, r.code, f.entity_code LIMIT ?",
+        (min_runs, limit),
+    )
+    return [
+        RecurringFinding(
+            rule_code=str(row["rule_code"]),
+            entity_kind=str(row["entity_kind"]),
+            entity_code=str(row["entity_code"]),
+            runs_seen=int(row["runs_seen"]),
+            still_open=int(row["still_open"] or 0),
+            first_run_id=int(row["first_run"]),
+            latest_run_id=int(row["latest_run"]),
+        )
+        for row in rows
+    ]
+
+
+class AgeingBucket(NamedTuple):
+    bucket: str
+    findings: int
+    critical: int
+    high: int
+
+
+def ageing_buckets(store: Store, *, run_id: int | None = None) -> list[AgeingBucket]:
+    """Open findings by age band, worst severities broken out.
+
+    The 90-plus band is the one that embarrasses in an audit:
+    a defect known for a quarter and still open was, in
+    effect, accepted without the waiver paperwork.
+    """
+    run = resolve_run(store, run_id)
+    bands = (
+        ("0-30 days", 0, 30),
+        ("31-90 days", 31, 90),
+        ("91-180 days", 91, 180),
+        ("over 180 days", 181, None),
+        ("age unknown", None, None),
+    )
+    rows = store.query_all(
+        "SELECT age_days, severity FROM data_quality_findings"
+        " WHERE run_id = ? AND status IN ('open', 'acknowledged')",
+        (run.id,),
+    )
+    result: list[AgeingBucket] = []
+    for label, low, high in bands:
+        in_band = []
+        for row in rows:
+            age = row["age_days"]
+            if label == "age unknown":
+                matched = age is None
+            elif age is None:
+                matched = False
+            else:
+                matched = int(age) >= (low or 0) and (high is None or int(age) <= high)
+            if matched:
+                in_band.append(str(row["severity"]))
+        result.append(
+            AgeingBucket(
+                bucket=label,
+                findings=len(in_band),
+                critical=in_band.count("critical"),
+                high=in_band.count("high"),
+            )
+        )
+    return result
