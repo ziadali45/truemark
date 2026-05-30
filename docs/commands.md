@@ -251,6 +251,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark currency outstanding`
 - `truemark currency set-rate`
 - `truemark data-quality acknowledge`
+- `truemark data-quality ageing`
+- `truemark data-quality bulk-acknowledge`
+- `truemark data-quality bulk-resolve`
 - `truemark data-quality catalog`
 - `truemark data-quality effectiveness`
 - `truemark data-quality entities`
@@ -258,6 +261,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality finding-show`
 - `truemark data-quality findings`
 - `truemark data-quality preview`
+- `truemark data-quality queue`
+- `truemark data-quality queue-summary`
+- `truemark data-quality recurring`
 - `truemark data-quality resolve`
 - `truemark data-quality rule-activate`
 - `truemark data-quality rule-create`

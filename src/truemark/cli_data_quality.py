@@ -14,6 +14,7 @@ from truemark import cli_common as cc
 from truemark import data_quality as dq
 from truemark import data_quality_findings as findings
 from truemark import data_quality_pack as pack
+from truemark import data_quality_remediation as remediation
 from truemark import data_quality_report as report
 from truemark import data_quality_suppressions as suppressions
 from truemark.data_quality_checks import CHECKS
@@ -225,4 +226,66 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
             actor=True,
             optional_flags=("--on",),
         ),
+    )
+    _register_remediation(group)
+
+
+_QUEUE = "run_id:run severity entity_kind:entity limit#~50"
+_BULK = "actor note run_id:run severity entity_kind:entity on limit#~50"
+
+
+def _bulk(action: str) -> cc.LeafSpec:
+    verb = "bulk-acknowledge" if action == "acknowledged" else "bulk-resolve"
+    help_text = (
+        "claim a filtered queue slice" if action == "acknowledged" else "resolve a queue slice"
+    )
+    produce = cc.producer(remediation.bulk_transition, f"{_BULK} action={action}")
+    return cc.leaf(
+        verb,
+        help_text,
+        produce,
+        actor=True,
+        flags=("--note",),
+        ids=("--run",),
+        optional_flags=("--severity", "--entity", "--on", "--limit"),
+    )
+
+
+def _register_remediation(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    cc.tables(
+        group,
+        cc.table(
+            "queue",
+            "open findings by remediation priority",
+            cc.producer(remediation.remediation_queue, _QUEUE),
+            "finding_id rule_code entity_kind entity_code severity status age_days priority_score",
+            ids=("--run",),
+            optional_flags=("--severity", "--entity", "--limit"),
+        ),
+        cc.table(
+            "recurring",
+            "same rule and entity across runs",
+            cc.producer(remediation.recurring_findings, ""),
+            "rule_code entity_kind entity_code runs_seen still_open latest_run_id",
+        ),
+        cc.table(
+            "ageing",
+            "open findings by age band",
+            cc.producer(remediation.ageing_buckets, "run_id:run"),
+            "bucket findings critical high",
+            ids=("--run",),
+        ),
+    )
+    cc.leaves(
+        group,
+        cc.leaf(
+            "queue-summary",
+            "remediation queue headline",
+            cc.producer(remediation.queue_summary, "run_id:run"),
+            ids=("--run",),
+        ),
+        _bulk("acknowledged"),
+        _bulk("resolved"),
     )
