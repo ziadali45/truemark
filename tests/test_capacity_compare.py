@@ -4,7 +4,12 @@ import pytest
 
 from helpers import ACTOR, make_job
 from truemark.capacity import set_weekly_capacity
-from truemark.capacity_compare import compare_scenarios, scenario_ranking
+from truemark.capacity_compare import (
+    compare_scenarios,
+    portfolio_summary,
+    scenario_ranking,
+    week_by_week,
+)
 from truemark.capacity_sim import create_scenario
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -57,3 +62,23 @@ def test_ranking_puts_clearing_scenario_first(store: Store) -> None:
     assert ranking[1].breach_weeks == 1
     with pytest.raises(ValidationError, match="limit"):
         scenario_ranking(store, limit=0)
+
+
+def test_week_by_week_aligns_backlog_paths(store: Store) -> None:
+    tight_id, staffed_id = seed_scenarios(store)
+    rows = week_by_week(store, tight_id, staffed_id)
+    assert len(rows) == 4
+    assert rows[0].left_backlog_minutes == 10
+    assert rows[0].right_backlog_minutes == 0
+    assert rows[0].backlog_delta_minutes == -10
+    assert rows[0].left_breach is True
+    assert rows[0].right_breach is False
+    assert rows[-1].left_backlog_minutes == 0
+
+
+def test_portfolio_summary_counts_clearing_and_breaching(store: Store) -> None:
+    seed_scenarios(store)
+    summary = portfolio_summary(store)
+    assert (summary.scenarios, summary.clearing, summary.breaching) == (2, 1, 1)
+    assert summary.best_code == "CAP-STAFFED"
+    assert summary.median_peak_utilisation_pct is not None

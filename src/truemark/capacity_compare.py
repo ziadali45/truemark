@@ -122,3 +122,75 @@ def scenario_ranking(store: Store, *, limit: int = 50) -> list[ScenarioFigures]:
         )
     )
     return figures[:limit]
+
+
+class WeekComparison(NamedTuple):
+    week_start: str
+    left_backlog_minutes: int
+    right_backlog_minutes: int
+    backlog_delta_minutes: int
+    left_breach: bool
+    right_breach: bool
+
+
+def week_by_week(store: Store, left_id: int, right_id: int) -> list[WeekComparison]:
+    """Backlog paths aligned by week, shorter horizon padded flat.
+
+    Two plans can end at the same backlog by very different
+    roads — one breaching early and recovering, one drifting
+    late — and the week rows are where that difference lives.
+    Weeks past a scenario's horizon carry its final backlog.
+    """
+    if left_id == right_id:
+        raise ValidationError("compare needs two different scenarios")
+    left = sim.get_scenario(store, left_id)
+    right = sim.get_scenario(store, right_id)
+    left_weeks = sim.simulate_weeks(sim.weekly_inputs(store, left), left.demand_multiplier)
+    right_weeks = sim.simulate_weeks(sim.weekly_inputs(store, right), right.demand_multiplier)
+    rows: list[WeekComparison] = []
+    for index in range(max(len(left_weeks), len(right_weeks))):
+        left_week = left_weeks[min(index, len(left_weeks) - 1)] if left_weeks else None
+        right_week = right_weeks[min(index, len(right_weeks) - 1)] if right_weeks else None
+        anchor = left_week or right_week
+        if anchor is None:
+            continue
+        left_backlog = left_week.backlog_minutes if left_week else 0
+        right_backlog = right_week.backlog_minutes if right_week else 0
+        rows.append(
+            WeekComparison(
+                week_start=anchor.week_start.isoformat(),
+                left_backlog_minutes=left_backlog,
+                right_backlog_minutes=right_backlog,
+                backlog_delta_minutes=right_backlog - left_backlog,
+                left_breach=bool(left_week and left_week.breach and index < len(left_weeks)),
+                right_breach=bool(right_week and right_week.breach and index < len(right_weeks)),
+            )
+        )
+    return rows
+
+
+class PortfolioSummary(NamedTuple):
+    scenarios: int
+    clearing: int
+    breaching: int
+    worst_final_backlog_minutes: int
+    best_code: str
+    median_peak_utilisation_pct: Decimal | None
+
+
+def portfolio_summary(store: Store) -> PortfolioSummary:
+    """Headline over every saved scenario, for the planning review."""
+    ranking = scenario_ranking(store, limit=200)
+    peaks = sorted(row.peak_utilisation_pct for row in ranking)
+    median_peak = None
+    if peaks:
+        middle = len(peaks) // 2
+        median_peak = peaks[middle] if len(peaks) % 2 else (peaks[middle - 1] + peaks[middle]) / 2
+    return PortfolioSummary(
+        scenarios=len(ranking),
+        clearing=sum(1 for row in ranking if row.clears),
+        breaching=sum(1 for row in ranking if not row.clears),
+        worst_final_backlog_minutes=max((row.final_backlog_minutes for row in ranking), default=0),
+        best_code=ranking[0].code if ranking else "",
+        median_peak_utilisation_pct=median_peak,
+    )
