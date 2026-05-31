@@ -9,9 +9,13 @@ invoice disputes (chapter 4), for transfer pricing,
 uncertainty studies and backup verification (chapter 5), and
 for budget improvement, guarded lookup and intercomparisons
 (chapter 6), and for validity export, audit readiness, customer
-onboarding and equipment history analytics (chapter 7). Every
-command named here exists in the CLI; a test pins the handbook
-to the real command surface.
+onboarding and equipment history analytics (chapter 7), for
+payment plans, skill gaps and document depth (chapter 8),
+for data quality and capacity what-if (chapter 9), and for
+accreditation readiness, onboarding analytics, remediation
+queues and rival capacity plans (chapter 10). Every command
+named here exists in the CLI; a test pins the handbook to
+the real command surface.
 
 ## Collections: promises and credit holds
 
@@ -577,3 +581,75 @@ it stay on record together. Plans never change the scenario
 they measure: adopting one records intent, and the roster,
 hiring or overtime change that follows is made where those
 records live.
+
+
+## Chapter 10: readiness, funnel, remediation and rival plans
+
+Accreditation readiness is rehearsed before the assessor
+arrives, not during. `scope expiry` lists active claims by
+time left, soonest first, with open-ended scopes last — an
+assessor asks why a claim has no end date, so they stay
+visible. `scope gaps` answers the customer-shaped question:
+over the interval a customer wants, where does accredited
+coverage have holes? Touching ranges leave no gap, but a
+hole is a range the laboratory must not claim across,
+however good the neighbouring CMC looks. `scope coverage`
+shows the standing claim per parameter beside the suspended
+and withdrawn counts, because a parameter whose only scope
+was suspended is a different conversation from one never
+accredited. `scope cmc-profile` reads the promised CMC at
+the low, middle and high ends; a relative-ppm scope promises
+almost nothing near zero, and the three points expose a CMC
+table copied from a neighbouring range. `scope scorecard`
+judges every scope ready, at-risk or not-ready with reasons,
+and `scope readiness-totals` is the headline for the quality
+review. Not-ready means the claim cannot stand today;
+at-risk means it stands but the next visit will probe it.
+
+Onboarding analytics reads the funnel, not the anecdote.
+`onboarding funnel` counts a track as reaching a step only
+when every earlier step settled, so intake problems do not
+masquerade as contract problems. `onboarding cycle-times`
+gives median days to active and whether target dates are
+honest; on-target reads active tracks only, because an
+abandoned track is a lost customer, not a late promise.
+`onboarding owners` ranks live load with overdue first, and
+`onboarding stalled` names tracks gone quiet since their
+last settled step — a track opened a month ago with intake
+pending is stalled however recent its target looks.
+`onboarding cohorts` groups by starting month, with
+activation share over finished tracks so last month is not
+punished for customers mid-flight, and
+`onboarding step-durations` shows where the calendar goes
+once a step becomes the next step.
+
+Data-quality findings are worked from a queue, not a pile.
+`data-quality queue` scores severity plus ageing — one point
+per week, capped, so an old low finding can outrank a fresh
+medium but never a fresh critical — and claimed work scores
+slightly ahead, because finishing started work beats
+starting more. `data-quality queue-summary` names the top
+entity kind and rule. Claim or close a filtered slice with
+`data-quality bulk-acknowledge` and
+`data-quality bulk-resolve`; each finding passes the same
+guard as the single-finding leaves and keeps its own audit
+entry. Waiving in bulk is not offered: accepting a defect
+is a per-finding decision with its own reason.
+`data-quality recurring` shows the same rule and entity run
+after run — the fix is not landing — and
+`data-quality ageing` bands open findings by age, where the
+over-180-days band is a defect accepted in effect without
+the waiver paperwork.
+
+Capacity plans are argued side by side.
+`capacity scenario-compare` simulates two scenarios on the same weekly
+model and names the winner on coping, not size: a plan that
+clears every week beats one that does not, whatever its
+demand assumption. `capacity scenario-weeks` aligns the
+backlog paths, because two plans can end equal by very
+different roads. `capacity scenario-ranking` ranks every
+saved scenario, clearing first, and `capacity portfolio`
+is the planning-review headline. A ranking is only as honest
+as the demand source behind it, so read it beside the
+scenario's own assumptions before committing people or
+overtime to the winner.
