@@ -11,6 +11,7 @@ import argparse
 from decimal import Decimal
 from typing import NamedTuple
 
+from truemark import capacity_compare as compare
 from truemark import capacity_ramp as ramp
 from truemark import capacity_whatif as whatif
 from truemark import capacity_whatif_plans as plans
@@ -87,6 +88,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _register_plans(group)
     _register_ramp(group)
+    _register_compare(group)
 
 
 def _latest(store: Store, args: argparse.Namespace) -> LatestStart:
@@ -166,5 +168,39 @@ def _register_plans(group: "argparse._SubParsersAction[argparse.ArgumentParser]"
             cc.producer(plans.discard_plan, decide),
             flags=("--note",),
             optional_flags=("--on",),
+        ),
+    )
+
+
+def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    pair = {"required_ids": ("--left", "--right")}
+    cc.leaves(
+        group,
+        cc.leaf(
+            "scenario-compare",
+            "two scenarios side by side, winner named",
+            cc.producer(compare.compare_scenarios, "left_id:left right_id:right"),
+            **pair,
+        ),
+        cc.leaf(
+            "portfolio",
+            "headline over every saved scenario",
+            cc.producer(compare.portfolio_summary, ""),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "scenario-ranking",
+            "every scenario simulated, best coping first",
+            cc.producer(compare.scenario_ranking, ""),
+            "code clears breach_weeks final_backlog_minutes peak_utilisation_pct",
+        ),
+        cc.table(
+            "scenario-weeks",
+            "backlog paths aligned by week",
+            cc.producer(compare.week_by_week, "left_id:left right_id:right"),
+            "week_start left_backlog_minutes right_backlog_minutes backlog_delta_minutes",
+            **pair,
         ),
     )

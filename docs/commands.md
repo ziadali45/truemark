@@ -115,9 +115,13 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity plan-evaluate`
 - `truemark capacity plan-show`
 - `truemark capacity plans`
+- `truemark capacity portfolio`
 - `truemark capacity ramp`
 - `truemark capacity ramp-weeks`
 - `truemark capacity required-minutes`
+- `truemark capacity scenario-compare`
+- `truemark capacity scenario-ranking`
+- `truemark capacity scenario-weeks`
 - `truemark certificate amend`
 - `truemark certificate chain`
 - `truemark certificate check`

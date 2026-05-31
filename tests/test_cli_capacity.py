@@ -81,3 +81,22 @@ def test_staffing_ramp_cli(lab_db: Path, capsys: Capsys) -> None:
     assert latest["latest_start_week"] == 1 and latest["clears"] is True
     never = command_json(lab_db, capsys, "capacity latest-start 1 --extra 5 --ramp 1")
     assert never["latest_start_week"] is None and never["clears"] is False
+
+
+def test_scenario_comparison_cli(lab_db: Path, capsys: Capsys) -> None:
+    _tight_scenario_cli(lab_db, capsys)
+    command_json(
+        lab_db,
+        capsys,
+        "forecast scenario-create --actor alice --code SIM-STAFFED"
+        " --starts-on 2027-01-06 --horizon-weeks 4"
+        " --extra-technicians 1 --extra-minutes 2400",
+    )
+    compared = command_json(lab_db, capsys, "capacity scenario-compare --left 1 --right 2")
+    assert compared["winner"] == "SIM-STAFFED"
+    ranking = cli_json(lab_db, capsys, "capacity", "scenario-ranking")
+    assert [row["code"] for row in ranking] == ["SIM-STAFFED", "SIM-CLI"]
+    weeks = command_json(lab_db, capsys, "capacity scenario-weeks --left 1 --right 2")
+    assert weeks[0]["backlog_delta_minutes"] == -10
+    portfolio = cli_json(lab_db, capsys, "capacity", "portfolio")
+    assert portfolio["scenarios"] == 2 and portfolio["clearing"] == 1
