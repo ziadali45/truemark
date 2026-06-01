@@ -6,11 +6,13 @@ from helpers import ACTOR, make_job
 from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
+    plan_effectiveness,
     portfolio_summary,
     scenario_ranking,
     week_by_week,
 )
 from truemark.capacity_sim import create_scenario
+from truemark.capacity_whatif_plans import create_plan
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -82,3 +84,28 @@ def test_portfolio_summary_counts_clearing_and_breaching(store: Store) -> None:
     assert (summary.scenarios, summary.clearing, summary.breaching) == (2, 1, 1)
     assert summary.best_code == "CAP-STAFFED"
     assert summary.median_peak_utilisation_pct is not None
+
+
+def test_plan_effectiveness_prices_clearance_per_extra_minute(store: Store) -> None:
+    tight_id, _staffed_id = seed_scenarios(store)
+    create_plan(
+        store,
+        actor=ACTOR,
+        code="PLAN-OT",
+        scenario_id=tight_id,
+        name="Overtime",
+        extra_minutes_per_week=10,
+    )
+    create_plan(
+        store,
+        actor=ACTOR,
+        code="PLAN-BIG",
+        scenario_id=tight_id,
+        name="Second lab",
+        extra_minutes_per_week=2400,
+    )
+    rows = plan_effectiveness(store, tight_id)
+    assert [row.plan_code for row in rows] == ["PLAN-OT", "PLAN-BIG"]
+    assert rows[0].clears is True
+    assert rows[0].backlog_cleared_minutes == 10
+    assert str(rows[0].cleared_per_extra_minute) == "1.00"

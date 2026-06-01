@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from truemark import capacity_sim as sim
+from truemark.capacity_whatif_plans import evaluate_plan, list_plans, plan_inputs
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -193,4 +194,73 @@ def portfolio_summary(store: Store) -> PortfolioSummary:
         worst_final_backlog_minutes=max((row.final_backlog_minutes for row in ranking), default=0),
         best_code=ranking[0].code if ranking else "",
         median_peak_utilisation_pct=median_peak,
+    )
+
+
+class PlanEffectiveness(NamedTuple):
+    plan_code: str
+    status: str
+    extra_minutes_per_week: int
+    backlog_cleared_minutes: int
+    cleared_per_extra_minute: Decimal | None
+    breach_weeks: int
+    clears: bool
+    verdict: str
+
+
+def plan_effectiveness(store: Store, scenario_id: int) -> list[PlanEffectiveness]:
+    """Saved plans ranked by backlog cleared per extra minute.
+
+    A plan that clears by buying a second laboratory is not
+    the same decision as one that clears with an hour of
+    overtime; effectiveness prices the clearance so the
+    cheaper sufficient plan wins the argument.
+    """
+    scenario = sim.get_scenario(store, scenario_id)
+    inputs = sim.weekly_inputs(store, scenario)
+    base_weeks = sim.simulate_weeks(inputs, scenario.demand_multiplier)
+    base_backlog_weeks = sum(week.backlog_minutes for week in base_weeks)
+    rows: list[PlanEffectiveness] = []
+    for plan in list_plans(store, scenario_id=scenario_id):
+        if plan.status == "discarded":
+            continue
+        evaluation = evaluate_plan(store, plan.id)
+        adjusted = plan_inputs(plan, inputs)
+        multiplier = plan.demand_multiplier or scenario.demand_multiplier
+        plan_weeks = sim.simulate_weeks(adjusted, multiplier)
+        plan_backlog_weeks = sum(week.backlog_minutes for week in plan_weeks)
+        cleared = max(0, base_backlog_weeks - plan_backlog_weeks)
+        per_minute = None
+        if plan.extra_minutes_per_week > 0:
+            per_minute = (Decimal(cleared) / Decimal(plan.extra_minutes_per_week)).quantize(
+                Decimal("0.01")
+            )
+        if evaluation.clears and plan.extra_minutes_per_week == 0:
+            verdict = "clears with no extra minutes"
+        elif evaluation.clears:
+            verdict = "clears; priced by cleared backlog per extra minute"
+        elif cleared:
+            verdict = "helps but still breaches"
+        else:
+            verdict = "no backlog cleared"
+        rows.append(
+            PlanEffectiveness(
+                plan_code=plan.code,
+                status=plan.status,
+                extra_minutes_per_week=plan.extra_minutes_per_week,
+                backlog_cleared_minutes=cleared,
+                cleared_per_extra_minute=per_minute,
+                breach_weeks=evaluation.breach_weeks,
+                clears=evaluation.clears,
+                verdict=verdict,
+            )
+        )
+    return sorted(
+        rows,
+        key=lambda row: (
+            not row.clears,
+            -(row.cleared_per_extra_minute or Decimal(0)),
+            row.extra_minutes_per_week,
+            row.plan_code,
+        ),
     )
