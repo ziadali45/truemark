@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from truemark.accreditation import AccreditationScope, get_scope
 from truemark.accreditation_checks import list_scopes
+from truemark.branches import list_branches
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -312,3 +313,82 @@ def readiness_totals(store: Store, *, as_of: str) -> ReadinessTotals:
             1 for row in horizon if row.days_left is not None and row.days_left >= 0
         ),
     )
+
+
+class BranchCoverage(NamedTuple):
+    branch_code: str
+    active_scopes: int
+    suspended_scopes: int
+    parameters: str
+    nearest_expiry: date | None
+    ready: int
+    not_ready: int
+
+
+def branch_coverage(store: Store, *, as_of: str) -> list[BranchCoverage]:
+    """Standing claim per branch, unscoped claims shown as UNSCOPED.
+
+    A scope with no branch claims everywhere or nowhere
+    depending on who reads it; naming that row UNSCOPED
+    forces the conversation instead of letting each branch
+    assume another branch's claim covers its bench.
+    """
+    day = parse_date("as_of", as_of)
+    branch_codes = {branch.id: branch.code for branch in list_branches(store)}
+    verdicts = {row.scope_code: row.verdict for row in readiness_scorecard(store, as_of=as_of)}
+    grouped: dict[str, list[AccreditationScope]] = {}
+    for scope in list_scopes(store):
+        code = branch_codes.get(scope.branch_id, "UNSCOPED") if scope.branch_id else "UNSCOPED"
+        grouped.setdefault(code, []).append(scope)
+    rows: list[BranchCoverage] = []
+    for code, scopes in sorted(grouped.items()):
+        standing = [s for s in scopes if s.status == "active" and s.is_valid_on(day)]
+        expiries = [s.valid_to for s in standing if s.valid_to is not None]
+        rows.append(
+            BranchCoverage(
+                branch_code=code,
+                active_scopes=len(standing),
+                suspended_scopes=sum(1 for s in scopes if s.status == "suspended"),
+                parameters=", ".join(sorted({s.parameter for s in standing})),
+                nearest_expiry=min(expiries, default=None),
+                ready=sum(1 for s in scopes if verdicts.get(s.code) == "ready"),
+                not_ready=sum(1 for s in scopes if verdicts.get(s.code) == "not-ready"),
+            )
+        )
+    return sorted(rows, key=lambda row: (row.branch_code == "UNSCOPED", row.branch_code))
+
+
+class BodyCoverage(NamedTuple):
+    accrediting_body: str
+    scopes: int
+    active_scopes: int
+    nearest_expiry: date | None
+    certificate_refs: int
+
+
+def body_coverage(store: Store, *, as_of: str) -> list[BodyCoverage]:
+    """Claims grouped by accrediting body, blanks shown honestly.
+
+    Renewal is negotiated per body, so expiry clustering by
+    body is the calendar the quality manager actually plans
+    against; scopes with no body recorded group under
+    "(none recorded)" rather than vanishing.
+    """
+    day = parse_date("as_of", as_of)
+    grouped: dict[str, list[AccreditationScope]] = {}
+    for scope in list_scopes(store):
+        grouped.setdefault(scope.accrediting_body or "(none recorded)", []).append(scope)
+    rows: list[BodyCoverage] = []
+    for body, scopes in sorted(grouped.items()):
+        standing = [s for s in scopes if s.status == "active" and s.is_valid_on(day)]
+        expiries = [s.valid_to for s in standing if s.valid_to is not None]
+        rows.append(
+            BodyCoverage(
+                accrediting_body=body,
+                scopes=len(scopes),
+                active_scopes=len(standing),
+                nearest_expiry=min(expiries, default=None),
+                certificate_refs=sum(1 for s in scopes if s.certificate_ref),
+            )
+        )
+    return rows

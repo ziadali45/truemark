@@ -9,6 +9,8 @@ from truemark.accreditation import create_scope
 from truemark.accreditation_assessments import record_assessment
 from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
+    body_coverage,
+    branch_coverage,
     cmc_profile,
     coverage_gaps,
     expiry_horizon,
@@ -16,6 +18,7 @@ from truemark.accreditation_readiness import (
     readiness_scorecard,
     readiness_totals,
 )
+from truemark.branches import create_branch
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -206,3 +209,30 @@ def test_scorecard_ranks_not_ready_then_at_risk_then_ready(store: Store) -> None
     totals = readiness_totals(store, as_of="2026-12-26")
     assert (totals.ready, totals.at_risk, totals.not_ready) == (1, 1, 1)
     assert totals.assessments_overdue == 1
+
+
+def test_branch_coverage_names_unscoped_claims_last(store: Store) -> None:
+    branch = create_branch(store, actor=ACTOR, code="NORTH", name="North Lab")
+    create_scope(
+        store,
+        actor=ACTOR,
+        code="SCOPE-NORTH",
+        branch_id=branch.id,
+        cmc_value="0.01",
+        range_high="300",
+        range_low="0",
+        valid_from="2026-01-01",
+        parameter="length",
+        unit="mm",
+        accrediting_body="National Accreditation Body",
+        certificate_ref="CERT-N",
+    )
+    add_scope(store, "SCOPE-FREE", low="300", high="600")
+    rows = branch_coverage(store, as_of="2026-12-26")
+    assert [row.branch_code for row in rows] == ["NORTH", "UNSCOPED"]
+    assert rows[0].active_scopes == 1
+    assert rows[0].parameters == "length"
+    bodies = body_coverage(store, as_of="2026-12-26")
+    by_body = {row.accrediting_body: row for row in bodies}
+    assert by_body["National Accreditation Body"].certificate_refs == 1
+    assert by_body["(none recorded)"].scopes == 1
