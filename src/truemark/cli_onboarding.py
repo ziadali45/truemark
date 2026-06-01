@@ -140,6 +140,10 @@ def _stalled(store: Store, args: Args) -> Any:
     )
 
 
+def _forecast(store: Store, args: Args) -> Any:
+    return onboarding_analytics.activation_forecast(store, as_of=cc.as_of_text(args))
+
+
 def _register_analytics(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
@@ -185,4 +189,17 @@ def _register_analytics(
         "cycle-times",
         "activation time and target honesty",
         cc.fields_handler(cc.producer(onboarding_analytics.cycle_times, "")),
+    )
+    cc.add_leaf(
+        group,
+        "bottleneck",
+        "step where tracks wait longest or stop",
+        cc.fields_handler(cc.producer(onboarding_analytics.bottleneck_step, "")),
+    )
+    cc.add_leaf(
+        group,
+        "forecast",
+        "expected activations from live tracks",
+        cc.fields_handler(_forecast),
+        as_of=True,
     )

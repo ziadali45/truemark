@@ -84,3 +84,7 @@ def test_onboarding_analytics_leaves(lab_db: Path, capsys: pytest.CaptureFixture
     assert durations[0]["settled"] == 0
     times = cli_json(lab_db, capsys, "onboarding", "cycle-times")
     assert times["finished_tracks"] == 0
+    bottleneck = cli_json(lab_db, capsys, "onboarding", "bottleneck")
+    assert bottleneck["step_key"] == "intake-details"
+    forecast = cli_json(lab_db, capsys, "onboarding", "forecast", "--as-of", "2027-01-20")
+    assert forecast["in_progress"] == 1

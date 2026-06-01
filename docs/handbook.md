@@ -605,6 +605,10 @@ judges every scope ready, at-risk or not-ready with reasons,
 and `scope readiness-totals` is the headline for the quality
 review. Not-ready means the claim cannot stand today;
 at-risk means it stands but the next visit will probe it.
+`scope branch-coverage` shows the standing claim per branch
+with unscoped claims named UNSCOPED, and
+`scope body-coverage` groups claims by accrediting body,
+because renewal is negotiated per body.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -622,6 +626,10 @@ activation share over finished tracks so last month is not
 punished for customers mid-flight, and
 `onboarding step-durations` shows where the calendar goes
 once a step becomes the next step.
+`onboarding bottleneck` names the step where tracks wait
+longest or stop, and `onboarding forecast` expects
+activations from live tracks at the median pace, ready
+tracks first.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point

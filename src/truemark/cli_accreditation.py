@@ -145,6 +145,14 @@ def _totals(store: Store, args: Args) -> Any:
     return readiness.readiness_totals(store, as_of=cc.as_of_text(args))
 
 
+def _branch_coverage(store: Store, args: Args) -> Any:
+    return readiness.branch_coverage(store, as_of=cc.as_of_text(args))
+
+
+def _body_coverage(store: Store, args: Args) -> Any:
+    return readiness.body_coverage(store, as_of=cc.as_of_text(args))
+
+
 def _register_readiness(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
@@ -194,5 +202,21 @@ def _register_readiness(
         "readiness-totals",
         "scorecard headline counts",
         cc.fields_handler(_totals),
+        as_of=True,
+    )
+    cc.add_table_leaf(
+        group,
+        "branch-coverage",
+        "standing claim per branch",
+        _branch_coverage,
+        cc.cols("branch_code active_scopes suspended_scopes parameters nearest_expiry"),
+        as_of=True,
+    )
+    cc.add_table_leaf(
+        group,
+        "body-coverage",
+        "claims grouped by accrediting body",
+        _body_coverage,
+        cc.cols("accrediting_body scopes active_scopes nearest_expiry certificate_refs"),
         as_of=True,
     )

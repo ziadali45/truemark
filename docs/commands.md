@@ -568,10 +568,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark objective summary`
 - `truemark objective trend`
 - `truemark onboarding abandon`
+- `truemark onboarding bottleneck`
 - `truemark onboarding cohorts`
 - `truemark onboarding complete`
 - `truemark onboarding cycle-times`
 - `truemark onboarding finish`
+- `truemark onboarding forecast`
 - `truemark onboarding funnel`
 - `truemark onboarding history`
 - `truemark onboarding list`
@@ -778,6 +780,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark risk summary`
 - `truemark scope assess`
 - `truemark scope assessments`
+- `truemark scope body-coverage`
+- `truemark scope branch-coverage`
 - `truemark scope check`
 - `truemark scope cmc-profile`
 - `truemark scope coverage`
