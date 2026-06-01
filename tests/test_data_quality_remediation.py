@@ -13,7 +13,10 @@ from truemark.data_quality_remediation import (
     queue_summary,
     recurring_findings,
     remediation_queue,
+    suppression_outlook,
+    suppressions_by_rule,
 )
+from truemark.data_quality_suppressions import suppress
 from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 
@@ -108,3 +111,27 @@ def test_ageing_buckets_band_open_findings(store: Store) -> None:
     assert buckets["31-90 days"].high == 1
     assert buckets["age unknown"].findings == 1
     assert buckets["over 180 days"].findings == 0
+
+
+def test_suppression_outlook_flags_expiring_and_expired(store: Store) -> None:
+    run_id = _seeded_run(store)
+    finding = run_findings(store, run_id)[0]
+    suppress(
+        store,
+        actor=ACTOR,
+        rule_id=finding.rule_id,
+        entity_id=finding.entity_id,
+        entity_code=finding.entity_code,
+        reason="awaiting parts",
+        on="2027-01-21",
+        until_on="2027-02-10",
+    )
+    outlook = suppression_outlook(store, as_of="2027-01-25", within_days=30)
+    assert len(outlook) == 1
+    assert outlook[0].state == "expiring"
+    assert outlook[0].days_left == 16
+    later = suppression_outlook(store, as_of="2027-03-01")
+    assert later[0].state == "expired-unlifted"
+    by_rule = suppressions_by_rule(store, as_of="2027-01-25")
+    assert by_rule[0].active == 1
+    assert by_rule[0].longest_days == 20

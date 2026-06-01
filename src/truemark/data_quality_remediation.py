@@ -14,6 +14,7 @@ from typing import NamedTuple
 from truemark.data_quality import SEVERITIES
 from truemark.data_quality_findings import acknowledge_finding, resolve_finding
 from truemark.data_quality_report import resolve_run
+from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.store import Store
 from truemark.validation import require_choice
@@ -286,3 +287,110 @@ def ageing_buckets(store: Store, *, run_id: int | None = None) -> list[AgeingBuc
             )
         )
     return result
+
+
+class SuppressionOutlook(NamedTuple):
+    suppression_id: int
+    rule_code: str
+    entity_code: str
+    suppressed_on: str
+    until_on: str
+    days_left: int
+    state: str
+    reason: str
+
+
+def suppression_outlook(
+    store: Store, *, as_of: str, within_days: int = 30
+) -> list[SuppressionOutlook]:
+    """Suppressions expiring soon or already expired unlifted.
+
+    An expired suppression that nobody lifted is not a
+    problem by itself — evaluation measures the entity again
+    — but it is evidence the known defect was never confirmed
+    fixed, which is exactly what the next run will test.
+    """
+    if isinstance(within_days, bool) or not 0 <= within_days <= 365:
+        raise ValidationError("within_days must be between 0 and 365")
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT s.id, r.code AS rule_code, s.entity_code, s.suppressed_on,"
+        " s.until_on, s.reason"
+        " FROM data_quality_suppressions s"
+        " JOIN data_quality_rules r ON r.id = s.rule_id"
+        " WHERE s.lifted_on IS NULL ORDER BY s.until_on, s.id"
+    )
+    outlook: list[SuppressionOutlook] = []
+    for row in rows:
+        until = parse_date("until_on", str(row["until_on"]))
+        days_left = (until - day).days
+        if days_left > within_days:
+            continue
+        outlook.append(
+            SuppressionOutlook(
+                suppression_id=int(row["id"]),
+                rule_code=str(row["rule_code"]),
+                entity_code=str(row["entity_code"]),
+                suppressed_on=str(row["suppressed_on"]),
+                until_on=str(row["until_on"]),
+                days_left=days_left,
+                state="expired-unlifted" if days_left < 0 else "expiring",
+                reason=str(row["reason"]),
+            )
+        )
+    return outlook
+
+
+class RuleSuppressions(NamedTuple):
+    rule_code: str
+    active: int
+    lifted: int
+    expired_unlifted: int
+    longest_days: int
+
+
+def suppressions_by_rule(store: Store, *, as_of: str) -> list[RuleSuppressions]:
+    """Suppression load per rule: which checks get stepped over.
+
+    A rule carrying many long suppressions is measuring a
+    defect the organisation has decided to live with; that
+    decision belongs in the rule's severity or threshold,
+    not in a growing pile of exceptions.
+    """
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT r.code AS rule_code, s.suppressed_on, s.until_on, s.lifted_on"
+        " FROM data_quality_suppressions s"
+        " JOIN data_quality_rules r ON r.id = s.rule_id"
+    )
+    grouped: dict[str, list[tuple[str, str, str | None]]] = {}
+    for row in rows:
+        lifted = None if row["lifted_on"] is None else str(row["lifted_on"])
+        entry = (str(row["suppressed_on"]), str(row["until_on"]), lifted)
+        grouped.setdefault(str(row["rule_code"]), []).append(entry)
+    result: list[RuleSuppressions] = []
+    for rule_code, entries in sorted(grouped.items()):
+        active = 0
+        lifted_count = 0
+        expired = 0
+        longest = 0
+        for suppressed_on, until_on, lifted_on in entries:
+            start = parse_date("suppressed_on", suppressed_on)
+            until = parse_date("until_on", until_on)
+            longest = max(longest, (until - start).days)
+            if lifted_on is not None:
+                lifted_count += 1
+            elif until < day:
+                expired += 1
+            elif start <= day:
+                active += 1
+        result.append(
+            RuleSuppressions(
+                rule_code=rule_code,
+                active=active,
+                lifted=lifted_count,
+                expired_unlifted=expired,
+                longest_days=longest,
+            )
+        )
+    return sorted(result, key=lambda row: (-row.active, -row.expired_unlifted, row.rule_code))
