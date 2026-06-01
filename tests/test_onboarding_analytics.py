@@ -3,6 +3,8 @@
 from helpers import ACTOR, make_customer
 from truemark import onboarding
 from truemark.onboarding_analytics import (
+    activation_forecast,
+    bottleneck_step,
     cycle_times,
     monthly_cohorts,
     owner_load,
@@ -163,3 +165,29 @@ def test_step_durations_measure_from_previous_settled_step(store: Store) -> None
     assert rows[1].slowest_days == 14
     assert rows[2].settled == 0
     assert rows[2].median_days is None
+
+
+def test_bottleneck_names_step_where_tracks_stop(store: Store) -> None:
+    first = start_track(store, "ONB-STUCK-A")
+    complete(store, first.id, "intake-details")
+    second = start_track(store, "ONB-STUCK-B")
+    complete(store, second.id, "intake-details")
+    bottleneck = bottleneck_step(store)
+    assert bottleneck is not None
+    assert bottleneck.step_key == "credit-check"
+    assert bottleneck.waiting == 2
+    assert "tracks stop here" in bottleneck.verdict
+
+
+def test_activation_forecast_counts_ready_tracks_first(store: Store) -> None:
+    done = start_track(store, "ONB-DONE")
+    activate(store, done.id, "2027-01-19")
+    ready = start_track(store, "ONB-READY")
+    for key in REQUIRED:
+        complete(store, ready.id, key)
+    start_track(store, "ONB-EARLY", started="2027-01-20", target="2027-03-01")
+    forecast = activation_forecast(store, as_of="2027-01-25")
+    assert forecast.in_progress == 2
+    assert forecast.ready_to_finish == 1
+    assert forecast.expected_within_30_days == 2
+    assert "median 14 days" in forecast.basis

@@ -320,3 +320,103 @@ def step_durations(store: Store) -> list[StepDuration]:
             )
         )
     return result
+
+
+class Bottleneck(NamedTuple):
+    step_key: str
+    title: str
+    reached: int
+    completion_pct: float | None
+    median_days: float | None
+    waiting: int
+    verdict: str
+
+
+def bottleneck_step(store: Store) -> Bottleneck | None:
+    """The step where tracks wait longest or complete least.
+
+    Score combines waiting tracks with slow median duration;
+    a step everyone completes slowly and a step half the
+    tracks never complete are different problems, and the
+    verdict says which one this is.
+    """
+    funnel = {row.step_key: row for row in step_funnel(store)}
+    durations = {row.step_key: row for row in step_durations(store)}
+    best: Bottleneck | None = None
+    best_score = -1.0
+    for step_key, row in funnel.items():
+        if row.reached == 0:
+            continue
+        waiting = row.reached - row.done - row.waived
+        median_days = durations[step_key].median_days or 0.0
+        score = waiting * 10 + median_days
+        if score <= best_score:
+            continue
+        best_score = score
+        if row.completion_pct is not None and row.completion_pct < 50:
+            verdict = "tracks stop here: fewer than half complete it"
+        elif median_days >= 14:
+            verdict = "tracks pass, but slowly: median two weeks or more"
+        else:
+            verdict = "no severe bottleneck; this step merely leads"
+        best = Bottleneck(
+            step_key=step_key,
+            title=row.title,
+            reached=row.reached,
+            completion_pct=row.completion_pct,
+            median_days=durations[step_key].median_days,
+            waiting=waiting,
+            verdict=verdict,
+        )
+    return best
+
+
+class ActivationForecast(NamedTuple):
+    as_of: str
+    in_progress: int
+    ready_to_finish: int
+    expected_within_30_days: int
+    expected_within_90_days: int
+    overdue: int
+    basis: str
+
+
+def activation_forecast(store: Store, *, as_of: str) -> ActivationForecast:
+    """Expected activations from live tracks and median pace.
+
+    Each live track's expected finish is its start plus the
+    median days-to-active; tracks already past that estimate
+    count in the 30-day bucket only when required steps are
+    done, otherwise they are overdue work, not forecast.
+    """
+    day = parse_date("as_of", as_of)
+    times = cycle_times(store)
+    median_days = int(times.median_days_to_active or 30)
+    within_30 = 0
+    within_90 = 0
+    ready = 0
+    overdue = 0
+    live = list_onboardings(store, status="in_progress")
+    for track in live:
+        progress = onboarding_progress(store, track.id)
+        if progress.pending_required == 0:
+            ready += 1
+            within_30 += 1
+            within_90 += 1
+            continue
+        if track.target_on < day:
+            overdue += 1
+        expected_in = median_days - (day - track.started_on).days
+        if expected_in <= 30:
+            within_30 += 1
+        if expected_in <= 90:
+            within_90 += 1
+    return ActivationForecast(
+        as_of=day.isoformat(),
+        in_progress=len(live),
+        ready_to_finish=ready,
+        expected_within_30_days=within_30,
+        expected_within_90_days=within_90,
+        overdue=overdue,
+        basis=f"median {median_days} days to active over {times.active_tracks} activations",
+    )
