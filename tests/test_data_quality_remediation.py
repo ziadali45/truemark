@@ -13,6 +13,7 @@ from truemark.data_quality_remediation import (
     queue_summary,
     recurring_findings,
     remediation_queue,
+    rule_tuning_advice,
     suppression_outlook,
     suppressions_by_rule,
 )
@@ -135,3 +136,11 @@ def test_suppression_outlook_flags_expiring_and_expired(store: Store) -> None:
     by_rule = suppressions_by_rule(store, as_of="2027-01-25")
     assert by_rule[0].active == 1
     assert by_rule[0].longest_days == 20
+
+
+def test_rule_tuning_advice_keeps_proportionate_rules(store: Store) -> None:
+    _seeded_run(store)
+    advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-25")}
+    assert advice["DQ-STALE"].advice == "keep"
+    assert advice["DQ-STALE"].open_findings == 1
+    assert advice["DQ-EMAIL"].waived_pct == 0.0

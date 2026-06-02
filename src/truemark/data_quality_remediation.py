@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from truemark.data_quality import SEVERITIES
 from truemark.data_quality_findings import acknowledge_finding, resolve_finding
-from truemark.data_quality_report import resolve_run
+from truemark.data_quality_report import resolve_run, rule_effectiveness
 from truemark.dates import parse_date
 from truemark.errors import ValidationError
 from truemark.store import Store
@@ -394,3 +394,63 @@ def suppressions_by_rule(store: Store, *, as_of: str) -> list[RuleSuppressions]:
             )
         )
     return sorted(result, key=lambda row: (-row.active, -row.expired_unlifted, row.rule_code))
+
+
+class RuleTuningAdvice(NamedTuple):
+    rule_code: str
+    severity: str
+    findings: int
+    waived_pct: float | None
+    open_findings: int
+    active_suppressions: int
+    advice: str
+    reason: str
+
+
+def rule_tuning_advice(store: Store, *, as_of: str) -> list[RuleTuningAdvice]:
+    """Per-rule verdict: keep, retune, escalate or retire.
+
+    A rule mostly waived is measuring the wrong thing; a rule
+    with critical findings still open is not a tuning problem
+    at all. Advice reads effectiveness and suppression load
+    together, because either alone misleads.
+    """
+    suppressions = {row.rule_code: row for row in suppressions_by_rule(store, as_of=as_of)}
+    advice_rows: list[RuleTuningAdvice] = []
+    for row in rule_effectiveness(store):
+        waived_pct = round(100.0 * row.waived / row.findings, 1) if row.findings else None
+        active_suppressions = (
+            suppressions[row.rule_code].active if row.rule_code in suppressions else 0
+        )
+        if row.severity == "critical" and row.open_findings:
+            advice = "escalate"
+            reason = "critical findings still open; fix data before tuning the rule"
+        elif waived_pct is not None and waived_pct >= 50 and row.findings >= 4:
+            advice = "retune"
+            reason = "most findings waived; severity or threshold measures the wrong thing"
+        elif row.findings == 0 and row.runs == 0:
+            advice = "review"
+            reason = "rule has never fired in an evaluated run"
+        elif active_suppressions >= 5:
+            advice = "retune"
+            reason = "many active suppressions; the exception pile is the policy now"
+        elif row.open_findings >= 10:
+            advice = "escalate"
+            reason = "open findings accumulating faster than remediation"
+        else:
+            advice = "keep"
+            reason = "yield and closure look proportionate"
+        advice_rows.append(
+            RuleTuningAdvice(
+                rule_code=row.rule_code,
+                severity=row.severity,
+                findings=row.findings,
+                waived_pct=waived_pct,
+                open_findings=row.open_findings,
+                active_suppressions=active_suppressions,
+                advice=advice,
+                reason=reason,
+            )
+        )
+    rank = {"escalate": 0, "retune": 1, "review": 2, "keep": 3}
+    return sorted(advice_rows, key=lambda row: (rank[row.advice], row.rule_code))
