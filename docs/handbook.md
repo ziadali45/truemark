@@ -647,7 +647,11 @@ is a per-finding decision with its own reason.
 after run — the fix is not landing — and
 `data-quality ageing` bands open findings by age, where the
 over-180-days band is a defect accepted in effect without
-the waiver paperwork.
+the waiver paperwork. `data-quality suppression-outlook`
+lists suppressions expiring soon or expired unlifted, and
+`data-quality suppressions-by-rule` shows which checks get
+stepped over most; a rule carrying many long suppressions
+belongs in a severity review, not a pile of exceptions.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -660,4 +664,6 @@ saved scenario, clearing first, and `capacity portfolio`
 is the planning-review headline. A ranking is only as honest
 as the demand source behind it, so read it beside the
 scenario's own assumptions before committing people or
-overtime to the winner.
+overtime to the winner. `capacity plan-effectiveness`
+prices saved plans by backlog cleared per extra minute, so
+the cheaper sufficient plan wins the argument.

@@ -154,3 +154,11 @@ def test_remediation_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
     )
     assert resolved["changed"] == 1
     assert cli_json(lab_db, capsys, "data-quality", "recurring") == []
+    outlook = cli_json(
+        lab_db, capsys, "data-quality", "suppression-outlook", "--as-of", "2027-02-03"
+    )
+    assert outlook == []
+    by_rule = cli_json(
+        lab_db, capsys, "data-quality", "suppressions-by-rule", "--as-of", "2027-02-03"
+    )
+    assert by_rule == []

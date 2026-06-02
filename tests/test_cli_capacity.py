@@ -100,3 +100,5 @@ def test_scenario_comparison_cli(lab_db: Path, capsys: Capsys) -> None:
     assert weeks[0]["backlog_delta_minutes"] == -10
     portfolio = cli_json(lab_db, capsys, "capacity", "portfolio")
     assert portfolio["scenarios"] == 2 and portfolio["clearing"] == 1
+    effectiveness = cli_json(lab_db, capsys, "capacity", "plan-effectiveness", "1")
+    assert effectiveness == []
