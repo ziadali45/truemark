@@ -1,16 +1,12 @@
 """Accreditation scope CLI commands."""
 
 import argparse
-from typing import Any
 
 from truemark import accreditation_readiness as readiness
 from truemark import cli_common as cc
 from truemark.accreditation import create_scope, get_scope
 from truemark.accreditation_assessments import list_assessments, record_assessment
 from truemark.accreditation_checks import check_claim, list_scopes, set_scope_status
-from truemark.store import Store
-
-Args = argparse.Namespace
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -118,41 +114,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_readiness(group)
 
 
-def _expiry(store: Store, args: Args) -> Any:
-    return readiness.expiry_horizon(store, as_of=cc.as_of_text(args), within_days=args.within_days)
-
-
-def _gaps(store: Store, args: Args) -> Any:
-    return readiness.coverage_gaps(
-        store,
-        parameter=args.parameter,
-        unit=args.unit,
-        range_low=args.range_low,
-        range_high=args.range_high,
-        as_of=cc.as_of_text(args),
-    )
-
-
-def _coverage(store: Store, args: Args) -> Any:
-    return readiness.parameter_coverage(store, as_of=cc.as_of_text(args))
-
-
-def _scorecard(store: Store, args: Args) -> Any:
-    return readiness.readiness_scorecard(store, as_of=cc.as_of_text(args))
-
-
-def _totals(store: Store, args: Args) -> Any:
-    return readiness.readiness_totals(store, as_of=cc.as_of_text(args))
-
-
-def _branch_coverage(store: Store, args: Args) -> Any:
-    return readiness.branch_coverage(store, as_of=cc.as_of_text(args))
-
-
-def _body_coverage(store: Store, args: Args) -> Any:
-    return readiness.body_coverage(store, as_of=cc.as_of_text(args))
-
-
 def _register_readiness(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
@@ -160,7 +121,7 @@ def _register_readiness(
         group,
         "expiry",
         "active scopes by time left before validity ends",
-        _expiry,
+        cc.producer(readiness.expiry_horizon, "as_of@ within_days"),
         cc.cols("scope_code parameter unit valid_to days_left bucket"),
         as_of=True,
     )
@@ -169,7 +130,7 @@ def _register_readiness(
         group,
         "gaps",
         "holes in accredited coverage over an interval",
-        _gaps,
+        cc.producer(readiness.coverage_gaps, "parameter unit range_low range_high as_of@"),
         cc.cols("parameter unit gap_low gap_high width"),
         as_of=True,
         flags=("--parameter", "--unit", "--range-low", "--range-high"),
@@ -178,7 +139,7 @@ def _register_readiness(
         group,
         "coverage",
         "standing claim per parameter and unit",
-        _coverage,
+        cc.producer(readiness.parameter_coverage, "as_of@"),
         cc.cols("parameter unit active_scopes suspended_scopes covered_low covered_high"),
         as_of=True,
     )
@@ -193,7 +154,7 @@ def _register_readiness(
         group,
         "scorecard",
         "every scope judged ready, at-risk or not-ready",
-        _scorecard,
+        cc.producer(readiness.readiness_scorecard, "as_of@"),
         cc.cols("scope_code parameter status verdict reasons next_assessment_on"),
         as_of=True,
     )
@@ -201,14 +162,14 @@ def _register_readiness(
         group,
         "readiness-totals",
         "scorecard headline counts",
-        cc.fields_handler(_totals),
+        cc.fields_handler(cc.producer(readiness.readiness_totals, "as_of@")),
         as_of=True,
     )
     cc.add_table_leaf(
         group,
         "branch-coverage",
         "standing claim per branch",
-        _branch_coverage,
+        cc.producer(readiness.branch_coverage, "as_of@"),
         cc.cols("branch_code active_scopes suspended_scopes parameters nearest_expiry"),
         as_of=True,
     )
@@ -216,7 +177,7 @@ def _register_readiness(
         group,
         "body-coverage",
         "claims grouped by accrediting body",
-        _body_coverage,
+        cc.producer(readiness.body_coverage, "as_of@"),
         cc.cols("accrediting_body scopes active_scopes nearest_expiry certificate_refs"),
         as_of=True,
     )

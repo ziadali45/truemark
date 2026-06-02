@@ -19,13 +19,9 @@ second week is an owner problem, not a customer problem.
 """
 
 import argparse
-from typing import Any
 
 from truemark import cli_common as cc
 from truemark import onboarding, onboarding_analytics
-from truemark.store import Store
-
-Args = argparse.Namespace
 
 _START_SPEC = "actor customer_id:customer code owner started_on target_on note?"
 _COMPLETE_SPEC = "actor onboarding_id:id step_key done_on:on note"
@@ -130,20 +126,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_analytics(group)
 
 
-def _owners(store: Store, args: Args) -> Any:
-    return onboarding_analytics.owner_load(store, as_of=cc.as_of_text(args))
-
-
-def _stalled(store: Store, args: Args) -> Any:
-    return onboarding_analytics.stall_report(
-        store, as_of=cc.as_of_text(args), quiet_days=args.quiet_days
-    )
-
-
-def _forecast(store: Store, args: Args) -> Any:
-    return onboarding_analytics.activation_forecast(store, as_of=cc.as_of_text(args))
-
-
 def _register_analytics(
     group: "argparse._SubParsersAction[argparse.ArgumentParser]",
 ) -> None:
@@ -158,7 +140,7 @@ def _register_analytics(
         cc.table(
             "owners",
             "live load and track record per owner",
-            _owners,
+            cc.producer(onboarding_analytics.owner_load, "as_of@"),
             "owner in_progress overdue ready_to_finish active abandoned",
             as_of=True,
         ),
@@ -179,7 +161,7 @@ def _register_analytics(
         group,
         "stalled",
         "in-progress tracks gone quiet",
-        _stalled,
+        cc.producer(onboarding_analytics.stall_report, "as_of@ quiet_days"),
         cc.cols("code owner next_step days_quiet days_overdue bucket"),
         as_of=True,
     )
@@ -200,6 +182,6 @@ def _register_analytics(
         group,
         "forecast",
         "expected activations from live tracks",
-        cc.fields_handler(_forecast),
+        cc.fields_handler(cc.producer(onboarding_analytics.activation_forecast, "as_of@")),
         as_of=True,
     )
