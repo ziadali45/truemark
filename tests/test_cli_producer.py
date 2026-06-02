@@ -36,6 +36,18 @@ def test_parse_producer_spec_refuses_bad_tokens(spec: str) -> None:
         parse_producer_spec(spec)
 
 
+def test_producer_as_of_token_defaults_to_today() -> None:
+    from datetime import date
+
+    def report(store: Store, *, as_of: str) -> str:
+        return as_of
+
+    produce = producer(report, "as_of@")
+    with Store.open(":memory:") as store:
+        assert produce(store, argparse.Namespace(as_of=None)) == date.today().isoformat()
+        assert produce(store, argparse.Namespace(as_of="2027-01-01")) == "2027-01-01"
+
+
 def test_producer_refuses_kwarg_the_function_does_not_take() -> None:
     with pytest.raises(ValueError, match="takes no 'owner'"):
         producer(_record, "actor owner")

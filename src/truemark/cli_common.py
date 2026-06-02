@@ -388,7 +388,7 @@ class ProducerToken(NamedTuple):
 _TOKEN = re.compile(
     r"^(?P<kwarg>[a-z_][a-z0-9_]*)"
     r"(?::(?P<attr>[a-z_][a-z0-9_]*))?"
-    r"(?P<suffix>\$[?]?|#[?]?|[?])?"
+    r"(?P<suffix>\$[?]?|#[?]?|[?@])?"
     r"(?:~(?P<fallback>[A-Za-z0-9_.\-]+))?$"
 )
 _CONSTANT = re.compile(r"^(?P<kwarg>[a-z_][a-z0-9_]*)=(?P<value>[A-Za-z0-9_.\-]+)$")
@@ -418,7 +418,7 @@ def parse_producer_spec(spec: str) -> tuple[ProducerToken, ...]:
             if match is None:
                 raise ValueError(f"invalid producer spec token: {raw!r} in {spec!r}")
             suffix = match.group("suffix") or ""
-            convert = suffix[0] if suffix[:1] in ("$", "#") else ""
+            convert = suffix[0] if suffix[:1] in ("$", "#", "@") else ""
             token = ProducerToken(
                 kwarg=match.group("kwarg"),
                 attr=match.group("attr") or match.group("kwarg"),
@@ -471,8 +471,10 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
     and ``active=false`` passes a constant the leaf itself decides.
     A trailing ``$`` parses a dollar amount into cents and ``#``
     parses an integer; ``$?``/``#?`` pass None when the flag is
-    absent, for optional money and count arguments. The spec is
-    parsed and checked against ``fn``'s signature here, once.
+    absent, for optional money and count arguments. A trailing
+    ``@`` passes an as-of date defaulting to today, replacing
+    the one-line wrapper each report leaf used to carry. The
+    spec is parsed and checked against ``fn``'s signature here.
     """
     tokens = parse_producer_spec(spec)
     _check_spec_against_signature(fn, tokens, spec)
@@ -488,6 +490,8 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
                 value = parse_cents(token.attr, value) if value else None
             elif token.convert == "#":
                 value = int(value) if value not in (None, "") else None
+            elif token.convert == "@":
+                value = value or date.today().isoformat()
             if token.convert:
                 if value is None and token.fallback:
                     value = int(token.fallback)
