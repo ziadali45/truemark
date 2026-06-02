@@ -203,4 +203,11 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
             "week_start left_backlog_minutes right_backlog_minutes backlog_delta_minutes",
             **pair,
         ),
+        cc.table(
+            "plan-effectiveness",
+            "saved plans priced per extra minute",
+            cc.producer(compare.plan_effectiveness, "scenario_id:id"),
+            "plan_code status extra_minutes_per_week backlog_cleared_minutes clears verdict",
+            id_scoped=True,
+        ),
     )

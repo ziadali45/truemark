@@ -113,6 +113,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity plan-create`
 - `truemark capacity plan-discard`
 - `truemark capacity plan-evaluate`
+- `truemark capacity plan-effectiveness`
 - `truemark capacity plan-show`
 - `truemark capacity plans`
 - `truemark capacity portfolio`
@@ -282,7 +283,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality summary`
 - `truemark data-quality suppress`
 - `truemark data-quality suppression-lift`
+- `truemark data-quality suppression-outlook`
 - `truemark data-quality suppressions`
+- `truemark data-quality suppressions-by-rule`
 - `truemark data-quality trend`
 - `truemark data-quality waive`
 - `truemark data-review add-finding`

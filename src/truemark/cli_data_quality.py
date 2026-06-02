@@ -289,3 +289,20 @@ def _register_remediation(
         _bulk("acknowledged"),
         _bulk("resolved"),
     )
+    cc.add_table_leaf(
+        group,
+        "suppression-outlook",
+        "suppressions expiring soon or expired unlifted",
+        cc.producer(remediation.suppression_outlook, "as_of within_days:within#~30"),
+        cc.cols("suppression_id rule_code entity_code until_on days_left state"),
+        flags=("--as-of",),
+        optional_flags=("--within",),
+    )
+    cc.add_table_leaf(
+        group,
+        "suppressions-by-rule",
+        "suppression load per rule",
+        cc.producer(remediation.suppressions_by_rule, "as_of"),
+        cc.cols("rule_code active lifted expired_unlifted longest_days"),
+        flags=("--as-of",),
+    )
