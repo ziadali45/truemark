@@ -181,3 +181,11 @@ def _register_readiness(
         cc.cols("accrediting_body scopes active_scopes nearest_expiry certificate_refs"),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "assessment-cadence",
+        "how regularly each scope is assessed",
+        cc.producer(readiness.assessment_cadence, "as_of@"),
+        cc.cols("scope_code assessments last_assessed_on next_assessment_on state"),
+        as_of=True,
+    )

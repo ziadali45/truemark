@@ -211,3 +211,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
             id_scoped=True,
         ),
     )
+    cc.add_leaf(
+        group,
+        "winner-flip",
+        "demand level where the comparison winner flips",
+        cc.fields_handler(cc.producer(compare.winner_flip_point, "left_id:left right_id:right")),
+        required_ids=("--left", "--right"),
+    )

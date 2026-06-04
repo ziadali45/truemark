@@ -306,3 +306,11 @@ def _register_remediation(
         cc.cols("rule_code active lifted expired_unlifted longest_days"),
         flags=("--as-of",),
     )
+    cc.add_table_leaf(
+        group,
+        "rule-tuning",
+        "keep, retune, escalate or review per rule",
+        cc.producer(remediation.rule_tuning_advice, "as_of"),
+        cc.cols("rule_code severity findings waived_pct open_findings advice"),
+        flags=("--as-of",),
+    )

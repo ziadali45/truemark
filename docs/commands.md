@@ -123,6 +123,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity scenario-compare`
 - `truemark capacity scenario-ranking`
 - `truemark capacity scenario-weeks`
+- `truemark capacity winner-flip`
 - `truemark certificate amend`
 - `truemark certificate chain`
 - `truemark certificate check`
@@ -276,6 +277,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality rule-pack`
 - `truemark data-quality rule-retune`
 - `truemark data-quality rule-show`
+- `truemark data-quality rule-tuning`
 - `truemark data-quality rules`
 - `truemark data-quality run-show`
 - `truemark data-quality runs`
@@ -581,6 +583,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark onboarding history`
 - `truemark onboarding list`
 - `truemark onboarding overdue`
+- `truemark onboarding owner-forecast`
 - `truemark onboarding owners`
 - `truemark onboarding progress`
 - `truemark onboarding show`
@@ -782,6 +785,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark risk status`
 - `truemark risk summary`
 - `truemark scope assess`
+- `truemark scope assessment-cadence`
 - `truemark scope assessments`
 - `truemark scope body-coverage`
 - `truemark scope branch-coverage`

@@ -185,3 +185,11 @@ def _register_analytics(
         cc.fields_handler(cc.producer(onboarding_analytics.activation_forecast, "as_of@")),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "owner-forecast",
+        "expected activations per owner, risk named",
+        cc.producer(onboarding_analytics.owner_forecast, "as_of@"),
+        cc.cols("owner live_tracks expected_activations_30d overdue_targets risk"),
+        as_of=True,
+    )
