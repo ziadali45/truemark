@@ -12,9 +12,12 @@ would give on that day.
 
 from datetime import date
 from decimal import Decimal
+from itertools import pairwise
+from statistics import median
 from typing import NamedTuple
 
 from truemark.accreditation import AccreditationScope, get_scope
+from truemark.accreditation_assessments import list_assessments
 from truemark.accreditation_checks import list_scopes
 from truemark.branches import list_branches
 from truemark.dates import parse_date
@@ -392,3 +395,55 @@ def body_coverage(store: Store, *, as_of: str) -> list[BodyCoverage]:
             )
         )
     return rows
+
+
+class AssessmentCadence(NamedTuple):
+    scope_code: str
+    assessments: int
+    last_assessed_on: date | None
+    next_assessment_on: date | None
+    median_gap_days: float | None
+    longest_gap_days: int | None
+    state: str
+
+
+def assessment_cadence(store: Store, *, as_of: str) -> list[AssessmentCadence]:
+    """How regularly each scope is actually assessed.
+
+    A scope assessed once, years ago, with no next date is a
+    claim running on memory. Cadence reads the gaps between
+    assessments, not just the latest date, so a scope that
+    was regular and then stopped reads differently from one
+    that was always sporadic.
+    """
+    day = parse_date("as_of", as_of)
+    rows: list[AssessmentCadence] = []
+    for scope in list_scopes(store):
+        history = list_assessments(store, scope.id)
+        assessed = [entry.assessed_on for entry in history]
+        gaps = [(later - earlier).days for earlier, later in pairwise(assessed)]
+        latest = history[-1] if history else None
+        next_due = latest.next_assessment_on if latest else None
+        if not history:
+            state = "never assessed"
+        elif next_due is not None and next_due < day:
+            state = "overdue"
+        elif next_due is None:
+            state = "no next date recorded"
+        elif (next_due - day).days <= 90:
+            state = "due within 90 days"
+        else:
+            state = "scheduled"
+        rows.append(
+            AssessmentCadence(
+                scope_code=scope.code,
+                assessments=len(history),
+                last_assessed_on=assessed[-1] if assessed else None,
+                next_assessment_on=next_due,
+                median_gap_days=float(median(gaps)) if gaps else None,
+                longest_gap_days=max(gaps) if gaps else None,
+                state=state,
+            )
+        )
+    rank = {"overdue": 0, "never assessed": 1, "no next date recorded": 2}
+    return sorted(rows, key=lambda row: (rank.get(row.state, 3), row.scope_code))

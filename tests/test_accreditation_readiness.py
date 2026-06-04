@@ -9,6 +9,7 @@ from truemark.accreditation import create_scope
 from truemark.accreditation_assessments import record_assessment
 from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
+    assessment_cadence,
     body_coverage,
     branch_coverage,
     cmc_profile,
@@ -236,3 +237,22 @@ def test_branch_coverage_names_unscoped_claims_last(store: Store) -> None:
     by_body = {row.accrediting_body: row for row in bodies}
     assert by_body["National Accreditation Body"].certificate_refs == 1
     assert by_body["(none recorded)"].scopes == 1
+
+
+def test_assessment_cadence_states(store: Store) -> None:
+    scope_id = add_scope(store, "SCOPE-CAD")
+    add_scope(store, "SCOPE-NONE", low="300", high="600")
+    record_assessment(
+        store,
+        scope_id=scope_id,
+        assessed_on="2026-01-10",
+        assessor="UKAS",
+        outcome="continued",
+        next_assessment_on="2027-01-10",
+        actor="alice",
+        note="",
+    )
+    rows = {row.scope_code: row for row in assessment_cadence(store, as_of="2026-12-26")}
+    assert rows["SCOPE-CAD"].state == "due within 90 days"
+    assert rows["SCOPE-CAD"].assessments == 1
+    assert rows["SCOPE-NONE"].state == "never assessed"
