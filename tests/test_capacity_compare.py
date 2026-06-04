@@ -9,7 +9,9 @@ from truemark.capacity_compare import (
     plan_effectiveness,
     portfolio_summary,
     scenario_ranking,
+    sensitivity_comparison,
     week_by_week,
+    winner_flip_point,
 )
 from truemark.capacity_sim import create_scenario
 from truemark.capacity_whatif_plans import create_plan
@@ -109,3 +111,14 @@ def test_plan_effectiveness_prices_clearance_per_extra_minute(store: Store) -> N
     assert rows[0].clears is True
     assert rows[0].backlog_cleared_minutes == 10
     assert str(rows[0].cleared_per_extra_minute) == "1.00"
+
+
+def test_sensitivity_comparison_sweeps_both_scenarios(store: Store) -> None:
+    tight_id, staffed_id = seed_scenarios(store)
+    rows = sensitivity_comparison(store, tight_id, staffed_id, ["0.5", "1", "2"])
+    assert [str(row.multiplier) for row in rows] == ["0.5", "1", "2"]
+    assert rows[0].left_breach_weeks == 0
+    assert rows[1].winner == "CAP-STAFFED"
+    flip = winner_flip_point(store, tight_id, staffed_id)
+    assert flip.left_code == "CAP-TIGHT"
+    assert flip.verdict

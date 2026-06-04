@@ -15,6 +15,7 @@ from truemark import capacity_sim as sim
 from truemark.capacity_whatif_plans import evaluate_plan, list_plans, plan_inputs
 from truemark.errors import ValidationError
 from truemark.store import Store
+from truemark.validation import parse_decimal
 
 
 class ScenarioFigures(NamedTuple):
@@ -263,4 +264,93 @@ def plan_effectiveness(store: Store, scenario_id: int) -> list[PlanEffectiveness
             row.extra_minutes_per_week,
             row.plan_code,
         ),
+    )
+
+
+class SensitivityComparison(NamedTuple):
+    multiplier: Decimal
+    left_breach_weeks: int
+    right_breach_weeks: int
+    left_final_backlog_minutes: int
+    right_final_backlog_minutes: int
+    winner: str
+
+
+def sensitivity_comparison(
+    store: Store, left_id: int, right_id: int, multipliers: list[str]
+) -> list[SensitivityComparison]:
+    """Two scenarios swept over the same demand multipliers.
+
+    A plan that wins at today's demand but loses at a fifth
+    more is a fragile plan; the sweep shows where the winner
+    flips, which is the number a planner actually needs.
+    """
+    if left_id == right_id:
+        raise ValidationError("compare needs two different scenarios")
+    if not multipliers or len(multipliers) > 20:
+        raise ValidationError("sensitivity needs between 1 and 20 multipliers")
+    left = sim.get_scenario(store, left_id)
+    right = sim.get_scenario(store, right_id)
+    left_inputs = sim.weekly_inputs(store, left)
+    right_inputs = sim.weekly_inputs(store, right)
+    rows: list[SensitivityComparison] = []
+    for text in multipliers:
+        multiplier = _multiplier(text)
+        left_weeks = sim.simulate_weeks(left_inputs, multiplier)
+        right_weeks = sim.simulate_weeks(right_inputs, multiplier)
+        left_breaches = sum(1 for week in left_weeks if week.breach)
+        right_breaches = sum(1 for week in right_weeks if week.breach)
+        left_backlog = left_weeks[-1].backlog_minutes if left_weeks else 0
+        right_backlog = right_weeks[-1].backlog_minutes if right_weeks else 0
+        if (left_breaches, left_backlog) < (right_breaches, right_backlog):
+            winner = left.code
+        elif (right_breaches, right_backlog) < (left_breaches, left_backlog):
+            winner = right.code
+        else:
+            winner = ""
+        rows.append(
+            SensitivityComparison(
+                multiplier=multiplier,
+                left_breach_weeks=left_breaches,
+                right_breach_weeks=right_breaches,
+                left_final_backlog_minutes=left_backlog,
+                right_final_backlog_minutes=right_backlog,
+                winner=winner,
+            )
+        )
+    return rows
+
+
+def _multiplier(text: str) -> Decimal:
+    multiplier = parse_decimal("multiplier", text)
+    if not 0 < multiplier <= 10:
+        raise ValidationError(f"multiplier {text!r} must be above 0 and at most 10")
+    return multiplier
+
+
+class FlipPoint(NamedTuple):
+    left_code: str
+    right_code: str
+    flip_multiplier: Decimal | None
+    verdict: str
+
+
+def winner_flip_point(store: Store, left_id: int, right_id: int) -> FlipPoint:
+    """First swept multiplier where the comparison winner changes."""
+    sweep = [str(Decimal(step) / 10) for step in range(5, 31, 5)]
+    rows = sensitivity_comparison(store, left_id, right_id, sweep)
+    first_winner = rows[0].winner if rows else ""
+    for row in rows[1:]:
+        if row.winner and first_winner and row.winner != first_winner:
+            return FlipPoint(
+                left_code=sim.get_scenario(store, left_id).code,
+                right_code=sim.get_scenario(store, right_id).code,
+                flip_multiplier=row.multiplier,
+                verdict=f"winner flips to {row.winner} at x{row.multiplier} demand",
+            )
+    return FlipPoint(
+        left_code=sim.get_scenario(store, left_id).code,
+        right_code=sim.get_scenario(store, right_id).code,
+        flip_multiplier=None,
+        verdict="winner does not flip between x0.5 and x3 demand",
     )
