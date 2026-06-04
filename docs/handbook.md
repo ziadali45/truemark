@@ -609,6 +609,9 @@ at-risk means it stands but the next visit will probe it.
 with unscoped claims named UNSCOPED, and
 `scope body-coverage` groups claims by accrediting body,
 because renewal is negotiated per body.
+`scope assessment-cadence` reads the gaps between
+assessments, so a scope that was regular and stopped reads
+differently from one that was always sporadic.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -629,7 +632,8 @@ once a step becomes the next step.
 `onboarding bottleneck` names the step where tracks wait
 longest or stop, and `onboarding forecast` expects
 activations from live tracks at the median pace, ready
-tracks first.
+tracks first. `onboarding owner-forecast` splits that
+expectation per owner and names concentration risk.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -652,6 +656,8 @@ lists suppressions expiring soon or expired unlifted, and
 `data-quality suppressions-by-rule` shows which checks get
 stepped over most; a rule carrying many long suppressions
 belongs in a severity review, not a pile of exceptions.
+`data-quality rule-tuning` gives each rule a keep, retune,
+escalate or review verdict from yield and suppression load.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -667,3 +673,5 @@ scenario's own assumptions before committing people or
 overtime to the winner. `capacity plan-effectiveness`
 prices saved plans by backlog cleared per extra minute, so
 the cheaper sufficient plan wins the argument.
+`capacity winner-flip` sweeps demand from half to triple
+and names where the winning scenario changes.
