@@ -247,7 +247,7 @@ def test_assessment_cadence_states(store: Store) -> None:
         scope_id=scope_id,
         assessed_on="2026-01-10",
         assessor="UKAS",
-        outcome="continued",
+        outcome="confirmed",
         next_assessment_on="2027-01-10",
         actor="alice",
         note="",
