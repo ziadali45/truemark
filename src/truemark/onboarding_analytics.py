@@ -420,3 +420,56 @@ def activation_forecast(store: Store, *, as_of: str) -> ActivationForecast:
         overdue=overdue,
         basis=f"median {median_days} days to active over {times.active_tracks} activations",
     )
+
+
+class OwnerForecast(NamedTuple):
+    owner: str
+    live_tracks: int
+    expected_activations_30d: int
+    overdue_targets: int
+    oldest_live_days: int | None
+    risk: str
+
+
+def owner_forecast(store: Store, *, as_of: str) -> list[OwnerForecast]:
+    """Expected activations per owner over the next 30 days.
+
+    The lab-wide forecast hides concentration: one owner
+    carrying every ready track is a single absence away from
+    missing the month. Risk names that concentration.
+    """
+    day = parse_date("as_of", as_of)
+    median_days = int(cycle_times(store).median_days_to_active or 30)
+    tracks = list_onboardings(store, status="in_progress")
+    owners = sorted({track.owner for track in tracks})
+    rows: list[OwnerForecast] = []
+    for owner in owners:
+        mine = [track for track in tracks if track.owner == owner]
+        expected = 0
+        for track in mine:
+            ready = onboarding_progress(store, track.id).pending_required == 0
+            expected_in = median_days - (day - track.started_on).days
+            if ready or expected_in <= 30:
+                expected += 1
+        oldest = max((day - track.started_on).days for track in mine) if mine else None
+        overdue = sum(1 for track in mine if track.target_on < day)
+        if overdue and expected == 0:
+            risk = "stuck"
+        elif len(mine) >= 5:
+            risk = "concentrated"
+        elif overdue:
+            risk = "behind"
+        else:
+            risk = "steady"
+        rows.append(
+            OwnerForecast(
+                owner=owner,
+                live_tracks=len(mine),
+                expected_activations_30d=expected,
+                overdue_targets=overdue,
+                oldest_live_days=oldest,
+                risk=risk,
+            )
+        )
+    rank = {"stuck": 0, "concentrated": 1, "behind": 2, "steady": 3}
+    return sorted(rows, key=lambda row: (rank[row.risk], row.owner))

@@ -7,6 +7,7 @@ from truemark.onboarding_analytics import (
     bottleneck_step,
     cycle_times,
     monthly_cohorts,
+    owner_forecast,
     owner_load,
     stall_report,
     step_durations,
@@ -191,3 +192,11 @@ def test_activation_forecast_counts_ready_tracks_first(store: Store) -> None:
     assert forecast.ready_to_finish == 1
     assert forecast.expected_within_30_days == 2
     assert "median 14 days" in forecast.basis
+
+
+def test_owner_forecast_names_risk(store: Store) -> None:
+    start_track(store, "ONB-F1", owner="sam")
+    rows = owner_forecast(store, as_of="2027-01-20")
+    assert rows[0].owner == "sam"
+    assert rows[0].live_tracks == 1
+    assert rows[0].risk in ("steady", "behind", "stuck", "concentrated")
