@@ -78,3 +78,5 @@ def test_scope_readiness_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]
     assert branches[0]["branch_code"] == "UNSCOPED"
     bodies = cli_json(lab_db, capsys, "scope", "body-coverage", "--as-of", "2026-12-26")
     assert bodies[0]["accrediting_body"] == "(none recorded)"
+    cadence = cli_json(lab_db, capsys, "scope", "assessment-cadence", "--as-of", "2026-12-26")
+    assert cadence[0]["state"] == "never assessed"
