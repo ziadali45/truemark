@@ -162,3 +162,5 @@ def test_remediation_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
         lab_db, capsys, "data-quality", "suppressions-by-rule", "--as-of", "2027-02-03"
     )
     assert by_rule == []
+    tuning = cli_json(lab_db, capsys, "data-quality", "rule-tuning", "--as-of", "2027-02-03")
+    assert tuning and tuning[0]["advice"] in ("keep", "retune", "escalate", "review")
