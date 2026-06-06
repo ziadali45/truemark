@@ -18,6 +18,7 @@ from truemark.accreditation_readiness import (
     parameter_coverage,
     readiness_scorecard,
     readiness_totals,
+    renewal_plan,
 )
 from truemark.branches import create_branch
 from truemark.errors import ValidationError
@@ -256,3 +257,12 @@ def test_assessment_cadence_states(store: Store) -> None:
     assert rows["SCOPE-CAD"].state == "due within 90 days"
     assert rows["SCOPE-CAD"].assessments == 1
     assert rows["SCOPE-NONE"].state == "never assessed"
+
+
+def test_renewal_plan_counts_back_from_validity(store: Store) -> None:
+    add_scope(store, "SCOPE-REN", valid_to="2027-06-30")
+    tasks = renewal_plan(store, as_of="2026-12-26")
+    assert len(tasks) == 5
+    assert tasks[0].task == "evidence pack assembled"
+    assert tasks[-1].task == "findings closed"
+    assert all(not task.overdue for task in tasks)

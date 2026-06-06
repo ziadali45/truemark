@@ -10,7 +10,7 @@ quality manager rehearses with is the answer the register
 would give on that day.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from itertools import pairwise
 from statistics import median
@@ -447,3 +447,47 @@ def assessment_cadence(store: Store, *, as_of: str) -> list[AssessmentCadence]:
         )
     rank = {"overdue": 0, "never assessed": 1, "no next date recorded": 2}
     return sorted(rows, key=lambda row: (rank.get(row.state, 3), row.scope_code))
+
+
+class RenewalTask(NamedTuple):
+    scope_code: str
+    task: str
+    due_on: date
+    days_left: int
+    overdue: bool
+
+
+def renewal_plan(store: Store, *, as_of: str, within_days: int = 365) -> list[RenewalTask]:
+    """Dated renewal tasks for scopes expiring inside the window.
+
+    Renewal fails by drift, not by decision: evidence pack,
+    internal audit, application and assessment each need a
+    date counted back from validity end, so the plan exists
+    before the year it protects.
+    """
+    if not 30 <= within_days <= 1095:
+        raise ValidationError("within_days must be between 30 and 1095")
+    day = parse_date("as_of", as_of)
+    offsets = (
+        ("evidence pack assembled", 180),
+        ("internal audit of scope complete", 150),
+        ("renewal application submitted", 120),
+        ("assessment visit held", 60),
+        ("findings closed", 30),
+    )
+    tasks: list[RenewalTask] = []
+    for row in expiry_horizon(store, as_of=as_of, within_days=within_days):
+        if row.valid_to is None:
+            continue
+        for task, offset in offsets:
+            due = row.valid_to - timedelta(days=offset)
+            tasks.append(
+                RenewalTask(
+                    scope_code=row.scope_code,
+                    task=task,
+                    due_on=due,
+                    days_left=(due - day).days,
+                    overdue=due < day,
+                )
+            )
+    return sorted(tasks, key=lambda task: (task.due_on, task.scope_code, task.task))
