@@ -7,6 +7,7 @@ from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
     plan_effectiveness,
+    plan_portfolio,
     portfolio_summary,
     scenario_ranking,
     sensitivity_comparison,
@@ -122,3 +123,10 @@ def test_sensitivity_comparison_sweeps_both_scenarios(store: Store) -> None:
     flip = winner_flip_point(store, tight_id, staffed_id)
     assert flip.left_code == "CAP-TIGHT"
     assert flip.verdict
+
+
+def test_plan_portfolio_names_verdicts(store: Store) -> None:
+    seed_scenarios(store)
+    rows = plan_portfolio(store)
+    assert [row.scenario_code for row in rows] == ["CAP-STAFFED", "CAP-TIGHT"]
+    assert all(row.verdict == "no plans saved" for row in rows)

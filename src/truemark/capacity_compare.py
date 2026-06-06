@@ -354,3 +354,47 @@ def winner_flip_point(store: Store, left_id: int, right_id: int) -> FlipPoint:
         flip_multiplier=None,
         verdict="winner does not flip between x0.5 and x3 demand",
     )
+
+
+class PlanPortfolioRow(NamedTuple):
+    scenario_code: str
+    plans: int
+    adopted: int
+    cheapest_clearing_plan: str
+    cheapest_extra_minutes: int | None
+    verdict: str
+
+
+def plan_portfolio(store: Store) -> list[PlanPortfolioRow]:
+    """Saved-plan position per scenario, cheapest clearing named.
+
+    Portfolio summary counts scenarios; this counts the plans
+    attached to them, because a scenario with no clearing
+    plan is a forecast, while one with a priced clearing
+    plan is a decision waiting for a signature.
+    """
+    rows: list[PlanPortfolioRow] = []
+    for scenario in sim.list_scenarios(store):
+        plans = plan_effectiveness(store, scenario.id)
+        clearing = [plan for plan in plans if plan.clears]
+        cheapest = min(clearing, key=lambda plan: plan.extra_minutes_per_week, default=None)
+        adopted = sum(1 for plan in plans if plan.status == "adopted")
+        if adopted:
+            verdict = "plan adopted"
+        elif cheapest is not None:
+            verdict = "clearing plan priced, not adopted"
+        elif plans:
+            verdict = "plans saved, none clears"
+        else:
+            verdict = "no plans saved"
+        rows.append(
+            PlanPortfolioRow(
+                scenario_code=scenario.code,
+                plans=len(plans),
+                adopted=adopted,
+                cheapest_clearing_plan=cheapest.plan_code if cheapest else "",
+                cheapest_extra_minutes=(cheapest.extra_minutes_per_week if cheapest else None),
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: row.scenario_code)
