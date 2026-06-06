@@ -13,6 +13,7 @@ from truemark.data_quality_remediation import (
     queue_summary,
     recurring_findings,
     remediation_queue,
+    remediation_sla,
     rule_tuning_advice,
     suppression_outlook,
     suppressions_by_rule,
@@ -144,3 +145,11 @@ def test_rule_tuning_advice_keeps_proportionate_rules(store: Store) -> None:
     assert advice["DQ-STALE"].advice == "keep"
     assert advice["DQ-STALE"].open_findings == 1
     assert advice["DQ-EMAIL"].waived_pct == 0.0
+
+
+def test_remediation_sla_by_severity(store: Store) -> None:
+    _seeded_run(store)
+    rows = {row.severity: row for row in remediation_sla(store, as_of="2027-01-25")}
+    assert set(rows) == {"critical", "high", "medium", "low"}
+    assert sum(row.open_findings for row in rows.values()) >= 1
+    assert rows["critical"].target_days == 7

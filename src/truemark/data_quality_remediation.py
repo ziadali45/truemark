@@ -454,3 +454,51 @@ def rule_tuning_advice(store: Store, *, as_of: str) -> list[RuleTuningAdvice]:
         )
     rank = {"escalate": 0, "retune": 1, "review": 2, "keep": 3}
     return sorted(advice_rows, key=lambda row: (rank[row.advice], row.rule_code))
+
+
+class SlaRow(NamedTuple):
+    severity: str
+    target_days: int
+    open_findings: int
+    within_target: int
+    breached: int
+    oldest_days: int | None
+    breach_pct: float | None
+
+
+_SLA_TARGETS = {"critical": 7, "high": 14, "medium": 30, "low": 90}
+
+
+def remediation_sla(store: Store, *, as_of: str) -> list[SlaRow]:
+    """Open findings judged against severity response targets.
+
+    The queue orders work; the SLA report judges the system.
+    A severity whose findings mostly breach is understaffed
+    or over-generated, and either answer is a management
+    decision, not another reminder.
+    """
+    parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT severity, age_days FROM data_quality_findings"
+        " WHERE status IN ('open', 'acknowledged')"
+    )
+    by_severity: dict[str, list[int]] = {name: [] for name in _SLA_TARGETS}
+    for row in rows:
+        age = 0 if row["age_days"] is None else int(row["age_days"])
+        by_severity.setdefault(str(row["severity"]), []).append(age)
+    result: list[SlaRow] = []
+    for severity, target in _SLA_TARGETS.items():
+        ages = by_severity.get(severity, [])
+        breached = sum(1 for age in ages if age > target)
+        result.append(
+            SlaRow(
+                severity=severity,
+                target_days=target,
+                open_findings=len(ages),
+                within_target=len(ages) - breached,
+                breached=breached,
+                oldest_days=max(ages) if ages else None,
+                breach_pct=round(100.0 * breached / len(ages), 1) if ages else None,
+            )
+        )
+    return result
