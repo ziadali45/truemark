@@ -184,7 +184,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "depreciation-annual",
                 "depreciation charged in a calendar year",
-                lambda store, args: annual_charge_summary(store, year=args.year),
+                cc.producer(annual_charge_summary, "year"),
                 "asset_code method year charge_cents accumulated_cents closing_cents",
             )
         ],
@@ -200,9 +200,7 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.table(
                 "replacement-scores",
                 "replacement score per asset, worst first",
-                lambda store, args: replacement.replacement_scores(
-                    store, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(replacement.replacement_scores, "as_of@"),
                 "asset_code category status age_months age_ratio_pct"
                 " maintenance_events_12m maintenance_cost_12m_cents"
                 " book_value_cents score tier",
@@ -211,27 +209,21 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.table(
                 "replacement-schedule",
                 "assets due for replacement inside the horizon",
-                lambda store, args: replacement.replacement_schedule(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.replacement_schedule, "as_of@ horizon_months"),
                 "asset_code category tier score replace_on estimated_cost_cents book_value_cents",
                 as_of=True,
             ),
             cc.table(
                 "replacement-budget",
                 "replacement spend by year with running total",
-                lambda store, args: replacement.budget_rollup(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.budget_rollup, "as_of@ horizon_months"),
                 "year assets_due estimated_cents cumulative_cents",
                 as_of=True,
             ),
             cc.table(
                 "replacement-budget-categories",
                 "replacement spend grouped by category",
-                lambda store, args: replacement.budget_by_category(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.budget_by_category, "as_of@ horizon_months"),
                 "category assets_due estimated_cents",
                 as_of=True,
             ),

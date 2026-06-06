@@ -127,18 +127,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "approvals-overdue",
             "approval steps past their due date",
-            lambda store, args: documents_report.overdue_approvals(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(documents_report.overdue_approvals, "as_of@"),
             "document_code revision chain_id step_id position role assignee due_on days_overdue",
             as_of=True,
         ),
         cc.table(
             "review-due",
             "documents due for review",
-            lambda store, args: documents_report.review_due(
-                store, as_of=cc.as_of_text(args), within_days=args.within_days
-            ),
+            cc.producer(documents_report.review_due, "as_of@ within_days"),
             "document_code title revision next_review_on days_until_review overdue",
             as_of=True,
             within_days=90,
