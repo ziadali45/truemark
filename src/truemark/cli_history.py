@@ -41,7 +41,7 @@ def register_history(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.leaf(
             "history-fleet",
             "fleet overdue load, horizons and pass rate",
-            lambda store, args: history.fleet_summary(store, as_of=cc.as_of_text(args)),
+            cc.producer(history.fleet_summary, "as_of@"),
             as_of=True,
         ),
         cc.leaf(
@@ -64,7 +64,7 @@ def register_history(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "history-gaps",
             "longest gaps between calibrations",
-            lambda store, args: history.gap_leaders(store, limit=args.limit),
+            cc.producer(history.gap_leaders, "limit"),
             "instrument_id code instrument_type calibrations longest_gap_days"
             " mean_gap_days interval_months",
             paged=True,
@@ -72,7 +72,7 @@ def register_history(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "history-types",
             "overdue load and pass rate by instrument type",
-            lambda store, args: history.type_summary(store, as_of=cc.as_of_text(args)),
+            cc.producer(history.type_summary, "as_of@"),
             "instrument_type instruments overdue never_calibrated certificates pass_rate_pct",
             as_of=True,
         ),

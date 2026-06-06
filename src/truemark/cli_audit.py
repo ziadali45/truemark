@@ -64,7 +64,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "ageing",
         "open finding ageing",
-        lambda store, args: audit_programme.finding_ageing(store, as_of=cc.as_of_text(args)),
+        cc.producer(audit_programme.finding_ageing, "as_of@"),
         ["code", "severity", "raised_on", "age_days", "bucket"],
         as_of=True,
     )
@@ -211,7 +211,7 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "escalation-summary",
             "escalation load by level",
-            lambda store, args: audit_trends.escalation_summary(store),
+            cc.producer(audit_trends.escalation_summary, ""),
             "level escalations still_open repeat_after_closure oldest_open_on median_days_to_close",
         ),
     )

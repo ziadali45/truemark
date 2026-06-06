@@ -73,7 +73,7 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
     )
     cc.add_id_leaf(group, "summary", "branch operating summary", summary, as_of=True)
     consolidation = cc.table_handler(
-        lambda store, args: branches_report.consolidation(store, as_of=cc.as_of_text(args)),
+        cc.producer(branches_report.consolidation, "as_of@"),
         columns,
     )
     cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation, as_of=True)

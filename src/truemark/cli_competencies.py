@@ -55,22 +55,22 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_leaf(group, "expiring", "competencies expiring soon", expiring, as_of=True)
     parser.add_argument("--within-days", type=int, help="horizon days, default 90")
     matrix = cc.table_handler(
-        lambda store, args: competencies_report.competency_matrix(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.competency_matrix, "as_of@"),
         cc.cols("technician_code instrument_type level expires_on"),
     )
     cc.add_leaf(group, "matrix", "technician by instrument type matrix", matrix, as_of=True)
     gaps = cc.table_handler(
-        lambda store, args: competencies_report.coverage_gaps(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.coverage_gaps, "as_of@"),
         cc.cols("instrument_type competent_technicians risk"),
     )
     cc.add_leaf(group, "gaps", "types with thin competency cover", gaps, as_of=True)
     at_risk = cc.table_handler(
-        lambda store, args: competencies_report.jobs_at_risk(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.jobs_at_risk, "as_of@"),
         cc.cols("job_code technician_code instrument_type competency_expires_on promised_on"),
     )
     cc.add_leaf(group, "at-risk", "jobs outliving technician competency", at_risk, as_of=True)
     cliffs = cc.table_handler(
-        lambda store, args: competencies_forecast.coverage_cliffs(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_forecast.coverage_cliffs, "as_of@"),
         cc.cols(
             "instrument_type competent_now drops_below_two_on drops_below_one_on next_expiry_on"
         ),
