@@ -5,6 +5,7 @@ from truemark import onboarding
 from truemark.onboarding_analytics import (
     activation_forecast,
     bottleneck_step,
+    cohort_quality,
     cycle_times,
     monthly_cohorts,
     owner_forecast,
@@ -200,3 +201,10 @@ def test_owner_forecast_names_risk(store: Store) -> None:
     assert rows[0].owner == "sam"
     assert rows[0].live_tracks == 1
     assert rows[0].risk in ("steady", "behind", "stuck", "concentrated")
+
+
+def test_cohort_quality_verdicts(store: Store) -> None:
+    start_track(store, "ONB-Q1", owner="sam")
+    rows = cohort_quality(store)
+    assert rows and rows[0].started >= 1
+    assert rows[0].verdict in ("mostly abandoned", "waiver-heavy", "fully active", "mixed")

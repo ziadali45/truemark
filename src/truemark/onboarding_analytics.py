@@ -473,3 +473,65 @@ def owner_forecast(store: Store, *, as_of: str) -> list[OwnerForecast]:
         )
     rank = {"stuck": 0, "concentrated": 1, "behind": 2, "steady": 3}
     return sorted(rows, key=lambda row: (rank[row.risk], row.owner))
+
+
+class CohortQuality(NamedTuple):
+    cohort: str
+    started: int
+    active: int
+    abandoned: int
+    median_days_to_active: float | None
+    waived_steps: int
+    verdict: str
+
+
+def cohort_quality(store: Store, *, limit: int = 12) -> list[CohortQuality]:
+    """Monthly cohorts judged on speed and waiver load.
+
+    Activation rate alone rewards cohorts that waived their
+    way through. Quality reads median pace and waived steps
+    beside the rate, so a fast cohort bought with waivers is
+    visible as exactly that.
+    """
+    if not 1 <= limit <= 36:
+        raise ValidationError("limit must be between 1 and 36")
+    tracks = list_onboardings(store)
+    cohorts: dict[str, list[Onboarding]] = {}
+    for track in tracks:
+        cohorts.setdefault(track.started_on.isoformat()[:7], []).append(track)
+    rows: list[CohortQuality] = []
+    for cohort in sorted(cohorts)[-limit:]:
+        members = cohorts[cohort]
+        active = [track for track in members if track.status == "active"]
+        abandoned = [track for track in members if track.status == "abandoned"]
+        paces = [
+            (track.finished_on - track.started_on).days
+            for track in active
+            if track.finished_on is not None
+        ]
+        waived = sum(
+            1
+            for track in members
+            for step in list_steps(store, track.id)
+            if step.status == "waived"
+        )
+        if members and len(abandoned) * 2 > len(members):
+            verdict = "mostly abandoned"
+        elif waived > len(members):
+            verdict = "waiver-heavy"
+        elif active and len(active) == len(members):
+            verdict = "fully active"
+        else:
+            verdict = "mixed"
+        rows.append(
+            CohortQuality(
+                cohort=cohort,
+                started=len(members),
+                active=len(active),
+                abandoned=len(abandoned),
+                median_days_to_active=float(median(paces)) if paces else None,
+                waived_steps=waived,
+                verdict=verdict,
+            )
+        )
+    return rows
