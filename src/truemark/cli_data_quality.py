@@ -314,3 +314,11 @@ def _register_remediation(
         cc.cols("rule_code severity findings waived_pct open_findings advice"),
         flags=("--as-of",),
     )
+    cc.add_table_leaf(
+        group,
+        "remediation-sla",
+        "open findings against severity targets",
+        cc.producer(remediation.remediation_sla, "as_of"),
+        cc.cols("severity target_days open_findings breached breach_pct"),
+        flags=("--as-of",),
+    )

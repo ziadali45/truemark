@@ -193,3 +193,11 @@ def _register_analytics(
         cc.cols("owner live_tracks expected_activations_30d overdue_targets risk"),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "cohort-quality",
+        "monthly cohorts on pace and waiver load",
+        cc.producer(onboarding_analytics.cohort_quality, "limit#~12"),
+        cc.cols("cohort started active abandoned waived_steps verdict"),
+        optional_flags=("--limit",),
+    )

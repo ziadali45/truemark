@@ -189,3 +189,12 @@ def _register_readiness(
         cc.cols("scope_code assessments last_assessed_on next_assessment_on state"),
         as_of=True,
     )
+    renewal = cc.add_table_leaf(
+        group,
+        "renewal-plan",
+        "dated renewal tasks per expiring scope",
+        cc.producer(readiness.renewal_plan, "as_of@ within_days"),
+        cc.cols("scope_code task due_on days_left overdue"),
+        as_of=True,
+    )
+    renewal.add_argument("--within-days", type=int, default=365, help="expiry window")
