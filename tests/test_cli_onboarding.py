@@ -90,3 +90,5 @@ def test_onboarding_analytics_leaves(lab_db: Path, capsys: pytest.CaptureFixture
     assert forecast["in_progress"] == 1
     owners = cli_json(lab_db, capsys, "onboarding", "owner-forecast", "--as-of", "2027-01-20")
     assert owners[0]["live_tracks"] == 1
+    quality = cli_json(lab_db, capsys, "onboarding", "cohort-quality")
+    assert quality[0]["started"] == 1
