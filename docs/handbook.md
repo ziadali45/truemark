@@ -612,6 +612,8 @@ because renewal is negotiated per body.
 `scope assessment-cadence` reads the gaps between
 assessments, so a scope that was regular and stopped reads
 differently from one that was always sporadic.
+`scope renewal-plan` counts evidence, audit, application
+and assessment dates back from validity end.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -634,6 +636,8 @@ longest or stop, and `onboarding forecast` expects
 activations from live tracks at the median pace, ready
 tracks first. `onboarding owner-forecast` splits that
 expectation per owner and names concentration risk.
+`onboarding cohort-quality` judges cohorts on pace and
+waiver load beside activation rate.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -658,6 +662,8 @@ stepped over most; a rule carrying many long suppressions
 belongs in a severity review, not a pile of exceptions.
 `data-quality rule-tuning` gives each rule a keep, retune,
 escalate or review verdict from yield and suppression load.
+`data-quality remediation-sla` judges open findings
+against severity response targets.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -675,3 +681,5 @@ prices saved plans by backlog cleared per extra minute, so
 the cheaper sufficient plan wins the argument.
 `capacity winner-flip` sweeps demand from half to triple
 and names where the winning scenario changes.
+`capacity plan-portfolio` names the cheapest clearing
+plan per scenario, or that none exists.

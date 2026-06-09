@@ -535,6 +535,10 @@ def test_handbook_chapter_ten_readiness_and_analytics_named() -> None:
         "onboarding owner-forecast",
         "data-quality rule-tuning",
         "capacity winner-flip",
+        "scope renewal-plan",
+        "onboarding cohort-quality",
+        "data-quality remediation-sla",
+        "capacity plan-portfolio",
     }
     _chapter_commands("Chapter 10", expected, min_lines=50)
     body = _guide("handbook.md").split("## Chapter 10", 1)[1]
