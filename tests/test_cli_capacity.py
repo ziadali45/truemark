@@ -104,3 +104,5 @@ def test_scenario_comparison_cli(lab_db: Path, capsys: Capsys) -> None:
     assert effectiveness == []
     flip = cli_json(lab_db, capsys, "capacity", "winner-flip", "--left", "1", "--right", "2")
     assert flip["verdict"]
+    plans = cli_json(lab_db, capsys, "capacity", "plan-portfolio")
+    assert len(plans) == 2
