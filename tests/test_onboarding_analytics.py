@@ -13,6 +13,7 @@ from truemark.onboarding_analytics import (
     stall_report,
     step_durations,
     step_funnel,
+    waiver_analysis,
 )
 from truemark.store import Store
 
@@ -208,3 +209,10 @@ def test_cohort_quality_verdicts(store: Store) -> None:
     rows = cohort_quality(store)
     assert rows and rows[0].started >= 1
     assert rows[0].verdict in ("mostly abandoned", "waiver-heavy", "fully active", "mixed")
+
+
+def test_waiver_analysis_covers_every_step(store: Store) -> None:
+    start_track(store, "ONB-W1", owner="sam")
+    rows = waiver_analysis(store)
+    assert rows
+    assert all(row.verdict for row in rows)

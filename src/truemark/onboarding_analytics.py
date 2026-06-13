@@ -535,3 +535,47 @@ def cohort_quality(store: Store, *, limit: int = 12) -> list[CohortQuality]:
             )
         )
     return rows
+
+
+class WaiverRow(NamedTuple):
+    step_key: str
+    title: str
+    required: bool
+    settled: int
+    waived: int
+    waived_pct: float | None
+    verdict: str
+
+
+def waiver_analysis(store: Store) -> list[WaiverRow]:
+    """Which steps get waived, and whether that is honest.
+
+    A required step waived for a third of customers is not
+    required in practice; either the step changes, the
+    requirement changes, or the waiver needs a harder gate.
+    Optional steps waived often are simply dead weight.
+    """
+    rows: list[WaiverRow] = []
+    for funnel in step_funnel(store):
+        settled = funnel.done + funnel.waived
+        waived_pct = round(100.0 * funnel.waived / settled, 1) if settled else None
+        if funnel.required and (waived_pct or 0) >= 25:
+            verdict = "required in name only"
+        elif not funnel.required and (waived_pct or 0) >= 50:
+            verdict = "candidate to drop"
+        elif funnel.waived:
+            verdict = "waivers look exceptional"
+        else:
+            verdict = "never waived"
+        rows.append(
+            WaiverRow(
+                step_key=funnel.step_key,
+                title=funnel.title,
+                required=funnel.required,
+                settled=settled,
+                waived=funnel.waived,
+                waived_pct=waived_pct,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-(row.waived_pct or 0), row.step_key))
