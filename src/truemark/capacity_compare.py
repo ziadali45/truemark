@@ -398,3 +398,59 @@ def plan_portfolio(store: Store) -> list[PlanPortfolioRow]:
             )
         )
     return sorted(rows, key=lambda row: row.scenario_code)
+
+
+class HeadroomRow(NamedTuple):
+    scenario_code: str
+    demand_multiplier: Decimal
+    breach_weeks: int
+    headroom_pct: float | None
+    verdict: str
+
+
+def headroom_ranking(store: Store) -> list[HeadroomRow]:
+    """How much demand growth each scenario absorbs before breach.
+
+    Ranking by today's backlog rewards scenarios already
+    drowning slowly. Headroom bisects the multiplier where
+    the first breach week appears, so the planner sees the
+    margin, not just the current position.
+    """
+    rows: list[HeadroomRow] = []
+    for scenario in sim.list_scenarios(store):
+        inputs = sim.weekly_inputs(store, scenario)
+        base_weeks = sim.simulate_weeks(inputs, scenario.demand_multiplier)
+        base_breaches = sum(1 for week in base_weeks if week.breach)
+        if base_breaches:
+            rows.append(
+                HeadroomRow(
+                    scenario_code=scenario.code,
+                    demand_multiplier=scenario.demand_multiplier,
+                    breach_weeks=base_breaches,
+                    headroom_pct=0.0,
+                    verdict="already breaching at planned demand",
+                )
+            )
+            continue
+        low = float(scenario.demand_multiplier)
+        high = low * 4
+        for _ in range(24):
+            mid = (low + high) / 2
+            weeks = sim.simulate_weeks(inputs, Decimal(str(mid)))
+            if any(week.breach for week in weeks):
+                high = mid
+            else:
+                low = mid
+        base = float(scenario.demand_multiplier)
+        headroom = round(100.0 * (low - base) / base, 1) if base else None
+        verdict = "absorbs growth" if (headroom or 0) >= 20 else "thin margin"
+        rows.append(
+            HeadroomRow(
+                scenario_code=scenario.code,
+                demand_multiplier=scenario.demand_multiplier,
+                breach_weeks=0,
+                headroom_pct=headroom,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.headroom_pct is None, row.headroom_pct or 0))

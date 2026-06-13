@@ -6,6 +6,7 @@ from helpers import ACTOR, make_job
 from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
+    headroom_ranking,
     plan_effectiveness,
     plan_portfolio,
     portfolio_summary,
@@ -130,3 +131,10 @@ def test_plan_portfolio_names_verdicts(store: Store) -> None:
     rows = plan_portfolio(store)
     assert [row.scenario_code for row in rows] == ["CAP-STAFFED", "CAP-TIGHT"]
     assert all(row.verdict == "no plans saved" for row in rows)
+
+
+def test_headroom_ranking_orders_thinnest_first(store: Store) -> None:
+    seed_scenarios(store)
+    rows = headroom_ranking(store)
+    assert len(rows) == 2
+    assert (rows[0].headroom_pct or 0) <= (rows[1].headroom_pct or 0)
