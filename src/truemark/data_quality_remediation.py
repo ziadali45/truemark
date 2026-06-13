@@ -502,3 +502,58 @@ def remediation_sla(store: Store, *, as_of: str) -> list[SlaRow]:
             )
         )
     return result
+
+
+class EntityOffender(NamedTuple):
+    entity_kind: str
+    entity_code: str
+    findings: int
+    open_findings: int
+    rules_tripped: int
+    worst_severity: str
+    verdict: str
+
+
+def entity_offenders(store: Store, *, limit: int = 20) -> list[EntityOffender]:
+    """Entities tripping the most rules, worst first.
+
+    Recurring findings group by rule; offenders group by the
+    record itself. A customer or instrument tripping five
+    rules is one broken record, not five separate problems,
+    and fixing it once clears the pile.
+    """
+    if not 1 <= limit <= 200:
+        raise ValidationError("limit must be between 1 and 200")
+    rows = store.query_all(
+        "SELECT entity_kind, entity_code, COUNT(*) AS findings,"
+        " SUM(status IN ('open', 'acknowledged')) AS open_findings,"
+        " COUNT(DISTINCT rule_id) AS rules_tripped,"
+        " MAX(CASE severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3"
+        " WHEN 'medium' THEN 2 ELSE 1 END) AS worst"
+        " FROM data_quality_findings GROUP BY entity_kind, entity_code"
+        " ORDER BY open_findings DESC, findings DESC, entity_code LIMIT ?",
+        (limit,),
+    )
+    names = {4: "critical", 3: "high", 2: "medium", 1: "low"}
+    offenders: list[EntityOffender] = []
+    for row in rows:
+        open_findings = int(row["open_findings"] or 0)
+        rules = int(row["rules_tripped"])
+        if open_findings and rules >= 3:
+            verdict = "fix the record once"
+        elif open_findings:
+            verdict = "open findings to clear"
+        else:
+            verdict = "history only"
+        offenders.append(
+            EntityOffender(
+                entity_kind=str(row["entity_kind"]),
+                entity_code=str(row["entity_code"]),
+                findings=int(row["findings"]),
+                open_findings=open_findings,
+                rules_tripped=rules,
+                worst_severity=names.get(int(row["worst"] or 1), "low"),
+                verdict=verdict,
+            )
+        )
+    return offenders

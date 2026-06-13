@@ -9,6 +9,7 @@ from truemark.data_quality_findings import acknowledge_finding, run_findings
 from truemark.data_quality_remediation import (
     ageing_buckets,
     bulk_transition,
+    entity_offenders,
     priority_score,
     queue_summary,
     recurring_findings,
@@ -153,3 +154,11 @@ def test_remediation_sla_by_severity(store: Store) -> None:
     assert set(rows) == {"critical", "high", "medium", "low"}
     assert sum(row.open_findings for row in rows.values()) >= 1
     assert rows["critical"].target_days == 7
+
+
+def test_entity_offenders_group_by_record(store: Store) -> None:
+    _seeded_run(store)
+    rows = entity_offenders(store)
+    assert rows
+    assert rows[0].findings >= rows[0].open_findings
+    assert rows[0].worst_severity in ("critical", "high", "medium", "low")
