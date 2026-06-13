@@ -10,6 +10,7 @@ from truemark.accreditation_assessments import record_assessment
 from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
     assessment_cadence,
+    assessment_outcomes,
     body_coverage,
     branch_coverage,
     cmc_profile,
@@ -266,3 +267,20 @@ def test_renewal_plan_counts_back_from_validity(store: Store) -> None:
     assert tasks[0].task == "evidence pack assembled"
     assert tasks[-1].task == "findings closed"
     assert all(not task.overdue for task in tasks)
+
+
+def test_assessment_outcomes_share(store: Store) -> None:
+    scope_id = add_scope(store, "SCOPE-OUT")
+    record_assessment(
+        store,
+        scope_id=scope_id,
+        assessed_on="2026-06-01",
+        assessor="Body",
+        outcome="confirmed",
+        next_assessment_on="2027-06-01",
+        actor=ACTOR,
+        note="",
+    )
+    rows = assessment_outcomes(store)
+    assert rows[0].outcome == "confirmed"
+    assert rows[0].share_pct == 100.0

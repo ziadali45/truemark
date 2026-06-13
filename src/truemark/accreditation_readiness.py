@@ -491,3 +491,37 @@ def renewal_plan(store: Store, *, as_of: str, within_days: int = 365) -> list[Re
                 )
             )
     return sorted(tasks, key=lambda task: (task.due_on, task.scope_code, task.task))
+
+
+class OutcomeSummary(NamedTuple):
+    outcome: str
+    assessments: int
+    scopes: int
+    latest_on: date | None
+    share_pct: float | None
+
+
+def assessment_outcomes(store: Store) -> list[OutcomeSummary]:
+    """Assessment outcomes across every scope, adverse first.
+
+    A lab whose assessments mostly confirm is healthy; one
+    collecting reductions and suspensions has a pattern the
+    per-scope history hides. Share is over all assessments.
+    """
+    rows = store.query_all(
+        "SELECT outcome, COUNT(*) AS n, COUNT(DISTINCT scope_id) AS scopes,"
+        " MAX(assessed_on) AS latest FROM scope_assessments GROUP BY outcome"
+    )
+    total = sum(int(row["n"]) for row in rows)
+    rank = {"suspended": 0, "reduced": 1, "extended": 2, "confirmed": 3}
+    summaries = [
+        OutcomeSummary(
+            outcome=str(row["outcome"]),
+            assessments=int(row["n"]),
+            scopes=int(row["scopes"]),
+            latest_on=date.fromisoformat(str(row["latest"])) if row["latest"] else None,
+            share_pct=round(100.0 * int(row["n"]) / total, 1) if total else None,
+        )
+        for row in rows
+    ]
+    return sorted(summaries, key=lambda row: rank.get(row.outcome, 4))
