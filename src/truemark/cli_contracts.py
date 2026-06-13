@@ -110,7 +110,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "due",
                 "contract items due for a visit",
-                lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
+                cc.producer(due_items, "as_of@"),
                 "contract_code instrument_code next_due_on days_overdue price_cents",
                 as_of=True,
             )

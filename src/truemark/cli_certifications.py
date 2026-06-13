@@ -64,17 +64,13 @@ def _register_certifications(
         group,
         "expiring",
         "credentials expiring soon",
-        lambda store, args: certifications_report.expiring_credentials(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days
-        ),
+        cc.producer(certifications_report.expiring_credentials, "as_of@ within_days"),
         ["kind", "code", "technician_code", "title", "expires_on", "days_left", "expired"],
         as_of=True,
         within_days=90,
     )
     coverage = cc.fields_handler(
-        lambda store, args: certifications_report.credential_coverage(
-            store, as_of=cc.as_of_text(args)
-        )
+        cc.producer(certifications_report.credential_coverage, "as_of@")
     )
     cc.add_leaf(group, "coverage", "current versus lapsed credentials", coverage, as_of=True)
 
@@ -121,7 +117,7 @@ def _register_training(
         group,
         "summary",
         "training hours per technician",
-        lambda store, args: training.training_summary(store, since=args.since),
+        cc.producer(training.training_summary, "since"),
         ["technician_code", "courses", "passed", "failed", "total_hours", "latest_on"],
     )
     parser.add_argument("--since", help="only training completed on/after YYYY-MM-DD")

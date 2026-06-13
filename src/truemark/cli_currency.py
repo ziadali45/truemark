@@ -59,9 +59,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--amount-cents", type=int, required=True)
     outstanding = cc.table_handler(
-        lambda store, args: currency.outstanding_by_currency(
-            store, base_currency=args.base, as_of=cc.as_of_text(args)
-        ),
+        cc.producer(currency.outstanding_by_currency, "base_currency:base as_of@"),
         ["currency", "invoices", "total_cents", "base_currency", "converted_cents"],
     )
     parser = cc.add_leaf(group, "outstanding", "issued totals by currency", outstanding, as_of=True)

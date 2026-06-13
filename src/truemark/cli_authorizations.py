@@ -46,9 +46,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "matrix",
         "authorization matrix",
-        lambda store, args: authorizations_report.authorization_matrix(
-            store, as_of=cc.as_of_text(args)
-        ),
+        cc.producer(authorizations_report.authorization_matrix, "as_of@"),
         ["procedure_code", "technician_code", "status", "expires_on", "current"],
         as_of=True,
     )
