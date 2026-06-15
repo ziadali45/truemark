@@ -579,3 +579,51 @@ def waiver_analysis(store: Store) -> list[WaiverRow]:
             )
         )
     return sorted(rows, key=lambda row: (-(row.waived_pct or 0), row.step_key))
+
+
+class OwnerHonesty(NamedTuple):
+    owner: str
+    finished: int
+    on_target: int
+    on_target_pct: float | None
+    median_slip_days: float | None
+    verdict: str
+
+
+def owner_target_honesty(store: Store) -> list[OwnerHonesty]:
+    """Finished tracks per owner against the promised target.
+
+    Cycle time judges the process; honesty judges the promise.
+    An owner whose tracks always slip a fortnight is setting
+    targets sales cannot use, whatever the median pace says.
+    """
+    owners: dict[str, list[Onboarding]] = {}
+    for track in list_onboardings(store):
+        if track.status in ("active", "abandoned") and track.finished_on is not None:
+            owners.setdefault(track.owner, []).append(track)
+    rows: list[OwnerHonesty] = []
+    for owner, tracks in owners.items():
+        slips = [
+            (track.finished_on - track.target_on).days
+            for track in tracks
+            if track.finished_on is not None
+        ]
+        on_target = sum(1 for slip in slips if slip <= 0)
+        pct = round(100.0 * on_target / len(tracks), 1) if tracks else None
+        if pct is not None and pct >= 80:
+            verdict = "targets trustworthy"
+        elif pct is not None and pct >= 50:
+            verdict = "targets optimistic"
+        else:
+            verdict = "targets not credible"
+        rows.append(
+            OwnerHonesty(
+                owner=owner,
+                finished=len(tracks),
+                on_target=on_target,
+                on_target_pct=pct,
+                median_slip_days=float(median(slips)) if slips else None,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.on_target_pct is None, row.on_target_pct or 0))

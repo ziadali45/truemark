@@ -10,6 +10,7 @@ from truemark.onboarding_analytics import (
     monthly_cohorts,
     owner_forecast,
     owner_load,
+    owner_target_honesty,
     stall_report,
     step_durations,
     step_funnel,
@@ -216,3 +217,8 @@ def test_waiver_analysis_covers_every_step(store: Store) -> None:
     rows = waiver_analysis(store)
     assert rows
     assert all(row.verdict for row in rows)
+
+
+def test_owner_target_honesty_empty_without_finished(store: Store) -> None:
+    start_track(store, "ONB-H1", owner="sam")
+    assert owner_target_honesty(store) == []
