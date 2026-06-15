@@ -557,3 +557,59 @@ def entity_offenders(store: Store, *, limit: int = 20) -> list[EntityOffender]:
             )
         )
     return offenders
+
+
+class RunComparison(NamedTuple):
+    run_id: int
+    evaluated_on: str
+    findings: int
+    open_findings: int
+    critical: int
+    delta_findings: int | None
+    verdict: str
+
+
+def run_trend(store: Store, *, limit: int = 10) -> list[RunComparison]:
+    """Recent evaluation runs with finding deltas between them.
+
+    One run is a snapshot; the trend says whether the data is
+    getting cleaner or the rules are finding more because
+    there is more to find. Deltas are against the previous
+    run in the list, oldest first.
+    """
+    if not 1 <= limit <= 50:
+        raise ValidationError("limit must be between 1 and 50")
+    rows = store.query_all(
+        "SELECT r.id, r.as_of AS evaluated_on, COUNT(f.id) AS findings,"
+        " SUM(f.status IN ('open', 'acknowledged')) AS open_findings,"
+        " SUM(f.severity = 'critical') AS critical"
+        " FROM data_quality_runs r LEFT JOIN data_quality_findings f ON f.run_id = r.id"
+        " GROUP BY r.id ORDER BY r.as_of DESC, r.id DESC LIMIT ?",
+        (limit,),
+    )
+    trend: list[RunComparison] = []
+    previous: int | None = None
+    for row in reversed(rows):
+        findings = int(row["findings"])
+        delta = findings - previous if previous is not None else None
+        if delta is None:
+            verdict = "baseline"
+        elif delta < 0:
+            verdict = "cleaner than previous run"
+        elif delta > 0:
+            verdict = "more findings than previous run"
+        else:
+            verdict = "unchanged"
+        trend.append(
+            RunComparison(
+                run_id=int(row["id"]),
+                evaluated_on=str(row["evaluated_on"]),
+                findings=findings,
+                open_findings=int(row["open_findings"] or 0),
+                critical=int(row["critical"] or 0),
+                delta_findings=delta,
+                verdict=verdict,
+            )
+        )
+        previous = findings
+    return trend

@@ -16,6 +16,7 @@ from truemark.data_quality_remediation import (
     remediation_queue,
     remediation_sla,
     rule_tuning_advice,
+    run_trend,
     suppression_outlook,
     suppressions_by_rule,
 )
@@ -162,3 +163,11 @@ def test_entity_offenders_group_by_record(store: Store) -> None:
     assert rows
     assert rows[0].findings >= rows[0].open_findings
     assert rows[0].worst_severity in ("critical", "high", "medium", "low")
+
+
+def test_run_trend_baseline_then_delta(store: Store) -> None:
+    _seeded_run(store)
+    rows = run_trend(store)
+    assert rows
+    assert rows[0].verdict == "baseline"
+    assert rows[0].findings >= 1
