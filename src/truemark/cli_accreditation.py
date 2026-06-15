@@ -198,3 +198,10 @@ def _register_readiness(
         as_of=True,
     )
     renewal.add_argument("--within-days", type=int, default=365, help="expiry window")
+    cc.add_table_leaf(
+        group,
+        "assessment-outcomes",
+        "assessment outcomes across scopes, adverse first",
+        cc.producer(readiness.assessment_outcomes, ""),
+        cc.cols("outcome assessments scopes latest_on share_pct"),
+    )

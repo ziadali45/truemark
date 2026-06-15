@@ -225,3 +225,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.producer(compare.plan_portfolio, ""),
         cc.cols("scenario_code plans adopted cheapest_clearing_plan verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "headroom",
+        "demand growth each scenario absorbs",
+        cc.producer(compare.headroom_ranking, ""),
+        cc.cols("scenario_code demand_multiplier breach_weeks headroom_pct verdict"),
+    )

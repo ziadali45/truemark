@@ -201,3 +201,10 @@ def _register_analytics(
         cc.cols("cohort started active abandoned waived_steps verdict"),
         optional_flags=("--limit",),
     )
+    cc.add_table_leaf(
+        group,
+        "waivers",
+        "which steps get waived, and how often",
+        cc.producer(onboarding_analytics.waiver_analysis, ""),
+        cc.cols("step_key required settled waived waived_pct verdict"),
+    )

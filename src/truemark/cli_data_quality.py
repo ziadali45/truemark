@@ -322,3 +322,11 @@ def _register_remediation(
         cc.cols("severity target_days open_findings breached breach_pct"),
         flags=("--as-of",),
     )
+    cc.add_table_leaf(
+        group,
+        "entity-offenders",
+        "records tripping the most rules",
+        cc.producer(remediation.entity_offenders, "limit#~20"),
+        cc.cols("entity_kind entity_code findings open_findings rules_tripped verdict"),
+        optional_flags=("--limit",),
+    )
