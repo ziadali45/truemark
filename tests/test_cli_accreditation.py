@@ -82,3 +82,4 @@ def test_scope_readiness_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]
     assert cadence[0]["state"] == "never assessed"
     renewal = cli_json(lab_db, capsys, "scope", "renewal-plan", "--as-of", "2026-12-26")
     assert isinstance(renewal, list)
+    assert cli_json(lab_db, capsys, "scope", "assessment-outcomes") == []
