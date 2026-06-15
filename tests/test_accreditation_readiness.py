@@ -13,6 +13,7 @@ from truemark.accreditation_readiness import (
     assessment_outcomes,
     body_coverage,
     branch_coverage,
+    certificate_register,
     cmc_profile,
     coverage_gaps,
     expiry_horizon,
@@ -284,3 +285,10 @@ def test_assessment_outcomes_share(store: Store) -> None:
     rows = assessment_outcomes(store)
     assert rows[0].outcome == "confirmed"
     assert rows[0].share_pct == 100.0
+
+
+def test_certificate_register_names_unreferenced(store: Store) -> None:
+    add_scope(store, "SCOPE-CERT")
+    rows = certificate_register(store, as_of="2026-12-26")
+    assert rows[0].certificate_ref == "(no certificate ref)"
+    assert rows[0].verdict == "unreferenced claims"

@@ -525,3 +525,58 @@ def assessment_outcomes(store: Store) -> list[OutcomeSummary]:
         for row in rows
     ]
     return sorted(summaries, key=lambda row: rank.get(row.outcome, 4))
+
+
+class CertificateRow(NamedTuple):
+    certificate_ref: str
+    accrediting_body: str
+    scopes: int
+    parameters: str
+    nearest_expiry: date | None
+    suspended: int
+    verdict: str
+
+
+def certificate_register(store: Store, *, as_of: str) -> list[CertificateRow]:
+    """Scopes grouped by the certificate that carries them.
+
+    Renewal is negotiated per certificate, not per scope: one
+    certificate expiring takes every scope printed on it.
+    Scopes with no certificate reference are named, because
+    an unreferenced claim cannot be shown to an assessor.
+    """
+    day = parse_date("as_of", as_of)
+    groups: dict[str, list[AccreditationScope]] = {}
+    for scope in list_scopes(store):
+        groups.setdefault(scope.certificate_ref or "(no certificate ref)", []).append(scope)
+    rows: list[CertificateRow] = []
+    for ref, scopes in groups.items():
+        expiries = [scope.valid_to for scope in scopes if scope.valid_to is not None]
+        nearest = min(expiries) if expiries else None
+        suspended = sum(1 for scope in scopes if scope.status == "suspended")
+        if ref == "(no certificate ref)":
+            verdict = "unreferenced claims"
+        elif nearest is not None and nearest < day:
+            verdict = "certificate expired"
+        elif nearest is not None and (nearest - day).days <= 180:
+            verdict = "renewal window open"
+        elif suspended:
+            verdict = "carries suspended scopes"
+        else:
+            verdict = "standing"
+        rows.append(
+            CertificateRow(
+                certificate_ref=ref,
+                accrediting_body=", ".join(
+                    sorted({scope.accrediting_body for scope in scopes if scope.accrediting_body})
+                )
+                or "(none recorded)",
+                scopes=len(scopes),
+                parameters=", ".join(sorted({scope.parameter for scope in scopes})),
+                nearest_expiry=nearest,
+                suspended=suspended,
+                verdict=verdict,
+            )
+        )
+    rank = {"certificate expired": 0, "unreferenced claims": 1, "renewal window open": 2}
+    return sorted(rows, key=lambda row: (rank.get(row.verdict, 3), row.certificate_ref))
