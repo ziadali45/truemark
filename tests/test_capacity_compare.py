@@ -7,6 +7,7 @@ from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
     headroom_ranking,
+    peak_weeks,
     plan_effectiveness,
     plan_portfolio,
     portfolio_summary,
@@ -138,3 +139,10 @@ def test_headroom_ranking_orders_thinnest_first(store: Store) -> None:
     rows = headroom_ranking(store)
     assert len(rows) == 2
     assert (rows[0].headroom_pct or 0) <= (rows[1].headroom_pct or 0)
+
+
+def test_peak_weeks_worst_first(store: Store) -> None:
+    seed_scenarios(store)
+    rows = peak_weeks(store)
+    assert len(rows) == 2
+    assert rows[0].peak_backlog_minutes >= rows[1].peak_backlog_minutes
