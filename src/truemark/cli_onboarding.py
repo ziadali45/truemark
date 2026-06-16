@@ -208,3 +208,10 @@ def _register_analytics(
         cc.producer(onboarding_analytics.waiver_analysis, ""),
         cc.cols("step_key required settled waived waived_pct verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "owner-honesty",
+        "finished tracks against promised targets",
+        cc.producer(onboarding_analytics.owner_target_honesty, ""),
+        cc.cols("owner finished on_target on_target_pct median_slip_days verdict"),
+    )

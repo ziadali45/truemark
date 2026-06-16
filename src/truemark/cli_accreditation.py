@@ -205,3 +205,11 @@ def _register_readiness(
         cc.producer(readiness.assessment_outcomes, ""),
         cc.cols("outcome assessments scopes latest_on share_pct"),
     )
+    cc.add_table_leaf(
+        group,
+        "certificates",
+        "scopes grouped by certificate reference",
+        cc.producer(readiness.certificate_register, "as_of@"),
+        cc.cols("certificate_ref accrediting_body scopes nearest_expiry verdict"),
+        as_of=True,
+    )

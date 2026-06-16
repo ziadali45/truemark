@@ -330,3 +330,11 @@ def _register_remediation(
         cc.cols("entity_kind entity_code findings open_findings rules_tripped verdict"),
         optional_flags=("--limit",),
     )
+    cc.add_table_leaf(
+        group,
+        "run-trend",
+        "recent evaluation runs with deltas",
+        cc.producer(remediation.run_trend, "limit#~10"),
+        cc.cols("run_id evaluated_on findings open_findings delta_findings verdict"),
+        optional_flags=("--limit",),
+    )

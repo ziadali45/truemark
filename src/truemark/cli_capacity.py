@@ -232,3 +232,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.producer(compare.headroom_ranking, ""),
         cc.cols("scenario_code demand_multiplier breach_weeks headroom_pct verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "peak-weeks",
+        "worst week and recovery per scenario",
+        cc.producer(compare.peak_weeks, ""),
+        cc.cols("scenario_code peak_week_start peak_backlog_minutes breach_weeks verdict"),
+    )

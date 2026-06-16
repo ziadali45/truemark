@@ -114,6 +114,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity plan-create`
 - `truemark capacity plan-discard`
 - `truemark capacity plan-evaluate`
+- `truemark capacity peak-weeks`
 - `truemark capacity plan-effectiveness`
 - `truemark capacity plan-portfolio`
 - `truemark capacity plan-show`
@@ -276,6 +277,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality remediation-sla`
 - `truemark data-quality resolve`
 - `truemark data-quality rule-activate`
+- `truemark data-quality run-trend`
 - `truemark data-quality rule-create`
 - `truemark data-quality rule-deactivate`
 - `truemark data-quality rule-pack`
@@ -589,6 +591,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark onboarding list`
 - `truemark onboarding overdue`
 - `truemark onboarding owner-forecast`
+- `truemark onboarding owner-honesty`
 - `truemark onboarding owners`
 - `truemark onboarding progress`
 - `truemark onboarding show`
@@ -796,6 +799,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope assessments`
 - `truemark scope body-coverage`
 - `truemark scope branch-coverage`
+- `truemark scope certificates`
 - `truemark scope check`
 - `truemark scope cmc-profile`
 - `truemark scope coverage`
