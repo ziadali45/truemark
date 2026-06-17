@@ -543,6 +543,10 @@ def test_handbook_chapter_ten_readiness_and_analytics_named() -> None:
         "onboarding waivers",
         "data-quality entity-offenders",
         "capacity headroom",
+        "scope certificates",
+        "onboarding owner-honesty",
+        "data-quality run-trend",
+        "capacity peak-weeks",
     }
     _chapter_commands("Chapter 10", expected, min_lines=50)
     body = _guide("handbook.md").split("## Chapter 10", 1)[1]
