@@ -94,3 +94,4 @@ def test_onboarding_analytics_leaves(lab_db: Path, capsys: pytest.CaptureFixture
     assert quality[0]["started"] == 1
     waivers = cli_json(lab_db, capsys, "onboarding", "waivers")
     assert waivers and waivers[0]["verdict"]
+    assert cli_json(lab_db, capsys, "onboarding", "owner-honesty") == []

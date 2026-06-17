@@ -83,3 +83,5 @@ def test_scope_readiness_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str]
     renewal = cli_json(lab_db, capsys, "scope", "renewal-plan", "--as-of", "2026-12-26")
     assert isinstance(renewal, list)
     assert cli_json(lab_db, capsys, "scope", "assessment-outcomes") == []
+    certs = cli_json(lab_db, capsys, "scope", "certificates", "--as-of", "2026-12-26")
+    assert certs[0]["verdict"] == "unreferenced claims"
