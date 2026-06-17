@@ -168,3 +168,5 @@ def test_remediation_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]
     assert len(sla) == 4
     offenders = cli_json(lab_db, capsys, "data-quality", "entity-offenders")
     assert isinstance(offenders, list)
+    trend = cli_json(lab_db, capsys, "data-quality", "run-trend")
+    assert isinstance(trend, list)

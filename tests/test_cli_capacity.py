@@ -108,3 +108,5 @@ def test_scenario_comparison_cli(lab_db: Path, capsys: Capsys) -> None:
     assert len(plans) == 2
     headroom = cli_json(lab_db, capsys, "capacity", "headroom")
     assert len(headroom) == 2
+    peaks = cli_json(lab_db, capsys, "capacity", "peak-weeks")
+    assert len(peaks) == 2
