@@ -110,20 +110,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         on=True,
         flags=("--code", "--amount", "--reason"),
     )
-    balance = cc.fields_handler(lambda store, args: invoice_balance(store, args.id))
+    balance = cc.fields_handler(cc.producer(invoice_balance, "invoice_id:id"))
     cc.add_id_leaf(group, "balance", "show invoice balance", balance)
     cc.add_id_table_leaf(
         group,
         "payments",
         "list payments",
-        lambda store, args: list_payments(store, args.id),
+        cc.producer(list_payments, "invoice_id:id"),
         cc.cols("id amount_cents method reference received_on recorded_by"),
     )
     cc.add_id_table_leaf(
         group,
         "credit-notes",
         "list credit notes",
-        lambda store, args: list_credit_notes(store, args.id),
+        cc.producer(list_credit_notes, "invoice_id:id"),
         cc.cols("id code amount_cents reason issued_on issued_by"),
     )
     remind_spec = "actor invoice_id:id level sent_on:on channel~email note?"
@@ -155,28 +155,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "reminders",
         "list payment reminders",
-        lambda store, args: dunning.list_reminders(store, args.id),
+        cc.producer(dunning.list_reminders, "invoice_id:id"),
         cc.cols("id level sent_on sent_by channel note"),
     )
     cc.add_id_table_leaf(
         group,
         "promises",
         "list promises to pay",
-        lambda store, args: dunning_promises.list_promises(store, args.id),
+        cc.producer(dunning_promises.list_promises, "invoice_id:id"),
         cc.cols("id promised_on amount_cents status recorded_by resolved_on"),
     )
     cc.add_id_table_leaf(
         group,
         "dunning-schedule",
         "reminder schedule for an invoice",
-        lambda store, args: dunning_report.invoice_schedule(store, args.id),
+        cc.producer(dunning_report.invoice_schedule, "invoice_id:id"),
         cc.cols("level send_on channel action hold_new_work already_sent"),
     )
     cc.add_table_leaf(
         group,
         "dunning-effectiveness",
         "reminder response by level",
-        lambda store, args: dunning_report.effectiveness(store),
+        cc.producer(dunning_report.effectiveness, ""),
         cc.cols("level reminders invoices responded response_percent collected_cents"),
     )
     renegotiate_spec = (
@@ -201,7 +201,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "promise-history",
         "promise renegotiation history",
-        lambda store, args: dunning_promises.renegotiation_history(store, args.id),
+        cc.producer(dunning_promises.renegotiation_history, "invoice_id:id"),
         cc.cols(
             "promise_id old_promised_on new_promised_on old_amount_cents"
             " new_amount_cents reason renegotiated_on"
@@ -281,20 +281,20 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.table(
             "dispute-aging",
             "open disputes by age bucket",
-            lambda store, args: invoice_disputes.dispute_aging(store, as_of=cc.as_of_text(args)),
+            cc.producer(invoice_disputes.dispute_aging, "as_of@"),
             "bucket disputes disputed_cents oldest_opened_on",
             as_of=True,
         ),
         cc.table(
             "dispute-summary",
             "dispute counts and money by status",
-            lambda store, args: invoice_disputes.dispute_summary(store),
+            cc.producer(invoice_disputes.dispute_summary, ""),
             "status disputes disputed_cents credited_cents",
         ),
         cc.table(
             "dispute-categories",
             "disputes and credit share by category",
-            lambda store, args: invoice_disputes.dispute_categories(store),
+            cc.producer(invoice_disputes.dispute_categories, ""),
             "category disputes still_open disputed_cents credited_cents"
             " credit_share_pct median_days_to_resolve",
         ),
