@@ -30,7 +30,7 @@ def test_parse_producer_spec_reads_rename_convert_and_fallback() -> None:
     assert tokens[2].fallback == "recorded" and tokens[2].convert == ""
 
 
-@pytest.mark.parametrize("spec", ["actor actor", "actor!", "amount$~soon", "9lives"])
+@pytest.mark.parametrize("spec", ["actor actor", "actor%", "amount$~soon", "9lives"])
 def test_parse_producer_spec_refuses_bad_tokens(spec: str) -> None:
     with pytest.raises(ValueError, match="producer"):
         parse_producer_spec(spec)
@@ -46,6 +46,18 @@ def test_producer_as_of_token_defaults_to_today() -> None:
     with Store.open(":memory:") as store:
         assert produce(store, argparse.Namespace(as_of=None)) == date.today().isoformat()
         assert produce(store, argparse.Namespace(as_of="2027-01-01")) == "2027-01-01"
+
+
+def test_producer_date_token_passes_date_object() -> None:
+    from datetime import date
+
+    def report(store: Store, *, as_of: date) -> date:
+        return as_of
+
+    produce = producer(report, "as_of!")
+    with Store.open(":memory:") as store:
+        assert produce(store, argparse.Namespace(as_of="2027-01-01")) == date(2027, 1, 1)
+        assert produce(store, argparse.Namespace(as_of=None)) == date.today()
 
 
 def test_producer_refuses_kwarg_the_function_does_not_take() -> None:
