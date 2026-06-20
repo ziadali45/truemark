@@ -20,7 +20,6 @@ from truemark import (
     pt_submissions,
 )
 from truemark.nonconformances import parse_severity
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -153,7 +152,7 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
             cc.table(
                 "scored",
                 "scored results for a round",
-                lambda store, args: proficiency_results.scored_results(store, args.id),
+                cc.producer(proficiency_results.scored_results, "round_id:id"),
                 "participant_code value uncertainty z_score en_number verdict"
                 " en_satisfactory outlier",
                 id_scoped=True,
@@ -161,22 +160,20 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
             cc.table(
                 "history",
                 "participant history across rounds",
-                lambda store, args: proficiency_report.participant_history(store, args.participant),
+                cc.producer(proficiency_report.participant_history, "participant_code:participant"),
                 history,
                 flags=("--participant",),
             ),
             cc.table(
                 "own-history",
                 "own lab PT history",
-                lambda store, args: proficiency_report.own_lab_history(store),
+                cc.producer(proficiency_report.own_lab_history, ""),
                 history,
             ),
             cc.table(
                 "trend",
                 "own-lab z/En trend per parameter",
-                lambda store, args: proficiency_analytics.parameter_trend(
-                    store, measurand=args.measurand
-                ),
+                cc.producer(proficiency_analytics.parameter_trend, "measurand"),
                 "measurand unit round_code provider z_score en_number verdict"
                 " delta_z rolling_mean_z",
                 optional_flags=("--measurand",),
@@ -184,36 +181,23 @@ def _register_results(group: "argparse._SubParsersAction[argparse.ArgumentParser
             cc.table(
                 "bias",
                 "own-lab bias and drift per parameter",
-                lambda store, args: proficiency_analytics.bias_reports(store),
+                cc.producer(proficiency_analytics.bias_reports, ""),
                 "measurand unit rounds mean_z mean_abs_z mean_en"
                 " slope_z_per_round positive negative biased drifting",
             ),
             cc.table(
                 "provider-performance",
                 "own-lab performance per provider",
-                lambda store, args: proficiency_performance.provider_performance(store),
+                cc.producer(proficiency_performance.provider_performance, ""),
                 performance,
             ),
             cc.table(
                 "parameter-performance",
                 "own-lab performance per parameter",
-                lambda store, args: proficiency_performance.parameter_performance(store),
+                cc.producer(proficiency_performance.parameter_performance, ""),
                 performance,
             ),
         ],
-    )
-
-
-def _enroll(store: Store, args: argparse.Namespace) -> object:
-    return pt_participants.enroll_participant(
-        store,
-        actor=args.actor,
-        round_id=args.id,
-        participant_code=args.participant,
-        participant_name=args.name or "",
-        is_own_lab=args.own_lab,
-        circulation_position=args.position,
-        submission_deadline=args.deadline,
     )
 
 
@@ -224,7 +208,12 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.leaf(
                 "enroll",
                 "enrol a participant in a round",
-                _enroll,
+                cc.producer(
+                    pt_participants.enroll_participant,
+                    "actor round_id:id participant_code:participant participant_name:name?"
+                    " is_own_lab:own_lab circulation_position:position"
+                    " submission_deadline:deadline",
+                ),
                 actor=True,
                 flags=("--participant",),
                 optional_flags=("--name", "--deadline"),
@@ -281,9 +270,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.leaf(
                 "management-summary",
                 "round management totals",
-                lambda store, args: pt_round_report.management_summary(
-                    store, args.id, as_of=cc.as_of_date(args)
-                ),
+                cc.producer(pt_round_report.management_summary, "round_id:id as_of!"),
                 as_of=True,
             ),
         ],
@@ -297,9 +284,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "participants",
                 "participants in circulation order",
-                lambda store, args: pt_participants.list_participants(
-                    store, args.id, status=args.status
-                ),
+                cc.producer(pt_participants.list_participants, "round_id:id status"),
                 "id participant_code circulation_position status submission_deadline",
                 status=True,
                 id_scoped=True,
@@ -307,9 +292,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "submissions",
                 "submission window state per participant",
-                lambda store, args: pt_submissions.submission_board(
-                    store, args.id, as_of=cc.as_of_date(args)
-                ),
+                cc.producer(pt_submissions.submission_board, "round_id:id as_of!"),
                 "participant_code position participant_status deadline reported_on"
                 " state days_late days_remaining",
                 as_of=True,
@@ -318,9 +301,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "management",
                 "round management report",
-                lambda store, args: pt_round_report.management_report(
-                    store, args.id, as_of=cc.as_of_date(args)
-                ),
+                cc.producer(pt_round_report.management_report, "round_id:id as_of!"),
                 "position participant_code participant_status submission_state"
                 " deadline reported_on days_late verdict z_score holds_sample",
                 as_of=True,
@@ -329,9 +310,7 @@ def _register_management(group: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "overdue",
                 "overdue participants across open rounds",
-                lambda store, args: pt_round_report.overdue_participants(
-                    store, as_of=cc.as_of_date(args)
-                ),
+                cc.producer(pt_round_report.overdue_participants, "as_of!"),
                 "participant_code submission_state deadline days_late verdict",
                 as_of=True,
             ),
