@@ -45,7 +45,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "lines",
         "forecast lines by procedure and period",
-        lambda store, args: forecast_lines(store, args.id, procedure_id=args.procedure),
+        cc.producer(forecast_lines, "forecast_id:id procedure_id:procedure"),
         cc.cols(
             "id procedure_id period expected_jobs low_jobs high_jobs expected_minutes basis_jobs"
         ),
@@ -55,36 +55,34 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "approve",
         "approve a draft forecast",
-        lambda store, args: approve_forecast(store, actor=args.actor, forecast_id=args.id),
+        cc.producer(approve_forecast, "actor forecast_id:id"),
         on=False,
     )
     cc.add_id_leaf(
         group,
         "summary",
         "forecast totals",
-        cc.fields_handler(lambda store, args: forecast_summary(store, args.id)),
+        cc.fields_handler(cc.producer(forecast_summary, "forecast_id:id")),
     )
     cc.add_id_table_leaf(
         group,
         "periods",
         "expected demand by period",
-        lambda store, args: period_demand(store, args.id),
+        cc.producer(period_demand, "forecast_id:id"),
         cc.cols("period expected_jobs low_jobs high_jobs expected_minutes"),
     )
     cc.add_id_leaf(
         group,
         "accuracy",
         "forecast accuracy summary",
-        cc.fields_handler(
-            lambda store, args: accuracy_summary(store, args.id, as_of=cc.as_of_date(args))
-        ),
+        cc.fields_handler(cc.producer(accuracy_summary, "forecast_id:id as_of!")),
         as_of=True,
     )
     cc.add_id_table_leaf(
         group,
         "accuracy-lines",
         "scored forecast lines",
-        lambda store, args: line_accuracy(store, args.id, as_of=cc.as_of_date(args)),
+        cc.producer(line_accuracy, "forecast_id:id as_of!"),
         cc.cols("procedure_id period expected_jobs low_jobs high_jobs actual_jobs error"),
         as_of=True,
     )
@@ -137,7 +135,7 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
         group, "sensitivity", "backlog sensitivity", _sensitivity, cc.cols(cols)
     )
     sens.add_argument("--multipliers", required=True, help="comma list, e.g. 0.8,1,1.2")
-    show = cc.fields_handler(lambda store, args: sim.get_scenario(store, args.id))
+    show = cc.fields_handler(cc.producer(sim.get_scenario, "scenario_id:id"))
     cc.add_id_leaf(group, "scenario", "show one capacity scenario", show)
     cc.add_id_leaf(
         group,
@@ -148,7 +146,9 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
         on=True,
         optional_flags=("--multiplier",),
     )
-    compare = cc.fields_handler(lambda store, args: sim.compare_runs(store, args.left, args.right))
+    compare = cc.fields_handler(
+        cc.producer(sim.compare_runs, "left_run_id:left right_run_id:right")
+    )
     cc.add_leaf(
         group,
         "compare-runs",

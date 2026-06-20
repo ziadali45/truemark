@@ -104,9 +104,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "suggest-assignment",
                 "rank technicians for a job",
-                lambda store, args: capacity.suggest_assignment(
-                    store, args.id, week_of=args.week_of
-                ),
+                cc.producer(capacity.suggest_assignment, "job_id:id week_of"),
                 "technician_code headroom_minutes fits competent",
                 id_scoped=True,
                 flags=("--week-of",),
@@ -114,7 +112,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "margins",
                 "per-point decision margins",
-                lambda store, args: decision_detail.job_margins(store, args.id),
+                cc.producer(decision_detail.job_margins, "job_id:id"),
                 "label phase decision measured error margin margin_pct tur risk",
                 id_scoped=True,
             ),
@@ -156,9 +154,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--code", "--received-on"),
                 optional_flags=("--promised-on", "--price", "--notes", "--decision-rule"),
             ),
-            cc.leaf(
-                "show", "show one job", lambda store, args: get_job(store, args.id), id_scoped=True
-            ),
+            cc.leaf("show", "show one job", cc.producer(get_job, "job_id:id"), id_scoped=True),
             cc.leaf(
                 "assign",
                 "assign technician/standard",
@@ -171,7 +167,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "risk",
                 "decision risk summary",
-                lambda store, args: decision_detail.job_risk_summary(store, args.id),
+                cc.producer(decision_detail.job_risk_summary, "job_id:id"),
                 id_scoped=True,
             ),
             cc.leaf(
@@ -258,7 +254,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.table(
                 "batch-items",
                 "per-job batch outcomes",
-                lambda store, args: list_items(store, args.id),
+                cc.producer(list_items, "batch_id:id"),
                 "id batch_id job_id position outcome error_code error_detail",
                 id_scoped=True,
             ),
@@ -280,7 +276,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.leaf(
                 "batch-show",
                 "show one job batch",
-                lambda store, args: get_batch(store, args.id),
+                cc.producer(get_batch, "batch_id:id"),
                 id_scoped=True,
             ),
             cc.leaf(
@@ -294,7 +290,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.leaf(
                 "batch-summary",
                 "batch outcome totals",
-                lambda store, args: batch_summary(store, args.id),
+                cc.producer(batch_summary, "batch_id:id"),
                 id_scoped=True,
             ),
         ],
