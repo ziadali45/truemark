@@ -75,9 +75,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "summary",
             "readiness totals across the register",
-            lambda store, args: readiness_report.readiness_summary(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(readiness_report.readiness_summary, "as_of@"),
             as_of=True,
         ),
     )
@@ -96,23 +94,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "items",
             "checklist items in seeded order",
-            lambda store, args: readiness.list_items(store, args.id),
+            cc.producer(readiness.list_items, _ID_SPEC),
             "item_key category title required status evidence checked_by checked_on",
             id_scoped=True,
         ),
         cc.table(
             "blockers",
             "pending required items blocking readiness",
-            lambda store, args: readiness.blockers(store, args.id),
+            cc.producer(readiness.blockers, _ID_SPEC),
             "item_key category title status",
             id_scoped=True,
         ),
         cc.table(
             "overdue",
             "open checklists past their audit date",
-            lambda store, args: readiness_report.overdue_readiness(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(readiness_report.overdue_readiness, "as_of@"),
             "readiness_id code accrediting_body owner audit_on days_overdue"
             " pending_required score_pct",
             as_of=True,
@@ -120,13 +116,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "owners",
             "open preparation load by owner",
-            lambda store, args: readiness_report.owner_workload(store),
+            cc.producer(readiness_report.owner_workload, ""),
             "owner open_checklists pending_required next_audit_on",
         ),
         cc.table(
             "categories",
             "pending required items by evidence category",
-            lambda store, args: readiness_report.category_blockers(store),
+            cc.producer(readiness_report.category_blockers, ""),
             "category pending_required checklists_blocked",
         ),
     )
