@@ -98,15 +98,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "classification",
                 "show a complaint root-cause classification",
-                lambda store, args: tax.get_classification(store, args.id),
+                cc.producer(tax.get_classification, "complaint_id:id"),
                 id_scoped=True,
             ),
             cc.leaf(
                 "taxonomy-summary",
                 "root-cause category totals for a period",
-                lambda store, args: tax.taxonomy_summary(
-                    store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
-                ),
+                cc.producer(tax.taxonomy_summary, "since:start! until:end!"),
             ),
         ],
     )
@@ -137,14 +135,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "events",
                 "complaint event history",
-                lambda store, args: wf.list_complaint_events(store, args.id),
+                cc.producer(wf.list_complaint_events, "complaint_id:id"),
                 "id kind occurred_on recorded_by note",
                 id_scoped=True,
             ),
             cc.table(
                 "ageing",
                 "open complaints by overdue days",
-                lambda store, args: complaint_ageing(store, as_of=cc.as_of_date(args)),
+                cc.producer(complaint_ageing, "as_of!"),
                 "complaint_code severity status received_on response_due_on"
                 " age_days days_overdue owner",
                 as_of=True,
@@ -158,15 +156,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "trend",
                 "root-cause trend by receipt month",
-                lambda store, args: tax.classification_trend(
-                    store, since=cc.date_range(args)[0], until=cc.date_range(args)[1]
-                ),
+                cc.producer(tax.classification_trend, "since:start! until:end!"),
                 "period root_cause_category subcategory complaints share_pct",
             ),
             cc.table(
                 "unclassified",
                 "complaints missing a root-cause classification",
-                lambda store, args: tax.unclassified_complaints(store),
+                cc.producer(tax.unclassified_complaints, ""),
                 "complaint_id complaint_code status severity received_on",
             ),
         ],

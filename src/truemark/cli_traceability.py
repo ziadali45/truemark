@@ -103,7 +103,7 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
             cc.table(
                 "chain",
                 "show the traceability chain to the root",
-                lambda store, args: traceability.chain(store, args.id),
+                cc.producer(traceability.chain, "standard_id:id"),
                 "depth code traceability_ref calibrated_on expires_on active is_root",
             )
         ],
@@ -131,9 +131,7 @@ def register(standards: "argparse._SubParsersAction[argparse.ArgumentParser]") -
             cc.table(
                 "findings",
                 "list out-of-tolerance findings",
-                lambda store, args: recall.list_findings(
-                    store, standard_id=args.standard, open_only=args.open_only
-                ),
+                cc.producer(recall.list_findings, "standard_id:standard open_only"),
                 "id code standard_id found_on deviation status",
                 ids=("--standard",),
             )
@@ -265,20 +263,20 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "recall-list",
                 "list recall cases",
-                lambda store, args: recall_cases.list_cases(store, status=args.status),
+                cc.producer(recall_cases.list_cases, "status"),
                 "id code finding_id status opened_on due_on",
                 status=True,
             ),
             cc.table(
                 "recall-customers",
                 "open recall exposure per customer",
-                lambda store, args: recall_closure.customer_summary(store),
+                cc.producer(recall_closure.customer_summary, ""),
                 "customer_code open_cases parties outstanding unnotified",
             ),
             cc.table(
                 "recall-overdue",
                 "open recall cases past due",
-                lambda store, args: recall_closure.overdue_cases(store, as_of=cc.as_of_date(args)),
+                cc.producer(recall_closure.overdue_cases, "as_of!"),
                 "case_code due_on days_overdue parties outstanding unnotified",
                 as_of=True,
             ),
@@ -290,7 +288,7 @@ def _register_recall(standards: "argparse._SubParsersAction[argparse.ArgumentPar
             cc.table(
                 "recall-parties",
                 "affected parties of a recall case",
-                lambda store, args: recall_cases.list_parties(store, args.id),
+                cc.producer(recall_cases.list_parties, "case_id:id"),
                 "id customer_code instrument_code job_code certificate_number"
                 " notified_on acknowledged_on return_status",
             )
