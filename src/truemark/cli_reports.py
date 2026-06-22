@@ -8,7 +8,6 @@ from truemark.cli_common import (
     add_group,
     add_leaf,
     cols,
-    fields_outcome,
     table_handler,
     table_outcome,
 )
@@ -25,10 +24,6 @@ from truemark.scheduling import (
 from truemark.scheduling_optimise import optimisation_report
 from truemark.store import Store
 from truemark.workload import workload_forecast
-
-
-def _summary(store: Store, args: argparse.Namespace) -> tuple[object, str]:
-    return fields_outcome(reports.lab_summary(store, as_of=_as_of(args)))
 
 
 def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -49,13 +44,12 @@ def _audit(store: Store, args: argparse.Namespace) -> tuple[object, str]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     due = table_handler(
-        lambda store, args: due_instruments(
-            store, as_of=_as_of(args), within_days=args.within_days
-        ),
+        cc.producer(due_instruments, "as_of! within_days"),
         cols("instrument_id code description next_due_on days_until_due overdue"),
     )
     add_leaf(subparsers, "due", "instruments due for calibration", due, as_of=True, within_days=30)
-    add_leaf(subparsers, "summary", "laboratory summary", _summary, as_of=True)
+    summary = cc.fields_handler(cc.producer(reports.lab_summary, "as_of!"))
+    add_leaf(subparsers, "summary", "laboratory summary", summary, as_of=True)
     parser = add_leaf(
         subparsers,
         "audit",
@@ -75,9 +69,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "risk",
                 "jobs at promised-date risk",
-                lambda store, args: promised_risk(
-                    store, as_of=_as_of(args), within_days=args.within_days
-                ),
+                cc.producer(promised_risk, "as_of! within_days"),
                 "code status customer_code technician_code promised_on days_until_promised overdue",
                 as_of=True,
                 within_days=7,
@@ -85,9 +77,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "workload",
                 "technician workload",
-                lambda store, args: technician_workload(
-                    store, as_of=_as_of(args), active_only=args.active_only
-                ),
+                cc.producer(technician_workload, "as_of! active_only"),
                 "code name active open_jobs overdue_jobs unpromised_jobs next_promised_on",
                 as_of=True,
                 active_only=True,
@@ -95,9 +85,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "standard-impact",
                 "expiring standards affecting open jobs",
-                lambda store, args: expiring_standard_impact(
-                    store, as_of=_as_of(args), within_days=args.within_days
-                ),
+                cc.producer(expiring_standard_impact, "as_of! within_days"),
                 "code expires_on days_until_expiry expired open_jobs earliest_promised_on",
                 as_of=True,
                 within_days=30,
@@ -105,16 +93,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "escalation",
                 "overdue job escalations",
-                lambda store, args: overdue_escalations(store, as_of=_as_of(args)),
+                cc.producer(overdue_escalations, "as_of!"),
                 "code status customer_code technician_code promised_on days_overdue level",
                 as_of=True,
             ),
             cc.table(
                 "forecast",
                 "forward workload by week",
-                lambda store, args: workload_forecast(
-                    store, as_of=_as_of(args).isoformat(), weeks=args.weeks
-                ),
+                cc.producer(workload_forecast, "as_of@ weeks"),
                 "week_start instruments_due customers overdue_carried",
                 as_of=True,
             ),
@@ -150,9 +136,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "balance",
                 "technician load tiers in backlog weeks",
-                lambda store, args: workload_balance.balance_report(
-                    store, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(workload_balance.balance_report, "as_of@"),
                 "technician_code tier open_jobs estimated_minutes"
                 " weekly_capacity_minutes overdue_jobs backlog_weeks",
                 as_of=True,
@@ -160,9 +144,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "rebalance-suggestions",
                 "rebalance moves with before and after backlog",
-                lambda store, args: workload_balance.rebalance_suggestions(
-                    store, as_of=cc.as_of_text(args), max_moves=args.max_moves
-                ),
+                cc.producer(workload_balance.rebalance_suggestions, "as_of@ max_moves"),
                 "job_code from_technician to_technician estimated_minutes"
                 " source_backlog_weeks_before source_backlog_weeks_after"
                 " target_backlog_weeks_before target_backlog_weeks_after",
@@ -189,14 +171,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "rebalance-apply",
                 "move one job to another technician, guarded",
-                lambda store, args: workload_balance.apply_rebalance(
-                    store,
-                    actor=args.actor,
-                    job_id=args.id,
-                    to_technician_id=args.to,
-                    moved_on=args.on,
-                    reason=args.note or "",
-                    override_guard=args.override_guard,
+                cc.producer(
+                    workload_balance.apply_rebalance,
+                    "actor job_id:id to_technician_id:to moved_on:on reason:note? override_guard",
                 ),
                 actor=True,
                 on=True,
@@ -207,12 +184,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "rebalance-apply-suggested",
                 "apply current rebalance suggestions in order",
-                lambda store, args: workload_balance.apply_suggestions(
-                    store,
-                    actor=args.actor,
-                    as_of=cc.as_of_text(args),
-                    reason=args.note or "",
-                    max_moves=args.max_moves,
+                cc.producer(
+                    workload_balance.apply_suggestions,
+                    "actor as_of@ reason:note? max_moves",
                 ),
                 actor=True,
                 as_of=True,
@@ -248,9 +222,7 @@ def _register_move_runs(
         cc.table(
             "move-lines",
             "lines of one frozen move run",
-            lambda store, args: scheduling_moves.list_move_lines(
-                store, args.id, status=args.status
-            ),
+            cc.producer(scheduling_moves.list_move_lines, "run_id:id status"),
             "id job_id from_technician_id to_technician_id estimated_minutes"
             " promised_on backlog_weeks_saved status detail",
             status=True,
@@ -263,14 +235,9 @@ def _register_move_runs(
             cc.leaf(
                 "move-run-record",
                 "freeze current move suggestions as a dated run",
-                lambda store, args: scheduling_moves.record_move_run(
-                    store,
-                    actor=args.actor,
-                    code=args.code,
-                    as_of=cc.as_of_text(args),
-                    valid_days=args.valid_days,
-                    max_moves=args.max_moves,
-                    note=args.note or "",
+                cc.producer(
+                    scheduling_moves.record_move_run,
+                    "actor code as_of@ valid_days max_moves note?",
                 ),
                 actor=True,
                 as_of=True,
@@ -292,9 +259,7 @@ def _register_move_runs(
             cc.leaf(
                 "move-expire",
                 "expire frozen move runs past their date",
-                lambda store, args: scheduling_moves.expire_move_runs(
-                    store, actor=args.actor, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(scheduling_moves.expire_move_runs, "actor as_of@"),
                 actor=True,
                 as_of=True,
             ),
