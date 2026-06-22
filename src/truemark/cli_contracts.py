@@ -89,9 +89,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list contracts",
-                lambda store, args: list_contracts(
-                    store, customer_id=args.customer, status=args.status
-                ),
+                cc.producer(list_contracts, "customer_id:customer status"),
                 "id code customer_id title starts_on ends_on status",
                 status=True,
                 ids=("--customer",),
@@ -186,9 +184,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "escalation-list",
                 "list price escalation clauses",
-                lambda store, args: list_clauses(
-                    store, contract_id=args.contract, status=args.status
-                ),
+                cc.producer(list_clauses, "contract_id:contract status"),
                 "id code contract_id index_name percent cap_percent effective_on status",
                 status=True,
                 ids=("--contract",),

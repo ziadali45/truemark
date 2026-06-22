@@ -74,7 +74,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     summary = cc.leaf(
         "summary",
         "plan totals beside the gap register",
-        lambda store, ns: report.training_summary(store, as_of=cc.as_of_text(ns)),
+        cc.producer(report.training_summary, "as_of@"),
         as_of=True,
     )
     cc.leaves(group, summary)
@@ -83,14 +83,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "gaps",
             "technicians below procedure demand",
-            lambda store, ns: report.skill_gaps(store, as_of=cc.as_of_text(ns)),
+            cc.producer(report.skill_gaps, "as_of@"),
             "technician_code instrument_type demand_level current_level gap has_open_plan",
             as_of=True,
         ),
         cc.table(
             "items",
             "plan items in position order",
-            lambda store, ns: training_plans.plan_items(store, ns.id),
+            cc.producer(training_plans.plan_items, "plan_id:id"),
             "position item_key title kind required status evidence done_by done_on",
             id_scoped=True,
         ),
@@ -105,7 +105,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "open plans past their due date",
-            lambda store, ns: report.overdue_plans(store, as_of=cc.as_of_text(ns)),
+            cc.producer(report.overdue_plans, "as_of@"),
             "plan_id code technician_id instrument_type mentor due_on days_overdue next_item",
             as_of=True,
         ),
@@ -113,7 +113,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     progress = cc.leaf(
         "progress",
         "required-item progress of one plan",
-        lambda store, ns: report.plan_progress(store, ns.id, as_of=cc.as_of_text(ns)),
+        cc.producer(report.plan_progress, "plan_id:id as_of@"),
         id_scoped=True,
         as_of=True,
     )

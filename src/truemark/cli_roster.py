@@ -78,9 +78,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "availability",
         "one technician's availability",
-        cc.fields_handler(
-            lambda store, args: availability(store, args.technician, on=cc.as_of_date(args))
-        ),
+        cc.fields_handler(cc.producer(availability, "technician_id:technician on:as_of!")),
         as_of=True,
         required_ids=("--technician",),
     )
@@ -88,7 +86,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "available",
         "technicians available on a day",
-        lambda store, args: available_technicians(store, on=cc.as_of_date(args)),
+        cc.producer(available_technicians, "on:as_of!"),
         cc.cols("technician_id technician_code on available reason"),
         as_of=True,
     )
