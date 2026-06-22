@@ -46,7 +46,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "register",
                 "asset register totals",
-                lambda store, args: asset_register(store, as_of=cc.as_of_date(args)),
+                cc.producer(asset_register, "as_of!"),
                 as_of=True,
             ),
         ],
@@ -102,7 +102,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "events",
                 "asset lifecycle events",
-                lambda store, args: list_asset_events(store, args.id),
+                cc.producer(list_asset_events, "asset_id:id"),
                 "id kind occurred_on recorded_by cost_cents note",
             )
         ],
@@ -156,7 +156,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "depreciation-schedule",
                 "monthly depreciation schedule",
-                lambda store, args: asset_schedule(store, args.id),
+                cc.producer(asset_schedule, "asset_id:id"),
                 "period period_end opening_cents charge_cents accumulated_cents closing_cents",
             ),
         ],
@@ -168,9 +168,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "book-values",
                 "book values under depreciation policies",
-                lambda store, args: book_value_report(
-                    store, as_of=cc.as_of_date(args), include_disposed=args.include_disposed
-                ),
+                cc.producer(book_value_report, "as_of! include_disposed"),
                 "asset_code category status method cost_cents accumulated_cents"
                 " book_value_cents salvage_cents",
                 as_of=True,

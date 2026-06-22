@@ -84,7 +84,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "preview",
             "what one rule would flag, without storing a run",
-            lambda store, args: dq.preview_rule(store, args.id, as_of=cc.as_of_text(args)),
+            cc.producer(dq.preview_rule, "rule_id:id as_of@"),
             "entity_kind entity_id entity_code age_days detail",
             id_scoped=True,
             as_of=True,
@@ -107,7 +107,7 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.leaf(
             "summary",
             "finding counts for a run (latest by default)",
-            lambda store, args: report.run_summary(store, args.run),
+            cc.producer(report.run_summary, "run_id:run"),
             ids=("--run",),
         ),
         cc.show_leaf(
@@ -161,27 +161,27 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.table(
             "severity",
             "findings per severity for a run",
-            lambda store, args: report.severity_breakdown(store, args.run),
+            cc.producer(report.severity_breakdown, "run_id:run"),
             "key findings open_findings oldest_age_days",
             ids=("--run",),
         ),
         cc.table(
             "entities",
             "findings per entity kind for a run",
-            lambda store, args: report.entity_breakdown(store, args.run),
+            cc.producer(report.entity_breakdown, "run_id:run"),
             "key findings open_findings oldest_age_days",
             ids=("--run",),
         ),
         cc.table(
             "effectiveness",
             "per-rule yield across every run",
-            lambda store, args: report.rule_effectiveness(store),
+            cc.producer(report.rule_effectiveness, ""),
             "rule_code entity_kind check_kind severity runs findings open_findings resolution_pct",
         ),
         cc.table(
             "trend",
             "recent runs with finding-count movement",
-            lambda store, args: report.run_trend(store),
+            cc.producer(report.run_trend, ""),
             "run_id as_of rules_evaluated findings_count open_findings findings_delta",
         ),
         cc.table(

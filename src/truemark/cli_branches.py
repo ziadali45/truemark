@@ -66,11 +66,7 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         "branch_code technicians standards open_jobs completed_jobs "
         "overdue_jobs open_job_value_cents transfers_in_transit"
     )
-    summary = cc.fields_handler(
-        lambda store, args: branches_report.branch_summary(
-            store, args.id, as_of=cc.as_of_text(args)
-        )
-    )
+    summary = cc.fields_handler(cc.producer(branches_report.branch_summary, "branch_id:id as_of@"))
     cc.add_id_leaf(group, "summary", "branch operating summary", summary, as_of=True)
     consolidation = cc.table_handler(
         cc.producer(branches_report.consolidation, "as_of@"),
@@ -78,9 +74,7 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
     )
     cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation, as_of=True)
     overdue = cc.table_handler(
-        lambda store, args: branches_report.overdue_transfers(
-            store, as_of=cc.as_of_text(args), min_days=args.min_days
-        ),
+        cc.producer(branches_report.overdue_transfers, "as_of@ min_days"),
         cc.cols(
             "code entity_kind entity_code from_branch_code to_branch_code "
             "dispatched_on days_in_transit"
@@ -227,9 +221,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-settlement",
             "transfer charge totals per route for a period",
-            lambda store, args: tp.settlement_report(
-                store, starts_on=args.starts_on, ends_on=args.ends_on
-            ),
+            cc.producer(tp.settlement_report, "starts_on ends_on"),
             "from_branch_code to_branch_code charges issued_cents"
             " settled_cents waived_cents outstanding_cents",
             flags=("--starts-on", "--ends-on"),
@@ -237,9 +229,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-nets",
             "outstanding transfer money netted per branch pair",
-            lambda store, args: tp.route_nets(
-                store, starts_on=args.starts_on, ends_on=args.ends_on
-            ),
+            cc.producer(tp.route_nets, "starts_on ends_on"),
             "branch_a_code branch_b_code a_owes_b_cents b_owes_a_cents net_cents net_payer_code",
             flags=("--starts-on", "--ends-on"),
         ),
