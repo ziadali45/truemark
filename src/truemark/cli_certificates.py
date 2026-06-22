@@ -177,20 +177,20 @@ def _register_tables(
         cc.table(
             "chain",
             "amendment chain for a certificate",
-            lambda store, args: certificates_amend.certificate_chain(store, args.id),
+            cc.producer(certificates_amend.certificate_chain, "certificate_id:id"),
             "id number issued_on status amendment_reason",
         ),
         cc.table(
             "lineage",
             "full supersede lineage for a certificate",
-            lambda store, args: certificates_reissue.lineage(store, args.id),
+            cc.producer(certificates_reissue.lineage, "certificate_id:id"),
             "position number issued_on status reissue_kind"
             " supersedes_number superseded_by_number is_current",
         ),
         cc.table(
             "signature-chain",
             "signature verdict for every chain link",
-            lambda store, args: certificate_signature_verify.verify_chain(store, args.id),
+            cc.producer(certificate_signature_verify.verify_chain, "certificate_id:id"),
             "number certificate_status verdict detail key_id signed_on signed_by",
         ),
         id_scoped=True,

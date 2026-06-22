@@ -98,7 +98,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "register-summary",
             "round and verdict totals across the register",
-            lambda store, args: report.register_summary(store, as_of=cc.as_of_text(args)),
+            cc.producer(report.register_summary, "as_of@"),
             as_of=True,
         ),
     ]
@@ -116,28 +116,28 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "results",
             "participant results for an intercomparison",
-            lambda store, args: rounds.list_results(store, args.id),
+            cc.producer(rounds.list_results, _ID_SPEC),
             "id participant value uncertainty reported_on reported_by",
             id_scoped=True,
         ),
         cc.table(
             "assessment",
             "En-number verdicts, largest disagreement first",
-            lambda store, args: assessment.assess_intercomparison(store, args.id),
+            cc.producer(assessment.assess_intercomparison, _ID_SPEC),
             "participant value uncertainty difference en_number verdict",
             id_scoped=True,
         ),
         cc.table(
             "participant-history",
             "every round one participant entered, latest first",
-            lambda store, args: report.participant_history(store, args.participant),
+            cc.producer(report.participant_history, "participant"),
             "code measurand status closes_on value en_number verdict",
             flags=("--participant",),
         ),
         cc.table(
             "overdue",
             "open rounds past their closing date",
-            lambda store, args: report.overdue_rounds(store, as_of=cc.as_of_text(args)),
+            cc.producer(report.overdue_rounds, "as_of@"),
             "intercomparison_id code measurand closes_on days_overdue participants",
             as_of=True,
         ),
