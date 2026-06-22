@@ -91,13 +91,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "labs",
                 "list subcontractors",
-                lambda store, args: subcontract.list_subcontractors(store),
+                cc.producer(subcontract.list_subcontractors, ""),
                 "id code name accreditation active",
             ),
             cc.table(
                 "overdue",
                 "subcontract orders past promise",
-                lambda store, args: subcontract.overdue_orders(store, as_of=cc.as_of_text(args)),
+                cc.producer(subcontract.overdue_orders, "as_of@"),
                 "id code job_id sent_on promised_on status",
                 as_of=True,
             ),
@@ -115,7 +115,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "standing",
                 "supplier approval standing",
-                lambda store, args: supplier_standing(store, as_of=cc.as_of_date(args)),
+                cc.producer(supplier_standing, "as_of!"),
                 "subcontractor_code status approved_until expired evaluations "
                 "last_outcome last_evaluated_on conditions",
                 as_of=True,
@@ -123,9 +123,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "evaluations-due",
                 "supplier evaluations due soon",
-                lambda store, args: evaluations_due(
-                    store, as_of=cc.as_of_date(args), within_days=args.within_days
-                ),
+                cc.producer(evaluations_due, "as_of! within_days"),
                 "subcontractor_code status approved_until expired evaluations last_outcome",
                 as_of=True,
                 within_days=60,
@@ -153,7 +151,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "audit-overdue",
                 "subcontractor audits past their risk-based due date",
-                lambda store, args: overdue_audits(store, as_of=cc.as_of_text(args)),
+                cc.producer(overdue_audits, "as_of@"),
                 audit_cols,
                 as_of=True,
             ),
