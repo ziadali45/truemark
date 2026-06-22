@@ -91,13 +91,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "breaches",
                 "objectives not meeting target",
-                lambda store, args: objectives_report.objective_breaches(store),
+                cc.producer(objectives_report.objective_breaches, ""),
                 "code name owner metric_kind latest_period latest_value status periods_measured",
             ),
             cc.table(
                 "summary",
                 "KPI status counts per objective",
-                lambda store, args: objectives_report.objective_summary(store),
+                cc.producer(objectives_report.objective_summary, ""),
                 "code metric_kind owner periods_measured met warning breach latest_status",
             ),
         ],
@@ -106,14 +106,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "measurements",
         "measurements of one objective",
-        lambda store, args: objectives_measure.list_measurements(store, args.id),
+        cc.producer(objectives_measure.list_measurements, "objective_id:id"),
         ["id", "period_start", "period_end", "value", "source", "recorded_by", "recorded_on"],
     )
     cc.add_id_table_leaf(
         group,
         "trend",
         "KPI trend for one objective",
-        lambda store, args: objectives_report.objective_trend(store, args.id),
+        cc.producer(objectives_report.objective_trend, "objective_id:id"),
         [
             "code",
             "period_start",

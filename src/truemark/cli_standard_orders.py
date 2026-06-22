@@ -9,26 +9,16 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import standard_orders_receive as sor
-from truemark.money import parse_cents
 from truemark.standard_orders import create_order, list_orders
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "standard-order", "external recalibration orders")
 
-    def create(store: Store, args: argparse.Namespace) -> object:
-        fields = {
-            "actor": args.actor,
-            "code": args.code,
-            "standard_id": args.standard,
-            "vendor": args.vendor,
-            "ordered_on": args.ordered_on,
-            "expected_on": args.expected_on,
-            "notes": args.notes or "",
-            "cost_cents": parse_cents("cost", args.cost) if args.cost else 0,
-        }
-        return create_order(store, **fields)
+    create = cc.producer(
+        create_order,
+        "actor code standard_id:standard vendor ordered_on expected_on notes? cost_cents:cost$~0",
+    )
 
     cc.add_leaf(
         group,
@@ -41,29 +31,19 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--expected-on", "--cost", "--notes"),
     )
     listing = cc.table_handler(
-        lambda store, args: list_orders(store, standard_id=args.standard, status=args.status),
+        cc.producer(list_orders, "standard_id:standard status"),
         cc.cols("id code standard_id vendor status ordered_on expected_on cost_cents"),
     )
     cc.add_leaf(
         group, "list", "list recalibration orders", listing, status=True, ids=("--standard",)
     )
-    send = cc.fields_handler(
-        lambda store, args: sor.send_order(
-            store, actor=args.actor, order_id=args.id, sent_on=args.sent_on
-        )
-    )
+    send = cc.fields_handler(cc.producer(sor.send_order, "actor order_id:id sent_on"))
     cc.add_id_leaf(group, "send", "send a standard out", send, actor=True, flags=("--sent-on",))
 
-    def receive(store: Store, args: argparse.Namespace) -> object:
-        fields = {
-            "actor": args.actor,
-            "order_id": args.id,
-            "received_on": args.received_on,
-            "calibrated_on": args.calibrated_on,
-            "expires_on": args.expires_on,
-            "traceability_ref": args.traceability_ref,
-        }
-        return sor.receive_order(store, **fields)
+    receive = cc.producer(
+        sor.receive_order,
+        "actor order_id:id received_on calibrated_on expires_on traceability_ref",
+    )
 
     cc.add_id_leaf(
         group,
@@ -73,19 +53,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         actor=True,
         flags=("--received-on", "--calibrated-on", "--expires-on", "--traceability-ref"),
     )
-    cancel = cc.fields_handler(
-        lambda store, args: sor.cancel_order(store, actor=args.actor, order_id=args.id)
-    )
+    cancel = cc.fields_handler(cc.producer(sor.cancel_order, "actor order_id:id"))
     cc.add_id_leaf(group, "cancel", "cancel an order", cancel, actor=True)
     overdue = cc.table_handler(
-        lambda store, args: sor.overdue_orders(store, as_of=cc.as_of_text(args)),
+        cc.producer(sor.overdue_orders, "as_of@"),
         cc.cols("order_code standard_code vendor expected_on days_overdue level"),
     )
     cc.add_leaf(group, "overdue", "sent orders past expected return", overdue, as_of=True)
     due = cc.table_handler(
-        lambda store, args: sor.standards_due_for_recalibration(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days or 90
-        ),
+        cc.producer(sor.standards_due_for_recalibration, "as_of@ within_days#~90"),
         cc.cols("standard_code expires_on days_left open_order_code"),
     )
     parser = cc.add_leaf(group, "due", "standards due for recalibration", due, as_of=True)
