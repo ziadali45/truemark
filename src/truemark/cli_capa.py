@@ -8,24 +8,16 @@ import argparse
 
 from truemark import audit_report, capa_actions, capa_verify, effectiveness
 from truemark import cli_common as cc
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "capa", "corrective and preventive actions")
 
-    def create(store: Store, args: argparse.Namespace) -> object:
-        return capa_actions.create_action(
-            store,
-            actor=args.actor,
-            code=args.code,
-            kind=args.kind,
-            description=args.description,
-            owner=args.owner,
-            due_on=args.due_on,
-            finding_id=args.finding,
-            nonconformance_id=args.nonconformance,
-        )
+    create = cc.producer(
+        capa_actions.create_action,
+        "actor code kind description owner due_on"
+        " finding_id:finding nonconformance_id:nonconformance",
+    )
 
     parser = cc.add_create_leaf(
         group,
@@ -48,25 +40,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "complete",
         "complete a CAPA action",
-        lambda store, args: capa_actions.complete_action(
-            store, actor=args.actor, action_id=args.id, completed_on=args.on, note=args.note or ""
-        ),
+        cc.producer(capa_actions.complete_action, "actor action_id:id completed_on:on note?"),
         note=True,
     )
     cc.add_transition_leaf(
         group,
         "verify",
         "verify a CAPA action",
-        lambda store, args: capa_verify.verify_action(
-            store, actor=args.actor, action_id=args.id, verified_on=args.on, note=args.note or ""
-        ),
+        cc.producer(capa_verify.verify_action, "actor action_id:id verified_on:on note?"),
         note=True,
     )
     parser = cc.add_table_leaf(
         group,
         "overdue",
         "overdue CAPA actions",
-        lambda store, args: audit_report.overdue_capa(store, as_of=cc.as_of_text(args)),
+        cc.producer(audit_report.overdue_capa, "as_of@"),
         ["code", "kind", "owner", "due_on", "days_overdue", "finding_code", "status"],
         as_of=True,
     )
@@ -118,7 +106,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "effectiveness-overdue",
                 "overdue effectiveness checks",
-                lambda store, args: effectiveness.overdue_checks(store, as_of=cc.as_of_text(args)),
+                cc.producer(effectiveness.overdue_checks, "as_of@"),
                 "code capa_code owner due_on days_overdue criteria",
                 as_of=True,
             ),

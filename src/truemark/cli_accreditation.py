@@ -12,20 +12,10 @@ from truemark.accreditation_checks import check_claim, list_scopes, set_scope_st
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "scope", "accreditation scope and CMC")
     create = cc.fields_handler(
-        lambda store, args: create_scope(
-            store,
-            actor=args.actor,
-            code=args.code,
-            parameter=args.parameter,
-            range_low=args.range_low,
-            range_high=args.range_high,
-            unit=args.unit,
-            cmc_value=args.cmc,
-            cmc_kind=args.cmc_kind,
-            valid_from=args.valid_from,
-            valid_to=args.valid_to,
-            instrument_type=args.instrument_type,
-            accrediting_body=args.body,
+        cc.producer(
+            create_scope,
+            "actor code parameter range_low range_high unit cmc_value:cmc"
+            " cmc_kind valid_from valid_to instrument_type accrediting_body:body",
         )
     )
     parser = cc.add_leaf(
@@ -56,13 +46,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--parameter")
     cc.add_show_leaf(group, "show one scope entry", get_scope)
     check = cc.fields_handler(
-        lambda store, args: check_claim(
-            store,
-            parameter=args.parameter,
-            value=args.value,
-            unit=args.unit,
-            claimed_uncertainty=args.uncertainty,
-            on=cc.as_of_date(args),
+        cc.producer(
+            check_claim,
+            "parameter value unit claimed_uncertainty:uncertainty on:as_of!",
         )
     )
     cc.add_leaf(
@@ -77,22 +63,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "status",
         "suspend, restore or withdraw a scope entry",
-        lambda store, args: set_scope_status(
-            store, actor=args.actor, scope_id=args.id, status=args.status
-        ),
+        cc.producer(set_scope_status, "actor scope_id:id status"),
         on=False,
     )
     cc.add_flags(parser, ("--status",))
     assess = cc.fields_handler(
-        lambda store, args: record_assessment(
-            store,
-            actor=args.actor,
-            scope_id=args.id,
-            assessed_on=args.on,
-            assessor=args.assessor,
-            outcome=args.outcome,
-            note=args.note,
-            next_assessment_on=args.next_on,
+        cc.producer(
+            record_assessment,
+            "actor scope_id:id assessed_on:on assessor outcome note next_assessment_on:next_on",
         )
     )
     cc.add_id_leaf(
@@ -107,7 +85,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--next-on",),
     )
     assessments = cc.table_handler(
-        lambda store, args: list_assessments(store, args.id),
+        cc.producer(list_assessments, "scope_id:id"),
         cc.cols("id assessed_on assessor outcome next_assessment_on"),
     )
     cc.add_id_leaf(group, "assessments", "scope assessment history", assessments)
