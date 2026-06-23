@@ -58,9 +58,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list equipment assets",
-                lambda store, args: list_assets(
-                    store, status=args.status, category=args.category, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_assets, "status category limit offset"),
                 "id code name category status acquired_on cost_cents",
                 status=True,
                 paged=True,
@@ -228,9 +226,7 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.table(
                 "replacement-plans",
                 "equipment replacement plans",
-                lambda store, args: replacement.list_plans(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(replacement.list_plans, "status limit offset"),
                 "id code asset_id planned_on budget_cents score_at_plan status",
                 status=True,
                 paged=True,

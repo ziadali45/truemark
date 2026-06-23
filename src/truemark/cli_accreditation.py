@@ -37,9 +37,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--cmc-kind", default="absolute", help="absolute or relative_ppm")
     listing = cc.table_handler(
-        lambda store, args: list_scopes(
-            store, parameter=args.parameter, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(list_scopes, "parameter status limit offset"),
         cc.cols("id code parameter range_low range_high unit cmc_value cmc_kind status"),
     )
     parser = cc.add_list_leaf(group, "list scope entries", listing, status=True)

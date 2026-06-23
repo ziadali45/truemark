@@ -23,9 +23,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--name", required=True)
     parser.add_argument("--role", required=True, help="admin, technician, reviewer or auditor")
     listing = cc.table_handler(
-        lambda store, args: list_actors(
-            store, active_only=args.active_only, **cc.page_kwargs(args)
-        ),
+        cc.producer(list_actors, "active_only limit offset"),
         ["id", "code", "name", "role", "active"],
     )
     parser = cc.add_list_leaf(group, "list registered actors", listing)

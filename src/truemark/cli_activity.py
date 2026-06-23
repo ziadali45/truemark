@@ -81,9 +81,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "batches",
                 "audit export batches",
-                lambda store, args: audit_export.list_audit_batches(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(audit_export.list_audit_batches, "status limit offset"),
                 "code entry_count first_entry_id last_entry_id signed status created_by",
                 status=True,
                 paged=True,

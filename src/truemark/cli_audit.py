@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list internal audits",
-        lambda store, args: audits.list_audits(store, status=args.status, **cc.page_kwargs(args)),
+        cc.producer(audits.list_audits, "status limit offset"),
         ["id", "code", "title", "lead_auditor", "planned_on", "status"],
         ("--status",),
     )
@@ -138,9 +138,7 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
     parser.add_argument("--severity", required=True, help="observation, minor or major")
     cc.add_flags(parser, ("--code", "--description"), ("--clause", "--evidence"))
     findings = cc.table_handler(
-        lambda store, args: audit_findings.list_findings(
-            store, audit_id=args.audit, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(audit_findings.list_findings, "audit_id:audit status limit offset"),
         ["id", "code", "severity", "clause", "status", "raised_on", "description"],
     )
     parser = cc.add_leaf(
@@ -184,9 +182,7 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "finding-escalations",
             "list recurrence escalations",
-            lambda store, args: audit_trends.list_escalations(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(audit_trends.list_escalations, "status limit offset"),
             "id code clause level occurrences status raised_on note",
             status=True,
             paged=True,
