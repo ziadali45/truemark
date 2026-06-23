@@ -53,7 +53,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "items",
         "prices in a list",
-        lambda store, args: price_items(store, args.id),
+        cc.producer(price_items, "price_list_id:id"),
         cc.cols("id price_list_id procedure_id price_cents"),
     )
     cc.add_transition_leaf(
@@ -90,6 +90,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "changes",
         "list prices against procedure prices",
-        lambda store, args: price_changes(store, args.id),
+        cc.producer(price_changes, "price_list_id:id"),
         cc.cols("procedure_id procedure_code price_cents source price_list_code"),
     )

@@ -13,15 +13,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "record",
         "record customer feedback",
         cc.fields_handler(
-            lambda store, args: feedback.record_feedback(
-                store,
-                actor=args.actor,
-                customer_id=args.customer,
-                received_on=args.on,
-                channel=args.channel,
-                score=args.score,
-                comment=args.comment or "",
-                job_id=args.job,
+            cc.producer(
+                feedback.record_feedback,
+                "actor customer_id:customer received_on:on channel score comment? job_id:job",
             )
         ),
         actor=True,
@@ -46,13 +40,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "status",
         "set feedback status",
         cc.fields_handler(
-            lambda store, args: feedback.set_feedback_status(
-                store,
-                actor=args.actor,
-                feedback_id=args.id,
-                status=args.status,
-                follow_up=args.follow_up or "",
-            )
+            cc.producer(feedback.set_feedback_status, "actor feedback_id:id status follow_up?")
         ),
         actor=True,
         flags=("--status",),
@@ -62,8 +50,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "summary",
         "feedback summary for a period",
-        cc.fields_handler(
-            lambda store, args: feedback.feedback_summary(store, since=args.since, until=args.until)
-        ),
+        cc.fields_handler(cc.producer(feedback.feedback_summary, "since until")),
         flags=("--since", "--until"),
     )
