@@ -63,7 +63,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "levers",
             "single-lever alternatives against the base scenario",
-            lambda store, args: whatif.lever_table(store, args.id),
+            cc.producer(whatif.lever_table, "scenario_id:id"),
             "lever total_demand_minutes final_backlog_minutes breach_weeks backlog_delta_minutes",
             id_scoped=True,
         ),
@@ -81,7 +81,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "plan-compare",
             "plans for a scenario, best clearance first",
-            lambda store, args: plans.compare_plans(store, args.id),
+            cc.producer(plans.compare_plans, "scenario_id:id"),
             "plan_code total_demand_minutes final_backlog_minutes breach_weeks clears",
             id_scoped=True,
         ),

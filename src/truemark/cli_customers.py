@@ -42,7 +42,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "credit-holds",
             "credit hold history for a customer",
-            lambda store, args: credit_holds.list_holds(store, args.id),
+            cc.producer(credit_holds.list_holds, "customer_id:id"),
             "id invoice_id source status reason placed_on released_on release_reason",
             id_scoped=True,
         ),
