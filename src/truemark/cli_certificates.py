@@ -140,9 +140,7 @@ def _register_tables(
         cc.table(
             "list",
             "list certificates",
-            lambda store, args: certificates.list_certificates(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(certificates.list_certificates, "status limit offset"),
             "id job_id number issued_on result next_due_on status",
             status=True,
             paged=True,
@@ -150,9 +148,7 @@ def _register_tables(
         cc.table(
             "circulation",
             "superseded certificates still being presented",
-            lambda store, args: certificates_reissue.circulation_report(
-                store, since=args.since, **cc.page_kwargs(args)
-            ),
+            cc.producer(certificates_reissue.circulation_report, "since limit offset"),
             "number superseded_on current_number presentations last_presented_on",
             paged=True,
             optional_flags=("--since",),
@@ -160,11 +156,8 @@ def _register_tables(
         cc.table(
             "verification-codes",
             "list verification codes",
-            lambda store, args: verification_check.list_codes(
-                store,
-                certificate_id=args.certificate,
-                status=args.status,
-                **cc.page_kwargs(args),
+            cc.producer(
+                verification_check.list_codes, "certificate_id:certificate status limit offset"
             ),
             "id certificate_id code check_digits issued_on status",
             status=True,

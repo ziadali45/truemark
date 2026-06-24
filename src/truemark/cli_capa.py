@@ -30,9 +30,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list CAPA actions",
-        lambda store, args: capa_actions.list_actions(
-            store, status=args.status, owner=args.owner, **cc.page_kwargs(args)
-        ),
+        cc.producer(capa_actions.list_actions, "status owner limit offset"),
         ["id", "code", "kind", "owner", "due_on", "status", "description"],
         ("--status", "--owner"),
     )
@@ -96,9 +94,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "effectiveness-list",
                 "list effectiveness checks",
-                lambda store, args: effectiveness.list_checks(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(effectiveness.list_checks, "status limit offset"),
                 "id code capa_action_id status due_on scheduled_by reviewed_by reopened_action_id",
                 paged=True,
                 status=True,

@@ -270,9 +270,7 @@ def _register_disputes(group: "argparse._SubParsersAction[argparse.ArgumentParse
         cc.table(
             "disputes",
             "list invoice disputes",
-            lambda store, args: invoice_disputes.list_disputes(
-                store, invoice_id=args.invoice, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(invoice_disputes.list_disputes, "invoice_id:invoice status limit offset"),
             "id code invoice_id category disputed_cents status opened_on resolution",
             status=True,
             paged=True,

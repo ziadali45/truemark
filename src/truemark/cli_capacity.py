@@ -70,9 +70,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "plans",
             "saved what-if plans",
-            lambda store, args: plans.list_plans(
-                store, scenario_id=args.scenario, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(plans.list_plans, "scenario_id:scenario status limit offset"),
             "id code scenario_id name extra_minutes_per_week available_pct status",
             status=True,
             paged=True,

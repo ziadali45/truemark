@@ -27,9 +27,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--city", "--timezone", "--opened-on"),
     )
     listing = cc.table_handler(
-        lambda store, args: branches.list_branches(
-            store, active_only=args.active_only, **cc.page_kwargs(args)
-        ),
+        cc.producer(branches.list_branches, "active_only limit offset"),
         cc.cols("id code name city timezone active opened_on"),
     )
     cc.add_list_leaf(group, "list branches", listing, active_only=True)
@@ -128,9 +126,7 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         optional_flags=("--reason",),
     )
     listing = cc.table_handler(
-        lambda store, args: branches_transfers.list_transfers(
-            store, status=args.status, branch_id=args.branch, **cc.page_kwargs(args)
-        ),
+        cc.producer(branches_transfers.list_transfers, "status branch_id:branch limit offset"),
         cc.cols(
             "id code entity_kind from_branch_id to_branch_id status "
             "dispatched_on expected_on received_on"
@@ -212,7 +208,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-charges",
             "list inter-branch transfer charges",
-            lambda store, args: tp.list_charges(store, status=args.status, **cc.page_kwargs(args)),
+            cc.producer(tp.list_charges, "status limit offset"),
             "id code job_id from_branch_id to_branch_id service_kind"
             " base_cents markup_cents fee_cents total_cents status charged_on",
             status=True,
