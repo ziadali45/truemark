@@ -58,20 +58,6 @@ def _evaluate(store: Store, args: Args) -> Any:
     }
 
 
-def _rules(store: Store, args: Args) -> Any:
-    page = cc.page_kwargs(args)
-    return env_alarms.list_rules(
-        store, location=args.location, severity=args.severity, active_only=args.active_only, **page
-    )
-
-
-def _alarms(store: Store, args: Args) -> Any:
-    paging = cc.page_kwargs(args)
-    return env_alarm_events.list_events(
-        store, status=args.status, location=args.location, severity=args.severity, **paging
-    )
-
-
 def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     bound_flags = ("--temp-min", "--temp-max", "--humidity-min", "--humidity-max")
     parser = cc.add_leaf(
@@ -88,7 +74,7 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         group,
         "alarm-rules",
         "list alarm rules",
-        _rules,
+        cc.producer(env_alarms.list_rules, "location severity active_only limit offset"),
         cc.cols("id code location severity sustained_count active"),
         paged=True,
         active_only=True,
@@ -98,11 +84,7 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         group,
         "alarm-rule-retire",
         "retire an alarm rule",
-        cc.fields_handler(
-            lambda store, args: env_alarms.set_rule_active(
-                store, actor=args.actor, rule_id=args.id, active=False
-            )
-        ),
+        cc.fields_handler(cc.producer(env_alarms.set_rule_active, "actor rule_id:id active=false")),
         actor=True,
     )
     cc.add_leaf(
@@ -118,7 +100,7 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         group,
         "alarms",
         "alarm event history, newest first",
-        _alarms,
+        cc.producer(env_alarm_events.list_events, "status location severity limit offset"),
         cc.cols("id rule_id location severity status opened_on breach_count detail"),
         paged=True,
         status=True,
@@ -145,7 +127,7 @@ def register(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> No
         group,
         "alarm-summary",
         "live alarms by severity, location and age",
-        lambda store, args: env_alarm_events.alarm_summary(store, as_of=cc.as_of_date(args)),
+        cc.producer(env_alarm_events.alarm_summary, "as_of!"),
         cc.cols("dimension bucket events oldest_opened_on"),
         as_of=True,
     )

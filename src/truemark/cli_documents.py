@@ -43,9 +43,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list controlled documents",
-        lambda store, args: documents.list_documents(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(documents.list_documents, "status limit offset"),
         ["id", "code", "title", "kind", "owner", "status", "review_interval_months"],
         ("--status",),
     )

@@ -69,13 +69,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "rules",
             "list data quality rules",
-            lambda store, args: dq.list_rules(
-                store,
-                entity_kind=args.entity,
-                severity=args.severity,
-                active_only=args.active_only,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(dq.list_rules, "entity_kind:entity severity active_only limit offset"),
             "id code entity_kind check_kind severity threshold_days active",
             paged=True,
             active_only=True,
@@ -142,16 +136,14 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.table(
             "runs",
             "evaluation runs, newest first",
-            lambda store, args: dq.list_runs(store, **cc.page_kwargs(args)),
+            cc.producer(dq.list_runs, "limit offset"),
             "id as_of run_on run_by rules_evaluated findings_count suppressed_count",
             paged=True,
         ),
         cc.table(
             "findings",
             "findings of one run, worst first",
-            lambda store, args: findings.run_findings(
-                store, args.id, status=args.status, severity=args.severity, **cc.page_kwargs(args)
-            ),
+            cc.producer(findings.run_findings, "run_id:id status severity limit offset"),
             "id rule_id entity_kind entity_code severity age_days status detail",
             id_scoped=True,
             status=True,
@@ -187,12 +179,7 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.table(
             "suppressions",
             "time-boxed finding suppressions",
-            lambda store, args: suppressions.list_suppressions(
-                store,
-                rule_id=args.rule,
-                active_as_of=args.active_as_of,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(suppressions.list_suppressions, "rule_id:rule active_as_of limit offset"),
             "id rule_id entity_code reason suppressed_on until_on lifted_on",
             paged=True,
             ids=("--rule",),

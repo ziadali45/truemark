@@ -27,9 +27,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     listing = cc.add_listing_leaf(
         group,
         "list data reviews",
-        lambda s, a: list_reviews(
-            s, status=a.status, reviewer=a.reviewer, job_id=a.job, **cc.page_kwargs(a)
-        ),
+        cc.producer(list_reviews, "status reviewer job_id:job limit offset"),
         cc.cols("id job_id submitted_by submitted_on reviewer status decided_by decided_on"),
         filter_flags=("--status", "--reviewer"),
     )
