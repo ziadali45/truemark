@@ -124,9 +124,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list complaints",
-                lambda store, args: wf.list_complaints(
-                    store, status=args.status, customer_id=args.customer, **cc.page_kwargs(args)
-                ),
+                cc.producer(wf.list_complaints, "status customer_id:customer limit offset"),
                 "id code customer_id received_on category severity status response_due_on owner",
                 status=True,
                 paged=True,

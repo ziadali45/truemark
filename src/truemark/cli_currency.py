@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list exchange rates",
-        lambda store, args: currency.list_rates(store, **cc.page_kwargs(args)),
+        cc.producer(currency.list_rates, "limit offset"),
         ["id", "from_currency", "to_currency", "rate", "effective_on", "recorded_by"],
     )
 

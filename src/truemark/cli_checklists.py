@@ -35,9 +35,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "templates",
         "list checklist templates",
-        lambda s, a: templates.list_templates(
-            s, procedure_id=a.procedure, active_only=a.active_only, **cc.page_kwargs(a)
-        ),
+        cc.producer(templates.list_templates, "procedure_id:procedure active_only limit offset"),
         cc.cols("id code procedure_id name active created_by"),
         paged=True,
         active_only=True,

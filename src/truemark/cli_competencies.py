@@ -95,11 +95,8 @@ def _register_bookings(
         cc.table(
             "renewal-bookings",
             "competency renewal bookings",
-            lambda store, args: competencies_booking.list_bookings(
-                store,
-                status=args.status,
-                technician_id=args.technician,
-                **cc.page_kwargs(args),
+            cc.producer(
+                competencies_booking.list_bookings, "status technician_id:technician limit offset"
             ),
             "id code technician_id instrument_type expires_on session_on provider status",
             status=True,
