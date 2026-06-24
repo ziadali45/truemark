@@ -23,12 +23,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--code",),
     )
     listing = cc.table_handler(
-        lambda store, args: list_reviews(
-            store,
-            instrument_id=args.instrument,
-            decision=args.decision,
-            **cc.page_kwargs(args),
-        ),
+        cc.producer(list_reviews, "instrument_id:instrument decision limit offset"),
         cc.cols(
             "id code instrument_id reviewed_on current_months recommended_months "
             "action worst_ratio decision"

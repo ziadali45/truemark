@@ -29,9 +29,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list customer feedback",
-        lambda store, args: feedback.list_feedback(
-            store, status=args.status, channel=args.channel, **cc.page_kwargs(args)
-        ),
+        cc.producer(feedback.list_feedback, "status channel limit offset"),
         cc.cols("id customer_id job_id received_on channel score comment status"),
         ("--status", "--channel"),
     )

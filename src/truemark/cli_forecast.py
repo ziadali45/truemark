@@ -36,7 +36,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list demand forecasts",
-        lambda store, args: list_forecasts(store, status=args.status, **cc.page_kwargs(args)),
+        cc.producer(list_forecasts, "status limit offset"),
         cc.cols("id code generated_on generated_by horizon_months history_months status"),
         filter_flags=("--status",),
     )
@@ -98,10 +98,6 @@ _scenario_create = cc.producer(sim.create_scenario, _SCENARIO)
 _simulate = cc.producer(sim.run_scenario, "actor scenario_id:id run_on:on multiplier")
 
 
-def _scenarios(store: Store, args: argparse.Namespace) -> Any:
-    return sim.list_scenarios(store, **cc.page_kwargs(args))
-
-
 def _sensitivity(store: Store, args: argparse.Namespace) -> Any:
     return sim.sensitivity(store, args.id, args.multipliers.split(","))
 
@@ -115,8 +111,9 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
     create.add_argument("--extra-technicians", type=int, default=0)
     create.add_argument("--extra-minutes", type=int, default=0, help="per extra technician/week")
     cols = "id code starts_on horizon_weeks demand_multiplier demand_source forecast_id"
+    scenarios = cc.producer(sim.list_scenarios, "limit offset")
     cc.add_table_leaf(
-        group, "scenarios", "list capacity scenarios", _scenarios, cc.cols(cols), paged=True
+        group, "scenarios", "list capacity scenarios", scenarios, cc.cols(cols), paged=True
     )
     cols = (
         "id run_on demand_multiplier total_demand_minutes final_backlog_minutes"

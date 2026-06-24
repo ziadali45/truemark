@@ -246,7 +246,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.table(
                 "batch-list",
                 "list job batches",
-                lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
+                cc.producer(list_batches, "status limit offset"),
                 "id code operation target_status technician_id promised_on status succeeded failed",
                 status=True,
                 paged=True,

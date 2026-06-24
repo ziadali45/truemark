@@ -106,9 +106,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list intercomparisons by closing date",
-            lambda store, args: rounds.list_intercomparisons(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(rounds.list_intercomparisons, "status limit offset"),
             "id code measurand unit reference_value status closes_on",
             status=True,
             paged=True,

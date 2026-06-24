@@ -42,12 +42,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "list",
         "list instruments",
         cc.table_handler(
-            lambda store, args: list_instruments(
-                store,
-                customer_id=args.customer,
-                include_retired=args.include_retired,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(list_instruments, "customer_id:customer include_retired limit offset"),
             cc.cols("id customer_id code instrument_type serial next_due_on status"),
         ),
         paged=True,
