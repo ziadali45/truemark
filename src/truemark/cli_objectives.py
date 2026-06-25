@@ -80,9 +80,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list quality objectives",
-                lambda store, args: objectives.list_objectives(
-                    store, active_only=args.active_only, **cc.page_kwargs(args)
-                ),
+                cc.producer(objectives.list_objectives, "active_only limit offset"),
                 "id code name metric_kind direction target_value threshold_value"
                 " period owner active",
                 paged=True,

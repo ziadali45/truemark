@@ -87,9 +87,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list method validations",
-                lambda store, args: mv.list_validations(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(mv.list_validations, "status limit offset"),
                 "id code title method_ref status owner planned_on due_on",
                 status=True,
                 paged=True,
@@ -183,7 +181,7 @@ def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "studies",
             "list uncertainty studies",
-            lambda store, args: us.list_studies(store, status=args.status, **cc.page_kwargs(args)),
+            cc.producer(us.list_studies, "status limit offset"),
             "id code title measurand unit target_uncertainty status owner planned_on due_on",
             status=True,
             paged=True,

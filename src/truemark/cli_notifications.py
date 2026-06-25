@@ -65,9 +65,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
-        lambda store, args: notifications.list_batches(
-            store, kind=args.kind, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(notifications.list_batches, "kind status limit offset"),
         ["id", "code", "kind", "created_on", "created_by", "status", "exported_on"],
         ("--kind", "--status"),
     )

@@ -63,12 +63,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list instrument loans",
-            lambda s, a: loans.list_loans(
-                s,
-                status=a.status,
-                customer_id=a.customer,
-                branch_id=a.branch,
-                **cc.page_kwargs(a),
+            cc.producer(
+                loans.list_loans, "status customer_id:customer branch_id:branch limit offset"
             ),
             "id code instrument_id customer_id branch_id status starts_on due_on",
             status=True,
@@ -78,7 +74,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "active loans past their due date",
-            lambda s, a: loans_billing.overdue_loans(s, as_of=cc.as_of_text(a)),
+            cc.producer(loans_billing.overdue_loans, "as_of@"),
             "code instrument_code borrower due_on days_overdue overdue_cents",
             as_of=True,
         ),

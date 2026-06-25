@@ -91,12 +91,7 @@ def register_lookup(group: "argparse._SubParsersAction[argparse.ArgumentParser]"
             cc.table(
                 "lookup-attempts",
                 "public lookup attempt history, newest first",
-                lambda store, args: rate_limit.list_lookup_attempts(
-                    store,
-                    source=args.source,
-                    outcome=args.outcome,
-                    **cc.page_kwargs(args),
-                ),
+                cc.producer(rate_limit.list_lookup_attempts, "source outcome limit offset"),
                 "id source_key number outcome attempted_at",
                 paged=True,
                 optional_flags=("--source", "--outcome"),
@@ -104,9 +99,7 @@ def register_lookup(group: "argparse._SubParsersAction[argparse.ArgumentParser]"
             cc.table(
                 "lookup-resets",
                 "lookup source reset history, newest first",
-                lambda store, args: rate_limit.list_lookup_resets(
-                    store, source=args.source, **cc.page_kwargs(args)
-                ),
+                cc.producer(rate_limit.list_lookup_resets, "source limit offset"),
                 "id source_key reset_at reset_by reason",
                 paged=True,
                 optional_flags=("--source",),

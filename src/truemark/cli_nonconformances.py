@@ -37,9 +37,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "list",
         "list nonconformances",
         cc.table_handler(
-            lambda store, args: list_nonconformances(
-                store, job_id=args.job, open_only=args.open_only, **cc.page_kwargs(args)
-            ),
+            cc.producer(list_nonconformances, "job_id:job open_only limit offset"),
             cc.cols("id job_id code severity status opened_on"),
         ),
         paged=True,
