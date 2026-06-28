@@ -90,9 +90,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list shift handovers",
-                lambda store, args: shifts.list_handovers(
-                    store, branch_id=args.branch, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(shifts.list_handovers, "branch_id:branch status limit offset"),
                 "id code branch_id shift_date shift_kind outgoing_lead incoming_lead status",
                 paged=True,
                 status=True,

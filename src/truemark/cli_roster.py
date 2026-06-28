@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "holidays",
         "list lab holidays",
         cc.table_handler(
-            lambda store, args: list_holidays(store, year=args.year, **cc.page_kwargs(args)),
+            cc.producer(list_holidays, "year limit offset"),
             cc.cols("id holiday_on name recorded_by"),
         ),
         paged=True,
@@ -57,9 +57,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "leave-list",
         "list technician leave",
         cc.table_handler(
-            lambda store, args: list_leave(
-                store, technician_id=args.technician, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(list_leave, "technician_id:technician status limit offset"),
             cc.cols("id code technician_id kind starts_on ends_on status requested_by decided_by"),
         ),
         status=True,

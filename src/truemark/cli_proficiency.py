@@ -56,9 +56,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list PT rounds",
-                lambda store, args: proficiency.list_rounds(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(proficiency.list_rounds, "status limit offset"),
                 "id code title measurand unit status assigned_value sigma_pt",
                 status=True,
                 paged=True,

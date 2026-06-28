@@ -84,9 +84,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list readiness checklists by audit date",
-            lambda store, args: readiness.list_readiness(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(readiness.list_readiness, "status limit offset"),
             "id code accrediting_body owner status audit_on",
             status=True,
             paged=True,

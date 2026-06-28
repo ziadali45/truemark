@@ -153,8 +153,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "rebalance-moves",
                 "applied rebalance moves with reasons",
-                lambda store, args: workload_balance.list_rebalance_moves(
-                    store, to_technician_id=args.to, **cc.page_kwargs(args)
+                cc.producer(
+                    workload_balance.list_rebalance_moves, "to_technician_id:to limit offset"
                 ),
                 "id job_id from_technician_id to_technician_id moved_by"
                 " moved_on reason estimated_minutes override_guard",
@@ -212,9 +212,7 @@ def _register_move_runs(
         cc.table(
             "move-runs",
             "frozen move suggestion runs",
-            lambda store, args: scheduling_moves.list_move_runs(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(scheduling_moves.list_move_runs, "status limit offset"),
             "id code as_of expires_on status recorded_by",
             status=True,
             paged=True,
