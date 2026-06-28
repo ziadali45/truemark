@@ -11,6 +11,7 @@ from truemark.onboarding_analytics import (
     owner_forecast,
     owner_load,
     owner_target_honesty,
+    recovery_queue,
     stall_report,
     step_durations,
     step_funnel,
@@ -222,3 +223,21 @@ def test_waiver_analysis_covers_every_step(store: Store) -> None:
 def test_owner_target_honesty_empty_without_finished(store: Store) -> None:
     start_track(store, "ONB-H1", owner="sam")
     assert owner_target_honesty(store) == []
+
+
+def test_recovery_queue_ranks_late_quiet_tracks_first(store: Store) -> None:
+    late = start_track(store, "ONB-LATE", owner="lee")
+    complete(store, late.id, "intake-details", done_on="2027-01-06")
+    ready = start_track(store, "ONB-READY", owner="sam", started="2027-02-01", target="2027-03-01")
+    for key in REQUIRED:
+        complete(store, ready.id, key, done_on="2027-02-03")
+    done = start_track(store, "ONB-DONE", owner="sam")
+    activate(store, done.id, "2027-01-19")
+    rows = recovery_queue(store, as_of="2027-02-20")
+    assert [row.code for row in rows] == ["ONB-LATE", "ONB-READY"]
+    assert rows[0].next_step == "credit-check"
+    assert rows[0].days_overdue == 19
+    assert rows[0].action == "escalate to owner and customer sponsor"
+    assert rows[1].required_left == 0
+    assert rows[1].action == "finish the track"
+    assert recovery_queue(store, as_of="2027-02-20", limit=1)[0].code == "ONB-LATE"
