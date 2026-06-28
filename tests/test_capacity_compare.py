@@ -13,6 +13,7 @@ from truemark.capacity_compare import (
     portfolio_summary,
     scenario_ranking,
     sensitivity_comparison,
+    slack_profile,
     week_by_week,
     winner_flip_point,
 )
@@ -146,3 +147,13 @@ def test_peak_weeks_worst_first(store: Store) -> None:
     rows = peak_weeks(store)
     assert len(rows) == 2
     assert rows[0].peak_backlog_minutes >= rows[1].peak_backlog_minutes
+
+
+def test_slack_profile_names_idle_bought_capacity(store: Store) -> None:
+    seed_scenarios(store)
+    rows = slack_profile(store)
+    assert [row.scenario_code for row in rows] == ["CAP-STAFFED", "CAP-TIGHT"]
+    assert rows[0].idle_pct is not None and rows[0].idle_pct >= 50
+    assert rows[0].verdict == "half the bought capacity idle"
+    assert rows[0].slack_minutes > 0
+    assert rows[1].verdict == "no slack where it matters"

@@ -518,3 +518,56 @@ def peak_weeks(store: Store) -> list[PeakWeek]:
             )
         )
     return sorted(rows, key=lambda row: -row.peak_backlog_minutes)
+
+
+class SlackRow(NamedTuple):
+    scenario_code: str
+    slack_minutes: int
+    slack_weeks: int
+    tightest_utilisation_pct: Decimal | None
+    idle_pct: float | None
+    verdict: str
+
+
+def slack_profile(store: Store) -> list[SlackRow]:
+    """Unused capacity per scenario, most idle first.
+
+    Breach reports punish too little capacity; slack reports
+    punish too much. A scenario buying a second technician
+    to clear ten minutes a week shows up here as idle time
+    the lab pays for every week of the horizon, which is
+    the other half of the staffing decision.
+    """
+    rows: list[SlackRow] = []
+    for scenario in sim.list_scenarios(store):
+        weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
+        # Backlog carried into a week consumes its capacity first;
+        # demand alone understates how busy a recovery week is.
+        busy_slack = 0
+        carried = 0
+        for week in weeks:
+            due = carried + week.demand_minutes
+            busy_slack += max(0, week.available_minutes - due)
+            carried = week.backlog_minutes
+        available = sum(week.available_minutes for week in weeks)
+        idle_pct = round(100.0 * busy_slack / available, 1) if available else None
+        utils = [week.utilisation_pct for week in weeks if week.utilisation_pct is not None]
+        if any(week.breach for week in weeks):
+            verdict = "no slack where it matters"
+        elif idle_pct is not None and idle_pct >= 50:
+            verdict = "half the bought capacity idle"
+        elif idle_pct is not None and idle_pct >= 25:
+            verdict = "comfortable but paid for"
+        else:
+            verdict = "capacity well used"
+        rows.append(
+            SlackRow(
+                scenario_code=scenario.code,
+                slack_minutes=busy_slack,
+                slack_weeks=sum(1 for week in weeks if not week.breach),
+                tightest_utilisation_pct=max(utils) if utils else None,
+                idle_pct=idle_pct,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-(row.idle_pct or 0), row.scenario_code))
