@@ -92,9 +92,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list onboarding tracks by target date",
-            lambda store, args: onboarding.list_onboardings(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(onboarding.list_onboardings, "status limit offset"),
             "id code customer_id owner status started_on target_on",
             status=True,
             paged=True,

@@ -78,9 +78,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list payment plans by creation date",
-            lambda store, args: payment_plans_report.list_plans(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(payment_plans_report.list_plans, "status limit offset"),
             "id code invoice_id status created_on created_by closed_on",
             status=True,
             paged=True,

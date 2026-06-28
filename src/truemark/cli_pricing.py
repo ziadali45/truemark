@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list price lists",
-        lambda store, args: list_price_lists(store, status=args.status, **cc.page_kwargs(args)),
+        cc.producer(list_price_lists, "status limit offset"),
         cc.cols("id code name effective_from effective_to status created_by"),
         filter_flags=("--status",),
     )

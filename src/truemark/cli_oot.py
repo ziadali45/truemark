@@ -11,22 +11,8 @@ from truemark.store import Store
 Args = argparse.Namespace
 
 
-def _list(store: Store, args: Args) -> Any:
-    return list_cases(
-        store, status=args.status, severity=args.severity, job_id=args.job, **cc.page_kwargs(args)
-    )
-
-
 def _points(store: Store, args: Args) -> Any:
     return failed_points(store, get_case(store, args.id).job_id)
-
-
-def _overdue(store: Store, args: Args) -> Any:
-    return oot_actions.overdue_actions(store, as_of=cc.as_of_text(args))
-
-
-def _summary(store: Store, args: Args) -> Any:
-    return oot_report.case_summary(store, as_of=cc.as_of_text(args))
 
 
 def _finish(outcome: str) -> Any:
@@ -47,7 +33,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parsers["open"].add_argument("--lookback-days", type=int, help="impact window in days")
     cols = "id code job_id status severity worst_ratio failed_points opened_on"
     opts = {"paged": True, "status": True, "ids": ("--job",), "optional_flags": ("--severity",)}
-    cc.tables(group, cc.table("list", "list OOT cases", _list, cols, **opts))
+    listing = cc.producer(list_cases, "status severity job_id:job limit offset")
+    cc.tables(group, cc.table("list", "list OOT cases", listing, cols, **opts))
     cc.add_show_leaf(group, "show one OOT case", get_case)
     assessments = cc.producer(oot_impact.list_assessments, "case_id:id")
     actions = cc.producer(oot_actions.list_actions, "case_id:id status")
@@ -126,9 +113,15 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "open actions past due",
-            _overdue,
+            cc.producer(oot_actions.overdue_actions, "as_of@"),
             "id case_code title owner due_on days_overdue",
             as_of=True,
         ),
-        cc.table("summary", "cases by severity", _summary, "dimension bucket cases", as_of=True),
+        cc.table(
+            "summary",
+            "cases by severity",
+            cc.producer(oot_report.case_summary, "as_of@"),
+            "dimension bucket cases",
+            as_of=True,
+        ),
     )

@@ -130,12 +130,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list procedure templates",
-                lambda store, args: list_procedures(
-                    store,
-                    instrument_type=args.type,
-                    active_only=args.active_only,
-                    **cc.page_kwargs(args),
-                ),
+                cc.producer(list_procedures, "instrument_type:type active_only limit offset"),
                 "id code name instrument_type required_competency price_cents active",
                 paged=True,
                 active_only=True,
