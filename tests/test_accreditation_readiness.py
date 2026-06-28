@@ -11,6 +11,7 @@ from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
     assessment_cadence,
     assessment_outcomes,
+    assessor_history,
     body_coverage,
     branch_coverage,
     certificate_register,
@@ -292,3 +293,44 @@ def test_certificate_register_names_unreferenced(store: Store) -> None:
     rows = certificate_register(store, as_of="2026-12-26")
     assert rows[0].certificate_ref == "(no certificate ref)"
     assert rows[0].verdict == "unreferenced claims"
+
+
+def test_assessor_history_flags_adverse_and_overdue(store: Store) -> None:
+    first = add_scope(store, "SCOPE-A1")
+    second = add_scope(store, "SCOPE-A2", low="300", high="600")
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=first,
+        assessed_on="2025-03-01",
+        assessor="Strict Body",
+        outcome="reduced",
+        next_assessment_on="2026-03-01",
+    )
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=second,
+        assessed_on="2025-04-01",
+        assessor="Strict Body",
+        outcome="suspended",
+        next_assessment_on="2027-04-01",
+    )
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=first,
+        assessed_on="2026-03-05",
+        assessor="Kind Body",
+        outcome="confirmed",
+        next_assessment_on="2027-03-05",
+    )
+    rows = assessor_history(store, as_of="2026-12-26")
+    assert [row.assessor for row in rows] == ["Strict Body", "Kind Body"]
+    assert rows[0].adverse == 2
+    assert rows[0].scopes_seen == 2
+    assert rows[0].verdict == "adverse pattern"
+    # The overdue follow-up belonged to a superseded visit.
+    assert rows[0].overdue_followups == 0
+    assert rows[1].verdict == "clean history"
+    assert str(rows[1].latest_on) == "2026-03-05"
