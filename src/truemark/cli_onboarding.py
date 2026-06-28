@@ -213,3 +213,12 @@ def _register_analytics(
         cc.producer(onboarding_analytics.owner_target_honesty, ""),
         cc.cols("owner finished on_target on_target_pct median_slip_days verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "recovery-queue",
+        "live tracks in recovery-call order",
+        cc.producer(onboarding_analytics.recovery_queue, "as_of@ limit#~20"),
+        cc.cols("code owner next_step days_overdue days_quiet urgency action"),
+        as_of=True,
+        optional_flags=("--limit",),
+    )

@@ -237,3 +237,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.producer(compare.peak_weeks, ""),
         cc.cols("scenario_code peak_week_start peak_backlog_minutes breach_weeks verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "slack",
+        "unused bought capacity per scenario",
+        cc.producer(compare.slack_profile, ""),
+        cc.cols("scenario_code slack_minutes slack_weeks idle_pct verdict"),
+    )

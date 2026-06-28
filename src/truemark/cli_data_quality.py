@@ -325,3 +325,10 @@ def _register_remediation(
         cc.cols("run_id evaluated_on findings open_findings delta_findings verdict"),
         optional_flags=("--limit",),
     )
+    cc.add_table_leaf(
+        group,
+        "resolver-workload",
+        "who carries remediation, and how they close it",
+        cc.producer(remediation.resolver_workload, ""),
+        cc.cols("resolver claimed resolved waived waived_pct verdict"),
+    )

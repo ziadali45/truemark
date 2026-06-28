@@ -189,3 +189,11 @@ def _register_readiness(
         cc.cols("certificate_ref accrediting_body scopes nearest_expiry verdict"),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "assessor-history",
+        "assessment pattern per assessor",
+        cc.producer(readiness.assessor_history, "as_of@"),
+        cc.cols("assessor assessments scopes_seen adverse overdue_followups verdict"),
+        as_of=True,
+    )
