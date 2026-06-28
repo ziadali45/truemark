@@ -15,6 +15,7 @@ from truemark.data_quality_remediation import (
     recurring_findings,
     remediation_queue,
     remediation_sla,
+    resolver_workload,
     rule_tuning_advice,
     run_trend,
     suppression_outlook,
@@ -171,3 +172,17 @@ def test_run_trend_baseline_then_delta(store: Store) -> None:
     assert rows
     assert rows[0].verdict == "baseline"
     assert rows[0].findings >= 1
+
+
+def test_resolver_workload_names_unclaimed_and_claims(store: Store) -> None:
+    run_id = _seeded_run(store)
+    rows = resolver_workload(store)
+    assert [row.resolver for row in rows] == ["(unclaimed)"]
+    assert rows[0].verdict == "needs an owner"
+    finding = run_findings(store, run_id)[0]
+    acknowledge_finding(store, actor=ACTOR, finding_id=finding.id, on="2027-01-21", note="mine")
+    rows = resolver_workload(store)
+    claimed = next(row for row in rows if row.claimed == 1)
+    assert claimed.resolver == ACTOR
+    assert claimed.oldest_claim_age_days == 50
+    assert claimed.verdict == "carrying live claims"

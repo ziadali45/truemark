@@ -613,3 +613,63 @@ def run_trend(store: Store, *, limit: int = 10) -> list[RunComparison]:
         )
         previous = findings
     return trend
+
+
+class ResolverRow(NamedTuple):
+    resolver: str
+    claimed: int
+    resolved: int
+    waived: int
+    waived_pct: float | None
+    oldest_claim_age_days: int | None
+    verdict: str
+
+
+def resolver_workload(store: Store) -> list[ResolverRow]:
+    """Who is carrying remediation, and how they close it.
+
+    The queue shows findings; this shows people. A resolver
+    waiving most of what they touch is making policy one
+    finding at a time, and a claim ageing untouched is a
+    queue that only looks owned. Unclaimed findings are
+    named as their own row so the gap cannot hide.
+    """
+    rows = store.query_all(
+        "SELECT CASE WHEN status = 'open' THEN '(unclaimed)'"
+        " WHEN resolved_by = '' THEN '(unnamed)' ELSE resolved_by END AS resolver,"
+        " SUM(status = 'acknowledged') AS claimed,"
+        " SUM(status = 'resolved') AS resolved,"
+        " SUM(status = 'waived') AS waived,"
+        " MAX(CASE WHEN status = 'acknowledged' THEN age_days END) AS oldest_claim"
+        " FROM data_quality_findings GROUP BY resolver"
+    )
+    workload: list[ResolverRow] = []
+    for row in rows:
+        claimed = int(row["claimed"] or 0)
+        resolved = int(row["resolved"] or 0)
+        waived = int(row["waived"] or 0)
+        closed = resolved + waived
+        waived_pct = round(100.0 * waived / closed, 1) if closed else None
+        oldest = row["oldest_claim"]
+        if str(row["resolver"]) == "(unclaimed)":
+            verdict = "needs an owner"
+        elif waived_pct is not None and waived_pct >= 50 and closed >= 3:
+            verdict = "waiving more than fixing"
+        elif oldest is not None and int(oldest) > 90:
+            verdict = "claims ageing untouched"
+        elif claimed:
+            verdict = "carrying live claims"
+        else:
+            verdict = "closes what they touch"
+        workload.append(
+            ResolverRow(
+                resolver=str(row["resolver"]),
+                claimed=claimed,
+                resolved=resolved,
+                waived=waived,
+                waived_pct=waived_pct,
+                oldest_claim_age_days=int(oldest) if oldest is not None else None,
+                verdict=verdict,
+            )
+        )
+    return sorted(workload, key=lambda row: (-row.claimed, -row.resolved, row.resolver))
