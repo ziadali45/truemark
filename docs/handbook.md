@@ -618,6 +618,9 @@ and assessment dates back from validity end.
 mostly confirm or collect reductions.
 `scope certificates` groups scopes by certificate, since
 one expiry takes every scope printed on it.
+`scope assessor-history` reads the pattern per assessor,
+so a body that keeps reducing scope, or whose follow-up
+dates keep passing, is managed before the next cycle.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -645,6 +648,9 @@ waiver load beside activation rate.
 `onboarding waivers` names steps required in name only.
 `onboarding owner-honesty` judges promised targets
 against finished tracks per owner.
+`onboarding recovery-queue` combines lateness, silence
+and remaining required work into the Monday call list,
+with the concrete next move named per track.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -674,6 +680,9 @@ against severity response targets.
 `data-quality entity-offenders` groups findings by the
 record tripping them, so one fix clears the pile.
 `data-quality run-trend` deltas findings run over run.
+`data-quality resolver-workload` shows who carries
+remediation and how they close it, with unclaimed
+findings named as their own row.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -697,3 +706,5 @@ plan per scenario, or that none exists.
 scenario absorbs before the first breach week.
 `capacity peak-weeks` separates a rostering peak from a
 backlog still rising at the horizon.
+`capacity slack` prices the other side: bought capacity
+sitting idle week after week.
