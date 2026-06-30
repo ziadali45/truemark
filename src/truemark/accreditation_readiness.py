@@ -648,3 +648,75 @@ def assessor_history(store: Store, *, as_of: str) -> list[AssessorHistory]:
             )
         )
     return sorted(history, key=lambda row: (-row.adverse, -row.overdue_followups, row.assessor))
+
+
+class ExpiryQuarter(NamedTuple):
+    quarter: str
+    scopes_expiring: int
+    parameters: str
+    cumulative_scopes: int
+    cumulative_pct: float | None
+    verdict: str
+
+
+def validity_timeline(store: Store, *, as_of: str, quarters: int = 8) -> list[ExpiryQuarter]:
+    """Scope expiries bucketed by calendar quarter ahead.
+
+    The horizon list ranks individual scopes; the timeline
+    shows clustering. Five scopes expiring in one quarter
+    is one renewal negotiation and one assessment visit,
+    while the same five spread over two years is routine.
+    Expired scopes land in the first bucket, named as such
+    by the verdict, because they are already late.
+    """
+    if quarters < 1 or quarters > 20:
+        raise ValidationError("quarters must be between 1 and 20")
+    day = parse_date("as_of", as_of)
+    active = [scope for scope in list_scopes(store) if scope.status == "active"]
+    dated = [scope for scope in active if scope.valid_to is not None]
+    buckets: dict[tuple[int, int], list[AccreditationScope]] = {}
+    for scope in dated:
+        assert scope.valid_to is not None
+        key = (scope.valid_to.year, (scope.valid_to.month - 1) // 3 + 1)
+        buckets.setdefault(key, []).append(scope)
+    start_key = (day.year, (day.month - 1) // 3 + 1)
+    rows: list[ExpiryQuarter] = []
+    cumulative = 0
+    year, quarter = start_key
+    for _ in range(quarters):
+        if (year, quarter) == start_key:
+            expiring = [
+                scope
+                for (bucket_year, bucket_quarter), scopes in buckets.items()
+                if (bucket_year, bucket_quarter) <= start_key
+                for scope in scopes
+            ]
+        else:
+            expiring = buckets.get((year, quarter), [])
+        cumulative += len(expiring)
+        expired_here = sum(
+            1 for scope in expiring if scope.valid_to is not None and scope.valid_to < day
+        )
+        if expired_here:
+            verdict = "carries expired scopes"
+        elif len(expiring) >= 4:
+            verdict = "renewal cluster"
+        elif expiring:
+            verdict = "routine renewal"
+        else:
+            verdict = "quiet quarter"
+        rows.append(
+            ExpiryQuarter(
+                quarter=f"{year}-Q{quarter}",
+                scopes_expiring=len(expiring),
+                parameters=", ".join(sorted({scope.parameter for scope in expiring})),
+                cumulative_scopes=cumulative,
+                cumulative_pct=round(100.0 * cumulative / len(dated), 1) if dated else None,
+                verdict=verdict,
+            )
+        )
+        quarter += 1
+        if quarter > 4:
+            quarter = 1
+            year += 1
+    return rows

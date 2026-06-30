@@ -22,6 +22,7 @@ from truemark.accreditation_readiness import (
     readiness_scorecard,
     readiness_totals,
     renewal_plan,
+    validity_timeline,
 )
 from truemark.branches import create_branch
 from truemark.errors import ValidationError
@@ -334,3 +335,19 @@ def test_assessor_history_flags_adverse_and_overdue(store: Store) -> None:
     assert rows[0].overdue_followups == 0
     assert rows[1].verdict == "clean history"
     assert str(rows[1].latest_on) == "2026-03-05"
+
+
+def test_validity_timeline_buckets_expiries_by_quarter(store: Store) -> None:
+    add_scope(store, "SCOPE-LAPSED", valid_to="2026-11-30")
+    add_scope(store, "SCOPE-Q1", low="300", high="600", valid_to="2027-02-15")
+    add_scope(store, "SCOPE-FAR", low="600", high="900", valid_to="2028-12-31")
+    rows = validity_timeline(store, as_of="2026-12-26", quarters=4)
+    assert [row.quarter for row in rows] == ["2026-Q4", "2027-Q1", "2027-Q2", "2027-Q3"]
+    assert rows[0].scopes_expiring == 1
+    assert rows[0].verdict == "carries expired scopes"
+    assert rows[1].scopes_expiring == 1
+    assert rows[1].cumulative_scopes == 2
+    assert rows[1].cumulative_pct == 66.7
+    assert rows[2].verdict == "quiet quarter"
+    with pytest.raises(ValidationError, match="quarters"):
+        validity_timeline(store, as_of="2026-12-26", quarters=0)
