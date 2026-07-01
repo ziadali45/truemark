@@ -689,3 +689,59 @@ def recovery_queue(store: Store, *, as_of: str, limit: int = 20) -> list[Recover
         )
     queue.sort(key=lambda row: (-row.urgency, row.code))
     return queue[:limit]
+
+
+class AbandonmentRow(NamedTuple):
+    step_key: str
+    title: str
+    abandoned_here: int
+    share_pct: float | None
+    median_days_before_leaving: float | None
+    owners: str
+    verdict: str
+
+
+def abandonment_profile(store: Store) -> list[AbandonmentRow]:
+    """Where abandoned tracks stopped, step by step.
+
+    The funnel counts everyone; abandonment counts only
+    the lost. A step where customers leave after six weeks
+    is a different problem from one they leave on day two:
+    the first is effort without payoff, the second is a
+    promise the sales conversation should not have made.
+    """
+    lost = [track for track in list_onboardings(store) if track.status == "abandoned"]
+    by_step: dict[str, list[tuple[Onboarding, int]]] = {}
+    titles = {key: title for key, title, _required in STEPS}
+    for track in lost:
+        steps = list_steps(store, track.id)
+        pending = [step for step in steps if step.status == "pending"]
+        stopped_at = pending[0].step_key if pending else "finished-steps"
+        waited = (track.finished_on - track.started_on).days if track.finished_on is not None else 0
+        by_step.setdefault(stopped_at, []).append((track, waited))
+    rows: list[AbandonmentRow] = []
+    for step_key, entries in by_step.items():
+        waits = [waited for _track, waited in entries]
+        share = round(100.0 * len(entries) / len(lost), 1) if lost else None
+        median_wait = float(median(waits)) if waits else None
+        if share is not None and share >= 50:
+            verdict = "most losses stop here"
+        elif median_wait is not None and median_wait >= 42:
+            verdict = "slow fade, not a refusal"
+        elif median_wait is not None and median_wait <= 7:
+            verdict = "leaves before starting"
+        else:
+            verdict = "ordinary attrition"
+        rows.append(
+            AbandonmentRow(
+                step_key=step_key,
+                title=titles.get(step_key, "All steps settled"),
+                abandoned_here=len(entries),
+                share_pct=share,
+                median_days_before_leaving=median_wait,
+                owners=", ".join(sorted({track.owner for track, _waited in entries})),
+                verdict=verdict,
+            )
+        )
+    order = {key: index for index, (key, _title, _req) in enumerate(STEPS)}
+    return sorted(rows, key=lambda row: (-row.abandoned_here, order.get(row.step_key, 99)))

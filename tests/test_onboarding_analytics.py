@@ -3,6 +3,7 @@
 from helpers import ACTOR, make_customer
 from truemark import onboarding
 from truemark.onboarding_analytics import (
+    abandonment_profile,
     activation_forecast,
     bottleneck_step,
     cohort_quality,
@@ -241,3 +242,23 @@ def test_recovery_queue_ranks_late_quiet_tracks_first(store: Store) -> None:
     assert rows[1].required_left == 0
     assert rows[1].action == "finish the track"
     assert recovery_queue(store, as_of="2027-02-20", limit=1)[0].code == "ONB-LATE"
+
+
+def test_abandonment_profile_names_the_stopping_step(store: Store) -> None:
+    early = start_track(store, "ONB-EARLY-LOSS", owner="lee")
+    onboarding.abandon_onboarding(
+        store, actor=ACTOR, onboarding_id=early.id, finished_on="2027-01-09", note="no budget"
+    )
+    stuck = start_track(store, "ONB-STUCK-LOSS", owner="sam")
+    complete(store, stuck.id, "intake-details")
+    onboarding.abandon_onboarding(
+        store, actor=ACTOR, onboarding_id=stuck.id, finished_on="2027-03-01", note="went quiet"
+    )
+    start_track(store, "ONB-LIVE")
+    rows = abandonment_profile(store)
+    assert [row.step_key for row in rows] == ["intake-details", "credit-check"]
+    assert rows[0].share_pct == 50.0
+    assert rows[0].median_days_before_leaving == 4.0
+    assert rows[0].verdict == "most losses stop here"
+    assert rows[1].owners == "sam"
+    assert abandonment_profile(store)[1].title.startswith("Credit check")
