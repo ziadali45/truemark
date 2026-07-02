@@ -9,6 +9,7 @@ from truemark.data_quality_findings import acknowledge_finding, run_findings
 from truemark.data_quality_remediation import (
     ageing_buckets,
     bulk_transition,
+    closure_velocity,
     entity_offenders,
     priority_score,
     queue_summary,
@@ -186,3 +187,17 @@ def test_resolver_workload_names_unclaimed_and_claims(store: Store) -> None:
     assert claimed.resolver == ACTOR
     assert claimed.oldest_claim_age_days == 50
     assert claimed.verdict == "carrying live claims"
+
+
+def test_closure_velocity_separates_fixing_from_acceptance(store: Store) -> None:
+    _seeded_run(store)
+    assert closure_velocity(store) == []
+    bulk_transition(store, actor=ACTOR, action="resolved", note="fixed", on="2027-01-25")
+    rows = closure_velocity(store)
+    assert len(rows) == 1
+    assert rows[0].resolved == 2
+    assert rows[0].waived == 0
+    assert rows[0].waived_pct == 0.0
+    assert rows[0].verdict == "steady fixing"
+    with pytest.raises(ValidationError, match="weeks"):
+        closure_velocity(store, weeks=0)

@@ -673,3 +673,57 @@ def resolver_workload(store: Store) -> list[ResolverRow]:
             )
         )
     return sorted(workload, key=lambda row: (-row.claimed, -row.resolved, row.resolver))
+
+
+class ClosureWeek(NamedTuple):
+    week_start: str
+    resolved: int
+    waived: int
+    closed: int
+    waived_pct: float | None
+    verdict: str
+
+
+def closure_velocity(store: Store, *, weeks: int = 8) -> list[ClosureWeek]:
+    """Findings closed per week, resolved beside waived.
+
+    A queue can shrink two ways: fixing data or accepting
+    it. Weekly velocity separates the two, so a good month
+    built on waivers reads differently from a good month
+    built on fixes. Weeks are ISO weeks of the closure
+    date, newest last, gaps omitted rather than invented.
+    """
+    if weeks < 1 or weeks > 52:
+        raise ValidationError("weeks must be between 1 and 52")
+    rows = store.query_all(
+        "SELECT strftime('%Y-%m-%d', resolved_on, 'weekday 1', '-7 days') AS week_start,"
+        " SUM(status = 'resolved') AS resolved, SUM(status = 'waived') AS waived"
+        " FROM data_quality_findings WHERE resolved_on IS NOT NULL"
+        " GROUP BY week_start ORDER BY week_start DESC LIMIT ?",
+        (weeks,),
+    )
+    velocity: list[ClosureWeek] = []
+    for row in reversed(rows):
+        resolved = int(row["resolved"] or 0)
+        waived = int(row["waived"] or 0)
+        closed = resolved + waived
+        waived_pct = round(100.0 * waived / closed, 1) if closed else None
+        if closed == 0:
+            verdict = "nothing closed"
+        elif waived_pct is not None and waived_pct >= 50:
+            verdict = "closing by acceptance"
+        elif closed >= 10:
+            verdict = "strong fixing week"
+        else:
+            verdict = "steady fixing"
+        velocity.append(
+            ClosureWeek(
+                week_start=str(row["week_start"]),
+                resolved=resolved,
+                waived=waived,
+                closed=closed,
+                waived_pct=waived_pct,
+                verdict=verdict,
+            )
+        )
+    return velocity
