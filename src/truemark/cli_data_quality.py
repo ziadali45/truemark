@@ -332,3 +332,11 @@ def _register_remediation(
         cc.producer(remediation.resolver_workload, ""),
         cc.cols("resolver claimed resolved waived waived_pct verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "closure-velocity",
+        "findings closed per week, fixed beside waived",
+        cc.producer(remediation.closure_velocity, "weeks#~8"),
+        cc.cols("week_start resolved waived closed waived_pct verdict"),
+        optional_flags=("--weeks",),
+    )

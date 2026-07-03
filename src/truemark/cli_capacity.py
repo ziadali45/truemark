@@ -244,3 +244,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.producer(compare.slack_profile, ""),
         cc.cols("scenario_code slack_minutes slack_weeks idle_pct verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "lever-dependence",
+        "which lever each scenario depends on",
+        cc.producer(compare.lever_dependence, ""),
+        cc.cols("scenario_code breach_weeks breaches_without_extra verdict"),
+    )

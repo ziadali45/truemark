@@ -108,6 +108,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity demand-cut`
 - `truemark capacity headroom`
 - `truemark capacity latest-start`
+- `truemark capacity lever-dependence`
 - `truemark capacity levers`
 - `truemark capacity plan-adopt`
 - `truemark capacity plan-compare`
@@ -265,6 +266,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality bulk-acknowledge`
 - `truemark data-quality bulk-resolve`
 - `truemark data-quality catalog`
+- `truemark data-quality closure-velocity`
 - `truemark data-quality effectiveness`
 - `truemark data-quality entities`
 - `truemark data-quality entity-offenders`
@@ -581,6 +583,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark objective summary`
 - `truemark objective trend`
 - `truemark onboarding abandon`
+- `truemark onboarding abandonment`
 - `truemark onboarding bottleneck`
 - `truemark onboarding cohort-quality`
 - `truemark onboarding cohorts`
@@ -816,6 +819,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope scorecard`
 - `truemark scope show`
 - `truemark scope status`
+- `truemark scope validity-timeline`
 - `truemark schedule escalation`
 - `truemark schedule forecast`
 - `truemark schedule moves`

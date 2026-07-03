@@ -197,3 +197,12 @@ def _register_readiness(
         cc.cols("assessor assessments scopes_seen adverse overdue_followups verdict"),
         as_of=True,
     )
+    timeline = cc.add_table_leaf(
+        group,
+        "validity-timeline",
+        "scope expiries bucketed by quarter",
+        cc.producer(readiness.validity_timeline, "as_of@ quarters"),
+        cc.cols("quarter scopes_expiring cumulative_scopes cumulative_pct verdict"),
+        as_of=True,
+    )
+    timeline.add_argument("--quarters", type=int, default=8, help="quarters ahead")

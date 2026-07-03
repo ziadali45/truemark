@@ -222,3 +222,10 @@ def _register_analytics(
         as_of=True,
         optional_flags=("--limit",),
     )
+    cc.add_table_leaf(
+        group,
+        "abandonment",
+        "where abandoned tracks stopped",
+        cc.producer(onboarding_analytics.abandonment_profile, ""),
+        cc.cols("step_key abandoned_here share_pct median_days_before_leaving verdict"),
+    )
