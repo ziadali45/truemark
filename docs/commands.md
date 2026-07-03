@@ -280,6 +280,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality remediation-sla`
 - `truemark data-quality resolver-workload`
 - `truemark data-quality resolve`
+- `truemark data-quality rule-age`
 - `truemark data-quality rule-activate`
 - `truemark data-quality run-trend`
 - `truemark data-quality rule-create`
@@ -606,6 +607,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark onboarding step-durations`
 - `truemark onboarding steps`
 - `truemark onboarding summary`
+- `truemark onboarding target-calibration`
 - `truemark onboarding waive`
 - `truemark onboarding waivers`
 - `truemark oot actions`
@@ -814,6 +816,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope expiry`
 - `truemark scope gaps`
 - `truemark scope list`
+- `truemark scope parameter-depth`
 - `truemark scope readiness-totals`
 - `truemark scope renewal-plan`
 - `truemark scope scorecard`

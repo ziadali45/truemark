@@ -229,3 +229,10 @@ def _register_analytics(
         cc.producer(onboarding_analytics.abandonment_profile, ""),
         cc.cols("step_key abandoned_here share_pct median_days_before_leaving verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "target-calibration",
+        "promised target lengths against actuals",
+        cc.producer(onboarding_analytics.target_calibration, ""),
+        cc.cols("promised_days finished median_actual_days on_target_pct verdict"),
+    )

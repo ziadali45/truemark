@@ -206,3 +206,11 @@ def _register_readiness(
         as_of=True,
     )
     timeline.add_argument("--quarters", type=int, default=8, help="quarters ahead")
+    cc.add_table_leaf(
+        group,
+        "parameter-depth",
+        "how deep each accredited parameter is",
+        cc.producer(readiness.parameter_depth, "as_of@"),
+        cc.cols("parameter unit active_scopes covered_width widest_scope verdict"),
+        as_of=True,
+    )

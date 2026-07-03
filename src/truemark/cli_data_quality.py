@@ -340,3 +340,10 @@ def _register_remediation(
         cc.cols("week_start resolved waived closed waived_pct verdict"),
         optional_flags=("--weeks",),
     )
+    cc.add_table_leaf(
+        group,
+        "rule-age",
+        "open finding age per rule, oldest first",
+        cc.producer(remediation.rule_age_profile, ""),
+        cc.cols("rule_code severity open_findings median_age_days verdict"),
+    )
