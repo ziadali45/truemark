@@ -571,3 +571,72 @@ def slack_profile(store: Store) -> list[SlackRow]:
             )
         )
     return sorted(rows, key=lambda row: (-(row.idle_pct or 0), row.scenario_code))
+
+
+class LeverDependence(NamedTuple):
+    scenario_code: str
+    breach_weeks: int
+    breaches_without_extra: int
+    breaches_without_overtime: int
+    extra_minutes_per_week: int
+    overtime_pct: Decimal
+    verdict: str
+
+
+def lever_dependence(store: Store) -> list[LeverDependence]:
+    """Which lever each scenario actually depends on.
+
+    A scenario can clear because of a hire, because of
+    overtime, or because the roster was enough all along.
+    Removing one lever at a time from the same weekly
+    inputs names the load-bearing assumption, so a plan
+    sold as a hire is not quietly an overtime plan.
+    """
+    rows: list[LeverDependence] = []
+    for scenario in sim.list_scenarios(store):
+        inputs = sim.weekly_inputs(store, scenario)
+        extra = scenario.extra_technicians * scenario.extra_minutes_per_week
+        base = sim.simulate_weeks(inputs, scenario.demand_multiplier)
+        without_extra = sim.simulate_weeks(
+            [(monday, demand, max(0, available - extra)) for monday, demand, available in inputs],
+            scenario.demand_multiplier,
+        )
+        factor = Decimal(1) + scenario.overtime_pct / Decimal(100)
+        without_overtime = sim.simulate_weeks(
+            [
+                (
+                    monday,
+                    demand,
+                    int((Decimal(available - extra) / factor).to_integral_value()) + extra
+                    if factor
+                    else available,
+                )
+                for monday, demand, available in inputs
+            ],
+            scenario.demand_multiplier,
+        )
+        breaches = sum(1 for week in base if week.breach)
+        no_extra = sum(1 for week in without_extra if week.breach)
+        no_overtime = sum(1 for week in without_overtime if week.breach)
+        if breaches:
+            verdict = "breaches even with every lever"
+        elif no_extra > breaches and no_overtime > breaches:
+            verdict = "needs both levers"
+        elif no_extra > breaches:
+            verdict = "hire is load-bearing"
+        elif no_overtime > breaches:
+            verdict = "overtime is load-bearing"
+        else:
+            verdict = "roster alone copes"
+        rows.append(
+            LeverDependence(
+                scenario_code=scenario.code,
+                breach_weeks=breaches,
+                breaches_without_extra=no_extra,
+                breaches_without_overtime=no_overtime,
+                extra_minutes_per_week=extra,
+                overtime_pct=scenario.overtime_pct,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.verdict, row.scenario_code))

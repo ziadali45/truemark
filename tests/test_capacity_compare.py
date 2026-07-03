@@ -7,6 +7,7 @@ from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
     headroom_ranking,
+    lever_dependence,
     peak_weeks,
     plan_effectiveness,
     plan_portfolio,
@@ -157,3 +158,12 @@ def test_slack_profile_names_idle_bought_capacity(store: Store) -> None:
     assert rows[0].verdict == "half the bought capacity idle"
     assert rows[0].slack_minutes > 0
     assert rows[1].verdict == "no slack where it matters"
+
+
+def test_lever_dependence_names_the_load_bearing_lever(store: Store) -> None:
+    seed_scenarios(store)
+    rows = {row.scenario_code: row for row in lever_dependence(store)}
+    assert rows["CAP-TIGHT"].verdict == "breaches even with every lever"
+    assert rows["CAP-STAFFED"].extra_minutes_per_week == 2400
+    assert rows["CAP-STAFFED"].breaches_without_extra >= 1
+    assert rows["CAP-STAFFED"].verdict == "hire is load-bearing"
