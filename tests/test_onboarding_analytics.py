@@ -16,6 +16,7 @@ from truemark.onboarding_analytics import (
     stall_report,
     step_durations,
     step_funnel,
+    target_calibration,
     waiver_analysis,
 )
 from truemark.store import Store
@@ -262,3 +263,18 @@ def test_abandonment_profile_names_the_stopping_step(store: Store) -> None:
     assert rows[0].verdict == "most losses stop here"
     assert rows[1].owners == "sam"
     assert abandonment_profile(store)[1].title.startswith("Credit check")
+
+
+def test_target_calibration_judges_the_promise(store: Store) -> None:
+    fast = start_track(store, "ONB-CAL-FAST")
+    activate(store, fast.id, "2027-01-19")
+    slow = start_track(store, "ONB-CAL-SLOW")
+    activate(store, slow.id, "2027-02-20")
+    rows = target_calibration(store)
+    assert len(rows) == 1
+    assert rows[0].promised_days == 27
+    assert rows[0].finished == 2
+    assert rows[0].median_actual_days == 30.0
+    assert rows[0].on_target_pct == 50.0
+    assert rows[0].suggested_days == 35
+    assert rows[0].verdict == "promise is optimistic"

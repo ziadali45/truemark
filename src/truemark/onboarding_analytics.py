@@ -745,3 +745,56 @@ def abandonment_profile(store: Store) -> list[AbandonmentRow]:
         )
     order = {key: index for index, (key, _title, _req) in enumerate(STEPS)}
     return sorted(rows, key=lambda row: (-row.abandoned_here, order.get(row.step_key, 99)))
+
+
+class TargetCalibration(NamedTuple):
+    promised_days: int
+    finished: int
+    median_actual_days: float | None
+    on_target_pct: float | None
+    suggested_days: int | None
+    verdict: str
+
+
+def target_calibration(store: Store) -> list[TargetCalibration]:
+    """Promised target lengths against what activation took.
+
+    Owner honesty judges people; calibration judges the
+    promise itself. If every fourteen-day target lands in
+    thirty, the fourteen-day promise should stop being
+    sold, whoever owns the track. Suggested days is the
+    median actual, rounded up to whole weeks.
+    """
+    grouped: dict[int, list[tuple[int, bool]]] = {}
+    for track in list_onboardings(store):
+        if track.status != "active" or track.finished_on is None:
+            continue
+        promised = (track.target_on - track.started_on).days
+        actual = (track.finished_on - track.started_on).days
+        grouped.setdefault(promised, []).append((actual, actual <= promised))
+    rows: list[TargetCalibration] = []
+    for promised, entries in grouped.items():
+        actuals = [actual for actual, _hit in entries]
+        hits = sum(1 for _actual, hit in entries if hit)
+        median_actual = float(median(actuals)) if actuals else None
+        suggested = None
+        if median_actual is not None:
+            suggested = int(-(-median_actual // 7) * 7)
+        pct = round(100.0 * hits / len(entries), 1) if entries else None
+        if pct is not None and pct >= 80:
+            verdict = "promise is honest"
+        elif pct is not None and pct >= 50:
+            verdict = "promise is optimistic"
+        else:
+            verdict = "stop selling this target"
+        rows.append(
+            TargetCalibration(
+                promised_days=promised,
+                finished=len(entries),
+                median_actual_days=median_actual,
+                on_target_pct=pct,
+                suggested_days=suggested,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: row.promised_days)
