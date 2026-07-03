@@ -673,11 +673,10 @@ def validity_timeline(store: Store, *, as_of: str, quarters: int = 8) -> list[Ex
         raise ValidationError("quarters must be between 1 and 20")
     day = parse_date("as_of", as_of)
     active = [scope for scope in list_scopes(store) if scope.status == "active"]
-    dated = [scope for scope in active if scope.valid_to is not None]
+    dated = [(scope, scope.valid_to) for scope in active if scope.valid_to is not None]
     buckets: dict[tuple[int, int], list[AccreditationScope]] = {}
-    for scope in dated:
-        assert scope.valid_to is not None
-        key = (scope.valid_to.year, (scope.valid_to.month - 1) // 3 + 1)
+    for scope, valid_to in dated:
+        key = (valid_to.year, (valid_to.month - 1) // 3 + 1)
         buckets.setdefault(key, []).append(scope)
     start_key = (day.year, (day.month - 1) // 3 + 1)
     rows: list[ExpiryQuarter] = []
