@@ -623,6 +623,8 @@ so a body that keeps reducing scope, or whose follow-up
 dates keep passing, is managed before the next cycle.
 `scope validity-timeline` buckets expiries by quarter,
 so a renewal cluster is planned as one negotiation.
+`scope parameter-depth` weighs coverage, naming parameters
+carried by a single scope.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -655,6 +657,8 @@ and remaining required work into the Monday call list,
 with the concrete next move named per track.
 `onboarding abandonment` shows where lost tracks stopped
 and how long they waited before leaving.
+`onboarding target-calibration` judges the promised
+length itself against median actuals.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -689,6 +693,8 @@ remediation and how they close it, with unclaimed
 findings named as their own row.
 `data-quality closure-velocity` separates a fixing week
 from a week closed by acceptance.
+`data-quality rule-age` names the rule whose open
+findings rot longest.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
