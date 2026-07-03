@@ -621,6 +621,8 @@ one expiry takes every scope printed on it.
 `scope assessor-history` reads the pattern per assessor,
 so a body that keeps reducing scope, or whose follow-up
 dates keep passing, is managed before the next cycle.
+`scope validity-timeline` buckets expiries by quarter,
+so a renewal cluster is planned as one negotiation.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -651,6 +653,8 @@ against finished tracks per owner.
 `onboarding recovery-queue` combines lateness, silence
 and remaining required work into the Monday call list,
 with the concrete next move named per track.
+`onboarding abandonment` shows where lost tracks stopped
+and how long they waited before leaving.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -683,6 +687,8 @@ record tripping them, so one fix clears the pile.
 `data-quality resolver-workload` shows who carries
 remediation and how they close it, with unclaimed
 findings named as their own row.
+`data-quality closure-velocity` separates a fixing week
+from a week closed by acceptance.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -708,3 +714,5 @@ scenario absorbs before the first breach week.
 backlog still rising at the horizon.
 `capacity slack` prices the other side: bought capacity
 sitting idle week after week.
+`capacity lever-dependence` removes one lever at a time,
+so a plan sold as a hire is not quietly overtime.
