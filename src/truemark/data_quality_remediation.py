@@ -727,3 +727,65 @@ def closure_velocity(store: Store, *, weeks: int = 8) -> list[ClosureWeek]:
             )
         )
     return velocity
+
+
+class RuleAgeRow(NamedTuple):
+    rule_code: str
+    severity: str
+    open_findings: int
+    median_age_days: float | None
+    oldest_age_days: int | None
+    unknown_age: int
+    verdict: str
+
+
+def rule_age_profile(store: Store) -> list[RuleAgeRow]:
+    """Open finding age per rule, oldest median first.
+
+    Ageing buckets band the whole queue; this names the
+    rule whose findings rot. A rule whose open findings
+    are all ancient is either unfixable as written or
+    nobody owns it, and the median separates that from
+    one fresh outlier dragging an average.
+    """
+    rows = store.query_all(
+        "SELECT r.code AS rule_code, f.severity, f.age_days"
+        " FROM data_quality_findings f"
+        " JOIN data_quality_rules r ON r.id = f.rule_id"
+        " WHERE f.status IN ('open', 'acknowledged')"
+    )
+    grouped: dict[tuple[str, str], list[int | None]] = {}
+    for row in rows:
+        key = (str(row["rule_code"]), str(row["severity"]))
+        age = row["age_days"]
+        grouped.setdefault(key, []).append(int(age) if age is not None else None)
+    profile: list[RuleAgeRow] = []
+    for (rule_code, severity), ages in grouped.items():
+        known = sorted(age for age in ages if age is not None)
+        median_age = None
+        if known:
+            middle = len(known) // 2
+            if len(known) % 2:
+                median_age = float(known[middle])
+            else:
+                median_age = (known[middle - 1] + known[middle]) / 2
+        if median_age is not None and median_age > 90:
+            verdict = "findings rot under this rule"
+        elif median_age is not None and median_age > 30:
+            verdict = "ageing faster than it clears"
+        elif not known:
+            verdict = "age unknown, check the rule"
+        else:
+            verdict = "clearing at a sane pace"
+        profile.append(
+            RuleAgeRow(
+                rule_code=rule_code,
+                severity=severity,
+                open_findings=len(ages),
+                median_age_days=median_age,
+                oldest_age_days=max(known) if known else None,
+                unknown_age=len(ages) - len(known),
+                verdict=verdict,
+            )
+        )
+    return sorted(profile, key=lambda row: (-(row.median_age_days or -1), row.rule_code))

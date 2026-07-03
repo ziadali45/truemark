@@ -17,6 +17,7 @@ from truemark.data_quality_remediation import (
     remediation_queue,
     remediation_sla,
     resolver_workload,
+    rule_age_profile,
     rule_tuning_advice,
     run_trend,
     suppression_outlook,
@@ -201,3 +202,15 @@ def test_closure_velocity_separates_fixing_from_acceptance(store: Store) -> None
     assert rows[0].verdict == "steady fixing"
     with pytest.raises(ValidationError, match="weeks"):
         closure_velocity(store, weeks=0)
+
+
+def test_rule_age_profile_names_the_rotting_rule(store: Store) -> None:
+    _seeded_run(store)
+    rows = rule_age_profile(store)
+    assert rows[0].rule_code == "DQ-STALE"
+    assert rows[0].median_age_days == 50.0
+    assert rows[0].oldest_age_days == 50
+    assert rows[0].verdict == "ageing faster than it clears"
+    unknown = next(row for row in rows if row.rule_code == "DQ-EMAIL")
+    assert unknown.unknown_age == 1
+    assert unknown.verdict == "age unknown, check the rule"
