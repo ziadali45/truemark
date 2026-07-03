@@ -720,3 +720,58 @@ def validity_timeline(store: Store, *, as_of: str, quarters: int = 8) -> list[Ex
             quarter = 1
             year += 1
     return rows
+
+
+class ParameterDepth(NamedTuple):
+    parameter: str
+    unit: str
+    active_scopes: int
+    covered_width: Decimal
+    widest_scope: str
+    best_cmc: Decimal | None
+    worst_cmc: Decimal | None
+    verdict: str
+
+
+def parameter_depth(store: Store, *, as_of: str) -> list[ParameterDepth]:
+    """How deep each accredited parameter really is.
+
+    Coverage counts scopes; depth weighs them. A parameter
+    carried by one narrow scope with a poor CMC is a claim
+    that survives only until a customer asks for the edge
+    of the range, however green the coverage row looks.
+    Only scopes standing on the as-of day count.
+    """
+    day = parse_date("as_of", as_of)
+    grouped: dict[tuple[str, str], list[AccreditationScope]] = {}
+    for scope in list_scopes(store):
+        if scope.status != "active":
+            continue
+        if scope.valid_from > day:
+            continue
+        if scope.valid_to is not None and scope.valid_to < day:
+            continue
+        grouped.setdefault((scope.parameter, scope.unit), []).append(scope)
+    rows: list[ParameterDepth] = []
+    for (parameter, unit), scopes in grouped.items():
+        widths = {scope.code: scope.range_high - scope.range_low for scope in scopes}
+        absolute = [scope.cmc_value for scope in scopes if scope.cmc_kind == "absolute"]
+        if len(scopes) == 1:
+            verdict = "single point of failure"
+        elif len(scopes) == 2:
+            verdict = "thin bench"
+        else:
+            verdict = "layered coverage"
+        rows.append(
+            ParameterDepth(
+                parameter=parameter,
+                unit=unit,
+                active_scopes=len(scopes),
+                covered_width=sum(widths.values(), Decimal(0)),
+                widest_scope=max(widths, key=lambda code: widths[code]),
+                best_cmc=min(absolute) if absolute else None,
+                worst_cmc=max(absolute) if absolute else None,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.active_scopes, row.parameter, row.unit))

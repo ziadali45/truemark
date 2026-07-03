@@ -19,6 +19,7 @@ from truemark.accreditation_readiness import (
     coverage_gaps,
     expiry_horizon,
     parameter_coverage,
+    parameter_depth,
     readiness_scorecard,
     readiness_totals,
     renewal_plan,
@@ -351,3 +352,17 @@ def test_validity_timeline_buckets_expiries_by_quarter(store: Store) -> None:
     assert rows[2].verdict == "quiet quarter"
     with pytest.raises(ValidationError, match="quarters"):
         validity_timeline(store, as_of="2026-12-26", quarters=0)
+
+
+def test_parameter_depth_names_single_point_of_failure(store: Store) -> None:
+    add_scope(store, "SCOPE-LEN-A", low="0", high="300")
+    add_scope(store, "SCOPE-LEN-B", low="300", high="1000")
+    add_scope(store, "SCOPE-MASS", parameter="mass", unit="kg", low="0", high="50")
+    add_scope(store, "SCOPE-LAPSED", low="1000", high="1200", valid_to="2026-06-30")
+    rows = parameter_depth(store, as_of="2026-12-26")
+    assert [row.parameter for row in rows] == ["mass", "length"]
+    assert rows[0].verdict == "single point of failure"
+    assert rows[1].active_scopes == 2
+    assert rows[1].covered_width == Decimal("1000")
+    assert rows[1].widest_scope == "SCOPE-LEN-B"
+    assert rows[1].best_cmc == Decimal("0.01")
