@@ -48,15 +48,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "close",
         "close a nonconformance",
-        cc.fields_handler(
-            lambda store, args: close_nonconformance(
-                store,
-                actor=args.actor,
-                nc_id=args.id,
-                resolution=args.resolution,
-                closed_on=args.closed_on,
-            )
-        ),
+        cc.fields_handler(cc.producer(close_nonconformance, "actor nc_id:id resolution closed_on")),
         actor=True,
         flags=("--resolution", "--closed-on"),
     )

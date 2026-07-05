@@ -106,7 +106,7 @@ def register(measurements: "argparse._SubParsersAction[argparse.ArgumentParser]"
             cc.table(
                 "replicate-list",
                 "list replicate readings for a point",
-                lambda store, args: replicates.list_replicates(store, args.id, phase=args.phase),
+                cc.producer(replicates.list_replicates, "point_id:id phase"),
                 "id phase value recorded_by recorded_on note",
                 optional_flags=("--phase",),
             )
@@ -119,9 +119,7 @@ def register(measurements: "argparse._SubParsersAction[argparse.ArgumentParser]"
             cc.table(
                 "outlier-list",
                 "list outlier reviews by job, point or status",
-                lambda store, args: outlier_review.list_reviews(
-                    store, job_id=args.job, point_id=args.point, status=args.status
-                ),
+                cc.producer(outlier_review.list_reviews, "job_id:job point_id:point status"),
                 _REVIEW_COLUMNS,
                 status=True,
                 ids=("--job", "--point"),

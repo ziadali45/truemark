@@ -44,9 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
     cc.add_show_leaf(group, "show one snapshot with payload", show_payload)
     compare = cc.table_handler(
-        lambda store, args: snapshots.compare_snapshots(
-            store, before_id=args.before, after_id=args.after
-        ),
+        cc.producer(snapshots.compare_snapshots, "before_id:before after_id:after"),
         ["key", "before", "after", "change"],
     )
     parser = cc.add_leaf(group, "compare", "compare two snapshots", compare)
