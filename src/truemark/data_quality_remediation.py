@@ -789,3 +789,61 @@ def rule_age_profile(store: Store) -> list[RuleAgeRow]:
             )
         )
     return sorted(profile, key=lambda row: (-(row.median_age_days or -1), row.rule_code))
+
+
+class SeverityMix(NamedTuple):
+    severity: str
+    findings: int
+    open_findings: int
+    resolved: int
+    waived: int
+    open_pct: float | None
+    verdict: str
+
+
+def severity_mix(store: Store) -> list[SeverityMix]:
+    """Finding mix by severity, worst first.
+
+    Counts alone flatter: a register of low findings looks
+    busy and a register of criticals looks small. The mix
+    shows what share of each severity is still open, so
+    critical work hiding inside a healthy-looking total
+    is visible in one row.
+    """
+    rows = store.query_all(
+        "SELECT severity, COUNT(*) AS findings,"
+        " SUM(status IN ('open', 'acknowledged')) AS open_findings,"
+        " SUM(status = 'resolved') AS resolved, SUM(status = 'waived') AS waived"
+        " FROM data_quality_findings GROUP BY severity"
+    )
+    by_severity = {str(row["severity"]): row for row in rows}
+    mix: list[SeverityMix] = []
+    for severity in ("critical", "high", "medium", "low"):
+        row = by_severity.get(severity)
+        findings = int(row["findings"]) if row is not None else 0
+        open_findings = int(row["open_findings"] or 0) if row is not None else 0
+        resolved = int(row["resolved"] or 0) if row is not None else 0
+        waived = int(row["waived"] or 0) if row is not None else 0
+        open_pct = round(100.0 * open_findings / findings, 1) if findings else None
+        if severity in ("critical", "high") and open_findings:
+            verdict = "serious work still open"
+        elif open_pct is not None and open_pct >= 75 and findings >= 4:
+            verdict = "mostly untouched"
+        elif findings == 0:
+            verdict = "none recorded"
+        elif open_findings == 0:
+            verdict = "fully worked"
+        else:
+            verdict = "being worked"
+        mix.append(
+            SeverityMix(
+                severity=severity,
+                findings=findings,
+                open_findings=open_findings,
+                resolved=resolved,
+                waived=waived,
+                open_pct=open_pct,
+                verdict=verdict,
+            )
+        )
+    return mix

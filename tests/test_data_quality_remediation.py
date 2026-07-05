@@ -20,6 +20,7 @@ from truemark.data_quality_remediation import (
     rule_age_profile,
     rule_tuning_advice,
     run_trend,
+    severity_mix,
     suppression_outlook,
     suppressions_by_rule,
 )
@@ -214,3 +215,15 @@ def test_rule_age_profile_names_the_rotting_rule(store: Store) -> None:
     unknown = next(row for row in rows if row.rule_code == "DQ-EMAIL")
     assert unknown.unknown_age == 1
     assert unknown.verdict == "age unknown, check the rule"
+
+
+def test_severity_mix_worst_first_with_open_share(store: Store) -> None:
+    _seeded_run(store)
+    rows = severity_mix(store)
+    assert [row.severity for row in rows] == ["critical", "high", "medium", "low"]
+    by_severity = {row.severity: row for row in rows}
+    assert by_severity["critical"].verdict == "none recorded"
+    assert by_severity["high"].open_findings == 1
+    assert by_severity["high"].open_pct == 100.0
+    assert by_severity["high"].verdict == "serious work still open"
+    assert by_severity["low"].findings == 1
