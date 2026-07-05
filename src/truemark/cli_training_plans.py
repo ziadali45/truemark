@@ -97,7 +97,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list training plans by due date",
-            lambda store, ns: report.list_plans(store, status=ns.status, **cc.page_kwargs(ns)),
+            cc.producer(report.list_plans, "status limit offset"),
             "id code technician_id instrument_type target_level status mentor due_on",
             status=True,
             paged=True,

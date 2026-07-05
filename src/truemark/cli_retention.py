@@ -34,9 +34,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "holds",
             "list legal holds",
-            lambda store, args: legal_holds.list_holds(
-                store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
-            ),
+            cc.producer(legal_holds.list_holds, "status record_type limit offset"),
             "id code record_type record_id customer_id reason placed_on status",
             status=True,
             paged=True,
@@ -98,9 +96,7 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
         cc.table(
             "disposition-executions",
             "list disposition executions",
-            lambda store, args: retention_disposition.list_executions(
-                store, record_type=args.record_type, **cc.page_kwargs(args)
-            ),
+            cc.producer(retention_disposition.list_executions, "record_type limit offset"),
             "id code record_type method as_of executed_count held_skipped executed_on",
             paged=True,
             optional_flags=("--record-type",),
@@ -146,9 +142,7 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "archive-batches",
             "list archive batches",
-            lambda store, args: approval.list_archive_batches(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(approval.list_archive_batches, "status limit offset"),
             "id code record_type as_of retention_years eligible held archived status",
             status=True,
             paged=True,
@@ -222,9 +216,7 @@ def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "drills",
             "list restore drills",
-            lambda store, args: drills.list_drills(
-                store, batch_id=args.batch, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(drills.list_drills, "batch_id:batch status limit offset"),
             "id code batch_id scope status due_on performed_on duration_minutes failures",
             status=True,
             paged=True,

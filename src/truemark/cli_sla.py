@@ -43,9 +43,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list SLA credits",
-                lambda store, args: list_credits(
-                    store, contract_id=args.contract, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_credits, "contract_id:contract status limit offset"),
                 "id code contract_id period_start period_end late_jobs credit_cents status",
                 status=True,
                 paged=True,
@@ -71,7 +69,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "forecast-runs",
                 "frozen breach forecast snapshots",
-                lambda store, args: sla_forecast.list_forecast_runs(store, **cc.page_kwargs(args)),
+                cc.producer(sla_forecast.list_forecast_runs, "limit offset"),
                 "id code as_of recorded_by open_jobs critical_jobs note",
                 paged=True,
             ),

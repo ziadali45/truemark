@@ -79,9 +79,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list subcontract orders",
-        lambda store, args: subcontract.list_orders(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(subcontract.list_orders, "status limit offset"),
         cc.cols("id code job_id subcontractor_id sent_on promised_on returned_on result status"),
         ("--status",),
     )
@@ -104,9 +102,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "evaluations",
                 "list supplier evaluations",
-                lambda store, args: list_evaluations(
-                    store, subcontractor_id=args.lab, outcome=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_evaluations, "subcontractor_id:lab outcome:status limit offset"),
                 "id code subcontractor_id evaluated_on overall_score outcome "
                 "orders_considered late_orders failed_orders next_evaluation_on",
                 status=True,
@@ -141,9 +137,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "audits",
                 "list subcontractor audits by due date",
-                lambda store, args: list_audits(
-                    store, subcontractor_id=args.lab, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_audits, "subcontractor_id:lab status limit offset"),
                 audit_cols,
                 status=True,
                 paged=True,

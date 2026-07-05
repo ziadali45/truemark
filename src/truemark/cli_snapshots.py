@@ -33,7 +33,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list report snapshots",
-        lambda store, args: snapshots.list_snapshots(store, kind=args.kind, **cc.page_kwargs(args)),
+        cc.producer(snapshots.list_snapshots, "kind limit offset"),
         ["id", "code", "kind", "as_of", "created_by"],
         ("--kind",),
     )
