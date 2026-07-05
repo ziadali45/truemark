@@ -40,14 +40,9 @@ def _check(store: Store, args: argparse.Namespace) -> dict[str, object]:
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "environment", "environmental conditions")
     record = cc.fields_handler(
-        lambda store, args: record_reading(
-            store,
-            actor=args.actor,
-            location=args.location,
-            temperature_c=args.temperature,
-            humidity_pct=args.humidity,
-            recorded_on=args.on,
-            notes=args.notes,
+        cc.producer(
+            record_reading,
+            "actor location temperature_c:temperature humidity_pct:humidity recorded_on:on notes",
         )
     )
     cc.add_leaf(
@@ -61,7 +56,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--notes",),
     )
     listing = cc.table_handler(
-        lambda store, args: list_readings(store, location=args.location, limit=args.limit),
+        cc.producer(list_readings, "location limit"),
         cc.cols("id location temperature_c humidity_pct recorded_on recorded_by"),
     )
     parser = cc.add_leaf(

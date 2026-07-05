@@ -55,9 +55,7 @@ def register_history(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "history-risk",
             "instruments overdue or due inside the window",
-            lambda store, args: history.due_risk(
-                store, as_of=cc.as_of_text(args), within_days=args.within_days
-            ),
+            cc.producer(history.due_risk, "as_of@ within_days"),
             "instrument_id code instrument_type next_due_on days_to_due interval_months",
             as_of=True,
         ),

@@ -61,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     update.add_argument("--sig-digits", type=int)
     deactivate = cc.fields_handler(
-        lambda s, a: rules.set_rule_active(s, actor=a.actor, rule_id=a.id, active=False)
+        cc.producer(rules.set_rule_active, "actor rule_id:id active=false")
     )
     cc.add_id_leaf(group, "deactivate", "deactivate a rule", deactivate, actor=True)
     check_opts: dict[str, Any] = {"flags": ("--parameter", "--unit", "--value")}

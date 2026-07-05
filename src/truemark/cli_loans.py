@@ -81,7 +81,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "summary",
             "loan counts and held deposits by status",
-            lambda s, a: loans_billing.loan_summary(s),
+            cc.producer(loans_billing.loan_summary, ""),
             "status loans deposits_held_cents damage_cents",
         ),
     ]

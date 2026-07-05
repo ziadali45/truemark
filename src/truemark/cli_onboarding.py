@@ -85,7 +85,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "steps",
             "onboarding steps in workflow order",
-            lambda store, args: onboarding.list_steps(store, args.id),
+            cc.producer(onboarding.list_steps, "onboarding_id:id"),
             "position step_key title required status note done_by done_on",
             id_scoped=True,
         ),
@@ -100,14 +100,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "in-progress tracks past their target date",
-            lambda store, args: onboarding.overdue_onboardings(store, as_of=cc.as_of_text(args)),
+            cc.producer(onboarding.overdue_onboardings, "as_of@"),
             "onboarding_id code customer_id owner target_on days_overdue next_step",
             as_of=True,
         ),
         cc.table(
             "history",
             "every onboarding track for one customer",
-            lambda store, args: onboarding.customer_history(store, args.customer),
+            cc.producer(onboarding.customer_history, "customer_id:customer"),
             "id code owner status started_on target_on finished_on",
             required_ids=("--customer",),
         ),
@@ -117,7 +117,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "summary",
             "onboarding totals across the register",
-            lambda store, args: onboarding.onboarding_summary(store, as_of=cc.as_of_text(args)),
+            cc.producer(onboarding.onboarding_summary, "as_of@"),
             as_of=True,
         ),
     )
