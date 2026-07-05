@@ -774,3 +774,81 @@ def parameter_depth(store: Store, *, as_of: str) -> list[ParameterDepth]:
             )
         )
     return sorted(rows, key=lambda row: (row.active_scopes, row.parameter, row.unit))
+
+
+class ClaimRisk(NamedTuple):
+    scope_code: str
+    parameter: str
+    status: str
+    risk_score: int
+    drivers: str
+    verdict: str
+
+
+def claim_risk_register(store: Store, *, as_of: str, limit: int = 20) -> list[ClaimRisk]:
+    """Every scope ranked by claim risk on one score.
+
+    Scorecard verdicts group scopes; the register ranks
+    them for the quality meeting agenda. Expiry pressure,
+    overdue assessment, suspension and missing certificate
+    evidence each add weight, and drivers name exactly
+    which pressures apply so the score can be argued with.
+    """
+    if limit < 1 or limit > 200:
+        raise ValidationError("limit must be between 1 and 200")
+    day = parse_date("as_of", as_of)
+    card = {row.scope_code: row for row in readiness_scorecard(store, as_of=as_of)}
+    risks: list[ClaimRisk] = []
+    for scope in list_scopes(store):
+        drivers: list[str] = []
+        score = 0
+        if scope.status == "suspended":
+            score += 50
+            drivers.append("suspended")
+        elif scope.status == "withdrawn":
+            score += 10
+            drivers.append("withdrawn")
+        if scope.valid_to is not None:
+            days_left = (scope.valid_to - day).days
+            if days_left < 0:
+                score += 40
+                drivers.append("expired")
+            elif days_left <= 90:
+                score += 25
+                drivers.append("expires within 90 days")
+            elif days_left <= 365:
+                score += 10
+                drivers.append("expires within a year")
+        row = card.get(scope.code)
+        if row is not None and row.assessment_overdue_days:
+            score += min(30, row.assessment_overdue_days // 10)
+            drivers.append("assessment overdue")
+        if row is not None and "never assessed" in row.reasons:
+            score += 15
+            drivers.append("never assessed")
+        if not scope.certificate_ref:
+            score += 10
+            drivers.append("no certificate ref")
+        if not scope.accrediting_body:
+            score += 5
+            drivers.append("no accrediting body")
+        if score >= 60:
+            verdict = "act before claiming"
+        elif score >= 30:
+            verdict = "watch closely"
+        elif score > 0:
+            verdict = "minor exposure"
+        else:
+            verdict = "clean claim"
+        risks.append(
+            ClaimRisk(
+                scope_code=scope.code,
+                parameter=scope.parameter,
+                status=scope.status,
+                risk_score=score,
+                drivers=", ".join(drivers) or "none",
+                verdict=verdict,
+            )
+        )
+    risks.sort(key=lambda row: (-row.risk_score, row.scope_code))
+    return risks[:limit]

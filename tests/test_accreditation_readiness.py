@@ -15,6 +15,7 @@ from truemark.accreditation_readiness import (
     body_coverage,
     branch_coverage,
     certificate_register,
+    claim_risk_register,
     cmc_profile,
     coverage_gaps,
     expiry_horizon,
@@ -366,3 +367,18 @@ def test_parameter_depth_names_single_point_of_failure(store: Store) -> None:
     assert rows[1].covered_width == Decimal("1000")
     assert rows[1].widest_scope == "SCOPE-LEN-B"
     assert rows[1].best_cmc == Decimal("0.01")
+
+
+def test_claim_risk_register_ranks_worst_claim_first(store: Store) -> None:
+    fallen = add_scope(store, "SCOPE-FALLEN", valid_to="2026-06-30")
+    set_scope_status(store, actor=ACTOR, scope_id=fallen, status="suspended")
+    add_scope(store, "SCOPE-PLAIN", low="300", high="600")
+    rows = claim_risk_register(store, as_of="2026-12-26")
+    assert rows[0].scope_code == "SCOPE-FALLEN"
+    assert rows[0].risk_score >= 90
+    assert "suspended" in rows[0].drivers
+    assert "expired" in rows[0].drivers
+    assert rows[0].verdict == "act before claiming"
+    assert rows[1].risk_score < rows[0].risk_score
+    with pytest.raises(ValidationError, match="limit"):
+        claim_risk_register(store, as_of="2026-12-26", limit=0)
