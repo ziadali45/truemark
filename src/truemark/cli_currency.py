@@ -10,14 +10,7 @@ from truemark.store import Store
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "currency", "exchange rates and conversion")
     record = cc.fields_handler(
-        lambda store, args: currency.set_rate(
-            store,
-            actor=args.actor,
-            from_currency=args.from_currency,
-            to_currency=args.to_currency,
-            rate=args.rate,
-            effective_on=args.on,
-        )
+        cc.producer(currency.set_rate, "actor from_currency to_currency rate effective_on:on")
     )
     cc.add_leaf(
         group,

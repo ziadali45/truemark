@@ -50,12 +50,8 @@ def _register_certifications(
     )
     cc.add_id_arg(parser, "--technician")
     revoke = cc.fields_handler(
-        lambda store, args: certifications.revoke_certification(
-            store,
-            actor=args.actor,
-            certification_id=args.id,
-            revoked_on=args.on,
-            reason=args.reason,
+        cc.producer(
+            certifications.revoke_certification, "actor certification_id:id revoked_on:on reason"
         )
     )
     parser = cc.add_id_leaf(group, "revoke", "revoke a certification", revoke, actor=True, on=True)

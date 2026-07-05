@@ -92,7 +92,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--seed", type=int, default=20261225)
     parser.set_defaults(tolerance_pct="2")
     latest = cc.table_handler(
-        lambda store, args: latest_cross_checks(store, divergent_only=args.divergent_only),
+        cc.producer(latest_cross_checks, "divergent_only"),
         cc.cols(
             "template_code template_status run_on trials analytic_combined"
             " monte_carlo_sd divergence_pct tolerance_pct divergent"
@@ -100,5 +100,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_leaf(group, "cross-checks", "latest cross-check per template", latest)
     parser.add_argument("--divergent-only", action="store_true")
-    totals = cc.fields_handler(lambda store, args: cross_check_summary(store))
+    totals = cc.fields_handler(cc.producer(cross_check_summary, ""))
     cc.add_leaf(group, "cross-check-summary", "cross-check run totals", totals)

@@ -101,7 +101,7 @@ def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]")
         instruments,
         "history",
         "custody event history",
-        lambda store, args: custody.custody_history(store, args.id, limit=args.limit),
+        cc.producer(custody.custody_history, "instrument_id:id limit"),
         cc.cols("occurred_on event_type location condition handled_by notes"),
     )
     history.add_argument("--limit", type=int, default=100)
@@ -109,7 +109,7 @@ def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]")
         instruments,
         "overdue",
         "instruments past promised return",
-        lambda store, args: custody_dispatch.overdue_returns(store, as_of=args.as_of),
+        cc.producer(custody_dispatch.overdue_returns, "as_of"),
         cc.cols("instrument_code customer_code location expected_return_on days_overdue"),
     ).add_argument("--as-of", required=True, help="YYYY-MM-DD")
     label = cc.add_id_leaf(
@@ -117,7 +117,7 @@ def register(instruments: "argparse._SubParsersAction[argparse.ArgumentParser]")
         "label",
         "shipping label data",
         cc.fields_handler(
-            lambda store, args: shipping.label_for_instrument(store, args.id, job_id=args.job)
+            cc.producer(shipping.label_for_instrument, "instrument_id:id job_id:job")
         ),
     )
     cc.add_id_arg(label, "--job")
