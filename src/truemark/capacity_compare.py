@@ -640,3 +640,54 @@ def lever_dependence(store: Store) -> list[LeverDependence]:
             )
         )
     return sorted(rows, key=lambda row: (row.verdict, row.scenario_code))
+
+
+class BacklogAgeing(NamedTuple):
+    scenario_code: str
+    backlog_week_minutes: int
+    weeks_backlogged: int
+    longest_streak_weeks: int
+    final_backlog_minutes: int
+    verdict: str
+
+
+def backlog_ageing(store: Store) -> list[BacklogAgeing]:
+    """How long backlog lives, not just how big it gets.
+
+    Peak backlog rewards a sharp spike that clears; ageing
+    integrates backlog over weeks, so a small backlog that
+    never clears outranks a large one that recovers. The
+    longest streak names whether customers wait in one
+    long queue or several short ones.
+    """
+    rows: list[BacklogAgeing] = []
+    for scenario in sim.list_scenarios(store):
+        weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
+        streak = 0
+        longest = 0
+        for week in weeks:
+            streak = streak + 1 if week.backlog_minutes > 0 else 0
+            longest = max(longest, streak)
+        integral = sum(week.backlog_minutes for week in weeks)
+        final = weeks[-1].backlog_minutes if weeks else 0
+        if integral == 0:
+            verdict = "backlog never forms"
+        elif final > 0 and longest >= 4:
+            verdict = "backlog settles in"
+        elif final > 0:
+            verdict = "still queued at horizon"
+        elif longest >= 4:
+            verdict = "long queue, eventually clears"
+        else:
+            verdict = "brief queue"
+        rows.append(
+            BacklogAgeing(
+                scenario_code=scenario.code,
+                backlog_week_minutes=integral,
+                weeks_backlogged=sum(1 for week in weeks if week.backlog_minutes > 0),
+                longest_streak_weeks=longest,
+                final_backlog_minutes=final,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.backlog_week_minutes, row.scenario_code))

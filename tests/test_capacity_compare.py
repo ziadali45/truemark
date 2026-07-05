@@ -5,6 +5,7 @@ import pytest
 from helpers import ACTOR, make_job
 from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
+    backlog_ageing,
     compare_scenarios,
     headroom_ranking,
     lever_dependence,
@@ -167,3 +168,14 @@ def test_lever_dependence_names_the_load_bearing_lever(store: Store) -> None:
     assert rows["CAP-STAFFED"].extra_minutes_per_week == 2400
     assert rows["CAP-STAFFED"].breaches_without_extra >= 1
     assert rows["CAP-STAFFED"].verdict == "hire is load-bearing"
+
+
+def test_backlog_ageing_integrates_over_weeks(store: Store) -> None:
+    seed_scenarios(store)
+    rows = backlog_ageing(store)
+    assert [row.scenario_code for row in rows] == ["CAP-TIGHT", "CAP-STAFFED"]
+    assert rows[0].backlog_week_minutes == 10
+    assert rows[0].weeks_backlogged == 1
+    assert rows[0].longest_streak_weeks == 1
+    assert rows[0].verdict == "brief queue"
+    assert rows[1].verdict == "backlog never forms"
