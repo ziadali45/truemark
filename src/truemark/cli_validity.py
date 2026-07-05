@@ -23,20 +23,9 @@ import argparse
 
 from truemark import cli_common as cc
 from truemark import validity_export as export
-from truemark.store import Store
 
-
-def _rows(store: Store, args: argparse.Namespace) -> list[export.ValidityRow]:
-    return export.export_rows(
-        store,
-        as_of=cc.as_of_text(args),
-        verdict=args.verdict,
-        **cc.page_kwargs(args),
-    )
-
-
-def _expiring(store: Store, args: argparse.Namespace) -> list[export.ValidityRow]:
-    return export.expiring_soon(store, as_of=cc.as_of_text(args), within_days=args.within_days)
+_rows = cc.producer(export.export_rows, "as_of@ verdict limit offset")
+_expiring = cc.producer(export.expiring_soon, "as_of@ within_days")
 
 
 def register_validity(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -63,7 +52,7 @@ def register_validity(group: "argparse._SubParsersAction[argparse.ArgumentParser
             cc.table(
                 "validity-buckets",
                 "current certificates by days-to-due band",
-                lambda store, args: export.due_buckets(store, as_of=cc.as_of_text(args)),
+                cc.producer(export.due_buckets, "as_of@"),
                 "bucket certificates earliest_due_on",
                 as_of=True,
             ),
@@ -78,15 +67,13 @@ def register_validity(group: "argparse._SubParsersAction[argparse.ArgumentParser
             cc.leaf(
                 "validity-summary",
                 "validity verdict totals and expiry horizons",
-                lambda store, args: export.validity_summary(store, as_of=cc.as_of_text(args)),
+                cc.producer(export.validity_summary, "as_of@"),
                 as_of=True,
             ),
             cc.leaf(
                 "validity-csv",
                 "validity export as CSV text with its row count",
-                lambda store, args: export.export_csv(
-                    store, as_of=cc.as_of_text(args), verdict=args.verdict
-                ),
+                cc.producer(export.export_csv, "as_of@ verdict"),
                 as_of=True,
                 optional_flags=("--verdict",),
             ),

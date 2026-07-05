@@ -91,12 +91,8 @@ def register_improvements(
         cc.table(
             "improvements",
             "list budget improvements",
-            lambda store, args: improvements.list_improvements(
-                store,
-                procedure_id=args.procedure,
-                status=args.status,
-                owner=args.owner,
-                **cc.page_kwargs(args),
+            cc.producer(
+                improvements.list_improvements, "procedure_id:procedure status owner limit offset"
             ),
             _COLUMNS,
             status=True,

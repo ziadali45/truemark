@@ -193,12 +193,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-rules",
             "list transfer price rules",
-            lambda store, args: tp.list_rules(
-                store,
-                service_kind=args.kind,
-                active_only=args.active_only,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(tp.list_rules, "service_kind:kind active_only limit offset"),
             "id code from_branch_id to_branch_id service_kind markup_bps"
             " fixed_fee_cents effective_on expires_on active",
             active_only=True,
