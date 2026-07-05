@@ -798,3 +798,59 @@ def target_calibration(store: Store) -> list[TargetCalibration]:
             )
         )
     return sorted(rows, key=lambda row: row.promised_days)
+
+
+class WaitingAge(NamedTuple):
+    step_key: str
+    waiting: int
+    median_wait_days: float | None
+    oldest_wait_days: int | None
+    owners: str
+    verdict: str
+
+
+def waiting_age(store: Store, *, as_of: str) -> list[WaitingAge]:
+    """How long live tracks have waited at their next step.
+
+    Bottleneck counts waiting tracks; waiting age weighs
+    them by time. Three tracks waiting a day is flow, one
+    track waiting two months is a customer being ignored,
+    and the median keeps one ancient track from indicting
+    a step that usually moves.
+    """
+    day = parse_date("as_of", as_of)
+    grouped: dict[str, list[tuple[int, str]]] = {}
+    for track in list_onboardings(store):
+        if track.status != "in_progress":
+            continue
+        steps = list_steps(store, track.id)
+        pending = [step for step in steps if step.status == "pending"]
+        if not pending:
+            continue
+        settled = [step.done_on for step in steps if step.done_on is not None]
+        since = max(settled) if settled else track.started_on
+        wait = max(0, (day - since).days)
+        grouped.setdefault(pending[0].step_key, []).append((wait, track.owner))
+    rows: list[WaitingAge] = []
+    for step_key, entries in grouped.items():
+        waits = sorted(wait for wait, _owner in entries)
+        median_wait = float(median(waits)) if waits else None
+        if median_wait is not None and median_wait >= 30:
+            verdict = "customers wait here"
+        elif waits and waits[-1] >= 60:
+            verdict = "one track forgotten here"
+        elif median_wait is not None and median_wait >= 14:
+            verdict = "slow step"
+        else:
+            verdict = "moving"
+        rows.append(
+            WaitingAge(
+                step_key=step_key,
+                waiting=len(entries),
+                median_wait_days=median_wait,
+                oldest_wait_days=max(waits) if waits else None,
+                owners=", ".join(sorted({owner for _wait, owner in entries})),
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-(row.median_wait_days or 0), row.step_key))

@@ -17,6 +17,7 @@ from truemark.onboarding_analytics import (
     step_durations,
     step_funnel,
     target_calibration,
+    waiting_age,
     waiver_analysis,
 )
 from truemark.store import Store
@@ -278,3 +279,18 @@ def test_target_calibration_judges_the_promise(store: Store) -> None:
     assert rows[0].on_target_pct == 50.0
     assert rows[0].suggested_days == 35
     assert rows[0].verdict == "promise is optimistic"
+
+
+def test_waiting_age_weighs_tracks_by_time(store: Store) -> None:
+    stuck = start_track(store, "ONB-WAIT", owner="lee")
+    complete(store, stuck.id, "intake-details", done_on="2027-01-06")
+    fresh = start_track(store, "ONB-FRESH-WAIT", started="2027-02-15", target="2027-03-15")
+    complete(store, fresh.id, "intake-details", done_on="2027-02-16")
+    rows = waiting_age(store, as_of="2027-02-20")
+    assert len(rows) == 1
+    assert rows[0].step_key == "credit-check"
+    assert rows[0].waiting == 2
+    assert rows[0].oldest_wait_days == 45
+    assert rows[0].median_wait_days == 24.5
+    assert rows[0].verdict == "slow step"
+    assert rows[0].owners == "lee, sam"
