@@ -625,6 +625,8 @@ dates keep passing, is managed before the next cycle.
 so a renewal cluster is planned as one negotiation.
 `scope parameter-depth` weighs coverage, naming parameters
 carried by a single scope.
+`scope claim-risk` ranks every scope on one risk score
+with its drivers named.
 
 Onboarding analytics reads the funnel, not the anecdote.
 `onboarding funnel` counts a track as reaching a step only
@@ -659,6 +661,8 @@ with the concrete next move named per track.
 and how long they waited before leaving.
 `onboarding target-calibration` judges the promised
 length itself against median actuals.
+`onboarding waiting-age` weighs waiting tracks by time,
+not just count.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
@@ -695,6 +699,8 @@ findings named as their own row.
 from a week closed by acceptance.
 `data-quality rule-age` names the rule whose open
 findings rot longest.
+`data-quality severity-mix` shows the open share inside
+each severity, worst first.
 
 Capacity plans are argued side by side.
 `capacity scenario-compare` simulates two scenarios on the same weekly
@@ -722,3 +728,5 @@ backlog still rising at the horizon.
 sitting idle week after week.
 `capacity lever-dependence` removes one lever at a time,
 so a plan sold as a hire is not quietly overtime.
+`capacity backlog-ageing` integrates backlog over weeks,
+so a queue that never clears outranks a spike.

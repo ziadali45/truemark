@@ -558,6 +558,10 @@ def test_handbook_chapter_ten_readiness_and_analytics_named() -> None:
         "scope parameter-depth",
         "onboarding target-calibration",
         "data-quality rule-age",
+        "scope claim-risk",
+        "onboarding waiting-age",
+        "data-quality severity-mix",
+        "capacity backlog-ageing",
     }
     _chapter_commands("Chapter 10", expected, min_lines=50)
     body = _guide("handbook.md").split("## Chapter 10", 1)[1]
