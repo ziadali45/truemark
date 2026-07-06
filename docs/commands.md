@@ -104,6 +104,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capa list`
 - `truemark capa overdue`
 - `truemark capa verify`
+- `truemark capacity backlog-ageing`
 - `truemark capacity breakeven`
 - `truemark capacity demand-cut`
 - `truemark capacity headroom`
@@ -293,6 +294,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-quality run-show`
 - `truemark data-quality runs`
 - `truemark data-quality severity`
+- `truemark data-quality severity-mix`
 - `truemark data-quality summary`
 - `truemark data-quality suppress`
 - `truemark data-quality suppression-lift`
@@ -608,6 +610,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark onboarding steps`
 - `truemark onboarding summary`
 - `truemark onboarding target-calibration`
+- `truemark onboarding waiting-age`
 - `truemark onboarding waive`
 - `truemark onboarding waivers`
 - `truemark oot actions`
@@ -810,6 +813,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark scope branch-coverage`
 - `truemark scope certificates`
 - `truemark scope check`
+- `truemark scope claim-risk`
 - `truemark scope cmc-profile`
 - `truemark scope coverage`
 - `truemark scope create`

@@ -214,3 +214,12 @@ def _register_readiness(
         cc.cols("parameter unit active_scopes covered_width widest_scope verdict"),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "claim-risk",
+        "scopes ranked by claim risk",
+        cc.producer(readiness.claim_risk_register, "as_of@ limit#~20"),
+        cc.cols("scope_code parameter status risk_score drivers verdict"),
+        as_of=True,
+        optional_flags=("--limit",),
+    )

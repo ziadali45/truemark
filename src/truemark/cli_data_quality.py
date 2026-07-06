@@ -347,3 +347,10 @@ def _register_remediation(
         cc.producer(remediation.rule_age_profile, ""),
         cc.cols("rule_code severity open_findings median_age_days verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "severity-mix",
+        "finding mix by severity, worst first",
+        cc.producer(remediation.severity_mix, ""),
+        cc.cols("severity findings open_findings open_pct verdict"),
+    )

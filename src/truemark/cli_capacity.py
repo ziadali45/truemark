@@ -251,3 +251,10 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.producer(compare.lever_dependence, ""),
         cc.cols("scenario_code breach_weeks breaches_without_extra verdict"),
     )
+    cc.add_table_leaf(
+        group,
+        "backlog-ageing",
+        "how long backlog lives per scenario",
+        cc.producer(compare.backlog_ageing, ""),
+        cc.cols("scenario_code backlog_week_minutes weeks_backlogged verdict"),
+    )
