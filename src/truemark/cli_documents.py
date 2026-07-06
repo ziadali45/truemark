@@ -179,8 +179,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "diff",
             "moving sections between two revisions",
-            lambda store, ns: documents_diff.diff_rows(
-                store, int(ns.from_revision), int(ns.to_revision)
+            cc.producer(
+                documents_diff.diff_rows,
+                "from_revision_id:from_revision# to_revision_id:to_revision#",
             ),
             "section_key change old_title new_title old_words new_words word_delta",
             flags=("--from-revision", "--to-revision"),

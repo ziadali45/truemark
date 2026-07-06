@@ -150,13 +150,7 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "archive-search",
             "search archive batches by text, status or record type",
-            lambda store, args: drills.search_archive(
-                store,
-                query=args.query,
-                status=args.status,
-                record_type=args.record_type,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(drills.search_archive, "query status record_type limit offset"),
             "id code record_type as_of eligible held archived status note",
             status=True,
             paged=True,
