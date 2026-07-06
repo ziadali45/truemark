@@ -16,6 +16,7 @@ from truemark.capacity_compare import (
     scenario_ranking,
     sensitivity_comparison,
     slack_profile,
+    utilisation_stability,
     week_by_week,
     winner_flip_point,
 )
@@ -179,3 +180,17 @@ def test_backlog_ageing_integrates_over_weeks(store: Store) -> None:
     assert rows[0].longest_streak_weeks == 1
     assert rows[0].verdict == "brief queue"
     assert rows[1].verdict == "backlog never forms"
+
+
+def test_utilisation_stability_ranks_hottest_plan_first(store: Store) -> None:
+    seed_scenarios(store)
+    rows = utilisation_stability(store)
+    assert [row.scenario_code for row in rows] == ["CAP-TIGHT", "CAP-STAFFED"]
+    assert rows[0].horizon_weeks == 4
+    assert rows[0].median_utilisation_pct is not None
+    assert rows[1].median_utilisation_pct is not None
+    assert rows[0].median_utilisation_pct > rows[1].median_utilisation_pct
+    assert rows[0].weeks_over_ninety >= 1
+    assert rows[1].weeks_over_ninety == 0
+    assert rows[0].spread_pct is not None and rows[0].spread_pct >= 0
+    assert rows[1].verdict in {"runs steady", "uneven but manageable"}

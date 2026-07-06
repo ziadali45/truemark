@@ -691,3 +691,72 @@ def backlog_ageing(store: Store) -> list[BacklogAgeing]:
             )
         )
     return sorted(rows, key=lambda row: (-row.backlog_week_minutes, row.scenario_code))
+
+
+class UtilisationStability(NamedTuple):
+    scenario_code: str
+    median_utilisation_pct: Decimal | None
+    spread_pct: Decimal | None
+    weeks_over_ninety: int
+    horizon_weeks: int
+    verdict: str
+
+
+def utilisation_stability(store: Store) -> list[UtilisationStability]:
+    """Whether a plan runs steady or lurches week to week.
+
+    Two scenarios can share a peak and a backlog integral
+    while one runs flat and the other alternates idle and
+    overloaded weeks; the spread between the quietest and
+    busiest week separates them, and the count of weeks
+    over ninety percent says how often there is no room
+    left for a rush job. Weeks with no rostered capacity
+    carry no utilisation and are left out of both.
+    """
+    rows: list[UtilisationStability] = []
+    for scenario in sim.list_scenarios(store):
+        weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
+        loads = sorted(week.utilisation_pct for week in weeks if week.utilisation_pct is not None)
+        if not loads:
+            rows.append(
+                UtilisationStability(
+                    scenario_code=scenario.code,
+                    median_utilisation_pct=None,
+                    spread_pct=None,
+                    weeks_over_ninety=0,
+                    horizon_weeks=len(weeks),
+                    verdict="no rostered capacity to judge",
+                )
+            )
+            continue
+        middle = len(loads) // 2
+        median = loads[middle] if len(loads) % 2 else (loads[middle - 1] + loads[middle]) / 2
+        spread = loads[-1] - loads[0]
+        hot = sum(1 for load in loads if load > 90)
+        if hot == len(loads):
+            verdict = "every week runs hot"
+        elif spread >= 60:
+            verdict = "lurches between idle and overloaded"
+        elif median > 90:
+            verdict = "steady but no room for rush work"
+        elif spread <= 20:
+            verdict = "runs steady"
+        else:
+            verdict = "uneven but manageable"
+        row = UtilisationStability(
+            scenario.code,
+            median.quantize(Decimal("0.1")),
+            spread.quantize(Decimal("0.1")),
+            hot,
+            len(weeks),
+            verdict,
+        )
+        rows.append(row)
+    return sorted(
+        rows,
+        key=lambda row: (
+            row.median_utilisation_pct is None,
+            -(row.median_utilisation_pct or Decimal(0)),
+            row.scenario_code,
+        ),
+    )
