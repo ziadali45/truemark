@@ -11,7 +11,6 @@ from truemark.cli_common import (
     table_handler,
     table_outcome,
 )
-from truemark.cli_common import as_of_date as _as_of
 from truemark.cli_reports_ops import register_analytics, register_operational, register_registers
 from truemark.dates import parse_date
 from truemark.scheduling import (
@@ -21,7 +20,11 @@ from truemark.scheduling import (
     promised_risk,
     technician_workload,
 )
-from truemark.scheduling_optimise import optimisation_report
+from truemark.scheduling_optimise import (
+    optimisation_moves,
+    optimisation_queues,
+    optimisation_unassigned,
+)
 from truemark.store import Store
 from truemark.workload import workload_forecast
 
@@ -107,9 +110,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "optimise",
                 "queues in backlog weeks",
-                lambda store, args: list(
-                    optimisation_report(store, as_of=_as_of(args).isoformat()).queues
-                ),
+                cc.producer(optimisation_queues, "as_of@"),
                 "technician_code open_jobs estimated_minutes"
                 " weekly_capacity_minutes backlog_weeks overdue_jobs",
                 as_of=True,
@@ -117,9 +118,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "moves",
                 "moves that cut the deepest backlog",
-                lambda store, args: list(
-                    optimisation_report(store, as_of=_as_of(args).isoformat()).moves
-                ),
+                cc.producer(optimisation_moves, "as_of@"),
                 "job_code from_technician to_technician estimated_minutes"
                 " promised_on backlog_weeks_saved",
                 as_of=True,
@@ -127,9 +126,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "unassigned",
                 "unassigned jobs by urgency",
-                lambda store, args: list(
-                    optimisation_report(store, as_of=_as_of(args).isoformat()).unassigned
-                ),
+                cc.producer(optimisation_unassigned, "as_of@"),
                 "job_code instrument_type promised_on days_to_promise suggested_technician",
                 as_of=True,
             ),
