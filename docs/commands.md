@@ -129,6 +129,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark capacity scenario-ranking`
 - `truemark capacity scenario-weeks`
 - `truemark capacity slack`
+- `truemark capacity utilisation-stability`
 - `truemark capacity winner-flip`
 - `truemark certificate amend`
 - `truemark certificate chain`
