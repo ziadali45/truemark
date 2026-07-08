@@ -730,3 +730,5 @@ sitting idle week after week.
 so a plan sold as a hire is not quietly overtime.
 `capacity backlog-ageing` integrates backlog over weeks,
 so a queue that never clears outranks a spike.
+`capacity utilisation-stability` separates a plan that
+runs flat from one that lurches between idle and hot.
