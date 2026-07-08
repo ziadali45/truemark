@@ -17,6 +17,7 @@ from truemark.onboarding_analytics import (
     step_durations,
     step_funnel,
     target_calibration,
+    target_slack_profile,
     waiting_age,
     waiver_analysis,
 )
@@ -294,3 +295,20 @@ def test_waiting_age_weighs_tracks_by_time(store: Store) -> None:
     assert rows[0].median_wait_days == 24.5
     assert rows[0].verdict == "slow step"
     assert rows[0].owners == "lee, sam"
+
+
+def test_target_slack_profile_buckets_signed_slack(store: Store) -> None:
+    early = start_track(store, "ONB-SLACK-EARLY")
+    activate(store, early.id, "2027-01-20")
+    late = start_track(store, "ONB-SLACK-LATE")
+    activate(store, late.id, "2027-02-15")
+    start_track(store, "ONB-SLACK-LIVE")
+    rows = {row.bucket: row for row in target_slack_profile(store)}
+    assert rows["a week or more early"].finished == 1
+    assert rows["a week or more early"].median_slack_days == -12.0
+    assert rows["a week or more early"].share_pct == 50.0
+    assert rows["over a week late"].finished == 1
+    assert rows["over a week late"].median_slack_days == 14.0
+    assert rows["over a week late"].verdict == "promise broken outright"
+    assert rows["up to a week late"].finished == 0
+    assert rows["up to a week late"].median_slack_days is None

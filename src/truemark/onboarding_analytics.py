@@ -854,3 +854,54 @@ def waiting_age(store: Store, *, as_of: str) -> list[WaitingAge]:
             )
         )
     return sorted(rows, key=lambda row: (-(row.median_wait_days or 0), row.step_key))
+
+
+class SlackBucket(NamedTuple):
+    bucket: str
+    finished: int
+    share_pct: float | None
+    median_slack_days: float | None
+    verdict: str
+
+
+def target_slack_profile(store: Store) -> list[SlackBucket]:
+    """How finished tracks landed against their promised date.
+
+    On-target share alone hides whether misses are a day
+    or a month and whether early finishes cluster just
+    inside the promise, which suggests sandbagged targets.
+    Slack is signed days between target and finish, so a
+    positive median means customers waited past the date
+    they were given. Live tracks carry no verdict yet and
+    are left out rather than counted as on time.
+    """
+    slacks = [
+        (track.finished_on - track.target_on).days
+        for track in list_onboardings(store)
+        if track.finished_on is not None
+    ]
+    bands = (
+        ("a week or more early", [s for s in slacks if s <= -7]),
+        ("inside the final week", [s for s in slacks if -7 < s <= 0]),
+        ("up to a week late", [s for s in slacks if 0 < s <= 7]),
+        ("over a week late", [s for s in slacks if s > 7]),
+    )
+    verdicts = {
+        "a week or more early": "targets may be sandbagged",
+        "inside the final week": "promise kept, little to spare",
+        "up to a week late": "near misses worth a nudge",
+        "over a week late": "promise broken outright",
+    }
+    rows: list[SlackBucket] = []
+    for name, values in bands:
+        share = round(100.0 * len(values) / len(slacks), 1) if slacks else None
+        rows.append(
+            SlackBucket(
+                bucket=name,
+                finished=len(values),
+                share_pct=share,
+                median_slack_days=float(median(values)) if values else None,
+                verdict=verdicts[name] if values else "no tracks landed here",
+            )
+        )
+    return rows
