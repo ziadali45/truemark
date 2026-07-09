@@ -611,6 +611,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark onboarding steps`
 - `truemark onboarding summary`
 - `truemark onboarding target-calibration`
+- `truemark onboarding target-slack`
 - `truemark onboarding waiting-age`
 - `truemark onboarding waive`
 - `truemark onboarding waivers`

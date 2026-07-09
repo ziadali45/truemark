@@ -244,3 +244,10 @@ def _register_analytics(
         cc.cols("step_key waiting median_wait_days oldest_wait_days verdict"),
         as_of=True,
     )
+    cc.add_table_leaf(
+        group,
+        "target-slack",
+        "finished tracks against their promised date",
+        cc.producer(onboarding_analytics.target_slack_profile, ""),
+        cc.cols("bucket finished share_pct median_slack_days verdict"),
+    )
