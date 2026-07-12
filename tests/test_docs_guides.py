@@ -563,6 +563,7 @@ def test_handbook_chapter_ten_readiness_and_analytics_named() -> None:
         "data-quality severity-mix",
         "capacity backlog-ageing",
         "capacity utilisation-stability",
+        "onboarding target-slack",
     }
     _chapter_commands("Chapter 10", expected, min_lines=50)
     body = _guide("handbook.md").split("## Chapter 10", 1)[1]

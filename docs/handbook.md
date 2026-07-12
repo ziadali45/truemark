@@ -663,6 +663,8 @@ and how long they waited before leaving.
 length itself against median actuals.
 `onboarding waiting-age` weighs waiting tracks by time,
 not just count.
+`onboarding target-slack` buckets finished tracks by
+signed days against the promised date.
 
 Data-quality findings are worked from a queue, not a pile.
 `data-quality queue` scores severity plus ageing — one point
