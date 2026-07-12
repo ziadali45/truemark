@@ -15,7 +15,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.assets import EquipmentAsset, get_asset
 from truemark.dates import add_months, parse_date
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 from truemark.validation import require_choice
 
@@ -42,6 +42,14 @@ def get_policy(store: Store, asset_id: int) -> DepreciationPolicy | None:
         "asset_id",
         asset_id,
     )
+
+
+def require_policy(store: Store, asset_id: int) -> DepreciationPolicy:
+    """The asset's depreciation policy, or a refusal naming the gap."""
+    policy = get_policy(store, asset_id)
+    if policy is None:
+        raise BlockedError(f"asset {asset_id} has no depreciation policy recorded")
+    return policy
 
 
 def set_policy(

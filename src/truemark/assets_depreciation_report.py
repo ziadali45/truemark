@@ -13,7 +13,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.assets import ASSET_COLUMNS, EquipmentAsset, get_asset
 from truemark.assets_depreciation import asset_schedule, book_value_on, get_policy
-from truemark.errors import ConflictError, ValidationError
+from truemark.errors import BlockedError, ConflictError, ValidationError
 from truemark.store import Store
 
 
@@ -118,6 +118,14 @@ def get_write_off(store: Store, asset_id: int) -> WriteOff | None:
     return records.get_optional(
         store, WriteOff, "asset_write_offs", WRITE_OFF_COLUMNS, "asset_id", asset_id
     )
+
+
+def require_write_off(store: Store, asset_id: int) -> WriteOff:
+    """The asset's disposal write-off, or a refusal naming the gap."""
+    write_off = get_write_off(store, asset_id)
+    if write_off is None:
+        raise BlockedError(f"asset {asset_id} has no depreciation write-off recorded")
+    return write_off
 
 
 def record_write_off(

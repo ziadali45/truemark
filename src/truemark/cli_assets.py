@@ -12,16 +12,14 @@ import argparse
 from truemark import cli_common as cc
 from truemark import equipment_replacement as replacement
 from truemark.assets import acquire_asset, get_asset
-from truemark.assets_depreciation import asset_schedule, get_policy, set_policy
+from truemark.assets_depreciation import asset_schedule, require_policy, set_policy
 from truemark.assets_depreciation_report import (
     annual_charge_summary,
     book_value_report,
-    get_write_off,
+    require_write_off,
 )
 from truemark.assets_lifecycle import dispose_asset, list_assets, transition_asset
 from truemark.assets_register import asset_register, list_asset_events
-from truemark.errors import BlockedError
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -110,13 +108,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_replacement(group)
 
 
-def _required(store: Store, asset_id: int, kind: str) -> object:
-    found = get_policy(store, asset_id) if kind == "policy" else get_write_off(store, asset_id)
-    if found is None:
-        raise BlockedError(f"asset {asset_id} has no depreciation {kind} recorded")
-    return found
-
-
 def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     parsers = cc.register_leaves(
         group,
@@ -135,12 +126,12 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.leaf(
                 "depreciation-policy",
                 "show depreciation policy for an asset",
-                lambda store, args: _required(store, args.id, "policy"),
+                cc.producer(require_policy, "asset_id:id"),
             ),
             cc.leaf(
                 "write-off",
                 "show disposal write-off for an asset",
-                lambda store, args: _required(store, args.id, "write-off"),
+                cc.producer(require_write_off, "asset_id:id"),
             ),
         ],
         id_scoped=True,
