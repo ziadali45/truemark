@@ -8,34 +8,20 @@ so the decision and its numbers stay on record together.
 """
 
 import argparse
-from decimal import Decimal
-from typing import NamedTuple
 
 from truemark import capacity_compare as compare
 from truemark import capacity_ramp as ramp
 from truemark import capacity_whatif as whatif
 from truemark import capacity_whatif_plans as plans
 from truemark import cli_common as cc
-from truemark.store import Store
 
 _CREATE = (
     "actor code scenario_id:scenario name extra_minutes_per_week:extra#~0"
     " available_pct~0 demand_multiplier:multiplier created_on:on note?"
 )
 
-
-class DemandCut(NamedTuple):
-    scenario_id: int
-    required_demand_cut_pct: Decimal | None
-
-
-class LatestStart(NamedTuple):
-    scenario_id: int
-    latest_start_week: int | None
-    clears: bool
-
-
 _RAMP = "scenario_id:id start_week:start#~1 ramp_weeks:ramp#~4 full_extra_minutes:extra#"
+_LATEST = "scenario_id:id ramp_weeks:ramp#~4 full_extra_minutes:extra#"
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -55,7 +41,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.show_leaf(
             "demand-cut",
             "demand reduction percent that clears breaches",
-            lambda store, args: DemandCut(args.id, whatif.required_demand_cut_pct(store, args.id)),
+            cc.producer(whatif.demand_cut, "scenario_id:id"),
         ),
     )
     cc.tables(
@@ -89,17 +75,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     _register_compare(group)
 
 
-def _latest(store: Store, args: argparse.Namespace) -> LatestStart:
-    outcome = ramp.latest_start(
-        store,
-        args.id,
-        ramp_weeks=int(args.ramp or 4),
-        full_extra_minutes=int(args.extra),
-    )
-    week = outcome.start_week if outcome else None
-    return LatestStart(args.id, week, outcome is not None)
-
-
 def _register_ramp(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     cc.leaves(
         group,
@@ -113,7 +88,7 @@ def _register_ramp(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.show_leaf(
             "latest-start",
             "last ramp start week that still clears",
-            _latest,
+            cc.producer(ramp.latest_start_summary, _LATEST),
             flags=("--extra",),
             optional_flags=("--ramp",),
         ),

@@ -125,6 +125,16 @@ def required_demand_cut_pct(store: Store, scenario_id: int) -> Decimal | None:
     return Decimal(high) / 10
 
 
+class DemandCut(NamedTuple):
+    required_demand_cut_pct: Decimal | None
+    scenario_id: int
+
+
+def demand_cut(store: Store, scenario_id: int) -> DemandCut:
+    """The demand cut for one scenario, labelled with its id."""
+    return DemandCut(required_demand_cut_pct(store, scenario_id), scenario_id)
+
+
 class LeverRow(NamedTuple):
     lever: str
     total_demand_minutes: int

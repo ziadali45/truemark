@@ -133,3 +133,23 @@ def latest_start(
         if outcome.clears:
             best = outcome
     return best
+
+
+class LatestStart(NamedTuple):
+    clears: bool
+    latest_start_week: int | None
+    scenario_id: int
+
+
+def latest_start_summary(
+    store: Store, scenario_id: int, *, ramp_weeks: int, full_extra_minutes: int
+) -> LatestStart:
+    """Latest clearing ramp start, or that none inside the horizon clears."""
+    outcome = latest_start(
+        store,
+        scenario_id,
+        ramp_weeks=ramp_weeks,
+        full_extra_minutes=full_extra_minutes,
+    )
+    week = outcome.start_week if outcome else None
+    return LatestStart(outcome is not None, week, scenario_id)
