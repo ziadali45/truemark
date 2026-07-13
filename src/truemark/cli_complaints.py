@@ -148,7 +148,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "taxonomy",
                 "root-cause categories and subcategories",
-                lambda store, args: tax.taxonomy_rows(),
+                cc.producer(tax.taxonomy_catalog, ""),
                 "root_cause_category subcategory",
             ),
             cc.table(
