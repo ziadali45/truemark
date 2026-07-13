@@ -11,7 +11,11 @@ from fractions import Fraction
 
 from truemark import cli_common as cc
 from truemark.contracts import ContractStatus, create_contract, get_contract, list_contracts
-from truemark.contracts_generate import due_items, expire_contracts, generate_due_jobs
+from truemark.contracts_generate import (
+    due_items,
+    expire_contracts_summary,
+    generate_due_jobs_summary,
+)
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.customers import get_customer
 from truemark.price_escalation import (
@@ -120,15 +124,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "generate",
                 "create jobs for due items",
-                lambda store, args: {
-                    "created": generate_due_jobs(
-                        store,
-                        actor=args.actor,
-                        as_of=cc.as_of_text(args),
-                        technician_id=args.technician,
-                        standard_id=args.standard,
-                    )
-                },
+                cc.producer(
+                    generate_due_jobs_summary,
+                    "actor as_of@ technician_id:technician standard_id:standard",
+                ),
                 actor=True,
                 as_of=True,
                 ids=("--technician", "--standard"),
@@ -136,9 +135,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "expire",
                 "expire contracts past their end",
-                lambda store, args: {
-                    "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
-                },
+                cc.producer(expire_contracts_summary, "actor as_of@"),
                 actor=True,
                 as_of=True,
             ),

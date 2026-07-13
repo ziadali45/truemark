@@ -130,3 +130,22 @@ def expire_contracts(store: Store, *, actor: str, as_of: str) -> list[str]:
             )
             expired.append(str(row["code"]))
     return expired
+
+
+def generate_due_jobs_summary(
+    store: Store,
+    actor: str,
+    as_of: str,
+    technician_id: int | None = None,
+    standard_id: int | None = None,
+) -> dict[str, list[str]]:
+    """Due jobs created in one run, labelled for the operator."""
+    created = generate_due_jobs(
+        store, actor=actor, as_of=as_of, technician_id=technician_id, standard_id=standard_id
+    )
+    return {"created": created}
+
+
+def expire_contracts_summary(store: Store, *, actor: str, as_of: str) -> dict[str, list[str]]:
+    """Contracts expired in one sweep, labelled for the operator."""
+    return {"expired": expire_contracts(store, actor=actor, as_of=as_of)}
