@@ -17,7 +17,7 @@ from truemark import data_quality_pack as pack
 from truemark import data_quality_remediation as remediation
 from truemark import data_quality_report as report
 from truemark import data_quality_suppressions as suppressions
-from truemark.data_quality_checks import CHECKS
+from truemark.data_quality_checks import check_catalog
 
 _CREATE = (
     "actor code entity_kind:entity check_kind:check severity~medium"
@@ -63,7 +63,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "catalog",
             "checks a rule may bind, by entity kind",
-            lambda store, args: list(CHECKS),
+            cc.producer(check_catalog, ""),
             "entity_kind check_kind uses_threshold description",
         ),
         cc.table(
