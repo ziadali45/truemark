@@ -52,3 +52,8 @@ def unauthorized_procedures(store: Store, *, as_of: str) -> list[str]:
         (day, day),
     )
     return [str(r["code"]) for r in rows]
+
+
+def unauthorized_summary(store: Store, *, as_of: str) -> dict[str, list[str]]:
+    """Procedures with nobody authorized, labelled for the operator."""
+    return {"procedures": unauthorized_procedures(store, as_of=as_of)}

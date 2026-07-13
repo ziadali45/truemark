@@ -46,11 +46,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["procedure_code", "technician_code", "status", "expires_on", "current"],
         as_of=True,
     )
-    gaps = cc.fields_handler(
-        lambda store, args: {
-            "procedures": authorizations_report.unauthorized_procedures(
-                store, as_of=cc.as_of_text(args)
-            )
-        }
-    )
+    gaps = cc.fields_handler(cc.producer(authorizations_report.unauthorized_summary, "as_of@"))
     cc.add_leaf(group, "gaps", "procedures with nobody authorized", gaps, as_of=True)
