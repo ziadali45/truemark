@@ -206,9 +206,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "diff-summary",
             "section change totals between two revisions",
-            lambda store, ns: documents_diff.diff_revisions(
-                store, int(ns.from_revision), int(ns.to_revision)
-            )._replace(rows=()),
+            cc.producer(
+                documents_diff.diff_summary,
+                "from_revision_id:from_revision# to_revision_id:to_revision#",
+            ),
             flags=("--from-revision", "--to-revision"),
         ),
         cc.leaf(
