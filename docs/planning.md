@@ -103,6 +103,22 @@ suspends an active scope in the same transaction.
 - `scope status` — change scope status
 - `scope assess` — record an assessment
 - `scope assessments` — list assessments
+- `scope expiry` — scopes by days of validity left
+- `scope gaps` — parameters with no active scope
+- `scope coverage` — accredited coverage per parameter
+- `scope cmc-profile` — CMC shape across one scope's range
+- `scope scorecard` — readiness verdict per scope
+- `scope readiness-totals` — register-wide readiness counts
+- `scope branch-coverage` — coverage held per branch
+- `scope body-coverage` — coverage held per accrediting body
+- `scope assessment-cadence` — assessment rhythm per scope
+- `scope renewal-plan` — renewal tasks before expiry
+- `scope assessment-outcomes` — outcome mix across assessments
+- `scope certificates` — certificate register for scopes
+- `scope assessor-history` — who assessed what, and how often
+- `scope validity-timeline` — expiries by quarter
+- `scope parameter-depth` — how deep each parameter is held
+- `scope claim-risk` — scopes ranked by claim risk
 
 ## Equipment assets
 
