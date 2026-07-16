@@ -21,7 +21,7 @@ from truemark.capacity_compare import (
     winner_flip_point,
 )
 from truemark.capacity_sim import create_scenario
-from truemark.capacity_whatif_plans import create_plan
+from truemark.capacity_whatif_plans import adopt_plan, create_plan, discard_plan
 from truemark.errors import ValidationError
 from truemark.store import Store
 
@@ -194,3 +194,126 @@ def test_utilisation_stability_ranks_hottest_plan_first(store: Store) -> None:
     assert rows[1].weeks_over_ninety == 0
     assert rows[0].spread_pct is not None and rows[0].spread_pct >= 0
     assert rows[1].verdict in {"runs steady", "uneven but manageable"}
+
+
+def test_compare_ties_and_backlog_verdicts(store: Store) -> None:
+    tight_id, _staffed_id = seed_scenarios(store)
+    twin = create_scenario(
+        store, actor=ACTOR, code="CAP-TWIN", starts_on="2027-01-06", horizon_weeks=4
+    )
+    tied = compare_scenarios(store, tight_id, twin.id)
+    assert tied.winner == ""
+    assert "identically" in tied.verdict
+    worse = create_scenario(
+        store,
+        actor=ACTOR,
+        code="CAP-WORSE",
+        starts_on="2027-01-06",
+        horizon_weeks=4,
+        demand_multiplier="3",
+    )
+    decided = compare_scenarios(store, tight_id, worse.id)
+    assert decided.winner == "CAP-TIGHT"
+    assert "less backlog" in decided.verdict or "fewer weeks" in decided.verdict
+    with pytest.raises(ValidationError, match="two different"):
+        week_by_week(store, tight_id, tight_id)
+    with pytest.raises(ValidationError, match="multipliers"):
+        sensitivity_comparison(store, tight_id, twin.id, [])
+    with pytest.raises(ValidationError, match="multiplier"):
+        sensitivity_comparison(store, tight_id, twin.id, ["0"])
+    with pytest.raises(ValidationError, match="two different"):
+        sensitivity_comparison(store, tight_id, tight_id, ["1"])
+
+
+def test_plan_verdicts_cover_adopted_discarded_and_weak(store: Store) -> None:
+    tight_id, staffed_id = seed_scenarios(store)
+    weak = create_plan(
+        store,
+        actor=ACTOR,
+        code="PLAN-WEAK",
+        scenario_id=tight_id,
+        name="Token",
+        extra_minutes_per_week=1,
+    )
+    strong = create_plan(
+        store,
+        actor=ACTOR,
+        code="PLAN-STRONG",
+        scenario_id=tight_id,
+        name="Hire",
+        extra_minutes_per_week=60,
+    )
+    dropped = create_plan(
+        store,
+        actor=ACTOR,
+        code="PLAN-DROPPED",
+        scenario_id=tight_id,
+        name="Old",
+        extra_minutes_per_week=60,
+    )
+    discard_plan(store, actor=ACTOR, plan_id=dropped.id, note="superseded")
+    rows = {row.plan_code: row for row in plan_effectiveness(store, tight_id)}
+    assert "PLAN-DROPPED" not in rows
+    assert rows["PLAN-WEAK"].verdict in {"helps but still breaches", "no backlog cleared"}
+    assert rows["PLAN-STRONG"].clears is True
+    portfolio = {row.scenario_code: row for row in plan_portfolio(store)}
+    assert portfolio["CAP-TIGHT"].verdict == "clearing plan priced, not adopted"
+    assert portfolio["CAP-TIGHT"].cheapest_clearing_plan == "PLAN-STRONG"
+    adopt_plan(store, actor=ACTOR, plan_id=strong.id, note="approved")
+    portfolio = {row.scenario_code: row for row in plan_portfolio(store)}
+    assert portfolio["CAP-TIGHT"].verdict == "plan adopted"
+    assert portfolio["CAP-TIGHT"].adopted == 1
+    create_plan(
+        store, actor=ACTOR, code="PLAN-NONE", scenario_id=staffed_id, name="Idle", available_pct="1"
+    )
+    staffed_rows = plan_effectiveness(store, staffed_id)
+    assert staffed_rows[0].verdict == "clears with no extra minutes"
+    assert weak.id != strong.id
+
+
+def test_overtime_and_long_horizon_verdicts(store: Store) -> None:
+    seed_scenarios(store)
+    overtime = create_scenario(
+        store,
+        actor=ACTOR,
+        code="CAP-OVERTIME",
+        starts_on="2027-01-06",
+        horizon_weeks=4,
+        overtime_pct="100",
+    )
+    long = create_scenario(
+        store,
+        actor=ACTOR,
+        code="CAP-LONG",
+        starts_on="2027-01-06",
+        horizon_weeks=8,
+        demand_multiplier="2",
+    )
+    levers = {row.scenario_code: row for row in lever_dependence(store)}
+    assert levers["CAP-OVERTIME"].verdict in {
+        "overtime is load-bearing",
+        "roster alone copes",
+        "needs both levers",
+    }
+    ageing = {row.scenario_code: row for row in backlog_ageing(store)}
+    assert ageing["CAP-LONG"].verdict in {
+        "backlog settles in",
+        "still queued at horizon",
+        "long queue, eventually clears",
+        "brief queue",
+    }
+    peaks = {row.scenario_code: row for row in peak_weeks(store)}
+    assert peaks["CAP-LONG"].verdict in {
+        "no recovery inside horizon",
+        "peak at horizon end",
+        "peaks then recovers",
+    }
+    assert peaks["CAP-STAFFED"].verdict == "never backlogged"
+    slack = {row.scenario_code: row for row in slack_profile(store)}
+    assert slack["CAP-OVERTIME"].verdict in {
+        "comfortable but paid for",
+        "capacity well used",
+        "half the bought capacity idle",
+        "no slack where it matters",
+    }
+    assert overtime.id != long.id
