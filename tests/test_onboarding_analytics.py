@@ -1,7 +1,10 @@
 """Onboarding analytics: funnel reach and cycle-time honesty."""
 
+import pytest
+
 from helpers import ACTOR, make_customer
 from truemark import onboarding
+from truemark.errors import ValidationError
 from truemark.onboarding_analytics import (
     abandonment_profile,
     activation_forecast,
@@ -312,3 +315,85 @@ def test_target_slack_profile_buckets_signed_slack(store: Store) -> None:
     assert rows["over a week late"].verdict == "promise broken outright"
     assert rows["up to a week late"].finished == 0
     assert rows["up to a week late"].median_slack_days is None
+
+
+def test_analytics_refuse_bad_limits_and_empty_bottleneck(store: Store) -> None:
+    assert bottleneck_step(store) is None
+    assert waiting_age(store, as_of="2027-02-01") == []
+    assert target_slack_profile(store)[0].share_pct is None
+    with pytest.raises(ValidationError, match="quiet_days"):
+        stall_report(store, as_of="2027-02-01", quiet_days=0)
+    with pytest.raises(ValidationError, match="limit"):
+        monthly_cohorts(store, limit=0)
+    with pytest.raises(ValidationError, match="limit"):
+        cohort_quality(store, limit=99)
+    with pytest.raises(ValidationError, match="limit"):
+        recovery_queue(store, as_of="2027-02-01", limit=0)
+
+
+def test_owner_forecast_risk_branches(store: Store) -> None:
+    for index in range(5):
+        start_track(
+            store, f"ONB-BUSY-{index}", owner="busy", started="2027-01-20", target="2027-03-01"
+        )
+    start_track(store, "ONB-STUCK", owner="stuck", started="2026-10-01", target="2026-11-01")
+    start_track(store, "ONB-BEHIND", owner="behind", started="2027-01-01", target="2027-01-20")
+    rows = {row.owner: row for row in owner_forecast(store, as_of="2027-02-01")}
+    assert rows["busy"].risk == "concentrated"
+    assert rows["busy"].live_tracks == 5
+    assert rows["stuck"].risk in {"stuck", "behind"}
+    assert rows["behind"].risk in {"behind", "stuck", "steady"}
+
+
+def test_waiver_honesty_and_cohort_verdict_branches(store: Store) -> None:
+    waived = start_track(store, "ONB-WAIVED", owner="lee")
+    for key in REQUIRED:
+        complete(store, waived.id, key, done_on="2027-01-10")
+    for key in ("portal-access", "first-job-booked"):
+        onboarding.waive_step(
+            store,
+            actor=ACTOR,
+            onboarding_id=waived.id,
+            step_key=key,
+            reason="known customer",
+            done_on="2027-01-10",
+        )
+    onboarding.finish_onboarding(
+        store, actor=ACTOR, onboarding_id=waived.id, finished_on="2027-01-15", note="ready"
+    )
+    late = start_track(store, "ONB-LATE-OWNER", owner="lee")
+    activate(store, late.id, "2027-03-01")
+    lost = start_track(
+        store, "ONB-LOST-COHORT", owner="sam", started="2027-03-01", target="2027-04-01"
+    )
+    onboarding.abandon_onboarding(
+        store, actor=ACTOR, onboarding_id=lost.id, finished_on="2027-03-05", note="no budget"
+    )
+    lost_two = start_track(
+        store, "ONB-LOST-TWO", owner="sam", started="2027-03-02", target="2027-04-01"
+    )
+    onboarding.abandon_onboarding(
+        store, actor=ACTOR, onboarding_id=lost_two.id, finished_on="2027-03-06", note="no budget"
+    )
+    waivers = {row.step_key: row for row in waiver_analysis(store)}
+    assert waivers["portal-access"].verdict == "candidate to drop"
+    assert waivers["intake-details"].verdict == "never waived"
+    honesty = {row.owner: row for row in owner_target_honesty(store)}
+    assert honesty["lee"].verdict in {"targets optimistic", "targets not credible"}
+    cohorts = {row.cohort: row for row in cohort_quality(store)}
+    assert cohorts["2027-03"].verdict == "mostly abandoned"
+    assert cohorts["2027-01"].verdict in {"waiver-heavy", "fully active", "mixed"}
+
+
+def test_recovery_and_waiting_action_branches(store: Store) -> None:
+    fresh = start_track(store, "ONB-FRESH", started="2027-02-18", target="2027-03-20")
+    quiet = start_track(store, "ONB-QUIET", started="2027-01-01", target="2027-03-20")
+    overdue = start_track(store, "ONB-OVERDUE", started="2027-02-10", target="2027-02-15")
+    complete(store, overdue.id, "intake-details", done_on="2027-02-19")
+    rows = {row.code: row for row in recovery_queue(store, as_of="2027-02-20")}
+    assert rows["ONB-FRESH"].action == "keep the weekly rhythm"
+    assert rows["ONB-QUIET"].action == "chase the customer for the next step"
+    assert rows["ONB-OVERDUE"].action == "re-plan the target date honestly"
+    waiting = waiting_age(store, as_of="2027-02-20")
+    assert waiting[0].verdict in {"customers wait here", "slow step", "moving"}
+    assert fresh.id != quiet.id
