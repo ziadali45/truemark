@@ -382,3 +382,80 @@ def test_claim_risk_register_ranks_worst_claim_first(store: Store) -> None:
     assert rows[1].risk_score < rows[0].risk_score
     with pytest.raises(ValidationError, match="limit"):
         claim_risk_register(store, as_of="2026-12-26", limit=0)
+
+
+def test_cadence_and_certificate_state_branches(store: Store) -> None:
+    overdue = add_scope(store, "SCOPE-OVERDUE")
+    no_next = add_scope(store, "SCOPE-NO-NEXT", low="300", high="600")
+    scheduled = add_scope(store, "SCOPE-SCHEDULED", low="600", high="900")
+    for scope_id, assessed, nxt in (
+        (overdue, "2025-01-10", "2026-01-10"),
+        (no_next, "2026-01-10", None),
+        (scheduled, "2026-01-10", "2028-01-10"),
+    ):
+        record_assessment(
+            store,
+            actor=ACTOR,
+            scope_id=scope_id,
+            assessed_on=assessed,
+            assessor="Body",
+            outcome="confirmed",
+            next_assessment_on=nxt,
+        )
+    cadence = {row.scope_code: row for row in assessment_cadence(store, as_of="2026-12-26")}
+    assert cadence["SCOPE-OVERDUE"].state == "overdue"
+    assert cadence["SCOPE-NO-NEXT"].state == "no next date recorded"
+    assert cadence["SCOPE-SCHEDULED"].state == "scheduled"
+    with pytest.raises(ValidationError, match="within_days"):
+        renewal_plan(store, as_of="2026-12-26", within_days=10)
+    register = certificate_register(store, as_of="2026-12-26")
+    assert register[0].verdict == "unreferenced claims"
+
+
+def test_certificate_verdict_branches(store: Store) -> None:
+    def scoped(code: str, low: str, high: str, ref: str, valid_to: str) -> int:
+        return create_scope(
+            store,
+            actor=ACTOR,
+            code=code,
+            parameter="length",
+            unit="mm",
+            range_low=low,
+            range_high=high,
+            cmc_value="0.01",
+            valid_from="2026-01-01",
+            valid_to=valid_to,
+            accrediting_body="Body",
+            certificate_ref=ref,
+        ).id
+
+    scoped("SCOPE-EXP-CERT", "0", "100", "CERT-OLD", "2026-06-30")
+    scoped("SCOPE-SOON-CERT", "100", "200", "CERT-SOON", "2027-03-31")
+    held = scoped("SCOPE-HELD-CERT", "200", "300", "CERT-HELD", "2029-12-31")
+    set_scope_status(store, actor=ACTOR, scope_id=held, status="suspended")
+    scoped("SCOPE-CLEAN-CERT", "300", "400", "CERT-CLEAN", "2029-12-31")
+    rows = {row.certificate_ref: row for row in certificate_register(store, as_of="2026-12-26")}
+    assert rows["CERT-OLD"].verdict == "certificate expired"
+    assert rows["CERT-SOON"].verdict == "renewal window open"
+    assert rows["CERT-HELD"].verdict == "carries suspended scopes"
+    assert rows["CERT-CLEAN"].verdict == "standing"
+
+
+def test_timeline_cluster_depth_and_risk_branches(store: Store) -> None:
+    for index in range(4):
+        add_scope(
+            store,
+            f"SCOPE-CLUSTER-{index}",
+            low=str(index * 100),
+            high=str(index * 100 + 100),
+            valid_to="2027-05-31",
+        )
+    add_scope(store, "SCOPE-DEEP", low="400", high="500", valid_to="2029-12-31")
+    timeline = validity_timeline(store, as_of="2026-12-26", quarters=3)
+    assert any(row.verdict == "renewal cluster" for row in timeline)
+    depth = parameter_depth(store, as_of="2026-12-26")
+    assert depth[0].verdict == "layered coverage"
+    risks = claim_risk_register(store, as_of="2026-12-26")
+    assert any(row.verdict in {"watch closely", "minor exposure"} for row in risks)
+    empty = validity_timeline(store, as_of="2035-01-01", quarters=2)
+    assert empty[0].cumulative_pct == 100.0
