@@ -317,3 +317,15 @@ def test_overtime_and_long_horizon_verdicts(store: Store) -> None:
         "no slack where it matters",
     }
     assert overtime.id != long.id
+
+
+def test_empty_register_reports_read_clean(store: Store) -> None:
+    create_scenario(store, actor=ACTOR, code="CAP-EMPTY", starts_on="2027-01-06", horizon_weeks=2)
+    stability = utilisation_stability(store)
+    assert stability[0].verdict == "no rostered capacity to judge"
+    assert stability[0].median_utilisation_pct is None
+    assert peak_weeks(store)[0].verdict == "never backlogged"
+    assert backlog_ageing(store)[0].verdict == "backlog never forms"
+    assert slack_profile(store)[0].idle_pct is None
+    assert lever_dependence(store)[0].verdict == "roster alone copes"
+    assert headroom_ranking(store)[0].headroom_pct is not None
