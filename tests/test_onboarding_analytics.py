@@ -428,3 +428,16 @@ def test_slow_bottleneck_and_abandonment_verdicts(store: Store) -> None:
     rows = abandonment_profile(store)
     assert rows[0].abandoned_here == 3
     assert rows[0].verdict in {"most losses stop here", "slow fade, not a refusal"}
+
+
+def test_waiting_age_forgotten_and_moving_branches(store: Store) -> None:
+    ancient = start_track(store, "ONB-ANCIENT", started="2026-11-01", target="2027-03-01")
+    complete(store, ancient.id, "intake-details", done_on="2026-11-02")
+    for index in range(3):
+        fresh = start_track(store, f"ONB-FRESH-{index}", started="2027-02-15", target="2027-03-15")
+        complete(store, fresh.id, "intake-details", done_on="2027-02-16")
+    rows = {row.step_key: row for row in waiting_age(store, as_of="2027-02-20")}
+    assert rows["credit-check"].waiting == 4
+    assert rows["credit-check"].oldest_wait_days is not None
+    assert rows["credit-check"].oldest_wait_days >= 60
+    assert rows["credit-check"].verdict in {"one track forgotten here", "slow step"}
