@@ -11,14 +11,13 @@ from decimal import Decimal
 
 from truemark import capacity, decision_detail, guard_band_advice, guard_band_report
 from truemark import cli_common as cc
-from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
 from truemark.guard_band_advice import parse_alpha_choice
 from truemark.job_batch_run import batch_summary, list_items, run_batch
 from truemark.job_batches import create_batch, get_batch, list_batches
 from truemark.jobs import apply_procedure, assign_job, create_job, get_job, list_jobs
-from truemark.jobs_lifecycle import set_decision_rule, transition_job
+from truemark.jobs_lifecycle import set_decision_rule_by_name, transition_job_to
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
@@ -179,13 +178,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "transition",
                 "move a job to a new status",
-                lambda store, args: transition_job(
-                    store,
-                    actor=args.actor,
-                    job_id=args.id,
-                    target=parse_status(args.target),
-                    on=optional_date("on", args.on),
-                ),
+                cc.producer(transition_job_to, "actor job_id:id target on"),
                 actor=True,
                 id_scoped=True,
             ),
@@ -200,9 +193,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "decision-rule",
                 "set the job decision rule",
-                lambda store, args: set_decision_rule(
-                    store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
-                ),
+                cc.producer(set_decision_rule_by_name, "actor job_id:id rule"),
                 actor=True,
                 id_scoped=True,
                 flags=("--rule",),
