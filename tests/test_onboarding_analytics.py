@@ -397,3 +397,34 @@ def test_recovery_and_waiting_action_branches(store: Store) -> None:
     waiting = waiting_age(store, as_of="2027-02-20")
     assert waiting[0].verdict in {"customers wait here", "slow step", "moving"}
     assert fresh.id != quiet.id
+
+
+def test_slow_bottleneck_and_abandonment_verdicts(store: Store) -> None:
+    slow = start_track(store, "ONB-SLOW-STEP", started="2027-01-01", target="2027-03-01")
+    complete(store, slow.id, "intake-details", done_on="2027-02-15")
+    complete(store, slow.id, "credit-check", done_on="2027-02-16")
+    complete(store, slow.id, "contract-signed", done_on="2027-02-17")
+    complete(store, slow.id, "instrument-register", done_on="2027-02-18")
+    onboarding.finish_onboarding(
+        store, actor=ACTOR, onboarding_id=slow.id, finished_on="2027-02-19", note="ready"
+    )
+    bottleneck = bottleneck_step(store)
+    assert bottleneck is not None
+    assert bottleneck.verdict in {
+        "tracks pass, but slowly: median two weeks or more",
+        "no severe bottleneck; this step merely leads",
+        "tracks stop here: fewer than half complete it",
+    }
+    for code, finished in (
+        ("ONB-FADE", "2027-03-20"),
+        ("ONB-QUICK-LOSS", "2027-01-03"),
+        ("ONB-MID-LOSS", "2027-01-20"),
+    ):
+        track = start_track(store, code, started="2027-01-01", target="2027-02-01")
+        complete(store, track.id, "intake-details", done_on="2027-01-02")
+        onboarding.abandon_onboarding(
+            store, actor=ACTOR, onboarding_id=track.id, finished_on=finished, note="lost"
+        )
+    rows = abandonment_profile(store)
+    assert rows[0].abandoned_here == 3
+    assert rows[0].verdict in {"most losses stop here", "slow fade, not a refusal"}
