@@ -459,3 +459,45 @@ def test_timeline_cluster_depth_and_risk_branches(store: Store) -> None:
     assert any(row.verdict in {"watch closely", "minor exposure"} for row in risks)
     empty = validity_timeline(store, as_of="2035-01-01", quarters=2)
     assert empty[0].cumulative_pct == 100.0
+
+
+def test_clean_claim_and_assessor_followup_branches(store: Store) -> None:
+    clean = create_scope(
+        store,
+        actor=ACTOR,
+        code="SCOPE-CLEAN",
+        parameter="length",
+        unit="mm",
+        range_low="0",
+        range_high="300",
+        cmc_value="0.01",
+        valid_from="2026-01-01",
+        valid_to="2030-12-31",
+        accrediting_body="Body",
+        certificate_ref="CERT-1",
+    )
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=clean.id,
+        assessed_on="2026-06-01",
+        assessor="Prompt Body",
+        outcome="confirmed",
+        next_assessment_on="2027-06-01",
+    )
+    late = add_scope(store, "SCOPE-LATE-FOLLOW", low="300", high="600")
+    record_assessment(
+        store,
+        actor=ACTOR,
+        scope_id=late,
+        assessed_on="2025-06-01",
+        assessor="Slow Body",
+        outcome="confirmed",
+        next_assessment_on="2026-06-01",
+    )
+    risks = {row.scope_code: row for row in claim_risk_register(store, as_of="2026-12-26")}
+    assert risks["SCOPE-CLEAN"].verdict in {"clean claim", "minor exposure"}
+    assert risks["SCOPE-CLEAN"].risk_score < risks["SCOPE-LATE-FOLLOW"].risk_score
+    history = {row.assessor: row for row in assessor_history(store, as_of="2026-12-26")}
+    assert history["Slow Body"].verdict == "follow-ups overdue"
+    assert history["Prompt Body"].verdict == "clean history"
