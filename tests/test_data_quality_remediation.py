@@ -5,7 +5,12 @@ import pytest
 from helpers import ACTOR
 from test_data_quality import _seeded_run
 from truemark.data_quality import evaluate
-from truemark.data_quality_findings import acknowledge_finding, run_findings
+from truemark.data_quality_findings import (
+    acknowledge_finding,
+    resolve_finding,
+    run_findings,
+    waive_finding,
+)
 from truemark.data_quality_remediation import (
     ageing_buckets,
     bulk_transition,
@@ -274,3 +279,22 @@ def test_tuning_advice_and_sla_branches(store: Store) -> None:
     buckets = ageing_buckets(store)
     assert [row.bucket for row in buckets][-1] == "age unknown"
     assert buckets[-1].findings == 1
+
+
+def test_closed_findings_velocity_and_mix_branches(store: Store) -> None:
+    run_id = _seeded_run(store)
+    findings = run_findings(store, run_id)
+    resolve_finding(store, actor=ACTOR, finding_id=findings[0].id, on="2027-01-25", note="fixed")
+    waive_finding(store, actor=ACTOR, finding_id=findings[1].id, on="2027-01-25", note="accepted")
+    mix = {row.severity: row for row in severity_mix(store)}
+    assert mix["high"].verdict == "fully worked"
+    assert mix["low"].waived == 1
+    velocity = closure_velocity(store)
+    assert velocity
+    assert velocity[-1].closed == 2
+    assert velocity[-1].verdict in {"closing by acceptance", "steady fixing"}
+    workload = resolver_workload(store)
+    assert workload
+    assert all(row.verdict for row in workload)
+    profile = rule_age_profile(store)
+    assert profile == [] or all(row.verdict for row in profile)
