@@ -329,3 +329,43 @@ def test_empty_register_reports_read_clean(store: Store) -> None:
     assert slack_profile(store)[0].idle_pct is None
     assert lever_dependence(store)[0].verdict == "roster alone copes"
     assert headroom_ranking(store)[0].headroom_pct is not None
+
+
+def test_both_levers_settled_backlog_and_hot_weeks(store: Store) -> None:
+    seed_scenarios(store)
+    create_scenario(
+        store,
+        actor=ACTOR,
+        code="CAP-BOTH",
+        starts_on="2027-01-06",
+        horizon_weeks=4,
+        extra_technicians=1,
+        extra_minutes_per_week=5,
+        overtime_pct="25",
+    )
+    create_scenario(
+        store,
+        actor=ACTOR,
+        code="CAP-SETTLED",
+        starts_on="2027-01-06",
+        horizon_weeks=8,
+        demand_multiplier="4",
+    )
+    levers = {row.scenario_code: row for row in lever_dependence(store)}
+    assert levers["CAP-BOTH"].verdict in {
+        "needs both levers",
+        "hire is load-bearing",
+        "overtime is load-bearing",
+        "breaches even with every lever",
+    }
+    ageing = {row.scenario_code: row for row in backlog_ageing(store)}
+    assert ageing["CAP-SETTLED"].verdict == "long queue, eventually clears"
+    assert ageing["CAP-SETTLED"].longest_streak_weeks >= 1
+    stability = {row.scenario_code: row for row in utilisation_stability(store)}
+    assert stability["CAP-SETTLED"].verdict in {
+        "every week runs hot",
+        "lurches between idle and overloaded",
+        "steady but no room for rush work",
+        "runs steady",
+        "uneven but manageable",
+    }
