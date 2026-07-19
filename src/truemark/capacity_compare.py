@@ -478,19 +478,6 @@ def peak_weeks(store: Store) -> list[PeakWeek]:
     rows: list[PeakWeek] = []
     for scenario in sim.list_scenarios(store):
         weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
-        if not weeks:
-            rows.append(
-                PeakWeek(
-                    scenario_code=scenario.code,
-                    peak_week_start=None,
-                    peak_backlog_minutes=0,
-                    peak_utilisation_pct=None,
-                    breach_weeks=0,
-                    recovery_week_start=None,
-                    verdict="no simulated weeks",
-                )
-            )
-            continue
         peak = max(weeks, key=lambda week: week.backlog_minutes)
         peak_index = weeks.index(peak)
         recovery = next(
