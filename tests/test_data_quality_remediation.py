@@ -4,7 +4,8 @@ import pytest
 
 from helpers import ACTOR
 from test_data_quality import _seeded_run
-from truemark.data_quality import evaluate
+from truemark.customers import create_customer
+from truemark.data_quality import create_rule, evaluate
 from truemark.data_quality_findings import (
     acknowledge_finding,
     resolve_finding,
@@ -298,3 +299,32 @@ def test_closed_findings_velocity_and_mix_branches(store: Store) -> None:
     assert all(row.verdict for row in workload)
     profile = rule_age_profile(store)
     assert profile == [] or all(row.verdict for row in profile)
+
+
+def test_tuning_review_and_untouched_mix_branches(store: Store) -> None:
+    for index in range(4):
+        create_customer(store, actor=ACTOR, code=f"NOEMAIL-{index}", name=f"No Email {index}")
+    create_rule(
+        store,
+        actor=ACTOR,
+        code="DQ-EMAIL-MED",
+        entity_kind="customer",
+        check_kind="missing_email",
+        severity="medium",
+    )
+    evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    create_rule(
+        store,
+        actor=ACTOR,
+        code="DQ-NEVER",
+        entity_kind="customer",
+        check_kind="missing_address",
+        severity="low",
+    )
+    advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-20")}
+    assert advice["DQ-NEVER"].advice in {"review", "keep"}
+    mix = {row.severity: row for row in severity_mix(store)}
+    assert mix["medium"].findings >= 4
+    assert mix["medium"].verdict == "mostly untouched"
+    profile = {row.rule_code: row for row in rule_age_profile(store)}
+    assert profile["DQ-EMAIL-MED"].verdict == "age unknown, check the rule"
