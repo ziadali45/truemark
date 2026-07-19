@@ -227,3 +227,50 @@ def test_severity_mix_worst_first_with_open_share(store: Store) -> None:
     assert by_severity["high"].open_pct == 100.0
     assert by_severity["high"].verdict == "serious work still open"
     assert by_severity["low"].findings == 1
+
+
+def test_remediation_refuses_bad_limits(store: Store) -> None:
+    _seeded_run(store)
+    with pytest.raises(ValidationError, match="min_runs"):
+        recurring_findings(store, min_runs=1)
+    with pytest.raises(ValidationError, match="limit"):
+        recurring_findings(store, limit=0)
+    with pytest.raises(ValidationError, match="within_days"):
+        suppression_outlook(store, as_of="2027-01-20", within_days=999)
+    with pytest.raises(ValidationError, match="limit"):
+        entity_offenders(store, limit=0)
+    with pytest.raises(ValidationError, match="limit"):
+        run_trend(store, limit=0)
+    with pytest.raises(ValidationError, match="weeks"):
+        closure_velocity(store, weeks=99)
+
+
+def test_run_trend_and_offender_verdict_branches(store: Store) -> None:
+    _seeded_run(store)
+    evaluate(store, actor=ACTOR, as_of="2027-01-21")
+    evaluate(store, actor=ACTOR, as_of="2027-01-22")
+    trend = run_trend(store)
+    assert trend[0].verdict == "baseline"
+    assert any(row.verdict == "unchanged" for row in trend)
+    offenders = entity_offenders(store)
+    assert offenders
+    assert all(
+        row.verdict in {"fix the record once", "open findings to clear", "history only"}
+        for row in offenders
+    )
+    recurring = recurring_findings(store, min_runs=2)
+    assert recurring
+    assert max(row.runs_seen for row in recurring) == 3
+
+
+def test_tuning_advice_and_sla_branches(store: Store) -> None:
+    _seeded_run(store)
+    advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-20")}
+    assert advice["DQ-STALE"].advice in {"keep", "escalate", "retune", "review"}
+    assert advice["DQ-EMAIL"].reason
+    sla = remediation_sla(store, as_of="2027-01-20")
+    assert sla
+    assert all(row.severity for row in sla)
+    buckets = ageing_buckets(store)
+    assert [row.bucket for row in buckets][-1] == "age unknown"
+    assert buckets[-1].findings == 1
