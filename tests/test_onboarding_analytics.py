@@ -55,12 +55,32 @@ def complete(store: Store, track_id: int, key: str, done_on: str = "2027-01-12")
     )
 
 
-def activate(store: Store, track_id: int, finished_on: str) -> None:
-    for key in REQUIRED:
-        complete(store, track_id, key)
+def finish(store: Store, track_id: int, finished_on: str) -> None:
     onboarding.finish_onboarding(
         store, actor=ACTOR, onboarding_id=track_id, finished_on=finished_on, note="ready"
     )
+
+
+def complete_required(store: Store, track_id: int, done_on: str = "2027-01-12") -> None:
+    for key in REQUIRED:
+        complete(store, track_id, key, done_on=done_on)
+
+
+def waive_optional(store: Store, track_id: int, done_on: str) -> None:
+    for key in ("portal-access", "first-job-booked"):
+        onboarding.waive_step(
+            store,
+            actor=ACTOR,
+            onboarding_id=track_id,
+            step_key=key,
+            reason="known customer",
+            done_on=done_on,
+        )
+
+
+def activate(store: Store, track_id: int, finished_on: str) -> None:
+    complete_required(store, track_id)
+    finish(store, track_id, finished_on)
 
 
 def test_funnel_reach_counts_only_tracks_that_arrived(store: Store) -> None:
@@ -82,8 +102,7 @@ def test_funnel_reach_counts_only_tracks_that_arrived(store: Store) -> None:
 
 def test_funnel_waived_optional_step_is_not_completion(store: Store) -> None:
     track = start_track(store, "ONB-WAIVE")
-    for key in REQUIRED:
-        complete(store, track.id, key)
+    complete_required(store, track.id)
     onboarding.waive_step(
         store,
         actor=ACTOR,
@@ -347,20 +366,9 @@ def test_owner_forecast_risk_branches(store: Store) -> None:
 
 def test_waiver_honesty_and_cohort_verdict_branches(store: Store) -> None:
     waived = start_track(store, "ONB-WAIVED", owner="lee")
-    for key in REQUIRED:
-        complete(store, waived.id, key, done_on="2027-01-10")
-    for key in ("portal-access", "first-job-booked"):
-        onboarding.waive_step(
-            store,
-            actor=ACTOR,
-            onboarding_id=waived.id,
-            step_key=key,
-            reason="known customer",
-            done_on="2027-01-10",
-        )
-    onboarding.finish_onboarding(
-        store, actor=ACTOR, onboarding_id=waived.id, finished_on="2027-01-15", note="ready"
-    )
+    complete_required(store, waived.id, done_on="2027-01-10")
+    waive_optional(store, waived.id, "2027-01-10")
+    finish(store, waived.id, "2027-01-15")
     late = start_track(store, "ONB-LATE-OWNER", owner="lee")
     activate(store, late.id, "2027-03-01")
     lost = start_track(
@@ -405,9 +413,7 @@ def test_slow_bottleneck_and_abandonment_verdicts(store: Store) -> None:
     complete(store, slow.id, "credit-check", done_on="2027-02-16")
     complete(store, slow.id, "contract-signed", done_on="2027-02-17")
     complete(store, slow.id, "instrument-register", done_on="2027-02-18")
-    onboarding.finish_onboarding(
-        store, actor=ACTOR, onboarding_id=slow.id, finished_on="2027-02-19", note="ready"
-    )
+    finish(store, slow.id, "2027-02-19")
     bottleneck = bottleneck_step(store)
     assert bottleneck is not None
     assert bottleneck.verdict in {
@@ -463,3 +469,47 @@ def test_abandonment_verdict_spread(store: Store) -> None:
     verdicts = {row.verdict for row in rows}
     assert verdicts & {"slow fade, not a refusal", "leaves before starting", "ordinary attrition"}
     assert sum(row.abandoned_here for row in rows) == 4
+
+
+def test_forecast_waiver_and_calibration_verdict_edges(store: Store) -> None:
+    for code in ("ONB-PACE", "ONB-PACE-B", "ONB-PACE-C"):
+        pace = start_track(store, code, owner="pace", started="2026-10-01", target="2026-12-01")
+        complete_required(store, pace.id, done_on="2026-11-01")
+        finish(store, pace.id, "2026-12-30")
+    start_track(store, "ONB-STUCK-EDGE", owner="stuck", started="2027-02-20", target="2027-02-25")
+    for code in ("ONB-WAIVE-A", "ONB-WAIVE-B"):
+        waived = start_track(store, code, started="2027-01-05", target="2027-02-01")
+        complete_required(store, waived.id, done_on="2027-01-10")
+        waive_optional(store, waived.id, "2027-01-11")
+    for code in ("ONB-FULL-A", "ONB-FULL-B", "ONB-FULL-C"):
+        full = start_track(store, code, started="2027-02-01", target="2027-03-01")
+        for key in (*REQUIRED, "portal-access", "first-job-booked"):
+            complete(store, full.id, key, done_on="2027-02-10")
+    prompt = start_track(
+        store, "ONB-PROMPT", owner="prompt", started="2027-02-01", target="2027-03-01"
+    )
+    complete_required(store, prompt.id, done_on="2027-02-10")
+    finish(store, prompt.id, "2027-02-15")
+    late = start_track(
+        store, "ONB-LATE-EDGE", owner="late", started="2027-03-01", target="2027-03-08"
+    )
+    complete_required(store, late.id, done_on="2027-03-20")
+    finish(store, late.id, "2027-04-01")
+    for code in ("ONB-WAIT-A", "ONB-WAIT-B"):
+        waiting = start_track(store, code, started="2026-12-01", target="2027-01-15")
+        complete(store, waiting.id, "intake-details", done_on="2026-12-02")
+    forecast = activation_forecast(store, as_of="2027-03-01")
+    assert forecast.overdue >= 1
+    owners = {row.owner: row for row in owner_forecast(store, as_of="2027-03-01")}
+    assert owners["stuck"].risk == "stuck"
+    cohorts = {row.cohort: row for row in cohort_quality(store)}
+    assert cohorts["2027-01"].verdict == "waiver-heavy"
+    waivers = {row.step_key: row for row in waiver_analysis(store)}
+    assert waivers["portal-access"].verdict == "waivers look exceptional"
+    honesty = {row.owner: row for row in owner_target_honesty(store)}
+    assert honesty["late"].verdict == "targets not credible"
+    calibration = {row.promised_days: row for row in target_calibration(store)}
+    assert calibration[28].verdict == "promise is honest"
+    assert calibration[7].verdict == "stop selling this target"
+    waiting_rows = {row.step_key: row for row in waiting_age(store, as_of="2027-03-01")}
+    assert waiting_rows["credit-check"].verdict == "customers wait here"
