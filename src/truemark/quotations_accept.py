@@ -8,6 +8,7 @@ from truemark.jobs import apply_procedure, create_job
 from truemark.quotations import Quotation, QuotationStatus, get_quotation
 from truemark.records import audit_change, page_sql, update_fields
 from truemark.store import Store
+from truemark.validation import parse_enum
 
 TRANSITIONS: dict[QuotationStatus, frozenset[QuotationStatus]] = {
     QuotationStatus.DRAFT: frozenset(
@@ -132,3 +133,17 @@ def list_quotations(
     )
     rows = store.query_all(sql, params)
     return [get_quotation(store, int(row["id"])) for row in rows]
+
+
+def list_quotations_by_status(
+    store: Store,
+    status: str | None = None,
+    customer_id: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[Quotation]:
+    """Quotations filtered by a named status, for operator surfaces."""
+    parsed = parse_enum("status", QuotationStatus, status) if status else None
+    return list_quotations(
+        store, status=parsed, customer_id=customer_id, limit=limit, offset=offset
+    )

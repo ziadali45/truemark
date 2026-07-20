@@ -19,7 +19,6 @@ from truemark import (
     pt_round_report,
     pt_submissions,
 )
-from truemark.nonconformances import parse_severity
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -96,14 +95,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "raise-nc",
                 "raise NC from a PT result",
-                lambda store, args: proficiency_results.raise_nonconformance(
-                    store,
-                    actor=args.actor,
-                    result_id=args.id,
-                    job_id=args.job,
-                    code=args.code,
-                    opened_on=args.on,
-                    severity=parse_severity(args.severity or "major"),
+                cc.producer(
+                    proficiency_results.raise_nonconformance_by_severity,
+                    "actor result_id:id job_id:job code opened_on:on severity",
                 ),
                 actor=True,
                 on=True,

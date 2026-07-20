@@ -6,8 +6,7 @@ from truemark import cli_common as cc
 from truemark.nonconformances import (
     close_nonconformance,
     list_nonconformances,
-    open_nonconformance,
-    parse_severity,
+    open_nonconformance_by_severity,
 )
 
 
@@ -18,14 +17,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "open",
         "open a nonconformance",
         cc.fields_handler(
-            lambda store, args: open_nonconformance(
-                store,
-                actor=args.actor,
-                job_id=args.job,
-                code=args.code,
-                severity=parse_severity(args.severity),
-                description=args.description,
-                opened_on=args.opened_on,
+            cc.producer(
+                open_nonconformance_by_severity,
+                "actor job_id:job code severity description opened_on",
             )
         ),
         actor=True,
