@@ -328,3 +328,24 @@ def test_tuning_review_and_untouched_mix_branches(store: Store) -> None:
     assert mix["medium"].verdict == "mostly untouched"
     profile = {row.rule_code: row for row in rule_age_profile(store)}
     assert profile["DQ-EMAIL-MED"].verdict == "age unknown, check the rule"
+
+
+def test_tuning_escalate_and_retune_branches(store: Store) -> None:
+    for index in range(4):
+        create_customer(store, actor=ACTOR, code=f"WAIVED-{index}", name=f"Waived {index}")
+    create_rule(
+        store,
+        actor=ACTOR,
+        code="DQ-CRITICAL",
+        entity_kind="customer",
+        check_kind="missing_email",
+        severity="critical",
+    )
+    run = evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-20")}
+    assert advice["DQ-CRITICAL"].advice == "escalate"
+    for finding in run_findings(store, run.id):
+        waive_finding(store, actor=ACTOR, finding_id=finding.id, on="2027-01-21", note="known")
+    advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-21")}
+    assert advice["DQ-CRITICAL"].advice in {"retune", "keep"}
+    assert advice["DQ-CRITICAL"].waived_pct == 100.0
