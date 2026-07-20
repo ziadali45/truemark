@@ -8,18 +8,21 @@ from truemark.capacity_compare import (
     compare_scenarios,
     headroom_ranking,
     lever_dependence,
-    peak_weeks,
     plan_effectiveness,
     plan_portfolio,
     portfolio_summary,
     scenario_ranking,
     sensitivity_comparison,
-    slack_profile,
     week_by_week,
     winner_flip_point,
 )
 from truemark.capacity_sim import create_scenario
-from truemark.capacity_stability import backlog_ageing, utilisation_stability
+from truemark.capacity_stability import (
+    backlog_ageing,
+    peak_weeks,
+    slack_profile,
+    utilisation_stability,
+)
 from truemark.capacity_whatif_plans import adopt_plan, create_plan, discard_plan
 from truemark.errors import ValidationError
 from truemark.store import Store

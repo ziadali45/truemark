@@ -8,7 +8,6 @@ weekly model, each scenario's own levers, deltas signed so
 the better plan is visible without mental arithmetic.
 """
 
-from datetime import date
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -450,109 +449,6 @@ def headroom_ranking(store: Store) -> list[HeadroomRow]:
             )
         )
     return sorted(rows, key=lambda row: (row.headroom_pct is None, row.headroom_pct or 0))
-
-
-class PeakWeek(NamedTuple):
-    scenario_code: str
-    peak_week_start: date | None
-    peak_backlog_minutes: int
-    peak_utilisation_pct: Decimal | None
-    breach_weeks: int
-    recovery_week_start: date | None
-    verdict: str
-
-
-def peak_weeks(store: Store) -> list[PeakWeek]:
-    """Worst week and recovery point per scenario.
-
-    Totals hide timing: a backlog that peaks in week three
-    and recovers is a rostering problem, while one still
-    rising at the horizon is a hiring problem. The recovery
-    week is the first week after the peak with no backlog.
-    """
-    rows: list[PeakWeek] = []
-    for scenario in sim.list_scenarios(store):
-        weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
-        peak = max(weeks, key=lambda week: week.backlog_minutes)
-        peak_index = weeks.index(peak)
-        recovery = next(
-            (week.week_start for week in weeks[peak_index:] if week.backlog_minutes == 0),
-            None,
-        )
-        breaches = sum(1 for week in weeks if week.breach)
-        if peak.backlog_minutes == 0:
-            verdict = "never backlogged"
-        elif recovery is None:
-            verdict = "no recovery inside horizon"
-        elif peak_index == len(weeks) - 1:
-            verdict = "peak at horizon end"
-        else:
-            verdict = "peaks then recovers"
-        rows.append(
-            PeakWeek(
-                scenario_code=scenario.code,
-                peak_week_start=peak.week_start,
-                peak_backlog_minutes=peak.backlog_minutes,
-                peak_utilisation_pct=peak.utilisation_pct,
-                breach_weeks=breaches,
-                recovery_week_start=recovery,
-                verdict=verdict,
-            )
-        )
-    return sorted(rows, key=lambda row: -row.peak_backlog_minutes)
-
-
-class SlackRow(NamedTuple):
-    scenario_code: str
-    slack_minutes: int
-    slack_weeks: int
-    tightest_utilisation_pct: Decimal | None
-    idle_pct: float | None
-    verdict: str
-
-
-def slack_profile(store: Store) -> list[SlackRow]:
-    """Unused capacity per scenario, most idle first.
-
-    Breach reports punish too little capacity; slack reports
-    punish too much. A scenario buying a second technician
-    to clear ten minutes a week shows up here as idle time
-    the lab pays for every week of the horizon, which is
-    the other half of the staffing decision.
-    """
-    rows: list[SlackRow] = []
-    for scenario in sim.list_scenarios(store):
-        weeks = sim.simulate_weeks(sim.weekly_inputs(store, scenario), scenario.demand_multiplier)
-        # Backlog carried into a week consumes its capacity first;
-        # demand alone understates how busy a recovery week is.
-        busy_slack = 0
-        carried = 0
-        for week in weeks:
-            due = carried + week.demand_minutes
-            busy_slack += max(0, week.available_minutes - due)
-            carried = week.backlog_minutes
-        available = sum(week.available_minutes for week in weeks)
-        idle_pct = round(100.0 * busy_slack / available, 1) if available else None
-        utils = [week.utilisation_pct for week in weeks if week.utilisation_pct is not None]
-        if any(week.breach for week in weeks):
-            verdict = "no slack where it matters"
-        elif idle_pct is not None and idle_pct >= 50:
-            verdict = "half the bought capacity idle"
-        elif idle_pct is not None and idle_pct >= 25:
-            verdict = "comfortable but paid for"
-        else:
-            verdict = "capacity well used"
-        rows.append(
-            SlackRow(
-                scenario_code=scenario.code,
-                slack_minutes=busy_slack,
-                slack_weeks=sum(1 for week in weeks if not week.breach),
-                tightest_utilisation_pct=max(utils) if utils else None,
-                idle_pct=idle_pct,
-                verdict=verdict,
-            )
-        )
-    return sorted(rows, key=lambda row: (-(row.idle_pct or 0), row.scenario_code))
 
 
 class LeverDependence(NamedTuple):
