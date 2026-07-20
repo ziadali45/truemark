@@ -30,7 +30,7 @@ from truemark.data_quality_remediation import (
     suppression_outlook,
     suppressions_by_rule,
 )
-from truemark.data_quality_suppressions import suppress
+from truemark.data_quality_suppressions import lift_suppression, suppress
 from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 
@@ -349,3 +349,93 @@ def test_tuning_escalate_and_retune_branches(store: Store) -> None:
     advice = {row.rule_code: row for row in rule_tuning_advice(store, as_of="2027-01-21")}
     assert advice["DQ-CRITICAL"].advice in {"retune", "keep"}
     assert advice["DQ-CRITICAL"].waived_pct == 100.0
+
+
+def test_trend_offender_resolver_and_suppression_edges(store: Store) -> None:
+    customers = [
+        create_customer(store, actor=ACTOR, code=f"EDGE-{index}", name=f"Edge {index}")
+        for index in range(12)
+    ]
+    specs = (
+        ("DQ-E1", "missing_email", "high"),
+        ("DQ-E2", "missing_email", "medium"),
+        ("DQ-A1", "missing_address", "low"),
+    )
+    first = create_rule(
+        store,
+        actor=ACTOR,
+        code=specs[0][0],
+        entity_kind="customer",
+        check_kind=specs[0][1],
+        severity=specs[0][2],
+    )
+    evaluate(store, actor=ACTOR, as_of="2027-01-19")
+    rules = [first] + [
+        create_rule(
+            store, actor=ACTOR, code=code, entity_kind="customer", check_kind=check, severity=level
+        )
+        for code, check, level in specs[1:]
+    ]
+    evaluate(store, actor=ACTOR, as_of="2027-01-20")
+    offenders = {row.entity_code: row for row in entity_offenders(store)}
+    assert offenders["EDGE-0"].verdict == "fix the record once"
+    for rule in rules:
+        suppress(
+            store,
+            actor=ACTOR,
+            rule_id=rule.id,
+            entity_id=customers[0].id,
+            entity_code="EDGE-0",
+            reason="record being rebuilt",
+            on="2027-01-21",
+            until_on="2027-02-20",
+        )
+    run = evaluate(store, actor=ACTOR, as_of="2027-01-22")
+    verdicts = [row.verdict for row in run_trend(store)]
+    assert verdicts == ["baseline", "more findings than previous run", "cleaner than previous run"]
+    findings = run_findings(store, run.id)
+    for finding in findings[:3]:
+        waive_finding(store, actor="wanda", finding_id=finding.id, on="2027-01-23", note="known")
+    for finding in findings[3:13]:
+        resolve_finding(store, actor=ACTOR, finding_id=finding.id, on="2027-01-23", note="fixed")
+    workload = {row.resolver: row for row in resolver_workload(store)}
+    assert workload["wanda"].verdict == "waiving more than fixing"
+    velocity = closure_velocity(store)
+    assert velocity[0].closed == 13
+    assert velocity[0].verdict == "strong fixing week"
+    far = suppress(
+        store,
+        actor=ACTOR,
+        rule_id=rules[0].id,
+        entity_id=customers[1].id,
+        entity_code="EDGE-1",
+        reason="long migration",
+        on="2027-01-21",
+        until_on="2028-01-01",
+    )
+    lifted = suppress(
+        store,
+        actor=ACTOR,
+        rule_id=rules[0].id,
+        entity_id=customers[2].id,
+        entity_code="EDGE-2",
+        reason="brief pause",
+        on="2027-01-21",
+        until_on="2027-03-01",
+    )
+    lift_suppression(store, actor=ACTOR, suppression_id=lifted.id, on="2027-01-22")
+    suppress(
+        store,
+        actor=ACTOR,
+        rule_id=rules[0].id,
+        entity_id=customers[3].id,
+        entity_code="EDGE-3",
+        reason="short pause",
+        on="2027-01-21",
+        until_on="2027-01-22",
+    )
+    outlook = suppression_outlook(store, as_of="2027-01-25", within_days=30)
+    assert far.entity_code not in {row.entity_code for row in outlook}
+    by_rule = {row.rule_code: row for row in suppressions_by_rule(store, as_of="2027-02-01")}
+    assert (by_rule["DQ-E1"].active, by_rule["DQ-E1"].lifted) == (2, 1)
+    assert by_rule["DQ-E1"].expired_unlifted == 1
