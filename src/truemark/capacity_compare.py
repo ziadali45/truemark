@@ -152,21 +152,16 @@ def week_by_week(store: Store, left_id: int, right_id: int) -> list[WeekComparis
     right_weeks = sim.simulate_weeks(sim.weekly_inputs(store, right), right.demand_multiplier)
     rows: list[WeekComparison] = []
     for index in range(max(len(left_weeks), len(right_weeks))):
-        left_week = left_weeks[min(index, len(left_weeks) - 1)] if left_weeks else None
-        right_week = right_weeks[min(index, len(right_weeks) - 1)] if right_weeks else None
-        anchor = left_week or right_week
-        if anchor is None:
-            continue
-        left_backlog = left_week.backlog_minutes if left_week else 0
-        right_backlog = right_week.backlog_minutes if right_week else 0
+        left_week = left_weeks[min(index, len(left_weeks) - 1)]
+        right_week = right_weeks[min(index, len(right_weeks) - 1)]
         rows.append(
             WeekComparison(
-                week_start=anchor.week_start.isoformat(),
-                left_backlog_minutes=left_backlog,
-                right_backlog_minutes=right_backlog,
-                backlog_delta_minutes=right_backlog - left_backlog,
-                left_breach=bool(left_week and left_week.breach and index < len(left_weeks)),
-                right_breach=bool(right_week and right_week.breach and index < len(right_weeks)),
+                week_start=left_week.week_start.isoformat(),
+                left_backlog_minutes=left_week.backlog_minutes,
+                right_backlog_minutes=right_week.backlog_minutes,
+                backlog_delta_minutes=right_week.backlog_minutes - left_week.backlog_minutes,
+                left_breach=bool(left_week.breach and index < len(left_weeks)),
+                right_breach=bool(right_week.breach and index < len(right_weeks)),
             )
         )
     return rows
@@ -301,8 +296,8 @@ def sensitivity_comparison(
         right_weeks = sim.simulate_weeks(right_inputs, multiplier)
         left_breaches = sum(1 for week in left_weeks if week.breach)
         right_breaches = sum(1 for week in right_weeks if week.breach)
-        left_backlog = left_weeks[-1].backlog_minutes if left_weeks else 0
-        right_backlog = right_weeks[-1].backlog_minutes if right_weeks else 0
+        left_backlog = left_weeks[-1].backlog_minutes
+        right_backlog = right_weeks[-1].backlog_minutes
         if (left_breaches, left_backlog) < (right_breaches, right_backlog):
             winner = left.code
         elif (right_breaches, right_backlog) < (left_breaches, left_backlog):
@@ -656,7 +651,7 @@ def backlog_ageing(store: Store) -> list[BacklogAgeing]:
             streak = streak + 1 if week.backlog_minutes > 0 else 0
             longest = max(longest, streak)
         integral = sum(week.backlog_minutes for week in weeks)
-        final = weeks[-1].backlog_minutes if weeks else 0
+        final = weeks[-1].backlog_minutes
         if integral == 0:
             verdict = "backlog never forms"
         elif final > 0 and longest >= 4:
