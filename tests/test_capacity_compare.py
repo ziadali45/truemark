@@ -5,7 +5,6 @@ import pytest
 from helpers import ACTOR, make_job
 from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
-    backlog_ageing,
     compare_scenarios,
     headroom_ranking,
     lever_dependence,
@@ -16,11 +15,11 @@ from truemark.capacity_compare import (
     scenario_ranking,
     sensitivity_comparison,
     slack_profile,
-    utilisation_stability,
     week_by_week,
     winner_flip_point,
 )
 from truemark.capacity_sim import create_scenario
+from truemark.capacity_stability import backlog_ageing, utilisation_stability
 from truemark.capacity_whatif_plans import adopt_plan, create_plan, discard_plan
 from truemark.errors import ValidationError
 from truemark.store import Store

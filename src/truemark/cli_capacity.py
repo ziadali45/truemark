@@ -11,6 +11,7 @@ import argparse
 
 from truemark import capacity_compare as compare
 from truemark import capacity_ramp as ramp
+from truemark import capacity_stability as stability
 from truemark import capacity_whatif as whatif
 from truemark import capacity_whatif_plans as plans
 from truemark import cli_common as cc
@@ -230,13 +231,13 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         group,
         "backlog-ageing",
         "how long backlog lives per scenario",
-        cc.producer(compare.backlog_ageing, ""),
+        cc.producer(stability.backlog_ageing, ""),
         cc.cols("scenario_code backlog_week_minutes weeks_backlogged verdict"),
     )
     cc.add_table_leaf(
         group,
         "utilisation-stability",
         "whether each scenario runs steady or lurches",
-        cc.producer(compare.utilisation_stability, ""),
+        cc.producer(stability.utilisation_stability, ""),
         cc.cols("scenario_code median_utilisation_pct spread_pct weeks_over_ninety verdict"),
     )
