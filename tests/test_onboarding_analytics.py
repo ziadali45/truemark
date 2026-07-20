@@ -441,3 +441,25 @@ def test_waiting_age_forgotten_and_moving_branches(store: Store) -> None:
     assert rows["credit-check"].oldest_wait_days is not None
     assert rows["credit-check"].oldest_wait_days >= 60
     assert rows["credit-check"].verdict in {"one track forgotten here", "slow step"}
+
+
+def test_abandonment_verdict_spread(store: Store) -> None:
+    plans = (
+        ("ONB-FADE-A", "intake-details", "2027-03-01"),
+        ("ONB-QUICK-A", "credit-check", "2027-01-04"),
+        ("ONB-MID-A", "contract-signed", "2027-01-25"),
+        ("ONB-MID-B", "instrument-register", "2027-01-25"),
+    )
+    for code, stop_after, finished in plans:
+        track = start_track(store, code, started="2027-01-01", target="2027-02-01")
+        for key in REQUIRED:
+            complete(store, track.id, key, done_on="2027-01-02")
+            if key == stop_after:
+                break
+        onboarding.abandon_onboarding(
+            store, actor=ACTOR, onboarding_id=track.id, finished_on=finished, note="lost"
+        )
+    rows = abandonment_profile(store)
+    verdicts = {row.verdict for row in rows}
+    assert verdicts & {"slow fade, not a refusal", "leaves before starting", "ordinary attrition"}
+    assert sum(row.abandoned_here for row in rows) == 4
