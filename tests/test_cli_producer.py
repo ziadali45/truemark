@@ -5,7 +5,8 @@ from typing import Any
 
 import pytest
 
-from truemark.cli_common import parse_producer_spec, producer
+from truemark.cli_common import producer
+from truemark.cli_producer import parse_producer_spec
 from truemark.store import Store
 
 
