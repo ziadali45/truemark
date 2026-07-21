@@ -7,7 +7,6 @@ from truemark.capacity import set_weekly_capacity
 from truemark.capacity_compare import (
     compare_scenarios,
     headroom_ranking,
-    lever_dependence,
     plan_effectiveness,
     plan_portfolio,
     portfolio_summary,
@@ -19,6 +18,7 @@ from truemark.capacity_compare import (
 from truemark.capacity_sim import create_scenario
 from truemark.capacity_stability import (
     backlog_ageing,
+    lever_dependence,
     peak_weeks,
     slack_profile,
     utilisation_stability,

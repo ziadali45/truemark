@@ -224,7 +224,7 @@ def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser
         group,
         "lever-dependence",
         "which lever each scenario depends on",
-        cc.producer(compare.lever_dependence, ""),
+        cc.producer(stability.lever_dependence, ""),
         cc.cols("scenario_code breach_weeks breaches_without_extra verdict"),
     )
     cc.add_table_leaf(
