@@ -15,14 +15,12 @@ from truemark.data_quality_findings import (
 from truemark.data_quality_remediation import (
     ageing_buckets,
     bulk_transition,
-    closure_velocity,
     entity_offenders,
     priority_score,
     queue_summary,
     recurring_findings,
     remediation_queue,
     remediation_sla,
-    resolver_workload,
     rule_age_profile,
     rule_tuning_advice,
     run_trend,
@@ -31,6 +29,7 @@ from truemark.data_quality_remediation import (
     suppressions_by_rule,
 )
 from truemark.data_quality_suppressions import lift_suppression, suppress
+from truemark.data_quality_workload import closure_velocity, resolver_workload
 from truemark.errors import BlockedError, ValidationError
 from truemark.store import Store
 

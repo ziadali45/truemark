@@ -17,6 +17,7 @@ from truemark import data_quality_pack as pack
 from truemark import data_quality_remediation as remediation
 from truemark import data_quality_report as report
 from truemark import data_quality_suppressions as suppressions
+from truemark import data_quality_workload as workload
 from truemark.data_quality_checks import check_catalog
 
 _CREATE = (
@@ -329,14 +330,14 @@ def _register_remediation(
         group,
         "resolver-workload",
         "who carries remediation, and how they close it",
-        cc.producer(remediation.resolver_workload, ""),
+        cc.producer(workload.resolver_workload, ""),
         cc.cols("resolver claimed resolved waived waived_pct verdict"),
     )
     cc.add_table_leaf(
         group,
         "closure-velocity",
         "findings closed per week, fixed beside waived",
-        cc.producer(remediation.closure_velocity, "weeks#~8"),
+        cc.producer(workload.closure_velocity, "weeks#~8"),
         cc.cols("week_start resolved waived closed waived_pct verdict"),
         optional_flags=("--weeks",),
     )
