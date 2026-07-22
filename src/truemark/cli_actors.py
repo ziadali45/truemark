@@ -17,33 +17,21 @@ def _segregation(store: Store, args: argparse.Namespace) -> dict[str, object]:
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "actor", "registered actors and roles")
-    create = cc.fields_handler(
-        lambda store, args: register_actor(
-            store, actor=args.actor, code=args.code, name=args.name, role=args.role
-        )
-    )
+    create = cc.fields_handler(cc.producer(register_actor, "actor code name role"))
     parser = cc.add_leaf(group, "register", "register an actor", create, actor=True)
     parser.add_argument("--code", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--role", required=True, help="admin, technician, reviewer or auditor")
     listing = cc.table_handler(
-        lambda store, args: list_actors(
-            store, active_only=args.active_only, **cc.page_kwargs(args)
-        ),
+        cc.producer(list_actors, "active_only limit offset"),
         ["id", "code", "name", "role", "active"],
     )
     parser = cc.add_list_leaf(group, "list registered actors", listing)
     parser.add_argument("--active-only", action="store_true")
     cc.add_show_leaf(group, "show one actor", get_actor)
-    deactivate = cc.fields_handler(
-        lambda store, args: set_actor_active(
-            store, actor=args.actor, actor_id=args.id, active=False
-        )
-    )
+    deactivate = cc.fields_handler(cc.producer(set_actor_active, "actor actor_id:id active=false"))
     cc.add_id_leaf(group, "deactivate", "deactivate an actor", deactivate, actor=True)
-    activate = cc.fields_handler(
-        lambda store, args: set_actor_active(store, actor=args.actor, actor_id=args.id, active=True)
-    )
+    activate = cc.fields_handler(cc.producer(set_actor_active, "actor actor_id:id active=true"))
     cc.add_id_leaf(group, "activate", "reactivate an actor", activate, actor=True)
     parser = cc.add_leaf(
         group,

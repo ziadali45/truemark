@@ -140,9 +140,7 @@ def _register_tables(
         cc.table(
             "list",
             "list certificates",
-            lambda store, args: certificates.list_certificates(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(certificates.list_certificates, "status limit offset"),
             "id job_id number issued_on result next_due_on status",
             status=True,
             paged=True,
@@ -150,9 +148,7 @@ def _register_tables(
         cc.table(
             "circulation",
             "superseded certificates still being presented",
-            lambda store, args: certificates_reissue.circulation_report(
-                store, since=args.since, **cc.page_kwargs(args)
-            ),
+            cc.producer(certificates_reissue.circulation_report, "since limit offset"),
             "number superseded_on current_number presentations last_presented_on",
             paged=True,
             optional_flags=("--since",),
@@ -160,11 +156,8 @@ def _register_tables(
         cc.table(
             "verification-codes",
             "list verification codes",
-            lambda store, args: verification_check.list_codes(
-                store,
-                certificate_id=args.certificate,
-                status=args.status,
-                **cc.page_kwargs(args),
+            cc.producer(
+                verification_check.list_codes, "certificate_id:certificate status limit offset"
             ),
             "id certificate_id code check_digits issued_on status",
             status=True,
@@ -177,20 +170,20 @@ def _register_tables(
         cc.table(
             "chain",
             "amendment chain for a certificate",
-            lambda store, args: certificates_amend.certificate_chain(store, args.id),
+            cc.producer(certificates_amend.certificate_chain, "certificate_id:id"),
             "id number issued_on status amendment_reason",
         ),
         cc.table(
             "lineage",
             "full supersede lineage for a certificate",
-            lambda store, args: certificates_reissue.lineage(store, args.id),
+            cc.producer(certificates_reissue.lineage, "certificate_id:id"),
             "position number issued_on status reissue_kind"
             " supersedes_number superseded_by_number is_current",
         ),
         cc.table(
             "signature-chain",
             "signature verdict for every chain link",
-            lambda store, args: certificate_signature_verify.verify_chain(store, args.id),
+            cc.producer(certificate_signature_verify.verify_chain, "certificate_id:id"),
             "number certificate_status verdict detail key_id signed_on signed_by",
         ),
         id_scoped=True,

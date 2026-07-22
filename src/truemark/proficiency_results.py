@@ -6,7 +6,7 @@ from typing import NamedTuple
 from truemark import records
 from truemark.dates import parse_date
 from truemark.errors import BlockedError, ConflictError
-from truemark.nonconformances import open_nonconformance
+from truemark.nonconformances import open_nonconformance, parse_severity
 from truemark.proficiency import _RESULT_COLUMNS, PtResult, get_round
 from truemark.proficiency_stats import outlier_flags, score_result
 from truemark.pt_participants import participant_fields
@@ -77,6 +77,27 @@ def record_result(
         )
     return records.get_record(
         store, PtResult, "pt_results", _RESULT_COLUMNS, result_id, "PT result"
+    )
+
+
+def raise_nonconformance_by_severity(
+    store: Store,
+    actor: str,
+    result_id: int,
+    job_id: int,
+    code: str,
+    opened_on: str,
+    severity: str | None = None,
+) -> PtResult:
+    """Raise an NC from a PT result, severity named or major by default."""
+    return raise_nonconformance(
+        store,
+        actor=actor,
+        result_id=result_id,
+        job_id=job_id,
+        code=code,
+        opened_on=opened_on,
+        severity=parse_severity(severity or "major"),
     )
 
 

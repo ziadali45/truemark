@@ -14,9 +14,11 @@ from truemark import cli_common as cc
 from truemark import data_quality as dq
 from truemark import data_quality_findings as findings
 from truemark import data_quality_pack as pack
+from truemark import data_quality_remediation as remediation
 from truemark import data_quality_report as report
 from truemark import data_quality_suppressions as suppressions
-from truemark.data_quality_checks import CHECKS
+from truemark import data_quality_workload as workload
+from truemark.data_quality_checks import check_catalog
 
 _CREATE = (
     "actor code entity_kind:entity check_kind:check severity~medium"
@@ -62,19 +64,13 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "catalog",
             "checks a rule may bind, by entity kind",
-            lambda store, args: list(CHECKS),
+            cc.producer(check_catalog, ""),
             "entity_kind check_kind uses_threshold description",
         ),
         cc.table(
             "rules",
             "list data quality rules",
-            lambda store, args: dq.list_rules(
-                store,
-                entity_kind=args.entity,
-                severity=args.severity,
-                active_only=args.active_only,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(dq.list_rules, "entity_kind:entity severity active_only limit offset"),
             "id code entity_kind check_kind severity threshold_days active",
             paged=True,
             active_only=True,
@@ -83,7 +79,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "preview",
             "what one rule would flag, without storing a run",
-            lambda store, args: dq.preview_rule(store, args.id, as_of=cc.as_of_text(args)),
+            cc.producer(dq.preview_rule, "rule_id:id as_of@"),
             "entity_kind entity_id entity_code age_days detail",
             id_scoped=True,
             as_of=True,
@@ -106,7 +102,7 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.leaf(
             "summary",
             "finding counts for a run (latest by default)",
-            lambda store, args: report.run_summary(store, args.run),
+            cc.producer(report.run_summary, "run_id:run"),
             ids=("--run",),
         ),
         cc.show_leaf(
@@ -141,16 +137,14 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.table(
             "runs",
             "evaluation runs, newest first",
-            lambda store, args: dq.list_runs(store, **cc.page_kwargs(args)),
+            cc.producer(dq.list_runs, "limit offset"),
             "id as_of run_on run_by rules_evaluated findings_count suppressed_count",
             paged=True,
         ),
         cc.table(
             "findings",
             "findings of one run, worst first",
-            lambda store, args: findings.run_findings(
-                store, args.id, status=args.status, severity=args.severity, **cc.page_kwargs(args)
-            ),
+            cc.producer(findings.run_findings, "run_id:id status severity limit offset"),
             "id rule_id entity_kind entity_code severity age_days status detail",
             id_scoped=True,
             status=True,
@@ -160,38 +154,33 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.table(
             "severity",
             "findings per severity for a run",
-            lambda store, args: report.severity_breakdown(store, args.run),
+            cc.producer(report.severity_breakdown, "run_id:run"),
             "key findings open_findings oldest_age_days",
             ids=("--run",),
         ),
         cc.table(
             "entities",
             "findings per entity kind for a run",
-            lambda store, args: report.entity_breakdown(store, args.run),
+            cc.producer(report.entity_breakdown, "run_id:run"),
             "key findings open_findings oldest_age_days",
             ids=("--run",),
         ),
         cc.table(
             "effectiveness",
             "per-rule yield across every run",
-            lambda store, args: report.rule_effectiveness(store),
+            cc.producer(report.rule_effectiveness, ""),
             "rule_code entity_kind check_kind severity runs findings open_findings resolution_pct",
         ),
         cc.table(
             "trend",
             "recent runs with finding-count movement",
-            lambda store, args: report.run_trend(store),
+            cc.producer(report.run_trend, ""),
             "run_id as_of rules_evaluated findings_count open_findings findings_delta",
         ),
         cc.table(
             "suppressions",
             "time-boxed finding suppressions",
-            lambda store, args: suppressions.list_suppressions(
-                store,
-                rule_id=args.rule,
-                active_as_of=args.active_as_of,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(suppressions.list_suppressions, "rule_id:rule active_as_of limit offset"),
             "id rule_id entity_code reason suppressed_on until_on lifted_on",
             paged=True,
             ids=("--rule",),
@@ -225,4 +214,144 @@ def _register_runs(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
             actor=True,
             optional_flags=("--on",),
         ),
+    )
+    _register_remediation(group)
+
+
+_QUEUE = "run_id:run severity entity_kind:entity limit#~50"
+_BULK = "actor note run_id:run severity entity_kind:entity on limit#~50"
+
+
+def _bulk(action: str) -> cc.LeafSpec:
+    verb = "bulk-acknowledge" if action == "acknowledged" else "bulk-resolve"
+    help_text = (
+        "claim a filtered queue slice" if action == "acknowledged" else "resolve a queue slice"
+    )
+    produce = cc.producer(remediation.bulk_transition, f"{_BULK} action={action}")
+    return cc.leaf(
+        verb,
+        help_text,
+        produce,
+        actor=True,
+        flags=("--note",),
+        ids=("--run",),
+        optional_flags=("--severity", "--entity", "--on", "--limit"),
+    )
+
+
+def _register_remediation(
+    group: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    cc.tables(
+        group,
+        cc.table(
+            "queue",
+            "open findings by remediation priority",
+            cc.producer(remediation.remediation_queue, _QUEUE),
+            "finding_id rule_code entity_kind entity_code severity status age_days priority_score",
+            ids=("--run",),
+            optional_flags=("--severity", "--entity", "--limit"),
+        ),
+        cc.table(
+            "recurring",
+            "same rule and entity across runs",
+            cc.producer(remediation.recurring_findings, ""),
+            "rule_code entity_kind entity_code runs_seen still_open latest_run_id",
+        ),
+        cc.table(
+            "ageing",
+            "open findings by age band",
+            cc.producer(remediation.ageing_buckets, "run_id:run"),
+            "bucket findings critical high",
+            ids=("--run",),
+        ),
+    )
+    cc.leaves(
+        group,
+        cc.leaf(
+            "queue-summary",
+            "remediation queue headline",
+            cc.producer(remediation.queue_summary, "run_id:run"),
+            ids=("--run",),
+        ),
+        _bulk("acknowledged"),
+        _bulk("resolved"),
+    )
+    cc.add_table_leaf(
+        group,
+        "suppression-outlook",
+        "suppressions expiring soon or expired unlifted",
+        cc.producer(remediation.suppression_outlook, "as_of within_days:within#~30"),
+        cc.cols("suppression_id rule_code entity_code until_on days_left state"),
+        flags=("--as-of",),
+        optional_flags=("--within",),
+    )
+    cc.add_table_leaf(
+        group,
+        "suppressions-by-rule",
+        "suppression load per rule",
+        cc.producer(remediation.suppressions_by_rule, "as_of"),
+        cc.cols("rule_code active lifted expired_unlifted longest_days"),
+        flags=("--as-of",),
+    )
+    cc.add_table_leaf(
+        group,
+        "rule-tuning",
+        "keep, retune, escalate or review per rule",
+        cc.producer(remediation.rule_tuning_advice, "as_of"),
+        cc.cols("rule_code severity findings waived_pct open_findings advice"),
+        flags=("--as-of",),
+    )
+    cc.add_table_leaf(
+        group,
+        "remediation-sla",
+        "open findings against severity targets",
+        cc.producer(workload.remediation_sla, "as_of"),
+        cc.cols("severity target_days open_findings breached breach_pct"),
+        flags=("--as-of",),
+    )
+    cc.add_table_leaf(
+        group,
+        "entity-offenders",
+        "records tripping the most rules",
+        cc.producer(workload.entity_offenders, "limit#~20"),
+        cc.cols("entity_kind entity_code findings open_findings rules_tripped verdict"),
+        optional_flags=("--limit",),
+    )
+    cc.add_table_leaf(
+        group,
+        "run-trend",
+        "recent evaluation runs with deltas",
+        cc.producer(workload.run_trend, "limit#~10"),
+        cc.cols("run_id evaluated_on findings open_findings delta_findings verdict"),
+        optional_flags=("--limit",),
+    )
+    cc.add_table_leaf(
+        group,
+        "resolver-workload",
+        "who carries remediation, and how they close it",
+        cc.producer(workload.resolver_workload, ""),
+        cc.cols("resolver claimed resolved waived waived_pct verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "closure-velocity",
+        "findings closed per week, fixed beside waived",
+        cc.producer(workload.closure_velocity, "weeks#~8"),
+        cc.cols("week_start resolved waived closed waived_pct verdict"),
+        optional_flags=("--weeks",),
+    )
+    cc.add_table_leaf(
+        group,
+        "rule-age",
+        "open finding age per rule, oldest first",
+        cc.producer(workload.rule_age_profile, ""),
+        cc.cols("rule_code severity open_findings median_age_days verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "severity-mix",
+        "finding mix by severity, worst first",
+        cc.producer(workload.severity_mix, ""),
+        cc.cols("severity findings open_findings open_pct verdict"),
     )

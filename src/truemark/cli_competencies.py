@@ -33,9 +33,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--level", type=int, required=True, help="1 junior to 5 lead")
     listing = cc.table_handler(
-        lambda store, args: competencies.list_competencies(
-            store, technician_id=args.technician, instrument_type=args.instrument_type
-        ),
+        cc.producer(competencies.list_competencies, "technician_id:technician instrument_type"),
         cc.cols("id technician_id instrument_type level assessed_on expires_on"),
     )
     cc.add_leaf(
@@ -47,39 +45,35 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--instrument-type",),
     )
     expiring = cc.table_handler(
-        lambda store, args: competencies_report.expiring_competencies(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days or 90
-        ),
+        cc.producer(competencies_report.expiring_competencies, "as_of@ within_days#~90"),
         cc.cols("technician_code instrument_type level expires_on days_left"),
     )
     parser = cc.add_leaf(group, "expiring", "competencies expiring soon", expiring, as_of=True)
     parser.add_argument("--within-days", type=int, help="horizon days, default 90")
     matrix = cc.table_handler(
-        lambda store, args: competencies_report.competency_matrix(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.competency_matrix, "as_of@"),
         cc.cols("technician_code instrument_type level expires_on"),
     )
     cc.add_leaf(group, "matrix", "technician by instrument type matrix", matrix, as_of=True)
     gaps = cc.table_handler(
-        lambda store, args: competencies_report.coverage_gaps(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.coverage_gaps, "as_of@"),
         cc.cols("instrument_type competent_technicians risk"),
     )
     cc.add_leaf(group, "gaps", "types with thin competency cover", gaps, as_of=True)
     at_risk = cc.table_handler(
-        lambda store, args: competencies_report.jobs_at_risk(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_report.jobs_at_risk, "as_of@"),
         cc.cols("job_code technician_code instrument_type competency_expires_on promised_on"),
     )
     cc.add_leaf(group, "at-risk", "jobs outliving technician competency", at_risk, as_of=True)
     cliffs = cc.table_handler(
-        lambda store, args: competencies_forecast.coverage_cliffs(store, as_of=cc.as_of_text(args)),
+        cc.producer(competencies_forecast.coverage_cliffs, "as_of@"),
         cc.cols(
             "instrument_type competent_now drops_below_two_on drops_below_one_on next_expiry_on"
         ),
     )
     cc.add_leaf(group, "cliffs", "when coverage drops below two and one", cliffs, as_of=True)
     renewals = cc.table_handler(
-        lambda store, args: competencies_forecast.renewals_due(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days or 90
-        ),
+        cc.producer(competencies_forecast.renewals_due, "as_of@ within_days#~90"),
         cc.cols("technician_code instrument_type level expires_on days_left sole_holder"),
     )
     parser = cc.add_leaf(
@@ -101,11 +95,8 @@ def _register_bookings(
         cc.table(
             "renewal-bookings",
             "competency renewal bookings",
-            lambda store, args: competencies_booking.list_bookings(
-                store,
-                status=args.status,
-                technician_id=args.technician,
-                **cc.page_kwargs(args),
+            cc.producer(
+                competencies_booking.list_bookings, "status technician_id:technician limit offset"
             ),
             "id code technician_id instrument_type expires_on session_on provider status",
             status=True,
@@ -115,9 +106,7 @@ def _register_bookings(
         cc.table(
             "renewal-coverage",
             "due renewals with booking or gap",
-            lambda store, args: competencies_booking.renewal_coverage(
-                store, as_of=cc.as_of_text(args), within_days=args.within_days or 90
-            ),
+            cc.producer(competencies_booking.renewal_coverage, "as_of@ within_days#~90"),
             "technician_code instrument_type expires_on days_left"
             " sole_holder booking_code session_on",
             as_of=True,
@@ -125,13 +114,9 @@ def _register_bookings(
         cc.table(
             "renewal-book-due",
             "book every renewal due in the window",
-            lambda store, args: competencies_booking.book_renewals_due(
-                store,
-                actor=args.actor,
-                as_of=cc.as_of_text(args),
-                within_days=args.within_days or 90,
-                session_on=args.session_on,
-                provider=args.provider,
+            cc.producer(
+                competencies_booking.book_renewals_due,
+                "actor as_of@ within_days#~90 session_on provider",
             ),
             "technician_code instrument_type booked detail",
             actor=True,
@@ -175,9 +160,7 @@ def _register_bookings(
             cc.leaf(
                 "renewal-summary",
                 "renewal booking totals",
-                lambda store, args: competencies_booking.booking_summary(
-                    store, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(competencies_booking.booking_summary, "as_of@"),
                 as_of=True,
             ),
         ],

@@ -197,3 +197,18 @@ def _unassigned(
         )
     rows.sort(key=lambda row: (row.promised_on is None, row.promised_on or date.max, row.job_code))
     return tuple(rows)
+
+
+def optimisation_queues(store: Store, *, as_of: str) -> list[TechnicianQueue]:
+    """Technician queues in backlog weeks, for the schedule table."""
+    return list(optimisation_report(store, as_of=as_of).queues)
+
+
+def optimisation_moves(store: Store, *, as_of: str) -> list[MoveSuggestion]:
+    """Moves that cut the deepest backlog, for the schedule table."""
+    return list(optimisation_report(store, as_of=as_of).moves)
+
+
+def optimisation_unassigned(store: Store, *, as_of: str) -> list[UnassignedJob]:
+    """Unassigned jobs by urgency, for the schedule table."""
+    return list(optimisation_report(store, as_of=as_of).unassigned)

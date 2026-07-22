@@ -81,7 +81,7 @@ def register_improvements(
             cc.leaf(
                 "improvement-summary",
                 "improvement status and overdue totals",
-                lambda store, args: report.improvement_summary(store, as_of=cc.as_of_text(args)),
+                cc.producer(report.improvement_summary, "as_of@"),
                 as_of=True,
             ),
         ],
@@ -91,12 +91,8 @@ def register_improvements(
         cc.table(
             "improvements",
             "list budget improvements",
-            lambda store, args: improvements.list_improvements(
-                store,
-                procedure_id=args.procedure,
-                status=args.status,
-                owner=args.owner,
-                **cc.page_kwargs(args),
+            cc.producer(
+                improvements.list_improvements, "procedure_id:procedure status owner limit offset"
             ),
             _COLUMNS,
             status=True,
@@ -107,34 +103,34 @@ def register_improvements(
         cc.table(
             "improvement-updates",
             "list progress updates for an improvement",
-            lambda store, args: improvements.list_updates(store, args.id),
+            cc.producer(improvements.list_updates, "improvement_id:id"),
             "id recorded_on recorded_by component_estimate share_pct expanded note",
             id_scoped=True,
         ),
         cc.table(
             "improvement-overdue",
             "open improvements past their due date",
-            lambda store, args: report.overdue_improvements(store, as_of=cc.as_of_text(args)),
+            cc.producer(report.overdue_improvements, "as_of@"),
             "id code procedure_id component_name owner due_on days_overdue",
             as_of=True,
         ),
         cc.table(
             "improvement-dominant",
             "open improvements ranked by variance share",
-            lambda store, args: report.dominant_open(store),
+            cc.producer(report.dominant_open, ""),
             _COLUMNS,
         ),
         cc.table(
             "improvement-owners",
             "open improvement work grouped by owner",
-            lambda store, args: report.owner_workload(store, as_of=cc.as_of_text(args)),
+            cc.producer(report.owner_workload, "as_of@"),
             "owner open_count overdue_count completed_count largest_share_pct",
             as_of=True,
         ),
         cc.table(
             "improvement-stale",
             "open improvements with no recent progress update",
-            lambda store, args: report.stale_improvements(store, as_of=cc.as_of_text(args)),
+            cc.producer(report.stale_improvements, "as_of@"),
             "id code component_name owner opened_on last_update_on days_since_update",
             as_of=True,
         ),

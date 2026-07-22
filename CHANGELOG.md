@@ -3,6 +3,28 @@
 All notable changes to Truemark are documented here. The format follows
 Keep a Changelog and versions follow Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- Accreditation readiness depth: expiry horizon with buckets,
+  coverage gaps over a requested interval, per-parameter
+  standing claim, CMC profile points, and a ready/at-risk/
+  not-ready scorecard with reasons and totals.
+- Onboarding analytics: step funnel with true reach,
+  activation cycle times and target honesty, owner load,
+  stalled tracks, monthly cohorts and per-step durations.
+- Data-quality remediation: prioritised working queue,
+  queue summary, bulk acknowledge/resolve over filtered
+  slices, recurring findings across runs and ageing buckets.
+- Capacity scenario comparison: head-to-head winner on
+  coping, week-by-week backlog paths, scenario ranking and
+  portfolio summary. Handbook chapter 10 covers all four.
+- SQL identifiers composed into query text now pass through
+  typed allowlists; producer specs are parsed and checked
+  against target signatures at registration; assigned-lambda
+  noqa suppressions are gone from the CLI modules.
+
 ## [0.10.0] - 2024-12-26
 
 ### Added

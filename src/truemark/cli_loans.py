@@ -63,12 +63,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list instrument loans",
-            lambda s, a: loans.list_loans(
-                s,
-                status=a.status,
-                customer_id=a.customer,
-                branch_id=a.branch,
-                **cc.page_kwargs(a),
+            cc.producer(
+                loans.list_loans, "status customer_id:customer branch_id:branch limit offset"
             ),
             "id code instrument_id customer_id branch_id status starts_on due_on",
             status=True,
@@ -78,14 +74,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "active loans past their due date",
-            lambda s, a: loans_billing.overdue_loans(s, as_of=cc.as_of_text(a)),
+            cc.producer(loans_billing.overdue_loans, "as_of@"),
             "code instrument_code borrower due_on days_overdue overdue_cents",
             as_of=True,
         ),
         cc.table(
             "summary",
             "loan counts and held deposits by status",
-            lambda s, a: loans_billing.loan_summary(s),
+            cc.producer(loans_billing.loan_summary, ""),
             "status loans deposits_held_cents damage_cents",
         ),
     ]
@@ -93,7 +89,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     checkout = cc.producer(loans.checkout_loan, "actor loan_id:id checked_out_on:on")
     cancel = cc.producer(loans.cancel_loan, "actor loan_id:id")
     invoice = cc.producer(loans_billing.invoice_loan, "actor loan_id:id number currency~EGP")
-    charges = lambda s, a: loans_billing.charges_for(s, a.id, as_of=a.as_of or None)  # noqa: E731
+    charges = cc.producer(loans_billing.charges_for, "loan_id:id as_of")
     cc.register_leaves(
         group,
         [

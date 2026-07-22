@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "holidays",
         "list lab holidays",
         cc.table_handler(
-            lambda store, args: list_holidays(store, year=args.year, **cc.page_kwargs(args)),
+            cc.producer(list_holidays, "year limit offset"),
             cc.cols("id holiday_on name recorded_by"),
         ),
         paged=True,
@@ -57,9 +57,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "leave-list",
         "list technician leave",
         cc.table_handler(
-            lambda store, args: list_leave(
-                store, technician_id=args.technician, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(list_leave, "technician_id:technician status limit offset"),
             cc.cols("id code technician_id kind starts_on ends_on status requested_by decided_by"),
         ),
         status=True,
@@ -78,9 +76,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "availability",
         "one technician's availability",
-        cc.fields_handler(
-            lambda store, args: availability(store, args.technician, on=cc.as_of_date(args))
-        ),
+        cc.fields_handler(cc.producer(availability, "technician_id:technician on:as_of!")),
         as_of=True,
         required_ids=("--technician",),
     )
@@ -88,7 +84,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "available",
         "technicians available on a day",
-        lambda store, args: available_technicians(store, on=cc.as_of_date(args)),
+        cc.producer(available_technicians, "on:as_of!"),
         cc.cols("technician_id technician_code on available reason"),
         as_of=True,
     )

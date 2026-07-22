@@ -27,9 +27,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         optional_flags=("--city", "--timezone", "--opened-on"),
     )
     listing = cc.table_handler(
-        lambda store, args: branches.list_branches(
-            store, active_only=args.active_only, **cc.page_kwargs(args)
-        ),
+        cc.producer(branches.list_branches, "active_only limit offset"),
         cc.cols("id code name city timezone active opened_on"),
     )
     cc.add_list_leaf(group, "list branches", listing, active_only=True)
@@ -66,21 +64,15 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         "branch_code technicians standards open_jobs completed_jobs "
         "overdue_jobs open_job_value_cents transfers_in_transit"
     )
-    summary = cc.fields_handler(
-        lambda store, args: branches_report.branch_summary(
-            store, args.id, as_of=cc.as_of_text(args)
-        )
-    )
+    summary = cc.fields_handler(cc.producer(branches_report.branch_summary, "branch_id:id as_of@"))
     cc.add_id_leaf(group, "summary", "branch operating summary", summary, as_of=True)
     consolidation = cc.table_handler(
-        lambda store, args: branches_report.consolidation(store, as_of=cc.as_of_text(args)),
+        cc.producer(branches_report.consolidation, "as_of@"),
         columns,
     )
     cc.add_leaf(group, "consolidation", "all branches plus unscoped", consolidation, as_of=True)
     overdue = cc.table_handler(
-        lambda store, args: branches_report.overdue_transfers(
-            store, as_of=cc.as_of_text(args), min_days=args.min_days
-        ),
+        cc.producer(branches_report.overdue_transfers, "as_of@ min_days"),
         cc.cols(
             "code entity_kind entity_code from_branch_code to_branch_code "
             "dispatched_on days_in_transit"
@@ -134,9 +126,7 @@ def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.Argumen
         optional_flags=("--reason",),
     )
     listing = cc.table_handler(
-        lambda store, args: branches_transfers.list_transfers(
-            store, status=args.status, branch_id=args.branch, **cc.page_kwargs(args)
-        ),
+        cc.producer(branches_transfers.list_transfers, "status branch_id:branch limit offset"),
         cc.cols(
             "id code entity_kind from_branch_id to_branch_id status "
             "dispatched_on expected_on received_on"
@@ -203,12 +193,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-rules",
             "list transfer price rules",
-            lambda store, args: tp.list_rules(
-                store,
-                service_kind=args.kind,
-                active_only=args.active_only,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(tp.list_rules, "service_kind:kind active_only limit offset"),
             "id code from_branch_id to_branch_id service_kind markup_bps"
             " fixed_fee_cents effective_on expires_on active",
             active_only=True,
@@ -218,7 +203,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-charges",
             "list inter-branch transfer charges",
-            lambda store, args: tp.list_charges(store, status=args.status, **cc.page_kwargs(args)),
+            cc.producer(tp.list_charges, "status limit offset"),
             "id code job_id from_branch_id to_branch_id service_kind"
             " base_cents markup_cents fee_cents total_cents status charged_on",
             status=True,
@@ -227,9 +212,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-settlement",
             "transfer charge totals per route for a period",
-            lambda store, args: tp.settlement_report(
-                store, starts_on=args.starts_on, ends_on=args.ends_on
-            ),
+            cc.producer(tp.settlement_report, "starts_on ends_on"),
             "from_branch_code to_branch_code charges issued_cents"
             " settled_cents waived_cents outstanding_cents",
             flags=("--starts-on", "--ends-on"),
@@ -237,9 +220,7 @@ def _register_pricing(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "tp-nets",
             "outstanding transfer money netted per branch pair",
-            lambda store, args: tp.route_nets(
-                store, starts_on=args.starts_on, ends_on=args.ends_on
-            ),
+            cc.producer(tp.route_nets, "starts_on ends_on"),
             "branch_a_code branch_b_code a_owes_b_cents b_owes_a_cents net_cents net_payer_code",
             flags=("--starts-on", "--ends-on"),
         ),

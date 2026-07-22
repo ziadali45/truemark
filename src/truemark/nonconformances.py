@@ -110,6 +110,27 @@ def close_nonconformance(
     return get_nonconformance(store, nc_id)
 
 
+def open_nonconformance_by_severity(
+    store: Store,
+    actor: str,
+    job_id: int,
+    code: str,
+    severity: str,
+    description: str,
+    opened_on: str,
+) -> Nonconformance:
+    """Open a nonconformance with severity named in operator words."""
+    return open_nonconformance(
+        store,
+        actor=actor,
+        job_id=job_id,
+        code=code,
+        severity=parse_severity(severity),
+        description=description,
+        opened_on=opened_on,
+    )
+
+
 def open_count_for_job(store: Store, job_id: int) -> int:
     return count_where(
         store,

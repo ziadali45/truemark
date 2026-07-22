@@ -54,7 +54,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "verdict",
                 "computed validation verdict",
-                lambda store, args: mv.validation_verdict(store, args.id),
+                cc.producer(mv.validation_verdict, "validation_id:id"),
                 id_scoped=True,
             ),
             cc.transition(
@@ -72,7 +72,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "summary",
                 "validation register summary",
-                lambda store, args: mv.validation_summary(store, as_of=cc.as_of_date(args)),
+                cc.producer(mv.validation_summary, "as_of!"),
                 as_of=True,
             ),
         ],
@@ -87,9 +87,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list method validations",
-                lambda store, args: mv.list_validations(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(mv.list_validations, "status limit offset"),
                 "id code title method_ref status owner planned_on due_on",
                 status=True,
                 paged=True,
@@ -97,21 +95,21 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "criteria",
                 "acceptance criteria for a validation",
-                lambda store, args: mv.list_criteria(store, args.id),
+                cc.producer(mv.list_criteria, "validation_id:id"),
                 "id parameter criterion_kind limit_value unit",
                 id_scoped=True,
             ),
             cc.table(
                 "results",
                 "results recorded for a validation",
-                lambda store, args: mv.list_results(store, args.id),
+                cc.producer(mv.list_results, "validation_id:id"),
                 "id criterion_id observed_value measured_on recorded_by note",
                 id_scoped=True,
             ),
             cc.table(
                 "verdicts",
                 "per-criterion verdicts for a validation",
-                lambda store, args: mv.criterion_verdicts(store, args.id),
+                cc.producer(mv.criterion_verdicts, "validation_id:id"),
                 "criterion_id parameter criterion_kind limit_value unit"
                 " observed_value results verdict",
                 id_scoped=True,
@@ -173,7 +171,7 @@ def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.leaf(
             "study-assessment",
             "computed study verdict and statistics",
-            lambda store, args: us.assess_study(store, args.id),
+            cc.producer(us.assess_study, "study_id:id"),
             id_scoped=True,
         ),
     )
@@ -183,7 +181,7 @@ def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "studies",
             "list uncertainty studies",
-            lambda store, args: us.list_studies(store, status=args.status, **cc.page_kwargs(args)),
+            cc.producer(us.list_studies, "status limit offset"),
             "id code title measurand unit target_uncertainty status owner planned_on due_on",
             status=True,
             paged=True,
@@ -191,14 +189,14 @@ def _register_studies(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "study-observations",
             "observations recorded for a study",
-            lambda store, args: us.list_observations(store, args.id),
+            cc.producer(us.list_observations, "study_id:id"),
             "id label observed_uncertainty bias recorded_by recorded_on",
             id_scoped=True,
         ),
         cc.table(
             "study-summary",
             "study register load by status",
-            lambda store, args: us.study_summary(store, as_of=cc.as_of_text(args)),
+            cc.producer(us.study_summary, "as_of@"),
             "status studies overdue oldest_due_on",
             as_of=True,
         ),

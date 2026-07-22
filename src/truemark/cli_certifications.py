@@ -42,20 +42,16 @@ def _register_certifications(
     parser = cc.add_listing_leaf(
         group,
         "list certifications",
-        lambda store, args: certifications.list_certifications(
-            store, technician_id=args.technician, status=args.status, **cc.page_kwargs(args)
+        cc.producer(
+            certifications.list_certifications, "technician_id:technician status limit offset"
         ),
         ["id", "code", "technician_id", "title", "issuer", "expires_on", "status"],
         ("--status",),
     )
     cc.add_id_arg(parser, "--technician")
     revoke = cc.fields_handler(
-        lambda store, args: certifications.revoke_certification(
-            store,
-            actor=args.actor,
-            certification_id=args.id,
-            revoked_on=args.on,
-            reason=args.reason,
+        cc.producer(
+            certifications.revoke_certification, "actor certification_id:id revoked_on:on reason"
         )
     )
     parser = cc.add_id_leaf(group, "revoke", "revoke a certification", revoke, actor=True, on=True)
@@ -64,18 +60,12 @@ def _register_certifications(
         group,
         "expiring",
         "credentials expiring soon",
-        lambda store, args: certifications_report.expiring_credentials(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days
-        ),
+        cc.producer(certifications_report.expiring_credentials, "as_of@ within_days"),
         ["kind", "code", "technician_code", "title", "expires_on", "days_left", "expired"],
         as_of=True,
         within_days=90,
     )
-    coverage = cc.fields_handler(
-        lambda store, args: certifications_report.credential_coverage(
-            store, as_of=cc.as_of_text(args)
-        )
-    )
+    coverage = cc.fields_handler(cc.producer(certifications_report.credential_coverage, "as_of@"))
     cc.add_leaf(group, "coverage", "current versus lapsed credentials", coverage, as_of=True)
 
 
@@ -110,9 +100,7 @@ def _register_training(
     parser.add_argument("--hours", type=float, default=0.0)
     parser.add_argument("--outcome", default="attended", help="pass, fail or attended")
     listing = cc.table_handler(
-        lambda store, args: training.list_training(
-            store, technician_id=args.technician, **cc.page_kwargs(args)
-        ),
+        cc.producer(training.list_training, "technician_id:technician limit offset"),
         ["id", "technician_id", "course", "provider", "completed_on", "hours", "outcome"],
     )
     parser = cc.add_list_leaf(group, "list training records", listing)
@@ -121,7 +109,7 @@ def _register_training(
         group,
         "summary",
         "training hours per technician",
-        lambda store, args: training.training_summary(store, since=args.since),
+        cc.producer(training.training_summary, "since"),
         ["technician_code", "courses", "passed", "failed", "total_hours", "latest_on"],
     )
     parser.add_argument("--since", help="only training completed on/after YYYY-MM-DD")

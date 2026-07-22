@@ -10,13 +10,7 @@ from truemark.interval_history import list_reviews, record_review
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "interval", "calibration interval reviews")
     review = cc.fields_handler(
-        lambda store, args: record_review(
-            store,
-            actor=args.actor,
-            code=args.code,
-            instrument_id=args.instrument,
-            reviewed_on=args.on,
-        )
+        cc.producer(record_review, "actor code instrument_id:instrument reviewed_on:on")
     )
     parser = cc.add_leaf(
         group,
@@ -29,12 +23,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--code",),
     )
     listing = cc.table_handler(
-        lambda store, args: list_reviews(
-            store,
-            instrument_id=args.instrument,
-            decision=args.decision,
-            **cc.page_kwargs(args),
-        ),
+        cc.producer(list_reviews, "instrument_id:instrument decision limit offset"),
         cc.cols(
             "id code instrument_id reviewed_on current_months recommended_months "
             "action worst_ratio decision"
@@ -46,16 +35,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "decide",
         "apply or reject a review",
-        lambda store, args: decide_review(
-            store,
-            actor=args.actor,
-            review_id=args.id,
-            decision=args.decision,
-            decided_on=args.on,
-            note=args.note,
-        ),
+        cc.producer(decide_review, "actor review_id:id decision decided_on:on note"),
         note=True,
     )
     parser.add_argument("--decision", required=True, help="applied or rejected")
-    history = cc.fields_handler(lambda store, args: history_summary(store, args.id))
+    history = cc.fields_handler(cc.producer(history_summary, "instrument_id:id"))
     cc.add_id_leaf(group, "history", "interval change history for an instrument", history)

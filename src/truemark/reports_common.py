@@ -9,6 +9,7 @@ copied into each.
 from datetime import date
 
 from truemark.errors import ValidationError
+from truemark.sql_ident import InvoiceAlias, invoice_alias
 
 
 def optional_float(value: float | int | str | None) -> float | None:
@@ -39,13 +40,16 @@ def pass_rate(passed: int, total: int) -> float | None:
     return (100.0 * passed / total) if total else None
 
 
-def invoice_balance_sql(alias: str = "i") -> str:
+def invoice_balance_sql(alias: InvoiceAlias = "i") -> str:
     """SQL expression for one invoice's outstanding balance in cents.
 
     Total of its lines minus payments minus credit notes, correlated
     on the invoice alias. Receivables reports must use this rather
     than summing line totals, which would ignore partial payments.
+    The alias is checked against the closed allowlist at runtime as
+    well as by type, so composed text can never carry caller input.
     """
+    alias = invoice_alias(alias)
     return (
         f"(COALESCE((SELECT SUM(bl.amount_cents) FROM invoice_lines bl"
         f" WHERE bl.invoice_id = {alias}.id), 0) + {alias}.tax_cents"
@@ -56,13 +60,14 @@ def invoice_balance_sql(alias: str = "i") -> str:
     )
 
 
-def invoice_collected_sql(alias: str = "i") -> str:
+def invoice_collected_sql(alias: InvoiceAlias = "i") -> str:
     """SQL expression for cash collected against one invoice, in cents.
 
     Payments received, plus the full total for a legacy invoice marked
     paid by hand with no payment or credit records (settled outside
     the system). Credit notes are not cash and never count here.
     """
+    alias = invoice_alias(alias)
     payments = (
         f"COALESCE((SELECT SUM(cp.amount_cents) FROM payments cp"
         f" WHERE cp.invoice_id = {alias}.id), 0)"

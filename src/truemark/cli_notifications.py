@@ -65,18 +65,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list notification batches",
-        lambda store, args: notifications.list_batches(
-            store, kind=args.kind, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(notifications.list_batches, "kind status limit offset"),
         ["id", "code", "kind", "created_on", "created_by", "status", "exported_on"],
         ("--kind", "--status"),
     )
     notices = cc.table_handler(
-        lambda store, args: notifications.list_notices(store, args.id, status=args.status),
+        cc.producer(notifications.list_notices, "batch_id:id status"),
         ["id", "recipient", "subject", "entity_type", "entity_id", "status"],
     )
     cc.add_id_leaf(group, "notices", "list notices in a batch", notices, status=True)
-    counts = cc.fields_handler(lambda store, args: notifications_admin.batch_counts(store, args.id))
+    counts = cc.fields_handler(cc.producer(notifications_admin.batch_counts, "batch_id:id"))
     cc.add_id_leaf(group, "counts", "notice counts by status", counts)
 
     def export(store: Store, args: argparse.Namespace) -> tuple[object, str]:

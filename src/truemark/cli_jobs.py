@@ -11,14 +11,13 @@ from decimal import Decimal
 
 from truemark import capacity, decision_detail, guard_band_advice, guard_band_report
 from truemark import cli_common as cc
-from truemark.dates import optional_date
 from truemark.decisions import parse_decision_rule
 from truemark.errors import ValidationError
 from truemark.guard_band_advice import parse_alpha_choice
 from truemark.job_batch_run import batch_summary, list_items, run_batch
 from truemark.job_batches import create_batch, get_batch, list_batches
 from truemark.jobs import apply_procedure, assign_job, create_job, get_job, list_jobs
-from truemark.jobs_lifecycle import set_decision_rule, transition_job
+from truemark.jobs_lifecycle import set_decision_rule_by_name, transition_job_to
 from truemark.money import parse_cents
 from truemark.specs import JobStatus
 from truemark.store import Store
@@ -104,9 +103,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "suggest-assignment",
                 "rank technicians for a job",
-                lambda store, args: capacity.suggest_assignment(
-                    store, args.id, week_of=args.week_of
-                ),
+                cc.producer(capacity.suggest_assignment, "job_id:id week_of"),
                 "technician_code headroom_minutes fits competent",
                 id_scoped=True,
                 flags=("--week-of",),
@@ -114,7 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "margins",
                 "per-point decision margins",
-                lambda store, args: decision_detail.job_margins(store, args.id),
+                cc.producer(decision_detail.job_margins, "job_id:id"),
                 "label phase decision measured error margin margin_pct tur risk",
                 id_scoped=True,
             ),
@@ -156,9 +153,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 flags=("--code", "--received-on"),
                 optional_flags=("--promised-on", "--price", "--notes", "--decision-rule"),
             ),
-            cc.leaf(
-                "show", "show one job", lambda store, args: get_job(store, args.id), id_scoped=True
-            ),
+            cc.leaf("show", "show one job", cc.producer(get_job, "job_id:id"), id_scoped=True),
             cc.leaf(
                 "assign",
                 "assign technician/standard",
@@ -171,7 +166,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "risk",
                 "decision risk summary",
-                lambda store, args: decision_detail.job_risk_summary(store, args.id),
+                cc.producer(decision_detail.job_risk_summary, "job_id:id"),
                 id_scoped=True,
             ),
             cc.leaf(
@@ -183,13 +178,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "transition",
                 "move a job to a new status",
-                lambda store, args: transition_job(
-                    store,
-                    actor=args.actor,
-                    job_id=args.id,
-                    target=parse_status(args.target),
-                    on=optional_date("on", args.on),
-                ),
+                cc.producer(transition_job_to, "actor job_id:id target on"),
                 actor=True,
                 id_scoped=True,
             ),
@@ -204,9 +193,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "decision-rule",
                 "set the job decision rule",
-                lambda store, args: set_decision_rule(
-                    store, actor=args.actor, job_id=args.id, rule=parse_decision_rule(args.rule)
-                ),
+                cc.producer(set_decision_rule_by_name, "actor job_id:id rule"),
                 actor=True,
                 id_scoped=True,
                 flags=("--rule",),
@@ -250,7 +237,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.table(
                 "batch-list",
                 "list job batches",
-                lambda store, args: list_batches(store, status=args.status, **cc.page_kwargs(args)),
+                cc.producer(list_batches, "status limit offset"),
                 "id code operation target_status technician_id promised_on status succeeded failed",
                 status=True,
                 paged=True,
@@ -258,7 +245,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.table(
                 "batch-items",
                 "per-job batch outcomes",
-                lambda store, args: list_items(store, args.id),
+                cc.producer(list_items, "batch_id:id"),
                 "id batch_id job_id position outcome error_code error_detail",
                 id_scoped=True,
             ),
@@ -280,7 +267,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.leaf(
                 "batch-show",
                 "show one job batch",
-                lambda store, args: get_batch(store, args.id),
+                cc.producer(get_batch, "batch_id:id"),
                 id_scoped=True,
             ),
             cc.leaf(
@@ -294,7 +281,7 @@ def _register_batches(jobs: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.leaf(
                 "batch-summary",
                 "batch outcome totals",
-                lambda store, args: batch_summary(store, args.id),
+                cc.producer(batch_summary, "batch_id:id"),
                 id_scoped=True,
             ),
         ],

@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from truemark.data_quality import DataQualityRun, get_run, latest_run
 from truemark.errors import BlockedError
+from truemark.sql_ident import BreakdownColumn, breakdown_column
 from truemark.store import Store
 
 
@@ -35,7 +36,8 @@ class BreakdownRow(NamedTuple):
     oldest_age_days: int | None
 
 
-def _resolve_run(store: Store, run_id: int | None) -> DataQualityRun:
+def resolve_run(store: Store, run_id: int | None) -> DataQualityRun:
+    """The named run, or the latest; remediation shares this choice."""
     if run_id is not None:
         return get_run(store, run_id)
     run = latest_run(store)
@@ -46,7 +48,7 @@ def _resolve_run(store: Store, run_id: int | None) -> DataQualityRun:
 
 def run_summary(store: Store, run_id: int | None = None) -> RunSummary:
     """One run's finding counts by status, with resolution share."""
-    run = _resolve_run(store, run_id)
+    run = resolve_run(store, run_id)
     row = store.query_one(
         "SELECT SUM(status = 'open') AS open_count,"
         " SUM(status = 'acknowledged') AS ack_count,"
@@ -80,10 +82,9 @@ def run_summary(store: Store, run_id: int | None = None) -> RunSummary:
     )
 
 
-def _breakdown(store: Store, run_id: int | None, column: str) -> list[BreakdownRow]:
-    if column not in ("severity", "entity_kind"):
-        raise BlockedError(f"unsupported breakdown column: {column}")
-    run = _resolve_run(store, run_id)
+def _breakdown(store: Store, run_id: int | None, column: BreakdownColumn) -> list[BreakdownRow]:
+    column = breakdown_column(column)
+    run = resolve_run(store, run_id)
     rows = store.query_all(
         f"SELECT {column} AS key, COUNT(*) AS findings,"
         " SUM(status IN ('open', 'acknowledged')) AS open_findings,"

@@ -11,7 +11,11 @@ from fractions import Fraction
 
 from truemark import cli_common as cc
 from truemark.contracts import ContractStatus, create_contract, get_contract, list_contracts
-from truemark.contracts_generate import due_items, expire_contracts, generate_due_jobs
+from truemark.contracts_generate import (
+    due_items,
+    expire_contracts_summary,
+    generate_due_jobs_summary,
+)
 from truemark.contracts_items import add_item, list_items, transition_contract
 from truemark.customers import get_customer
 from truemark.price_escalation import (
@@ -89,9 +93,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list contracts",
-                lambda store, args: list_contracts(
-                    store, customer_id=args.customer, status=args.status
-                ),
+                cc.producer(list_contracts, "customer_id:customer status"),
                 "id code customer_id title starts_on ends_on status",
                 status=True,
                 ids=("--customer",),
@@ -110,7 +112,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "due",
                 "contract items due for a visit",
-                lambda store, args: due_items(store, as_of=cc.as_of_text(args)),
+                cc.producer(due_items, "as_of@"),
                 "contract_code instrument_code next_due_on days_overdue price_cents",
                 as_of=True,
             )
@@ -122,15 +124,10 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "generate",
                 "create jobs for due items",
-                lambda store, args: {
-                    "created": generate_due_jobs(
-                        store,
-                        actor=args.actor,
-                        as_of=cc.as_of_text(args),
-                        technician_id=args.technician,
-                        standard_id=args.standard,
-                    )
-                },
+                cc.producer(
+                    generate_due_jobs_summary,
+                    "actor as_of@ technician_id:technician standard_id:standard",
+                ),
                 actor=True,
                 as_of=True,
                 ids=("--technician", "--standard"),
@@ -138,9 +135,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "expire",
                 "expire contracts past their end",
-                lambda store, args: {
-                    "expired": expire_contracts(store, actor=args.actor, as_of=cc.as_of_text(args))
-                },
+                cc.producer(expire_contracts_summary, "actor as_of@"),
                 actor=True,
                 as_of=True,
             ),
@@ -186,9 +181,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "escalation-list",
                 "list price escalation clauses",
-                lambda store, args: list_clauses(
-                    store, contract_id=args.contract, status=args.status
-                ),
+                cc.producer(list_clauses, "contract_id:contract status"),
                 "id code contract_id index_name percent cap_percent effective_on status",
                 status=True,
                 ids=("--contract",),

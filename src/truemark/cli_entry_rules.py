@@ -44,9 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parsers = cc.register_leaves(group, [cc.leaf("create", "create a rule", create, **opts)])
     parsers["create"].add_argument("--sig-digits", type=int)
     listing = cc.table_handler(
-        lambda s, a: rules.list_rules(
-            s, parameter=a.parameter, active_only=a.active_only, **cc.page_kwargs(a)
-        ),
+        cc.producer(rules.list_rules, "parameter active_only limit offset"),
         cc.cols("id code parameter range_low range_high unit resolution sig_digits active"),
     )
     parser = cc.add_list_leaf(group, "list entry rules", listing, active_only=True)
@@ -63,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     update.add_argument("--sig-digits", type=int)
     deactivate = cc.fields_handler(
-        lambda s, a: rules.set_rule_active(s, actor=a.actor, rule_id=a.id, active=False)
+        cc.producer(rules.set_rule_active, "actor rule_id:id active=false")
     )
     cc.add_id_leaf(group, "deactivate", "deactivate a rule", deactivate, actor=True)
     check_opts: dict[str, Any] = {"flags": ("--parameter", "--unit", "--value")}

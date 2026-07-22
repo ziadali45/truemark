@@ -130,9 +130,7 @@ def _register_verification(
         cc.table(
             "verify-schedules",
             "list backup verification schedules",
-            lambda store, args: backup_verification.list_schedules(
-                store, active_only=args.active_only, **cc.page_kwargs(args)
-            ),
+            cc.producer(backup_verification.list_schedules, "active_only limit offset"),
             "id code label location cadence_days owner starts_on active",
             active_only=True,
             paged=True,
@@ -140,8 +138,8 @@ def _register_verification(
         cc.table(
             "drills",
             "list backup drill results",
-            lambda store, args: backup_verification.list_drills(
-                store, schedule_id=args.schedule, outcome=args.outcome, **cc.page_kwargs(args)
+            cc.producer(
+                backup_verification.list_drills, "schedule_id:schedule outcome limit offset"
             ),
             "id schedule_id drilled_on outcome schema_version duration_minutes performed_by",
             paged=True,
@@ -151,18 +149,14 @@ def _register_verification(
         cc.table(
             "verify-due",
             "verification schedules with next proof dates",
-            lambda store, args: backup_verification.verification_due(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(backup_verification.verification_due, "as_of@"),
             due_columns,
             as_of=True,
         ),
         cc.table(
             "verify-overdue",
             "overdue backup verification alerts",
-            lambda store, args: backup_verification.overdue_alerts(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(backup_verification.overdue_alerts, "as_of@"),
             "schedule_code label owner cadence_days last_passed_on"
             " last_outcome next_due_on days_overdue state",
             as_of=True,
@@ -170,9 +164,7 @@ def _register_verification(
         cc.table(
             "verify-summary",
             "verification schedule counts by state",
-            lambda store, args: backup_verification.verification_summary(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(backup_verification.verification_summary, "as_of@"),
             "state schedules worst_overdue_days",
             as_of=True,
         ),

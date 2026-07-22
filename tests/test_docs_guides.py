@@ -187,8 +187,12 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_nine = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 9")
     )
+    chapter_ten = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 10")
+    )
     assert chapter_two < chapter_three < chapter_four < chapter_five < chapter_six
-    assert chapter_six < chapter_seven < chapter_eight < chapter_nine == len(headings) - 1
+    assert chapter_six < chapter_seven < chapter_eight < chapter_nine < chapter_ten
+    assert chapter_ten == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:
@@ -494,3 +498,76 @@ def test_handbook_chapter_eight_plans_and_depth_named() -> None:
     assert "remainder\ncents ride on the last one" in body
     assert "expired\ncounts as zero" in body
     assert "sections freeze once approval starts" in body
+
+
+def test_handbook_chapter_ten_readiness_and_analytics_named() -> None:
+    expected = {
+        "scope expiry",
+        "scope gaps",
+        "scope coverage",
+        "scope cmc-profile",
+        "scope scorecard",
+        "scope readiness-totals",
+        "scope branch-coverage",
+        "scope body-coverage",
+        "onboarding bottleneck",
+        "onboarding forecast",
+        "onboarding funnel",
+        "onboarding cycle-times",
+        "onboarding owners",
+        "onboarding stalled",
+        "onboarding cohorts",
+        "onboarding step-durations",
+        "data-quality queue",
+        "data-quality queue-summary",
+        "data-quality bulk-acknowledge",
+        "data-quality bulk-resolve",
+        "data-quality recurring",
+        "data-quality ageing",
+        "capacity scenario-compare",
+        "capacity scenario-weeks",
+        "capacity scenario-ranking",
+        "capacity portfolio",
+        "capacity plan-effectiveness",
+        "data-quality suppression-outlook",
+        "data-quality suppressions-by-rule",
+        "scope assessment-cadence",
+        "onboarding owner-forecast",
+        "data-quality rule-tuning",
+        "capacity winner-flip",
+        "scope renewal-plan",
+        "onboarding cohort-quality",
+        "data-quality remediation-sla",
+        "capacity plan-portfolio",
+        "scope assessment-outcomes",
+        "onboarding waivers",
+        "data-quality entity-offenders",
+        "capacity headroom",
+        "scope certificates",
+        "onboarding owner-honesty",
+        "data-quality run-trend",
+        "capacity peak-weeks",
+        "scope assessor-history",
+        "onboarding recovery-queue",
+        "data-quality resolver-workload",
+        "capacity slack",
+        "scope validity-timeline",
+        "onboarding abandonment",
+        "data-quality closure-velocity",
+        "capacity lever-dependence",
+        "scope parameter-depth",
+        "onboarding target-calibration",
+        "data-quality rule-age",
+        "scope claim-risk",
+        "onboarding waiting-age",
+        "data-quality severity-mix",
+        "capacity backlog-ageing",
+        "capacity utilisation-stability",
+        "onboarding target-slack",
+    }
+    _chapter_commands("Chapter 10", expected, min_lines=50)
+    body = _guide("handbook.md").split("## Chapter 10", 1)[1]
+    assert "must not claim across" in body
+    assert "not a late promise" in body
+    assert "Waiving in bulk is not offered" in body
+    assert "winner on coping, not size" in body

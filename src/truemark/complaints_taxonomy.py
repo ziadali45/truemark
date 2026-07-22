@@ -59,6 +59,11 @@ def taxonomy_rows() -> list[TaxonomyRow]:
     ]
 
 
+def taxonomy_catalog(store: Store) -> list[TaxonomyRow]:
+    """The taxonomy as a register listing, for operator surfaces."""
+    return taxonomy_rows()
+
+
 def get_classification(store: Store, complaint_id: int) -> Classification:
     get_complaint(store, complaint_id)
     row = records.get_optional(

@@ -7,11 +7,6 @@ from truemark import cli_common as cc
 from truemark import quotations, quotations_accept, quotations_lines
 from truemark.quotations import QuotationStatus
 from truemark.store import Store
-from truemark.validation import parse_enum
-
-
-def _parse_status(value: str) -> QuotationStatus:
-    return parse_enum("status", QuotationStatus, value)
 
 
 def _accept(store: Store, args: argparse.Namespace) -> tuple[object, str]:
@@ -73,11 +68,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "list",
         "list quotations",
         cc.table_handler(
-            lambda store, args: quotations_accept.list_quotations(
-                store,
-                status=_parse_status(args.status) if args.status else None,
-                customer_id=args.customer,
-                **cc.page_kwargs(args),
+            cc.producer(
+                quotations_accept.list_quotations_by_status,
+                "status customer_id:customer limit offset",
             ),
             cc.cols("id code customer_id status issued_on valid_until total_cents"),
         ),

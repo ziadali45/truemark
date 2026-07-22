@@ -45,8 +45,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     def expiring(s: Store, a: Args) -> Any:
         return report.expiring_lots(s, as_of=cc.as_of_text(a), within_days=a.within_days)
 
-    stock_rows = lambda s, a: report.stock_report(s)  # noqa: E731
-    low_rows = lambda s, a: report.low_stock(s)  # noqa: E731
+    stock_rows = cc.producer(report.stock_report, "")
+    low_rows = cc.producer(report.low_stock, "")
     soon = {"as_of": True, "within_days": 30}
     rows: list[tuple[str, str, Any, str, dict[str, Any]]] = [
         ("stock", "stock and valuation", stock_rows, "code balance low value_cents", {}),
@@ -55,7 +55,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     ]
     cc.register_tables(group, [cc.table(v, h, fn, cols, **o) for v, h, fn, cols, o in rows])
     cc.add_show_leaf(group, "show one item", items.get_item)
-    movements = lambda s, a: stock.list_movements(s, a.id, kind=a.kind)  # noqa: E731
+    movements = cc.producer(stock.list_movements, "item_id:id kind")
     cc.add_id_table_leaf(
         group,
         "movements",
@@ -95,7 +95,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     resolve = cc.producer(assets.resolve_discrepancy, _RESOLVE)
     id_leaves.append(cc.leaf("resolve", "resolve a discrepancy", resolve, **opts))
     cc.register_leaves(group, id_leaves, id_scoped=True)
-    reconcile = lambda s, a: assets.reconcile(s, a.id)  # noqa: E731
+    reconcile = cc.producer(assets.reconcile, "snapshot_id:id")
     cols = "serial kind instrument_code resolved"
     table = cc.table("reconcile", "reconcile vs on file", reconcile, cols)
     cc.register_tables(group, [table], id_scoped=True)

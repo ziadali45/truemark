@@ -5,7 +5,7 @@ import argparse
 from truemark import cli_common as cc
 from truemark import credit_holds
 from truemark.capacity import set_weekly_capacity
-from truemark.cli_common import add_group, page_kwargs, producer
+from truemark.cli_common import add_group, producer
 from truemark.credit import set_credit_terms
 from truemark.customers import (
     create_customer,
@@ -32,9 +32,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "list",
             "list customers",
-            lambda store, args: list_customers(
-                store, active_only=args.active_only, **page_kwargs(args)
-            ),
+            producer(list_customers, "active_only limit offset"),
             "id code name email active",
             paged=True,
             active_only=True,
@@ -42,7 +40,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "credit-holds",
             "credit hold history for a customer",
-            lambda store, args: credit_holds.list_holds(store, args.id),
+            cc.producer(credit_holds.list_holds, "customer_id:id"),
             "id invoice_id source status reason placed_on released_on release_reason",
             id_scoped=True,
         ),
@@ -117,9 +115,7 @@ def _register_technicians(
         cc.table(
             "list",
             "list technicians",
-            lambda store, args: list_technicians(
-                store, active_only=args.active_only, **page_kwargs(args)
-            ),
+            producer(list_technicians, "active_only limit offset"),
             "id code name competency_level active",
             paged=True,
             active_only=True,

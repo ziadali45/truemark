@@ -79,9 +79,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list subcontract orders",
-        lambda store, args: subcontract.list_orders(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(subcontract.list_orders, "status limit offset"),
         cc.cols("id code job_id subcontractor_id sent_on promised_on returned_on result status"),
         ("--status",),
     )
@@ -91,22 +89,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "labs",
                 "list subcontractors",
-                lambda store, args: subcontract.list_subcontractors(store),
+                cc.producer(subcontract.list_subcontractors, ""),
                 "id code name accreditation active",
             ),
             cc.table(
                 "overdue",
                 "subcontract orders past promise",
-                lambda store, args: subcontract.overdue_orders(store, as_of=cc.as_of_text(args)),
+                cc.producer(subcontract.overdue_orders, "as_of@"),
                 "id code job_id sent_on promised_on status",
                 as_of=True,
             ),
             cc.table(
                 "evaluations",
                 "list supplier evaluations",
-                lambda store, args: list_evaluations(
-                    store, subcontractor_id=args.lab, outcome=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_evaluations, "subcontractor_id:lab outcome:status limit offset"),
                 "id code subcontractor_id evaluated_on overall_score outcome "
                 "orders_considered late_orders failed_orders next_evaluation_on",
                 status=True,
@@ -115,7 +111,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "standing",
                 "supplier approval standing",
-                lambda store, args: supplier_standing(store, as_of=cc.as_of_date(args)),
+                cc.producer(supplier_standing, "as_of!"),
                 "subcontractor_code status approved_until expired evaluations "
                 "last_outcome last_evaluated_on conditions",
                 as_of=True,
@@ -123,9 +119,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "evaluations-due",
                 "supplier evaluations due soon",
-                lambda store, args: evaluations_due(
-                    store, as_of=cc.as_of_date(args), within_days=args.within_days
-                ),
+                cc.producer(evaluations_due, "as_of! within_days"),
                 "subcontractor_code status approved_until expired evaluations last_outcome",
                 as_of=True,
                 within_days=60,
@@ -143,9 +137,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "audits",
                 "list subcontractor audits by due date",
-                lambda store, args: list_audits(
-                    store, subcontractor_id=args.lab, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_audits, "subcontractor_id:lab status limit offset"),
                 audit_cols,
                 status=True,
                 paged=True,
@@ -153,7 +145,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "audit-overdue",
                 "subcontractor audits past their risk-based due date",
-                lambda store, args: overdue_audits(store, as_of=cc.as_of_text(args)),
+                cc.producer(overdue_audits, "as_of@"),
                 audit_cols,
                 as_of=True,
             ),

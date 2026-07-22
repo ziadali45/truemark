@@ -17,6 +17,7 @@ from truemark.custody import CustodyEventType, parse_condition, record_event
 from truemark.dates import optional_date, parse_date
 from truemark.errors import BlockedError, ValidationError
 from truemark.instruments import get_instrument
+from truemark.sql_ident import TransferKind, transfer_kind
 from truemark.standards import get_standard
 from truemark.store import Store
 from truemark.validation import optional_text, require_code
@@ -84,6 +85,7 @@ def dispatch_transfer(
     if expected is not None and expected < dispatched:
         raise ValidationError("expected_on is before dispatched_on")
     kind, entity_id, entity_code = _entity(store, standard_id, instrument_id)
+    kind = transfer_kind(kind)
     with store.mutation(actor) as actor:
         open_row = store.query_one(
             f"SELECT code FROM branch_transfers WHERE {kind}_id = ? AND status = 'in_transit'",
@@ -117,7 +119,7 @@ def dispatch_transfer(
 
 def _entity(
     store: Store, standard_id: int | None, instrument_id: int | None
-) -> tuple[str, int, str]:
+) -> tuple[TransferKind, int, str]:
     if standard_id is not None:
         standard = get_standard(store, standard_id)
         if not standard.active:

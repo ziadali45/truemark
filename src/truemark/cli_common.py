@@ -11,6 +11,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any
 
+from truemark.cli_producer import check_spec_against_signature, parse_producer_spec
 from truemark.dates import parse_date
 from truemark.money import parse_cents
 from truemark.render import render_fields, render_table
@@ -381,34 +382,38 @@ def producer(fn: Callable[..., Any], spec: str) -> Callable[[Store, argparse.Nam
     and ``active=false`` passes a constant the leaf itself decides.
     A trailing ``$`` parses a dollar amount into cents and ``#``
     parses an integer; ``$?``/``#?`` pass None when the flag is
-    absent, for optional money and count arguments.
+    absent, for optional money and count arguments. A trailing
+    ``@`` passes an as-of date defaulting to today, replacing
+    the one-line wrapper each report leaf used to carry;
+    ``!`` does the same as a date object for older reports. The
+    spec is parsed and checked against ``fn``'s signature here.
     """
+    tokens = parse_producer_spec(spec)
+    check_spec_against_signature(fn, tokens, spec)
 
     def produce(store: Store, args: argparse.Namespace) -> Any:
         fields: dict[str, Any] = {}
-        for token in spec.split():
-            if "=" in token:
-                kwarg, _, constant = token.partition("=")
-                fields[kwarg] = {"true": True, "false": False}.get(constant, constant)
+        for token in tokens:
+            if token.attr == "":
+                fields[token.kwarg] = token.constant
                 continue
-            main, _, fallback = token.partition("~")
-            kwarg, _, rest = main.partition(":")
-            attr = (rest or kwarg).rstrip("?$#")
-            value = getattr(args, attr)
-            if "$" in main:
-                value = parse_cents(attr, value) if value else None
-            elif "#" in main:
+            value = getattr(args, token.attr)
+            if token.convert == "$":
+                value = parse_cents(token.attr, value) if value else None
+            elif token.convert == "#":
                 value = int(value) if value not in (None, "") else None
-            converted = "$" in main or "#" in main
-            if converted and value is None and fallback:
-                value = int(fallback)
-            fields[kwarg.rstrip("?$#")] = (
-                value
-                if converted
-                else value or fallback
-                if fallback or main.endswith("?")
-                else value
-            )
+            elif token.convert == "@":
+                value = value or date.today().isoformat()
+            elif token.convert == "!":
+                value = date.fromisoformat(value) if value else date.today()
+            if token.convert:
+                if value is None and token.fallback:
+                    value = int(token.fallback)
+                fields[token.kwarg] = value
+            elif token.fallback or token.optional:
+                fields[token.kwarg] = value or token.fallback
+            else:
+                fields[token.kwarg] = value
         return fn(store, **fields)
 
     return produce

@@ -43,9 +43,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list controlled documents",
-        lambda store, args: documents.list_documents(
-            store, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(documents.list_documents, "status limit offset"),
         ["id", "code", "title", "kind", "owner", "status", "review_interval_months"],
         ("--status",),
     )
@@ -59,7 +57,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         flags=("--summary", "--created-on"),
     )
     revisions = cc.table_handler(
-        lambda store, args: documents_approve.list_revisions(store, args.id),
+        cc.producer(documents_approve.list_revisions, "document_id:id"),
         ["id", "revision", "status", "author", "approved_by", "effective_on", "next_review_on"],
     )
     cc.add_id_leaf(group, "revisions", "list document revisions", revisions)
@@ -99,7 +97,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "chain-steps",
         "steps of one approval chain",
-        lambda store, args: documents_chain.chain_steps(store, args.id),
+        cc.producer(documents_chain.chain_steps, "chain_id:id"),
         cc.cols("id position role assignee status due_on decided_by decided_on comment"),
     )
     decide = cc.producer(
@@ -127,18 +125,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "approvals-overdue",
             "approval steps past their due date",
-            lambda store, args: documents_report.overdue_approvals(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(documents_report.overdue_approvals, "as_of@"),
             "document_code revision chain_id step_id position role assignee due_on days_overdue",
             as_of=True,
         ),
         cc.table(
             "review-due",
             "documents due for review",
-            lambda store, args: documents_report.review_due(
-                store, as_of=cc.as_of_text(args), within_days=args.within_days
-            ),
+            cc.producer(documents_report.review_due, "as_of@ within_days"),
             "document_code title revision next_review_on days_until_review overdue",
             as_of=True,
             within_days=90,
@@ -166,8 +160,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.actor_leaf(
             "section-copy",
             "seed a draft with another revision's sections",
-            lambda store, ns: document_sections.copy_sections(
-                store, actor=ns.actor, revision_id=ns.id, from_revision_id=int(ns.from_revision)
+            cc.producer(
+                document_sections.copy_sections,
+                "actor revision_id:id from_revision_id:from_revision#",
             ),
             flags=("--from-revision",),
         ),
@@ -177,15 +172,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "sections",
             "sections of one revision in reading order",
-            lambda store, ns: document_sections.list_sections(store, ns.id),
+            cc.producer(document_sections.list_sections, "revision_id:id"),
             "position section_key title body",
             id_scoped=True,
         ),
         cc.table(
             "diff",
             "moving sections between two revisions",
-            lambda store, ns: documents_diff.diff_rows(
-                store, int(ns.from_revision), int(ns.to_revision)
+            cc.producer(
+                documents_diff.diff_rows,
+                "from_revision_id:from_revision# to_revision_id:to_revision#",
             ),
             "section_key change old_title new_title old_words new_words word_delta",
             flags=("--from-revision", "--to-revision"),
@@ -193,18 +189,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "approval-workload",
             "pending approval steps per assignee",
-            lambda store, ns: documents_approval_report.approval_workload(
-                store, as_of=cc.as_of_text(ns)
-            ),
+            cc.producer(documents_approval_report.approval_workload, "as_of@"),
             "assignee pending overdue oldest_due_on next_due_on",
             as_of=True,
         ),
         cc.table(
             "approval-aging",
             "pending approval steps by days past due",
-            lambda store, ns: documents_approval_report.approval_aging(
-                store, as_of=cc.as_of_text(ns)
-            ),
+            cc.producer(documents_approval_report.approval_aging, "as_of@"),
             "bucket steps",
             as_of=True,
         ),
@@ -214,17 +206,16 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "diff-summary",
             "section change totals between two revisions",
-            lambda store, ns: documents_diff.diff_revisions(
-                store, int(ns.from_revision), int(ns.to_revision)
-            )._replace(rows=()),
+            cc.producer(
+                documents_diff.diff_summary,
+                "from_revision_id:from_revision# to_revision_id:to_revision#",
+            ),
             flags=("--from-revision", "--to-revision"),
         ),
         cc.leaf(
             "approval-summary",
             "chain totals, rejection share and cycle days",
-            lambda store, ns: documents_approval_report.approval_summary(
-                store, as_of=cc.as_of_text(ns)
-            ),
+            cc.producer(documents_approval_report.approval_summary, "as_of@"),
             as_of=True,
         ),
     )

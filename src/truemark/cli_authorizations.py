@@ -31,12 +31,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         required_ids=("--technician",),
     )
     status = cc.fields_handler(
-        lambda store, args: authorizations.set_authorization_status(
-            store,
-            actor=args.actor,
-            authorization_id=args.id,
-            status=args.status,
-            reason=args.reason or "",
+        cc.producer(
+            authorizations.set_authorization_status, "actor authorization_id:id status reason?"
         )
     )
     parser = cc.add_id_leaf(group, "status", "suspend, revoke or reinstate", status, actor=True)
@@ -46,17 +42,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "matrix",
         "authorization matrix",
-        lambda store, args: authorizations_report.authorization_matrix(
-            store, as_of=cc.as_of_text(args)
-        ),
+        cc.producer(authorizations_report.authorization_matrix, "as_of@"),
         ["procedure_code", "technician_code", "status", "expires_on", "current"],
         as_of=True,
     )
-    gaps = cc.fields_handler(
-        lambda store, args: {
-            "procedures": authorizations_report.unauthorized_procedures(
-                store, as_of=cc.as_of_text(args)
-            )
-        }
-    )
+    gaps = cc.fields_handler(cc.producer(authorizations_report.unauthorized_summary, "as_of@"))
     cc.add_leaf(group, "gaps", "procedures with nobody authorized", gaps, as_of=True)

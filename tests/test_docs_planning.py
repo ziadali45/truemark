@@ -56,7 +56,7 @@ def test_planning_guide_covers_price_list_commands() -> None:
 
 
 def test_planning_guide_covers_scope_commands() -> None:
-    _assert_group_covered("scope ", 7)
+    _assert_group_covered("scope ", 23)
     text = _guide()
     assert "calibration" in text
     assert "at\nleast the CMC" in text or "least the CMC" in text

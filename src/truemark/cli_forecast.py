@@ -36,7 +36,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list demand forecasts",
-        lambda store, args: list_forecasts(store, status=args.status, **cc.page_kwargs(args)),
+        cc.producer(list_forecasts, "status limit offset"),
         cc.cols("id code generated_on generated_by horizon_months history_months status"),
         filter_flags=("--status",),
     )
@@ -45,7 +45,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "lines",
         "forecast lines by procedure and period",
-        lambda store, args: forecast_lines(store, args.id, procedure_id=args.procedure),
+        cc.producer(forecast_lines, "forecast_id:id procedure_id:procedure"),
         cc.cols(
             "id procedure_id period expected_jobs low_jobs high_jobs expected_minutes basis_jobs"
         ),
@@ -55,36 +55,34 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "approve",
         "approve a draft forecast",
-        lambda store, args: approve_forecast(store, actor=args.actor, forecast_id=args.id),
+        cc.producer(approve_forecast, "actor forecast_id:id"),
         on=False,
     )
     cc.add_id_leaf(
         group,
         "summary",
         "forecast totals",
-        cc.fields_handler(lambda store, args: forecast_summary(store, args.id)),
+        cc.fields_handler(cc.producer(forecast_summary, "forecast_id:id")),
     )
     cc.add_id_table_leaf(
         group,
         "periods",
         "expected demand by period",
-        lambda store, args: period_demand(store, args.id),
+        cc.producer(period_demand, "forecast_id:id"),
         cc.cols("period expected_jobs low_jobs high_jobs expected_minutes"),
     )
     cc.add_id_leaf(
         group,
         "accuracy",
         "forecast accuracy summary",
-        cc.fields_handler(
-            lambda store, args: accuracy_summary(store, args.id, as_of=cc.as_of_date(args))
-        ),
+        cc.fields_handler(cc.producer(accuracy_summary, "forecast_id:id as_of!")),
         as_of=True,
     )
     cc.add_id_table_leaf(
         group,
         "accuracy-lines",
         "scored forecast lines",
-        lambda store, args: line_accuracy(store, args.id, as_of=cc.as_of_date(args)),
+        cc.producer(line_accuracy, "forecast_id:id as_of!"),
         cc.cols("procedure_id period expected_jobs low_jobs high_jobs actual_jobs error"),
         as_of=True,
     )
@@ -100,10 +98,6 @@ _scenario_create = cc.producer(sim.create_scenario, _SCENARIO)
 _simulate = cc.producer(sim.run_scenario, "actor scenario_id:id run_on:on multiplier")
 
 
-def _scenarios(store: Store, args: argparse.Namespace) -> Any:
-    return sim.list_scenarios(store, **cc.page_kwargs(args))
-
-
 def _sensitivity(store: Store, args: argparse.Namespace) -> Any:
     return sim.sensitivity(store, args.id, args.multipliers.split(","))
 
@@ -117,17 +111,18 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
     create.add_argument("--extra-technicians", type=int, default=0)
     create.add_argument("--extra-minutes", type=int, default=0, help="per extra technician/week")
     cols = "id code starts_on horizon_weeks demand_multiplier demand_source forecast_id"
+    scenarios = cc.producer(sim.list_scenarios, "limit offset")
     cc.add_table_leaf(
-        group, "scenarios", "list capacity scenarios", _scenarios, cc.cols(cols), paged=True
+        group, "scenarios", "list capacity scenarios", scenarios, cc.cols(cols), paged=True
     )
     cols = (
         "id run_on demand_multiplier total_demand_minutes final_backlog_minutes"
         " breach_weeks peak_utilisation_pct required_extra_fte"
     )
-    runs = lambda store, args: sim.list_runs(store, args.id)  # noqa: E731
+    runs = cc.producer(sim.list_runs, "scenario_id:id")
     cc.add_id_table_leaf(group, "runs", "saved runs for a scenario", runs, cc.cols(cols))
     cols = "week_start demand_minutes available_minutes backlog_minutes utilisation_pct breach"
-    weeks = lambda store, args: sim.run_weeks(store, args.id)  # noqa: E731
+    weeks = cc.producer(sim.run_weeks, "run_id:id")
     cc.add_id_table_leaf(group, "run-weeks", "weekly rows for a run", weeks, cc.cols(cols))
     cols = (
         "multiplier total_demand_minutes final_backlog_minutes breach_weeks"
@@ -137,7 +132,7 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
         group, "sensitivity", "backlog sensitivity", _sensitivity, cc.cols(cols)
     )
     sens.add_argument("--multipliers", required=True, help="comma list, e.g. 0.8,1,1.2")
-    show = cc.fields_handler(lambda store, args: sim.get_scenario(store, args.id))
+    show = cc.fields_handler(cc.producer(sim.get_scenario, "scenario_id:id"))
     cc.add_id_leaf(group, "scenario", "show one capacity scenario", show)
     cc.add_id_leaf(
         group,
@@ -148,7 +143,9 @@ def _register_capacity(group: "argparse._SubParsersAction[argparse.ArgumentParse
         on=True,
         optional_flags=("--multiplier",),
     )
-    compare = cc.fields_handler(lambda store, args: sim.compare_runs(store, args.left, args.right))
+    compare = cc.fields_handler(
+        cc.producer(sim.compare_runs, "left_run_id:left right_run_id:right")
+    )
     cc.add_leaf(
         group,
         "compare-runs",

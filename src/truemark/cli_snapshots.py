@@ -33,7 +33,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list report snapshots",
-        lambda store, args: snapshots.list_snapshots(store, kind=args.kind, **cc.page_kwargs(args)),
+        cc.producer(snapshots.list_snapshots, "kind limit offset"),
         ["id", "code", "kind", "as_of", "created_by"],
         ("--kind",),
     )
@@ -44,9 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
     cc.add_show_leaf(group, "show one snapshot with payload", show_payload)
     compare = cc.table_handler(
-        lambda store, args: snapshots.compare_snapshots(
-            store, before_id=args.before, after_id=args.after
-        ),
+        cc.producer(snapshots.compare_snapshots, "before_id:before after_id:after"),
         ["key", "before", "after", "change"],
     )
     parser = cc.add_leaf(group, "compare", "compare two snapshots", compare)

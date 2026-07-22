@@ -31,7 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     cc.add_listing_leaf(
         group,
         "list internal audits",
-        lambda store, args: audits.list_audits(store, status=args.status, **cc.page_kwargs(args)),
+        cc.producer(audits.list_audits, "status limit offset"),
         ["id", "code", "title", "lead_auditor", "planned_on", "status"],
         ("--status",),
     )
@@ -40,31 +40,25 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     complete = cc.producer(audits.complete_audit, "actor audit_id:id completed_on:on conclusion")
     parser = cc.add_transition_leaf(group, "complete", "complete an audit", complete)
     parser.add_argument("--conclusion", required=True)
-    summary = cc.fields_handler(
-        lambda store, args: audit_report.audit_summary(store, args.id, as_of=cc.as_of_text(args))
-    )
+    summary = cc.fields_handler(cc.producer(audit_report.audit_summary, "audit_id:id as_of@"))
     cc.add_id_leaf(group, "summary", "audit summary", summary, as_of=True)
     cc.add_table_leaf(
         group,
         "upcoming",
         "planned audits coming up",
-        lambda store, args: audit_report.upcoming_audits(
-            store, as_of=cc.as_of_text(args), within_days=args.within_days
-        ),
+        cc.producer(audit_report.upcoming_audits, "as_of@ within_days"),
         ["code", "title", "lead_auditor", "planned_on", "days_until"],
         as_of=True,
         within_days=90,
     )
-    programme = cc.fields_handler(
-        lambda store, args: audit_programme.programme_completion(store, year=args.year)
-    )
+    programme = cc.fields_handler(cc.producer(audit_programme.programme_completion, "year"))
     parser = cc.add_leaf(group, "programme", "annual programme completion", programme)
     parser.add_argument("--year", type=int, required=True)
     cc.add_table_leaf(
         group,
         "ageing",
         "open finding ageing",
-        lambda store, args: audit_programme.finding_ageing(store, as_of=cc.as_of_text(args)),
+        cc.producer(audit_programme.finding_ageing, "as_of@"),
         ["code", "severity", "raised_on", "age_days", "bucket"],
         as_of=True,
     )
@@ -85,9 +79,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "coverage",
         "programme coverage by area",
-        lambda store, args: audit_planning.coverage_report(
-            store, year=args.year, as_of=cc.as_of_text(args)
-        ),
+        cc.producer(audit_planning.coverage_report, "year as_of@"),
         ["area", "clause", "risk", "planned_to_date", "planned_year", "completed", "uncovered"],
         as_of=True,
     )
@@ -120,7 +112,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "programme-outcomes",
         "programme date outcomes",
-        lambda store, args: audit_schedule.programme_outcomes(store, args.id),
+        cc.producer(audit_schedule.programme_outcomes, "entry_id:id"),
         ["planned_on", "audit_code", "status", "conclusion", "completed_on"],
     )
     sync = cc.fields_handler(cc.producer(audit_schedule.sync_entry, "actor entry_id:id"))
@@ -146,9 +138,7 @@ def _register_findings(group: "argparse._SubParsersAction[argparse.ArgumentParse
     parser.add_argument("--severity", required=True, help="observation, minor or major")
     cc.add_flags(parser, ("--code", "--description"), ("--clause", "--evidence"))
     findings = cc.table_handler(
-        lambda store, args: audit_findings.list_findings(
-            store, audit_id=args.audit, status=args.status, **cc.page_kwargs(args)
-        ),
+        cc.producer(audit_findings.list_findings, "audit_id:audit status limit offset"),
         ["id", "code", "severity", "clause", "status", "raised_on", "description"],
     )
     parser = cc.add_leaf(
@@ -169,12 +159,7 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "finding-recurrence",
             "clauses failing repeatedly",
-            lambda store, args: audit_trends.recurrence_report(
-                store,
-                as_of=cc.as_of_text(args),
-                window_days=args.window_days,
-                min_occurrences=args.min_occurrences,
-            ),
+            cc.producer(audit_trends.recurrence_report, "as_of@ window_days min_occurrences"),
             "clause occurrences audits_spanned open_count major_count"
             " repeat_after_closure level last_raised_on",
             as_of=True,
@@ -182,9 +167,7 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "clause-history",
             "every finding on one clause",
-            lambda store, args: audit_trends.clause_history(
-                store, clause=args.clause, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(audit_trends.clause_history, "clause as_of@"),
             "finding_code audit_code severity status raised_on closed_on days_open",
             as_of=True,
             flags=("--clause",),
@@ -192,18 +175,14 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "finding-trend",
             "quarterly finding flow",
-            lambda store, args: audit_trends.trend_report(
-                store, as_of=cc.as_of_text(args), quarters=args.quarters
-            ),
+            cc.producer(audit_trends.trend_report, "as_of@ quarters"),
             "period raised majors closed median_days_to_close open_at_period_end major_share_pct",
             as_of=True,
         ),
         cc.table(
             "finding-escalations",
             "list recurrence escalations",
-            lambda store, args: audit_trends.list_escalations(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(audit_trends.list_escalations, "status limit offset"),
             "id code clause level occurrences status raised_on note",
             status=True,
             paged=True,
@@ -211,7 +190,7 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "escalation-summary",
             "escalation load by level",
-            lambda store, args: audit_trends.escalation_summary(store),
+            cc.producer(audit_trends.escalation_summary, ""),
             "level escalations still_open repeat_after_closure oldest_open_on median_days_to_close",
         ),
     )
@@ -223,14 +202,9 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.leaf(
             "finding-escalate",
             "escalate a recurring clause",
-            lambda store, args: audit_trends.escalate_clause(
-                store,
-                actor=args.actor,
-                code=args.code,
-                clause=args.clause,
-                raised_on=args.on,
-                window_days=args.window_days,
-                note=args.note or "",
+            cc.producer(
+                audit_trends.escalate_clause,
+                "actor code clause raised_on:on window_days note?",
             ),
             actor=True,
             on=True,
@@ -240,13 +214,9 @@ def _register_trends(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.leaf(
             "finding-escalation-transition",
             "acknowledge or close an escalation",
-            lambda store, args: audit_trends.transition_escalation(
-                store,
-                actor=args.actor,
-                escalation_id=args.id,
-                target=args.target,
-                on=args.on,
-                note=args.note or "",
+            cc.producer(
+                audit_trends.transition_escalation,
+                "actor escalation_id:id target on note?",
             ),
             actor=True,
             on=True,

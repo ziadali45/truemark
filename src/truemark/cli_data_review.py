@@ -13,11 +13,7 @@ from truemark.data_reviews import DataReview, get_review, list_reviews, submit_r
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "data-review", "second-person review of job data")
-    submit = cc.fields_handler(
-        lambda s, a: submit_review(
-            s, actor=a.actor, job_id=a.id, reviewer=a.reviewer, on=a.on, note=a.note
-        )
-    )
+    submit = cc.fields_handler(cc.producer(submit_review, "actor job_id:id reviewer on note"))
     cc.add_id_leaf(
         group,
         "submit",
@@ -31,9 +27,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     listing = cc.add_listing_leaf(
         group,
         "list data reviews",
-        lambda s, a: list_reviews(
-            s, status=a.status, reviewer=a.reviewer, job_id=a.job, **cc.page_kwargs(a)
-        ),
+        cc.producer(list_reviews, "status reviewer job_id:job limit offset"),
         cc.cols("id job_id submitted_by submitted_on reviewer status decided_by decided_on"),
         filter_flags=("--status", "--reviewer"),
     )
@@ -47,7 +41,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "approve",
         "approve a pending review (checklist must pass)",
-        lambda s, a: approve_review(s, actor=a.actor, review_id=a.id, on=a.on, note=a.note),
+        cc.producer(approve_review, "actor review_id:id on note"),
         note=True,
     )
     _send_back_leaf(group, "reject", "reject the data; job returns to in_progress", reject_review)
@@ -67,22 +61,14 @@ def _send_back_leaf(
         group,
         verb,
         text,
-        lambda s, a: decide(s, actor=a.actor, review_id=a.id, on=a.on, reason=a.reason),
+        cc.producer(decide, "actor review_id:id on reason"),
     )
     cc.add_flags(leaf, ("--reason",))
 
 
 def _findings_and_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     finding = cc.fields_handler(
-        lambda s, a: add_finding(
-            s,
-            actor=a.actor,
-            review_id=a.id,
-            category=a.category,
-            severity=a.severity,
-            detail=a.detail,
-            on=a.on,
-        )
+        cc.producer(add_finding, "actor review_id:id category severity detail on")
     )
     cc.add_id_leaf(
         group,
@@ -97,14 +83,10 @@ def _findings_and_reports(group: "argparse._SubParsersAction[argparse.ArgumentPa
         group,
         "findings",
         "findings raised on a review",
-        lambda s, a: list_findings(s, a.id),
+        cc.producer(list_findings, "review_id:id"),
         cc.cols("id category severity detail raised_by raised_on resolved_by resolution"),
     )
-    resolve = cc.fields_handler(
-        lambda s, a: resolve_finding(
-            s, actor=a.actor, finding_id=a.id, resolution=a.resolution, on=a.on
-        )
-    )
+    resolve = cc.fields_handler(cc.producer(resolve_finding, "actor finding_id:id resolution on"))
     cc.add_id_leaf(
         group,
         "resolve-finding",
@@ -118,7 +100,7 @@ def _findings_and_reports(group: "argparse._SubParsersAction[argparse.ArgumentPa
         group,
         "queue",
         "pending reviews oldest first with waiting age",
-        lambda s, a: pending_queue(s, as_of=cc.as_of_text(a), reviewer=a.reviewer),
+        cc.producer(pending_queue, "as_of@ reviewer"),
         cc.cols("review_id job_code submitted_by reviewer submitted_on age_days waiting_band"),
         as_of=True,
     )
@@ -127,8 +109,8 @@ def _findings_and_reports(group: "argparse._SubParsersAction[argparse.ArgumentPa
         group,
         "workload",
         "pending and decided reviews per reviewer",
-        lambda s, a: reviewer_workload(s),
+        cc.producer(reviewer_workload, ""),
         cc.cols("reviewer pending decided approved sent_back avg_turnaround_days"),
     )
-    stats = cc.fields_handler(lambda s, a: review_stats(s, as_of=cc.as_of_text(a)))
+    stats = cc.fields_handler(cc.producer(review_stats, "as_of@"))
     cc.add_leaf(group, "stats", "approval rate and decision turnaround", stats, as_of=True)

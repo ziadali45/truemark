@@ -49,5 +49,5 @@ source = ["src/truemark"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 96.75
+fail_under = 96.8
 show_missing = true

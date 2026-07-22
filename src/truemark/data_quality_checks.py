@@ -256,6 +256,11 @@ def find_check(entity_kind: str, check_kind: str) -> CheckSpec:
     raise ValidationError(f"unknown data-quality check {entity_kind}.{check_kind}; use: {known}")
 
 
+def check_catalog(store: Store) -> list[CheckSpec]:
+    """Every check a rule may bind, in catalogue order."""
+    return list(CHECKS)
+
+
 def entity_kinds() -> tuple[str, ...]:
     """Entity kinds the catalogue covers, in catalogue order."""
     kinds: list[str] = []

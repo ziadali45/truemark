@@ -122,17 +122,24 @@ class PlanEvaluation(NamedTuple):
     clears: bool
 
 
+def plan_inputs(
+    plan: WhatIfPlan, inputs: list[tuple[date, int, int]]
+) -> list[tuple[date, int, int]]:
+    """Weekly inputs with one plan's availability levers applied."""
+    factor = Decimal(1) + plan.available_pct / Decimal(100)
+    return [
+        (day, demand, available + plan.extra_minutes_per_week)
+        for day, demand, available in scale_available(inputs, factor)
+    ]
+
+
 def evaluate_plan(store: Store, plan_id: int) -> PlanEvaluation:
     """Re-simulate the scenario under exactly this plan's levers."""
     plan = get_plan(store, plan_id)
     scenario = get_scenario(store, plan.scenario_id)
     inputs = weekly_inputs(store, scenario)
     base = summarise_weeks(scenario, simulate_weeks(inputs, scenario.demand_multiplier))
-    factor = Decimal(1) + plan.available_pct / Decimal(100)
-    adjusted = [
-        (day, demand, available + plan.extra_minutes_per_week)
-        for day, demand, available in scale_available(inputs, factor)
-    ]
+    adjusted = plan_inputs(plan, inputs)
     multiplier = plan.demand_multiplier or scenario.demand_multiplier
     summary = summarise_weeks(scenario, simulate_weeks(adjusted, multiplier))
     return PlanEvaluation(

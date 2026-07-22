@@ -88,3 +88,8 @@ def diff_rows(store: Store, from_revision_id: int, to_revision_id: int) -> list[
     """Only the moving sections, for the approval queue table."""
     diff = diff_revisions(store, from_revision_id, to_revision_id)
     return [row for row in diff.rows if row.change != "unchanged"]
+
+
+def diff_summary(store: Store, from_revision_id: int, to_revision_id: int) -> RevisionDiff:
+    """Section change totals between two revisions, without the rows."""
+    return diff_revisions(store, from_revision_id, to_revision_id)._replace(rows=())

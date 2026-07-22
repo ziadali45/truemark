@@ -130,3 +130,43 @@ def test_rule_pack_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None
     assert installed["created"] == 11 and installed["skipped"] == 0
     again = command_json(lab_db, capsys, "data-quality rule-pack --actor alice")
     assert again["created"] == 0 and again["skipped"] == 11
+
+
+def test_remediation_leaves_cli(lab_db: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    create_job_cli(lab_db)
+    capsys.readouterr()
+    command_json(lab_db, capsys, CREATE)
+    command_json(lab_db, capsys, "data-quality evaluate --actor alice --on 2027-02-01")
+    queue = cli_json(lab_db, capsys, "data-quality", "queue")
+    assert queue[0]["rule_code"] == "DQ-STALE"
+    summary = cli_json(lab_db, capsys, "data-quality", "queue-summary")
+    assert summary["open_findings"] == 1
+    ageing = cli_json(lab_db, capsys, "data-quality", "ageing")
+    assert sum(row["findings"] for row in ageing) == 1
+    claimed = command_json(
+        lab_db, capsys, "data-quality bulk-acknowledge --actor alice --note triage --on 2027-02-02"
+    )
+    assert claimed["changed"] == 1
+    resolved = command_json(
+        lab_db,
+        capsys,
+        "data-quality bulk-resolve --actor alice --note fixed --severity high --on 2027-02-03",
+    )
+    assert resolved["changed"] == 1
+    assert cli_json(lab_db, capsys, "data-quality", "recurring") == []
+    outlook = cli_json(
+        lab_db, capsys, "data-quality", "suppression-outlook", "--as-of", "2027-02-03"
+    )
+    assert outlook == []
+    by_rule = cli_json(
+        lab_db, capsys, "data-quality", "suppressions-by-rule", "--as-of", "2027-02-03"
+    )
+    assert by_rule == []
+    tuning = cli_json(lab_db, capsys, "data-quality", "rule-tuning", "--as-of", "2027-02-03")
+    assert tuning and tuning[0]["advice"] in ("keep", "retune", "escalate", "review")
+    sla = cli_json(lab_db, capsys, "data-quality", "remediation-sla", "--as-of", "2027-02-03")
+    assert len(sla) == 4
+    offenders = cli_json(lab_db, capsys, "data-quality", "entity-offenders")
+    assert isinstance(offenders, list)
+    trend = cli_json(lab_db, capsys, "data-quality", "run-trend")
+    assert isinstance(trend, list)

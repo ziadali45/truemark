@@ -21,24 +21,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "report",
             "archival eligibility by record type",
-            lambda store, args: retention.retention_report(
-                store, as_of=cc.as_of_text(args), retention_years=args.years or 7
-            ),
+            cc.producer(retention.retention_report, "as_of@ retention_years:years#~7"),
             "record_type total within_retention eligible_for_archive oldest_on",
             as_of=True,
         ),
         cc.table(
             "policies",
             "list retention policies",
-            lambda store, args: retention_policy.list_policies(store),
+            cc.producer(retention_policy.list_policies, ""),
             "record_type retention_years basis updated_on updated_by",
         ),
         cc.table(
             "holds",
             "list legal holds",
-            lambda store, args: legal_holds.list_holds(
-                store, status=args.status, record_type=args.record_type, **cc.page_kwargs(args)
-            ),
+            cc.producer(legal_holds.list_holds, "status record_type limit offset"),
             "id code record_type record_id customer_id reason placed_on status",
             status=True,
             paged=True,
@@ -85,12 +81,7 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
         cc.table(
             "disposition-queue",
             "records due for disposition, held flagged",
-            lambda store, args: retention_disposition.disposition_queue(
-                store,
-                as_of=cc.as_of_text(args),
-                record_type=args.record_type,
-                limit=args.limit,
-            ),
+            cc.producer(retention_disposition.disposition_queue, "as_of@ record_type limit"),
             "record_type record_id record_date cutoff_on days_overdue held",
             as_of=True,
             optional_flags=("--record-type",),
@@ -98,18 +89,14 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
         cc.table(
             "disposition-summary",
             "due, held and executable by record type",
-            lambda store, args: retention_disposition.queue_summary(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(retention_disposition.queue_summary, "as_of@"),
             "record_type due held executable oldest_on",
             as_of=True,
         ),
         cc.table(
             "disposition-executions",
             "list disposition executions",
-            lambda store, args: retention_disposition.list_executions(
-                store, record_type=args.record_type, **cc.page_kwargs(args)
-            ),
+            cc.producer(retention_disposition.list_executions, "record_type limit offset"),
             "id code record_type method as_of executed_count held_skipped executed_on",
             paged=True,
             optional_flags=("--record-type",),
@@ -117,14 +104,14 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
         cc.table(
             "disposition-lines",
             "records dispositioned by one execution",
-            lambda store, args: retention_disposition.execution_lines(store, args.id),
+            cc.producer(retention_disposition.execution_lines, "execution_id:id"),
             "id record_type record_id record_date",
             id_scoped=True,
         ),
         cc.table(
             "disposition-history",
             "disposition totals by record type and method",
-            lambda store, args: retention_disposition.execution_summary(store),
+            cc.producer(retention_disposition.execution_summary, ""),
             "record_type method executions records_dispositioned held_skipped last_executed_on",
         ),
     )
@@ -134,16 +121,9 @@ def _register_disposition(group: "argparse._SubParsersAction[argparse.ArgumentPa
         cc.leaf(
             "disposition-execute",
             "execute disposition for one record type",
-            lambda store, args: retention_disposition.execute_disposition(
-                store,
-                actor=args.actor,
-                code=args.code,
-                record_type=args.record_type,
-                method=args.method,
-                as_of=cc.as_of_text(args),
-                executed_on=args.on,
-                limit=args.limit,
-                note=args.note or "",
+            cc.producer(
+                retention_disposition.execute_disposition,
+                "actor code record_type method as_of@ executed_on:on limit note?",
             ),
             actor=True,
             on=True,
@@ -162,9 +142,7 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "archive-batches",
             "list archive batches",
-            lambda store, args: approval.list_archive_batches(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(approval.list_archive_batches, "status limit offset"),
             "id code record_type as_of retention_years eligible held archived status",
             status=True,
             paged=True,
@@ -172,13 +150,7 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.table(
             "archive-search",
             "search archive batches by text, status or record type",
-            lambda store, args: drills.search_archive(
-                store,
-                query=args.query,
-                status=args.status,
-                record_type=args.record_type,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(drills.search_archive, "query status record_type limit offset"),
             "id code record_type as_of eligible held archived status note",
             status=True,
             paged=True,
@@ -196,14 +168,9 @@ def _register_archive(group: "argparse._SubParsersAction[argparse.ArgumentParser
         cc.leaf(
             "archive-assess",
             "assess an archive batch",
-            lambda store, args: assess_archive(
-                store,
-                actor=args.actor,
-                code=args.code,
-                record_type=args.record_type,
-                as_of=cc.as_of_text(args),
-                retention_years=args.years,
-                note=args.note,
+            cc.producer(
+                assess_archive,
+                "actor code record_type as_of@ retention_years:years note?",
             ),
             actor=True,
             as_of=True,
@@ -243,9 +210,7 @@ def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "drills",
             "list restore drills",
-            lambda store, args: drills.list_drills(
-                store, batch_id=args.batch, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(drills.list_drills, "batch_id:batch status limit offset"),
             "id code batch_id scope status due_on performed_on duration_minutes failures",
             status=True,
             paged=True,
@@ -254,7 +219,7 @@ def _register_drills(group: "argparse._SubParsersAction[argparse.ArgumentParser]
         cc.table(
             "drills-overdue",
             "restore drills past due",
-            lambda store, args: drills.overdue_drills(store, as_of=cc.as_of_text(args)),
+            cc.producer(drills.overdue_drills, "as_of@"),
             "code batch_code record_type scope due_on days_overdue",
             as_of=True,
         ),

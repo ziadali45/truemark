@@ -25,18 +25,6 @@ def _add_step(store: Store, args: Args) -> templates.ChecklistStep:
     )
 
 
-def _sign(store: Store, args: Args) -> execution.ChecklistSignoff:
-    return execution.sign_step(
-        store,
-        actor=args.actor,
-        job_checklist_id=args.id,
-        step_id=args.step,
-        result=args.result,
-        on=args.on,
-        note=args.note or "",
-    )
-
-
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "checklist", "procedure execution checklists")
     create = cc.producer(templates.create_template, _CREATE)
@@ -47,16 +35,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "templates",
         "list checklist templates",
-        lambda s, a: templates.list_templates(
-            s, procedure_id=a.procedure, active_only=a.active_only, **cc.page_kwargs(a)
-        ),
+        cc.producer(templates.list_templates, "procedure_id:procedure active_only limit offset"),
         cc.cols("id code procedure_id name active created_by"),
         paged=True,
         active_only=True,
         ids=("--procedure",),
     )
     deactivate = cc.fields_handler(
-        lambda s, a: templates.set_template_active(s, actor=a.actor, template_id=a.id, active=False)
+        cc.producer(templates.set_template_active, "actor template_id:id active=false")
     )
     cc.add_id_leaf(group, "template-deactivate", "deactivate a template", deactivate, actor=True)
     step = cc.add_id_leaf(
@@ -71,7 +57,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     step.add_argument("--position", type=int)
     step.add_argument("--optional", action="store_true", help="step is not required")
     steps = cc.table_handler(
-        lambda s, a: templates.list_steps(s, a.id),
+        cc.producer(templates.list_steps, "template_id:id"),
         cc.cols("id position title required instruction"),
     )
     cc.add_id_leaf(group, "steps", "list template steps in order", steps)
@@ -82,7 +68,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "sign",
         "sign a step off",
-        cc.fields_handler(_sign),
+        cc.fields_handler(
+            cc.producer(
+                execution.sign_step,
+                "actor job_checklist_id:id step_id:step result on note?",
+            )
+        ),
         actor=True,
         on=True,
         note=True,
@@ -90,10 +81,12 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     sign.add_argument("--step", type=int, required=True)
     progress_cols = "job_checklist_id job_code template_code status outstanding_steps next_step"
-    status = cc.table_handler(lambda s, a: report.job_progress(s, a.job), cc.cols(progress_cols))
+    status = cc.table_handler(
+        cc.producer(report.job_progress, "job_id:job"), cc.cols(progress_cols)
+    )
     parser = cc.add_leaf(group, "status", "checklist progress for a job", status)
     parser.add_argument("--job", type=int, required=True)
     open_rows = cc.table_handler(
-        lambda s, a: report.open_checklists(s, as_of=a.as_of), cc.cols(progress_cols)
+        cc.producer(report.open_checklists, "as_of@"), cc.cols(progress_cols)
     )
     cc.add_leaf(group, "report", "open checklists, oldest first", open_rows, as_of=True)

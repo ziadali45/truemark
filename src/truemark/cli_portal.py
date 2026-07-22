@@ -70,9 +70,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "exports",
             "list recorded portal exports",
-            lambda s, a: portal_pack.list_exports(
-                s, customer_id=a.customer, scope=a.scope, **cc.page_kwargs(a)
-            ),
+            cc.producer(portal_pack.list_exports, "customer_id:customer scope limit offset"),
             "id customer_id scope generated_on since_on item_count pack_checksum",
             paged=True,
             ids=("--customer",),

@@ -30,26 +30,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     opts["flags"] = ("--code", "--parameter", "--unit", "--range-low", "--range-high")
     opts["optional_flags"] = ("--coverage-factor", "--note")
     parsers = cc.register_leaves(group, [cc.leaf("create", "draft a template", _create, **opts)])
-    listing = lambda store, args: list_templates(  # noqa: E731
-        store, status=args.status, parameter=args.parameter, **cc.page_kwargs(args)
-    )
+    listing = cc.producer(list_templates, "status parameter limit offset")
     cols = "id code parameter unit range_low range_high status approved_by"
     opts = {"paged": True, "optional_flags": ("--status", "--parameter")}
     tables = [cc.table("list", "list budget templates", listing, cols, **opts)]
-    applications = lambda store, args: template_use.template_applications(  # noqa: E731
-        store, procedure_id=args.procedure
-    )
+    applications = cc.producer(template_use.template_applications, "procedure_id:procedure")
     cols = "id template_id procedure_id applied_on applied_by components_copied"
     tables.append(
         cc.table("applications", "template applications", applications, cols, ids=("--procedure",))
     )
-    for_value = lambda store, args: template_use.find_template_for(  # noqa: E731
-        store, parameter=args.parameter, unit=args.unit, value=args.value
-    )
+    for_value = cc.producer(template_use.find_template_for, "parameter unit value")
     cols = "id code parameter unit range_low range_high coverage_factor"
     flags = ("--parameter", "--unit", "--value")
     tables.append(cc.table("for-value", "templates covering a value", for_value, cols, flags=flags))
-    coverage = lambda store, args: template_use.template_coverage(store)  # noqa: E731
+    coverage = cc.producer(template_use.template_coverage, "")
     cols = "parameter unit approved_templates lowest_range_low highest_range_high"
     tables.append(cc.table("coverage", "approved range coverage", coverage, cols))
     cc.register_tables(group, tables)
@@ -57,20 +51,18 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     opts = {"actor": True, "flags": ("--name", "--kind", "--distribution", "--estimate")}
     opts["optional_flags"] = ("--sensitivity", "--source")
     leaves = [cc.leaf("add-component", "add a component", _add_component, **opts)]
-    approve = lambda store, args: approve_template(  # noqa: E731
-        store, actor=args.actor, template_id=args.id, on=args.on
-    )
+    approve = cc.producer(approve_template, "actor template_id:id on")
     leaves.append(cc.leaf("approve", "approve a draft template", approve, actor=True, on=True))
-    retire = lambda store, args: retire_template(store, actor=args.actor, template_id=args.id)  # noqa: E731
+    retire = cc.producer(retire_template, "actor template_id:id")
     leaves.append(cc.leaf("retire", "retire an approved template", retire, actor=True))
-    evaluate = lambda store, args: evaluate_template(store, args.id)  # noqa: E731
+    evaluate = cc.producer(evaluate_template, "template_id:id")
     leaves.append(cc.leaf("evaluate", "combined and expanded uncertainty", evaluate))
     leaves.append(cc.leaf("apply", "copy into a procedure budget", _apply, actor=True, on=True))
     parsers = cc.register_leaves(group, leaves, id_scoped=True)
     parsers["add-component"].add_argument("--degrees-of-freedom", type=int)
     parsers["apply"].add_argument("--procedure", type=int, required=True)
     parsers["apply"].add_argument("--replace", action="store_true", help="overwrite components")
-    components = lambda store, args: template_components(store, args.id)  # noqa: E731
+    components = cc.producer(template_components, "template_id:id")
     cols = "id name kind distribution estimate sensitivity degrees_of_freedom source"
     cc.register_tables(
         group, [cc.table("components", "components", components, cols)], id_scoped=True
@@ -100,7 +92,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--seed", type=int, default=20261225)
     parser.set_defaults(tolerance_pct="2")
     latest = cc.table_handler(
-        lambda store, args: latest_cross_checks(store, divergent_only=args.divergent_only),
+        cc.producer(latest_cross_checks, "divergent_only"),
         cc.cols(
             "template_code template_status run_on trials analytic_combined"
             " monte_carlo_sd divergence_pct tolerance_pct divergent"
@@ -108,5 +100,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser = cc.add_leaf(group, "cross-checks", "latest cross-check per template", latest)
     parser.add_argument("--divergent-only", action="store_true")
-    totals = cc.fields_handler(lambda store, args: cross_check_summary(store))
+    totals = cc.fields_handler(cc.producer(cross_check_summary, ""))
     cc.add_leaf(group, "cross-check-summary", "cross-check run totals", totals)

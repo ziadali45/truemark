@@ -42,16 +42,9 @@ _profile_set = cc.producer(
 )
 
 
-def _jurisdictions(store: Store, args: Args) -> Any:
-    return tj.list_jurisdictions(store, active_only=args.active_only, **cc.page_kwargs(args))
-
-
-def _rates(store: Store, args: Args) -> Any:
-    return tj.list_rate_periods(store, args.jurisdiction, kind=args.kind)
-
-
-def _report(store: Store, args: Args) -> Any:
-    return tj.tax_report_by_jurisdiction(store, start=args.start, end=args.end)
+_jurisdictions = cc.producer(tj.list_jurisdictions, "active_only limit offset")
+_rates = cc.producer(tj.list_rate_periods, "jurisdiction_id:jurisdiction kind")
+_report = cc.producer(tj.tax_report_by_jurisdiction, "start end")
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

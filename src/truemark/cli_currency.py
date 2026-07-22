@@ -10,14 +10,7 @@ from truemark.store import Store
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     group = cc.add_group(subparsers, "currency", "exchange rates and conversion")
     record = cc.fields_handler(
-        lambda store, args: currency.set_rate(
-            store,
-            actor=args.actor,
-            from_currency=args.from_currency,
-            to_currency=args.to_currency,
-            rate=args.rate,
-            effective_on=args.on,
-        )
+        cc.producer(currency.set_rate, "actor from_currency to_currency rate effective_on:on")
     )
     cc.add_leaf(
         group,
@@ -31,7 +24,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser = cc.add_listing_leaf(
         group,
         "list exchange rates",
-        lambda store, args: currency.list_rates(store, **cc.page_kwargs(args)),
+        cc.producer(currency.list_rates, "limit offset"),
         ["id", "from_currency", "to_currency", "rate", "effective_on", "recorded_by"],
     )
 
@@ -59,9 +52,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     parser.add_argument("--amount-cents", type=int, required=True)
     outstanding = cc.table_handler(
-        lambda store, args: currency.outstanding_by_currency(
-            store, base_currency=args.base, as_of=cc.as_of_text(args)
-        ),
+        cc.producer(currency.outstanding_by_currency, "base_currency:base as_of@"),
         ["currency", "invoices", "total_cents", "base_currency", "converted_cents"],
     )
     parser = cc.add_leaf(group, "outstanding", "issued totals by currency", outstanding, as_of=True)

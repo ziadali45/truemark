@@ -8,33 +8,21 @@ so the decision and its numbers stay on record together.
 """
 
 import argparse
-from decimal import Decimal
-from typing import NamedTuple
 
+from truemark import capacity_compare as compare
 from truemark import capacity_ramp as ramp
+from truemark import capacity_stability as stability
 from truemark import capacity_whatif as whatif
 from truemark import capacity_whatif_plans as plans
 from truemark import cli_common as cc
-from truemark.store import Store
 
 _CREATE = (
     "actor code scenario_id:scenario name extra_minutes_per_week:extra#~0"
     " available_pct~0 demand_multiplier:multiplier created_on:on note?"
 )
 
-
-class DemandCut(NamedTuple):
-    scenario_id: int
-    required_demand_cut_pct: Decimal | None
-
-
-class LatestStart(NamedTuple):
-    scenario_id: int
-    latest_start_week: int | None
-    clears: bool
-
-
 _RAMP = "scenario_id:id start_week:start#~1 ramp_weeks:ramp#~4 full_extra_minutes:extra#"
+_LATEST = "scenario_id:id ramp_weeks:ramp#~4 full_extra_minutes:extra#"
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -54,7 +42,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.show_leaf(
             "demand-cut",
             "demand reduction percent that clears breaches",
-            lambda store, args: DemandCut(args.id, whatif.required_demand_cut_pct(store, args.id)),
+            cc.producer(whatif.demand_cut, "scenario_id:id"),
         ),
     )
     cc.tables(
@@ -62,16 +50,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "levers",
             "single-lever alternatives against the base scenario",
-            lambda store, args: whatif.lever_table(store, args.id),
+            cc.producer(whatif.lever_table, "scenario_id:id"),
             "lever total_demand_minutes final_backlog_minutes breach_weeks backlog_delta_minutes",
             id_scoped=True,
         ),
         cc.table(
             "plans",
             "saved what-if plans",
-            lambda store, args: plans.list_plans(
-                store, scenario_id=args.scenario, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(plans.list_plans, "scenario_id:scenario status limit offset"),
             "id code scenario_id name extra_minutes_per_week available_pct status",
             status=True,
             paged=True,
@@ -80,24 +66,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "plan-compare",
             "plans for a scenario, best clearance first",
-            lambda store, args: plans.compare_plans(store, args.id),
+            cc.producer(plans.compare_plans, "scenario_id:id"),
             "plan_code total_demand_minutes final_backlog_minutes breach_weeks clears",
             id_scoped=True,
         ),
     )
     _register_plans(group)
     _register_ramp(group)
-
-
-def _latest(store: Store, args: argparse.Namespace) -> LatestStart:
-    outcome = ramp.latest_start(
-        store,
-        args.id,
-        ramp_weeks=int(args.ramp or 4),
-        full_extra_minutes=int(args.extra),
-    )
-    week = outcome.start_week if outcome else None
-    return LatestStart(args.id, week, outcome is not None)
+    _register_compare(group)
 
 
 def _register_ramp(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -113,7 +89,7 @@ def _register_ramp(group: "argparse._SubParsersAction[argparse.ArgumentParser]")
         cc.show_leaf(
             "latest-start",
             "last ramp start week that still clears",
-            _latest,
+            cc.producer(ramp.latest_start_summary, _LATEST),
             flags=("--extra",),
             optional_flags=("--ramp",),
         ),
@@ -167,4 +143,101 @@ def _register_plans(group: "argparse._SubParsersAction[argparse.ArgumentParser]"
             flags=("--note",),
             optional_flags=("--on",),
         ),
+    )
+
+
+def _register_compare(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    pair = {"required_ids": ("--left", "--right")}
+    cc.leaves(
+        group,
+        cc.leaf(
+            "scenario-compare",
+            "two scenarios side by side, winner named",
+            cc.producer(compare.compare_scenarios, "left_id:left right_id:right"),
+            **pair,
+        ),
+        cc.leaf(
+            "portfolio",
+            "headline over every saved scenario",
+            cc.producer(compare.portfolio_summary, ""),
+        ),
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "scenario-ranking",
+            "every scenario simulated, best coping first",
+            cc.producer(compare.scenario_ranking, ""),
+            "code clears breach_weeks final_backlog_minutes peak_utilisation_pct",
+        ),
+        cc.table(
+            "scenario-weeks",
+            "backlog paths aligned by week",
+            cc.producer(compare.week_by_week, "left_id:left right_id:right"),
+            "week_start left_backlog_minutes right_backlog_minutes backlog_delta_minutes",
+            **pair,
+        ),
+        cc.table(
+            "plan-effectiveness",
+            "saved plans priced per extra minute",
+            cc.producer(compare.plan_effectiveness, "scenario_id:id"),
+            "plan_code status extra_minutes_per_week backlog_cleared_minutes clears verdict",
+            id_scoped=True,
+        ),
+    )
+    cc.add_leaf(
+        group,
+        "winner-flip",
+        "demand level where the comparison winner flips",
+        cc.fields_handler(cc.producer(compare.winner_flip_point, "left_id:left right_id:right")),
+        required_ids=("--left", "--right"),
+    )
+    cc.add_table_leaf(
+        group,
+        "plan-portfolio",
+        "saved-plan position per scenario",
+        cc.producer(compare.plan_portfolio, ""),
+        cc.cols("scenario_code plans adopted cheapest_clearing_plan verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "headroom",
+        "demand growth each scenario absorbs",
+        cc.producer(compare.headroom_ranking, ""),
+        cc.cols("scenario_code demand_multiplier breach_weeks headroom_pct verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "peak-weeks",
+        "worst week and recovery per scenario",
+        cc.producer(stability.peak_weeks, ""),
+        cc.cols("scenario_code peak_week_start peak_backlog_minutes breach_weeks verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "slack",
+        "unused bought capacity per scenario",
+        cc.producer(stability.slack_profile, ""),
+        cc.cols("scenario_code slack_minutes slack_weeks idle_pct verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "lever-dependence",
+        "which lever each scenario depends on",
+        cc.producer(stability.lever_dependence, ""),
+        cc.cols("scenario_code breach_weeks breaches_without_extra verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "backlog-ageing",
+        "how long backlog lives per scenario",
+        cc.producer(stability.backlog_ageing, ""),
+        cc.cols("scenario_code backlog_week_minutes weeks_backlogged verdict"),
+    )
+    cc.add_table_leaf(
+        group,
+        "utilisation-stability",
+        "whether each scenario runs steady or lurches",
+        cc.producer(stability.utilisation_stability, ""),
+        cc.cols("scenario_code median_utilisation_pct spread_pct weeks_over_ninety verdict"),
     )

@@ -6,8 +6,7 @@ from truemark import cli_common as cc
 from truemark.nonconformances import (
     close_nonconformance,
     list_nonconformances,
-    open_nonconformance,
-    parse_severity,
+    open_nonconformance_by_severity,
 )
 
 
@@ -18,14 +17,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "open",
         "open a nonconformance",
         cc.fields_handler(
-            lambda store, args: open_nonconformance(
-                store,
-                actor=args.actor,
-                job_id=args.job,
-                code=args.code,
-                severity=parse_severity(args.severity),
-                description=args.description,
-                opened_on=args.opened_on,
+            cc.producer(
+                open_nonconformance_by_severity,
+                "actor job_id:job code severity description opened_on",
             )
         ),
         actor=True,
@@ -37,9 +31,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "list",
         "list nonconformances",
         cc.table_handler(
-            lambda store, args: list_nonconformances(
-                store, job_id=args.job, open_only=args.open_only, **cc.page_kwargs(args)
-            ),
+            cc.producer(list_nonconformances, "job_id:job open_only limit offset"),
             cc.cols("id job_id code severity status opened_on"),
         ),
         paged=True,
@@ -50,15 +42,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "close",
         "close a nonconformance",
-        cc.fields_handler(
-            lambda store, args: close_nonconformance(
-                store,
-                actor=args.actor,
-                nc_id=args.id,
-                resolution=args.resolution,
-                closed_on=args.closed_on,
-            )
-        ),
+        cc.fields_handler(cc.producer(close_nonconformance, "actor nc_id:id resolution closed_on")),
         actor=True,
         flags=("--resolution", "--closed-on"),
     )

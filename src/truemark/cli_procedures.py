@@ -130,12 +130,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list procedure templates",
-                lambda store, args: list_procedures(
-                    store,
-                    instrument_type=args.type,
-                    active_only=args.active_only,
-                    **cc.page_kwargs(args),
-                ),
+                cc.producer(list_procedures, "instrument_type:type active_only limit offset"),
                 "id code name instrument_type required_competency price_cents active",
                 paged=True,
                 active_only=True,
@@ -143,7 +138,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "points",
                 "list template points",
-                lambda store, args: list_procedure_points(store, args.procedure),
+                cc.producer(list_procedure_points, "procedure_id:procedure"),
                 "id label nominal unit tolerance_plus tolerance_minus uncertainty",
                 procedure=True,
             ),
@@ -237,7 +232,7 @@ def _register_budget(group: "argparse._SubParsersAction[argparse.ArgumentParser]
             cc.table(
                 "revisions",
                 "list procedure revisions",
-                lambda store, args: procedure_revisions.list_revisions(store, args.id),
+                cc.producer(procedure_revisions.list_revisions, "procedure_id:id"),
                 "id revision_no summary effective_on approved_by status",
                 id_scoped=True,
             ),

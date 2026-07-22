@@ -12,16 +12,14 @@ import argparse
 from truemark import cli_common as cc
 from truemark import equipment_replacement as replacement
 from truemark.assets import acquire_asset, get_asset
-from truemark.assets_depreciation import asset_schedule, get_policy, set_policy
+from truemark.assets_depreciation import asset_schedule, require_policy, set_policy
 from truemark.assets_depreciation_report import (
     annual_charge_summary,
     book_value_report,
-    get_write_off,
+    require_write_off,
 )
 from truemark.assets_lifecycle import dispose_asset, list_assets, transition_asset
 from truemark.assets_register import asset_register, list_asset_events
-from truemark.errors import BlockedError
-from truemark.store import Store
 
 
 def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -46,7 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.leaf(
                 "register",
                 "asset register totals",
-                lambda store, args: asset_register(store, as_of=cc.as_of_date(args)),
+                cc.producer(asset_register, "as_of!"),
                 as_of=True,
             ),
         ],
@@ -58,9 +56,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list equipment assets",
-                lambda store, args: list_assets(
-                    store, status=args.status, category=args.category, **cc.page_kwargs(args)
-                ),
+                cc.producer(list_assets, "status category limit offset"),
                 "id code name category status acquired_on cost_cents",
                 status=True,
                 paged=True,
@@ -102,7 +98,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "events",
                 "asset lifecycle events",
-                lambda store, args: list_asset_events(store, args.id),
+                cc.producer(list_asset_events, "asset_id:id"),
                 "id kind occurred_on recorded_by cost_cents note",
             )
         ],
@@ -110,13 +106,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     _register_depreciation(group)
     _register_replacement(group)
-
-
-def _required(store: Store, asset_id: int, kind: str) -> object:
-    found = get_policy(store, asset_id) if kind == "policy" else get_write_off(store, asset_id)
-    if found is None:
-        raise BlockedError(f"asset {asset_id} has no depreciation {kind} recorded")
-    return found
 
 
 def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -137,12 +126,12 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.leaf(
                 "depreciation-policy",
                 "show depreciation policy for an asset",
-                lambda store, args: _required(store, args.id, "policy"),
+                cc.producer(require_policy, "asset_id:id"),
             ),
             cc.leaf(
                 "write-off",
                 "show disposal write-off for an asset",
-                lambda store, args: _required(store, args.id, "write-off"),
+                cc.producer(require_write_off, "asset_id:id"),
             ),
         ],
         id_scoped=True,
@@ -156,7 +145,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "depreciation-schedule",
                 "monthly depreciation schedule",
-                lambda store, args: asset_schedule(store, args.id),
+                cc.producer(asset_schedule, "asset_id:id"),
                 "period period_end opening_cents charge_cents accumulated_cents closing_cents",
             ),
         ],
@@ -168,9 +157,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "book-values",
                 "book values under depreciation policies",
-                lambda store, args: book_value_report(
-                    store, as_of=cc.as_of_date(args), include_disposed=args.include_disposed
-                ),
+                cc.producer(book_value_report, "as_of! include_disposed"),
                 "asset_code category status method cost_cents accumulated_cents"
                 " book_value_cents salvage_cents",
                 as_of=True,
@@ -184,7 +171,7 @@ def _register_depreciation(group: "argparse._SubParsersAction[argparse.ArgumentP
             cc.table(
                 "depreciation-annual",
                 "depreciation charged in a calendar year",
-                lambda store, args: annual_charge_summary(store, year=args.year),
+                cc.producer(annual_charge_summary, "year"),
                 "asset_code method year charge_cents accumulated_cents closing_cents",
             )
         ],
@@ -200,9 +187,7 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.table(
                 "replacement-scores",
                 "replacement score per asset, worst first",
-                lambda store, args: replacement.replacement_scores(
-                    store, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(replacement.replacement_scores, "as_of@"),
                 "asset_code category status age_months age_ratio_pct"
                 " maintenance_events_12m maintenance_cost_12m_cents"
                 " book_value_cents score tier",
@@ -211,36 +196,28 @@ def _register_replacement(group: "argparse._SubParsersAction[argparse.ArgumentPa
             cc.table(
                 "replacement-schedule",
                 "assets due for replacement inside the horizon",
-                lambda store, args: replacement.replacement_schedule(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.replacement_schedule, "as_of@ horizon_months"),
                 "asset_code category tier score replace_on estimated_cost_cents book_value_cents",
                 as_of=True,
             ),
             cc.table(
                 "replacement-budget",
                 "replacement spend by year with running total",
-                lambda store, args: replacement.budget_rollup(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.budget_rollup, "as_of@ horizon_months"),
                 "year assets_due estimated_cents cumulative_cents",
                 as_of=True,
             ),
             cc.table(
                 "replacement-budget-categories",
                 "replacement spend grouped by category",
-                lambda store, args: replacement.budget_by_category(
-                    store, as_of=cc.as_of_text(args), horizon_months=args.horizon_months
-                ),
+                cc.producer(replacement.budget_by_category, "as_of@ horizon_months"),
                 "category assets_due estimated_cents",
                 as_of=True,
             ),
             cc.table(
                 "replacement-plans",
                 "equipment replacement plans",
-                lambda store, args: replacement.list_plans(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(replacement.list_plans, "status limit offset"),
                 "id code asset_id planned_on budget_cents score_at_plan status",
                 status=True,
                 paged=True,

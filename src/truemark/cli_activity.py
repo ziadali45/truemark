@@ -63,27 +63,25 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "actors",
                 "activity per actor",
-                lambda store, args: activity.actor_activity(store),
+                cc.producer(activity.actor_activity, ""),
                 "actor actions entity_types first_seen last_seen",
             ),
             cc.table(
                 "actions",
                 "counts per action",
-                lambda store, args: activity.action_counts(store),
+                cc.producer(activity.action_counts, ""),
                 "action total actors",
             ),
             cc.table(
                 "days",
                 "busiest audit days",
-                lambda store, args: activity.busiest_days(store, limit=args.limit),
+                cc.producer(activity.busiest_days, "limit"),
                 "day actions actors",
             ),
             cc.table(
                 "batches",
                 "audit export batches",
-                lambda store, args: audit_export.list_audit_batches(
-                    store, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(audit_export.list_audit_batches, "status limit offset"),
                 "code entry_count first_entry_id last_entry_id signed status created_by",
                 status=True,
                 paged=True,
@@ -91,9 +89,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ],
     )
     timeline = cc.table_handler(
-        lambda store, args: activity.entity_timeline(
-            store, entity_type=args.entity_type, entity_id=args.id
-        ),
+        cc.producer(activity.entity_timeline, "entity_type entity_id:id"),
         cc.cols("id actor action detail created_at"),
     )
     cc.add_id_leaf(group, "entity", "audit story of one entity", timeline, flags=("--entity-type",))
@@ -115,6 +111,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parser.add_argument("--file", required=True)
     parser.add_argument("--actor", help="record the outcome on the batch")
     parser.add_argument("--require-signature", action="store_true")
-    batch = cc.fields_handler(lambda store, args: audit_export.get_audit_batch(store, args.code))
+    batch = cc.fields_handler(cc.producer(audit_export.get_audit_batch, "code"))
     parser = cc.add_leaf(group, "batch", "show one audit export batch", batch)
     parser.add_argument("--code", required=True)

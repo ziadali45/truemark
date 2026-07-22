@@ -42,12 +42,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "list",
         "list instruments",
         cc.table_handler(
-            lambda store, args: list_instruments(
-                store,
-                customer_id=args.customer,
-                include_retired=args.include_retired,
-                **cc.page_kwargs(args),
-            ),
+            cc.producer(list_instruments, "customer_id:customer include_retired limit offset"),
             cc.cols("id customer_id code instrument_type serial next_due_on status"),
         ),
         paged=True,
@@ -66,7 +61,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "interval-advice",
             "interval adjustment advice",
-            lambda store, args: intervals.interval_advice(store, args.id),
+            cc.producer(intervals.interval_advice, "instrument_id:id"),
         ),
         cc.leaf(
             "criticality",
@@ -80,9 +75,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.leaf(
             "risk",
             "instrument risk score and factors",
-            lambda store, args: instrument_risk.instrument_risk(
-                store, args.id, as_of=cc.as_of_date(args)
-            ),
+            cc.producer(instrument_risk.instrument_risk, "instrument_id:id as_of!"),
             as_of=True,
         ),
         id_scoped=True,
@@ -92,29 +85,27 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "timeline",
             "instrument service timeline",
-            lambda store, args: history.instrument_history(store, args.id),
+            cc.producer(history.instrument_history, "instrument_id:id"),
             "occurred_on kind reference detail",
             id_scoped=True,
         ),
         cc.table(
             "gaps",
             "gaps between calibrations",
-            lambda store, args: history.calibration_gaps(store, args.id),
+            cc.producer(history.calibration_gaps, "instrument_id:id"),
             "previous_on next_on gap_days interval_months late",
             id_scoped=True,
         ),
         cc.table(
             "interval-fleet",
             "interval advice for all instruments",
-            lambda store, args: intervals.fleet_interval_advice(store),
+            cc.producer(intervals.fleet_interval_advice, ""),
             "instrument_code current_months recommended_months action worst_ratio rationale",
         ),
         cc.table(
             "review-queue",
             "instruments by descending risk score",
-            lambda store, args: instrument_risk.review_queue(
-                store, as_of=cc.as_of_date(args), limit=args.limit
-            ),
+            cc.producer(instrument_risk.review_queue, "as_of! limit"),
             "instrument_code criticality_class score band next_due_on overdue_days"
             " review_due_on review_overdue factors",
             as_of=True,
@@ -123,9 +114,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "reviews-due",
             "criticality reviews now due",
-            lambda store, args: instrument_criticality.reviews_due(
-                store, as_of=cc.as_of_date(args)
-            ),
+            cc.producer(instrument_criticality.reviews_due, "as_of!"),
             "instrument_id criticality_class assessed_on assessed_by review_due_on",
             as_of=True,
         ),

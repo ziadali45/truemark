@@ -71,16 +71,14 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "installments",
             "instalments of one plan in position order",
-            lambda store, args: payment_plans.plan_installments(store, args.id),
+            cc.producer(payment_plans.plan_installments, _ID_SPEC),
             "position due_on amount_cents status payment_id paid_on note",
             id_scoped=True,
         ),
         cc.table(
             "list",
             "list payment plans by creation date",
-            lambda store, args: payment_plans_report.list_plans(
-                store, status=args.status, **cc.page_kwargs(args)
-            ),
+            cc.producer(payment_plans_report.list_plans, "status limit offset"),
             "id code invoice_id status created_on created_by closed_on",
             status=True,
             paged=True,
@@ -88,9 +86,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.table(
             "overdue",
             "pending instalments past their promised date",
-            lambda store, args: payment_plans_report.overdue_installments(
-                store, as_of=cc.as_of_text(args)
-            ),
+            cc.producer(payment_plans_report.overdue_installments, "as_of@"),
             "plan_id code invoice_number position due_on amount_cents days_overdue",
             as_of=True,
         ),
@@ -98,7 +94,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     summary = cc.leaf(
         "summary",
         "payment-plan totals across the register",
-        lambda store, args: payment_plans_report.plan_summary(store, as_of=cc.as_of_text(args)),
+        cc.producer(payment_plans_report.plan_summary, "as_of@"),
         as_of=True,
     )
     cc.leaves(group, summary)

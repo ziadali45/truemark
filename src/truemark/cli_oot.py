@@ -11,12 +11,6 @@ from truemark.store import Store
 Args = argparse.Namespace
 
 
-def _list(store: Store, args: Args) -> Any:
-    return list_cases(
-        store, status=args.status, severity=args.severity, job_id=args.job, **cc.page_kwargs(args)
-    )
-
-
 def _points(store: Store, args: Args) -> Any:
     return failed_points(store, get_case(store, args.id).job_id)
 
@@ -39,10 +33,11 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     parsers["open"].add_argument("--lookback-days", type=int, help="impact window in days")
     cols = "id code job_id status severity worst_ratio failed_points opened_on"
     opts = {"paged": True, "status": True, "ids": ("--job",), "optional_flags": ("--severity",)}
-    cc.tables(group, cc.table("list", "list OOT cases", _list, cols, **opts))
+    listing = cc.producer(list_cases, "status severity job_id:job limit offset")
+    cc.tables(group, cc.table("list", "list OOT cases", listing, cols, **opts))
     cc.add_show_leaf(group, "show one OOT case", get_case)
-    assessments = lambda store, args: oot_impact.list_assessments(store, args.id)  # noqa: E731
-    actions = lambda store, args: oot_actions.list_actions(store, args.id, status=args.status)  # noqa: E731
+    assessments = cc.producer(oot_impact.list_assessments, "case_id:id")
+    actions = cc.producer(oot_actions.list_actions, "case_id:id status")
     parsers = cc.tables(
         group,
         cc.table(
@@ -67,7 +62,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         id_scoped=True,
     )
     parsers["actions"].add_argument("--status", help="only actions in this status")
-    impact = lambda store, args: oot_impact.impact(store, args.id)  # noqa: E731
+    impact = cc.producer(oot_impact.impact, "case_id:id")
     transition: dict[str, Any] = {"actor": True, "on": True, "note": True}
     assess = cc.producer(oot_impact.assess_case, "actor case_id:id assessed_on:on note")
     decide = cc.producer(oot_workflow.decide_case, "actor case_id:id decision decided_on note")
@@ -113,16 +108,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         id_scoped=True,
     )
     parsers["link-nc"].add_argument("--nonconformance", type=int, required=True)
-    overdue = lambda store, args: oot_actions.overdue_actions(store, as_of=cc.as_of_text(args))  # noqa: E731
-    summary = lambda store, args: oot_report.case_summary(store, as_of=cc.as_of_text(args))  # noqa: E731
     cc.tables(
         group,
         cc.table(
             "overdue",
             "open actions past due",
-            overdue,
+            cc.producer(oot_actions.overdue_actions, "as_of@"),
             "id case_code title owner due_on days_overdue",
             as_of=True,
         ),
-        cc.table("summary", "cases by severity", summary, "dimension bucket cases", as_of=True),
+        cc.table(
+            "summary",
+            "cases by severity",
+            cc.producer(oot_report.case_summary, "as_of@"),
+            "dimension bucket cases",
+            as_of=True,
+        ),
     )

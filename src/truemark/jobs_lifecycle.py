@@ -10,7 +10,8 @@ from datetime import date
 from truemark.checklists_report import require_checklists_complete
 from truemark.data_review_checklist import review_checklist
 from truemark.data_reviews import latest_review
-from truemark.decisions import DecisionRule
+from truemark.dates import optional_date
+from truemark.decisions import DecisionRule, parse_decision_rule
 from truemark.environment_limits import assess
 from truemark.errors import BlockedError, ConflictError, InvalidTransitionError, ValidationError
 from truemark.jobs import TRANSITIONS, get_job, require_competency
@@ -20,6 +21,7 @@ from truemark.records import audit_change, update_fields
 from truemark.specs import CalibrationJob, JobStatus
 from truemark.standards import require_usable_standard
 from truemark.store import Store
+from truemark.validation import parse_enum
 
 
 def transition_job(
@@ -156,3 +158,21 @@ def set_decision_rule(
             f"{job.decision_rule} -> {rule.value}",
         )
     return get_job(store, job_id)
+
+
+def transition_job_to(
+    store: Store, actor: str, job_id: int, target: str, on: str | None = None
+) -> CalibrationJob:
+    """Move a job to a named status, parsing the operator's words."""
+    return transition_job(
+        store,
+        actor=actor,
+        job_id=job_id,
+        target=parse_enum("status", JobStatus, target),
+        on=optional_date("on", on),
+    )
+
+
+def set_decision_rule_by_name(store: Store, actor: str, job_id: int, rule: str) -> CalibrationJob:
+    """Set a job's decision rule by name."""
+    return set_decision_rule(store, actor=actor, job_id=job_id, rule=parse_decision_rule(rule))

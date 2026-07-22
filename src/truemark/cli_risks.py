@@ -11,17 +11,9 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     create = cc.add_create_leaf(
         group,
         "record a risk",
-        lambda store, args: risks.create_risk(
-            store,
-            actor=args.actor,
-            code=args.code,
-            title=args.title,
-            category=args.category,
-            likelihood=args.likelihood,
-            impact=args.impact,
-            owner=args.owner,
-            mitigation=args.mitigation or "",
-            review_on=args.review_on,
+        cc.producer(
+            risks.create_risk,
+            "actor code title category likelihood impact owner mitigation? review_on",
         ),
         ("--code", "--title", "--category", "--owner"),
     )
@@ -43,15 +35,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "status",
         "set risk status",
-        cc.fields_handler(
-            lambda store, args: risks.set_risk_status(
-                store,
-                actor=args.actor,
-                risk_id=args.id,
-                status=args.status,
-                review_on=args.review_on,
-            )
-        ),
+        cc.fields_handler(cc.producer(risks.set_risk_status, "actor risk_id:id status review_on")),
         actor=True,
         flags=("--status",),
     )
@@ -60,7 +44,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "overdue-reviews",
         "risks past review date",
-        lambda store, args: risks.overdue_reviews(store, as_of=cc.as_of_text(args)),
+        cc.producer(risks.overdue_reviews, "as_of@"),
         cc.cols("id code title owner review_on status"),
         as_of=True,
     )
@@ -68,5 +52,5 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "summary",
         "risk counts by status and band",
-        cc.fields_handler(lambda store, args: risks.risk_summary(store)),
+        cc.fields_handler(cc.producer(risks.risk_summary, "")),
     )

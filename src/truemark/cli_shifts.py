@@ -90,9 +90,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "list",
                 "list shift handovers",
-                lambda store, args: shifts.list_handovers(
-                    store, branch_id=args.branch, status=args.status, **cc.page_kwargs(args)
-                ),
+                cc.producer(shifts.list_handovers, "branch_id:branch status limit offset"),
                 "id code branch_id shift_date shift_kind outgoing_lead incoming_lead status",
                 paged=True,
                 status=True,
@@ -101,9 +99,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "overdue",
                 "unacknowledged or critical-carrying handovers",
-                lambda store, args: shifts_report.overdue_handovers(
-                    store, as_of=cc.as_of_text(args)
-                ),
+                cc.producer(shifts_report.overdue_handovers, "as_of@"),
                 "code branch_code shift_date shift_kind incoming_lead status"
                 " days_overdue open_items critical_items",
                 as_of=True,
@@ -111,7 +107,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.table(
                 "summary",
                 "handover counts per branch",
-                lambda store, args: shifts_report.handover_summary(store),
+                cc.producer(shifts_report.handover_summary, ""),
                 "branch_code handovers unacknowledged acknowledged closed"
                 " open_items carried_items resolved_items",
             ),
@@ -121,6 +117,6 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group,
         "items",
         "open items of one handover",
-        lambda store, args: shifts.list_items(store, args.id),
+        cc.producer(shifts.list_items, "handover_id:id"),
         cc.cols("id position title priority status carried_from_item_id resolved_by"),
     )
