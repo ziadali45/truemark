@@ -314,7 +314,7 @@ def _register_remediation(
         group,
         "entity-offenders",
         "records tripping the most rules",
-        cc.producer(remediation.entity_offenders, "limit#~20"),
+        cc.producer(workload.entity_offenders, "limit#~20"),
         cc.cols("entity_kind entity_code findings open_findings rules_tripped verdict"),
         optional_flags=("--limit",),
     )
@@ -322,7 +322,7 @@ def _register_remediation(
         group,
         "run-trend",
         "recent evaluation runs with deltas",
-        cc.producer(remediation.run_trend, "limit#~10"),
+        cc.producer(workload.run_trend, "limit#~10"),
         cc.cols("run_id evaluated_on findings open_findings delta_findings verdict"),
         optional_flags=("--limit",),
     )
