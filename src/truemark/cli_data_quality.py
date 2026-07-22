@@ -306,7 +306,7 @@ def _register_remediation(
         group,
         "remediation-sla",
         "open findings against severity targets",
-        cc.producer(remediation.remediation_sla, "as_of"),
+        cc.producer(workload.remediation_sla, "as_of"),
         cc.cols("severity target_days open_findings breached breach_pct"),
         flags=("--as-of",),
     )

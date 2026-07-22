@@ -19,7 +19,6 @@ from truemark.data_quality_remediation import (
     queue_summary,
     recurring_findings,
     remediation_queue,
-    remediation_sla,
     rule_tuning_advice,
     suppression_outlook,
     suppressions_by_rule,
@@ -28,6 +27,7 @@ from truemark.data_quality_suppressions import lift_suppression, suppress
 from truemark.data_quality_workload import (
     closure_velocity,
     entity_offenders,
+    remediation_sla,
     resolver_workload,
     rule_age_profile,
     run_trend,
