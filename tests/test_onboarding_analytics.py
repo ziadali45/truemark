@@ -12,7 +12,6 @@ from truemark.onboarding_analytics import (
     cycle_times,
     monthly_cohorts,
     owner_load,
-    owner_target_honesty,
     recovery_queue,
     stall_report,
     step_durations,
@@ -20,9 +19,13 @@ from truemark.onboarding_analytics import (
     target_calibration,
     target_slack_profile,
     waiting_age,
+)
+from truemark.onboarding_outlook import (
+    cohort_quality,
+    owner_forecast,
+    owner_target_honesty,
     waiver_analysis,
 )
-from truemark.onboarding_outlook import cohort_quality, owner_forecast
 from truemark.store import Store
 
 REQUIRED = ("intake-details", "credit-check", "contract-signed", "instrument-register")
