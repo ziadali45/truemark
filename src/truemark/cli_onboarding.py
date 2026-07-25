@@ -21,7 +21,7 @@ second week is an owner problem, not a customer problem.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import onboarding, onboarding_analytics
+from truemark import onboarding, onboarding_analytics, onboarding_outlook
 
 _START_SPEC = "actor customer_id:customer code owner started_on target_on note?"
 _COMPLETE_SPEC = "actor onboarding_id:id step_key done_on:on note"
@@ -187,7 +187,7 @@ def _register_analytics(
         group,
         "owner-forecast",
         "expected activations per owner, risk named",
-        cc.producer(onboarding_analytics.owner_forecast, "as_of@"),
+        cc.producer(onboarding_outlook.owner_forecast, "as_of@"),
         cc.cols("owner live_tracks expected_activations_30d overdue_targets risk"),
         as_of=True,
     )
@@ -195,7 +195,7 @@ def _register_analytics(
         group,
         "cohort-quality",
         "monthly cohorts on pace and waiver load",
-        cc.producer(onboarding_analytics.cohort_quality, "limit#~12"),
+        cc.producer(onboarding_outlook.cohort_quality, "limit#~12"),
         cc.cols("cohort started active abandoned waived_steps verdict"),
         optional_flags=("--limit",),
     )
