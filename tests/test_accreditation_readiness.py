@@ -10,7 +10,6 @@ from truemark.accreditation_assessments import record_assessment
 from truemark.accreditation_checks import set_scope_status
 from truemark.accreditation_readiness import (
     assessment_cadence,
-    assessor_history,
     body_coverage,
     branch_coverage,
     claim_risk_register,
@@ -21,12 +20,13 @@ from truemark.accreditation_readiness import (
     parameter_depth,
     readiness_scorecard,
     readiness_totals,
-    validity_timeline,
 )
 from truemark.accreditation_renewal import (
     assessment_outcomes,
+    assessor_history,
     certificate_register,
     renewal_plan,
+    validity_timeline,
 )
 from truemark.branches import create_branch
 from truemark.errors import ValidationError

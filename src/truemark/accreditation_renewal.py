@@ -1,5 +1,6 @@
 """Accreditation renewal: dated tasks, outcomes, certificates."""
 
+import sqlite3
 from datetime import date, timedelta
 from typing import NamedTuple
 
@@ -133,3 +134,135 @@ def certificate_register(store: Store, *, as_of: str) -> list[CertificateRow]:
         )
     rank = {"certificate expired": 0, "unreferenced claims": 1, "renewal window open": 2}
     return sorted(rows, key=lambda row: (rank.get(row.verdict, 3), row.certificate_ref))
+
+
+class AssessorHistory(NamedTuple):
+    assessor: str
+    assessments: int
+    scopes_seen: int
+    adverse: int
+    confirmed: int
+    latest_on: date | None
+    overdue_followups: int
+    verdict: str
+
+
+def assessor_history(store: Store, *, as_of: str) -> list[AssessorHistory]:
+    """Who has assessed the lab, and how those visits landed.
+
+    Per-scope history hides the assessor pattern: one who
+    keeps reducing scope, or whose follow-ups pass unvisited,
+    is a relationship to manage before the next cycle.
+    Follow-ups count only the latest assessment per scope.
+    """
+    day = parse_date("as_of", as_of)
+    rows = store.query_all(
+        "SELECT assessor, scope_id, assessed_on, outcome, next_assessment_on"
+        " FROM scope_assessments ORDER BY assessed_on, id"
+    )
+    latest: dict[int, sqlite3.Row] = {}
+    for row in rows:
+        latest[int(row["scope_id"])] = row
+    overdue_by: dict[str, int] = {}
+    for row in latest.values():
+        due = row["next_assessment_on"]
+        if due is not None and date.fromisoformat(str(due)) < day:
+            name = str(row["assessor"])
+            overdue_by[name] = overdue_by.get(name, 0) + 1
+    grouped: dict[str, list[sqlite3.Row]] = {}
+    for row in rows:
+        grouped.setdefault(str(row["assessor"]), []).append(row)
+    history: list[AssessorHistory] = []
+    for assessor, visits in grouped.items():
+        adverse = sum(1 for visit in visits if visit["outcome"] in ("reduced", "suspended"))
+        confirmed = sum(1 for visit in visits if visit["outcome"] == "confirmed")
+        overdue = overdue_by.get(assessor, 0)
+        if adverse and adverse >= confirmed:
+            verdict = "adverse pattern"
+        elif overdue:
+            verdict = "follow-ups overdue"
+        elif adverse:
+            verdict = "mostly confirming"
+        else:
+            verdict = "clean history"
+        history.append(
+            AssessorHistory(
+                assessor=assessor,
+                assessments=len(visits),
+                scopes_seen=len({int(visit["scope_id"]) for visit in visits}),
+                adverse=adverse,
+                confirmed=confirmed,
+                latest_on=max(date.fromisoformat(str(visit["assessed_on"])) for visit in visits),
+                overdue_followups=overdue,
+                verdict=verdict,
+            )
+        )
+    return sorted(history, key=lambda row: (-row.adverse, -row.overdue_followups, row.assessor))
+
+
+class ExpiryQuarter(NamedTuple):
+    quarter: str
+    scopes_expiring: int
+    parameters: str
+    cumulative_scopes: int
+    cumulative_pct: float | None
+    verdict: str
+
+
+def validity_timeline(store: Store, *, as_of: str, quarters: int = 8) -> list[ExpiryQuarter]:
+    """Scope expiries bucketed by calendar quarter ahead.
+
+    Five scopes expiring in one quarter is one negotiation;
+    the same five spread over two years is routine. Expired
+    scopes land in the first bucket, named by the verdict.
+    """
+    if quarters < 1 or quarters > 20:
+        raise ValidationError("quarters must be between 1 and 20")
+    day = parse_date("as_of", as_of)
+    active = [scope for scope in list_scopes(store) if scope.status == "active"]
+    dated = [(scope, scope.valid_to) for scope in active if scope.valid_to is not None]
+    buckets: dict[tuple[int, int], list[AccreditationScope]] = {}
+    for scope, valid_to in dated:
+        key = (valid_to.year, (valid_to.month - 1) // 3 + 1)
+        buckets.setdefault(key, []).append(scope)
+    start_key = (day.year, (day.month - 1) // 3 + 1)
+    rows: list[ExpiryQuarter] = []
+    cumulative = 0
+    year, quarter = start_key
+    for _ in range(quarters):
+        if (year, quarter) == start_key:
+            expiring = [
+                scope
+                for (bucket_year, bucket_quarter), scopes in buckets.items()
+                if (bucket_year, bucket_quarter) <= start_key
+                for scope in scopes
+            ]
+        else:
+            expiring = buckets.get((year, quarter), [])
+        cumulative += len(expiring)
+        expired_here = sum(
+            1 for scope in expiring if scope.valid_to is not None and scope.valid_to < day
+        )
+        if expired_here:
+            verdict = "carries expired scopes"
+        elif len(expiring) >= 4:
+            verdict = "renewal cluster"
+        elif expiring:
+            verdict = "routine renewal"
+        else:
+            verdict = "quiet quarter"
+        rows.append(
+            ExpiryQuarter(
+                quarter=f"{year}-Q{quarter}",
+                scopes_expiring=len(expiring),
+                parameters=", ".join(sorted({scope.parameter for scope in expiring})),
+                cumulative_scopes=cumulative,
+                cumulative_pct=round(100.0 * cumulative / len(dated), 1) if dated else None,
+                verdict=verdict,
+            )
+        )
+        quarter += 1
+        if quarter > 4:
+            quarter = 1
+            year += 1
+    return rows

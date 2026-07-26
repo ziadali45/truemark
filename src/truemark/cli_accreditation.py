@@ -194,7 +194,7 @@ def _register_readiness(
         group,
         "assessor-history",
         "assessment pattern per assessor",
-        cc.producer(readiness.assessor_history, "as_of@"),
+        cc.producer(accreditation_renewal.assessor_history, "as_of@"),
         cc.cols("assessor assessments scopes_seen adverse overdue_followups verdict"),
         as_of=True,
     )
@@ -202,7 +202,7 @@ def _register_readiness(
         group,
         "validity-timeline",
         "scope expiries bucketed by quarter",
-        cc.producer(readiness.validity_timeline, "as_of@ quarters"),
+        cc.producer(accreditation_renewal.validity_timeline, "as_of@ quarters"),
         cc.cols("quarter scopes_expiring cumulative_scopes cumulative_pct verdict"),
         as_of=True,
     )
