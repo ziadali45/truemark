@@ -12,12 +12,10 @@ from truemark.accreditation_readiness import (
     assessment_cadence,
     body_coverage,
     branch_coverage,
-    claim_risk_register,
     cmc_profile,
     coverage_gaps,
     expiry_horizon,
     parameter_coverage,
-    parameter_depth,
     readiness_scorecard,
     readiness_totals,
 )
@@ -28,6 +26,7 @@ from truemark.accreditation_renewal import (
     renewal_plan,
     validity_timeline,
 )
+from truemark.accreditation_risk import claim_risk_register, parameter_depth
 from truemark.branches import create_branch
 from truemark.errors import ValidationError
 from truemark.store import Store

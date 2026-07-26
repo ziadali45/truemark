@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import accreditation_readiness as readiness
-from truemark import accreditation_renewal
+from truemark import accreditation_renewal, accreditation_risk
 from truemark import cli_common as cc
 from truemark.accreditation import create_scope, get_scope
 from truemark.accreditation_assessments import list_assessments, record_assessment
@@ -211,7 +211,7 @@ def _register_readiness(
         group,
         "parameter-depth",
         "how deep each accredited parameter is",
-        cc.producer(readiness.parameter_depth, "as_of@"),
+        cc.producer(accreditation_risk.parameter_depth, "as_of@"),
         cc.cols("parameter unit active_scopes covered_width widest_scope verdict"),
         as_of=True,
     )
@@ -219,7 +219,7 @@ def _register_readiness(
         group,
         "claim-risk",
         "scopes ranked by claim risk",
-        cc.producer(readiness.claim_risk_register, "as_of@ limit#~20"),
+        cc.producer(accreditation_risk.claim_risk_register, "as_of@ limit#~20"),
         cc.cols("scope_code parameter status risk_score drivers verdict"),
         as_of=True,
         optional_flags=("--limit",),
