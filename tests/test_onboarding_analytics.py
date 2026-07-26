@@ -14,9 +14,7 @@ from truemark.onboarding_analytics import (
     stall_report,
     step_durations,
     step_funnel,
-    target_calibration,
     target_slack_profile,
-    waiting_age,
 )
 from truemark.onboarding_outlook import (
     cohort_quality,
@@ -24,7 +22,12 @@ from truemark.onboarding_outlook import (
     owner_target_honesty,
     waiver_analysis,
 )
-from truemark.onboarding_recovery import abandonment_profile, recovery_queue
+from truemark.onboarding_recovery import (
+    abandonment_profile,
+    recovery_queue,
+    target_calibration,
+    waiting_age,
+)
 from truemark.store import Store
 
 REQUIRED = ("intake-details", "credit-check", "contract-signed", "instrument-register")

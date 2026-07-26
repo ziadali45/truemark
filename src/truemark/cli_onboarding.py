@@ -233,14 +233,14 @@ def _register_analytics(
         group,
         "target-calibration",
         "promised target lengths against actuals",
-        cc.producer(onboarding_analytics.target_calibration, ""),
+        cc.producer(onboarding_recovery.target_calibration, ""),
         cc.cols("promised_days finished median_actual_days on_target_pct verdict"),
     )
     cc.add_table_leaf(
         group,
         "waiting-age",
         "how long live tracks wait at each step",
-        cc.producer(onboarding_analytics.waiting_age, "as_of@"),
+        cc.producer(onboarding_recovery.waiting_age, "as_of@"),
         cc.cols("step_key waiting median_wait_days oldest_wait_days verdict"),
         as_of=True,
     )
