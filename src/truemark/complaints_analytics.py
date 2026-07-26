@@ -14,6 +14,7 @@ from typing import NamedTuple
 from truemark.complaints import SEVERITIES, Complaint
 from truemark.complaints_workflow import list_complaints
 from truemark.dates import parse_date
+from truemark.errors import ValidationError
 from truemark.store import Store
 
 OPEN_STATUSES = ("received", "acknowledged", "investigating", "responded")
@@ -145,3 +146,145 @@ def owner_load(store: Store, *, as_of: str) -> list[ComplaintOwnerLoad]:
         )
     rank = {"nobody owns these": 0, "critical and overdue": 1, "responses overdue": 2}
     return sorted(rows, key=lambda row: (rank.get(row.risk, 3), -row.open_complaints, row.owner))
+
+
+class RepeatCustomer(NamedTuple):
+    customer_id: int
+    complaints: int
+    open_complaints: int
+    critical: int
+    categories: str
+    latest_on: str
+    verdict: str
+
+
+def repeat_customers(store: Store, *, minimum: int = 2) -> list[RepeatCustomer]:
+    """Customers who complained more than once.
+
+    One complaint is an incident; the third from the same
+    customer is a pattern with a name on it. Categories are
+    listed so a repeat across different failures reads
+    differently from the same failure three times.
+    """
+    if minimum < 2 or minimum > 50:
+        raise ValidationError("minimum must be between 2 and 50")
+    by_customer: dict[int, list[Complaint]] = {}
+    for complaint in _all(store):
+        by_customer.setdefault(complaint.customer_id, []).append(complaint)
+    rows: list[RepeatCustomer] = []
+    for customer_id, mine in by_customer.items():
+        if len(mine) < minimum:
+            continue
+        categories = sorted({c.category for c in mine})
+        critical = sum(1 for c in mine if c.severity == "critical")
+        if critical:
+            verdict = "repeat with critical history"
+        elif len(categories) == 1:
+            verdict = "same failure repeatedly"
+        elif len(mine) >= 4:
+            verdict = "relationship at risk"
+        else:
+            verdict = "repeat customer"
+        rows.append(
+            RepeatCustomer(
+                customer_id=customer_id,
+                complaints=len(mine),
+                open_complaints=sum(1 for c in mine if c.status in OPEN_STATUSES),
+                critical=critical,
+                categories=", ".join(categories),
+                latest_on=max(c.received_on for c in mine).isoformat(),
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.complaints, row.customer_id))
+
+
+class ChannelMix(NamedTuple):
+    channel: str
+    complaints: int
+    share_pct: float | None
+    critical: int
+    median_response_days: float | None
+    verdict: str
+
+
+def channel_mix(store: Store) -> list[ChannelMix]:
+    """Where complaints arrive, and whether channel predicts pace.
+
+    Audit-raised complaints carry different weight from
+    portal ones, and a channel whose complaints wait longest
+    for an answer is usually the one nobody monitors.
+    """
+    complaints = _all(store)
+    channels = sorted({c.channel for c in complaints})
+    rows: list[ChannelMix] = []
+    for channel in channels:
+        mine = [c for c in complaints if c.channel == channel]
+        pace = [(c.responded_on - c.received_on).days for c in mine if c.responded_on is not None]
+        median_pace = float(median(pace)) if pace else None
+        if channel == "audit" and mine:
+            verdict = "assessor-visible, handle first"
+        elif median_pace is not None and median_pace >= 7:
+            verdict = "slowest answers arrive here"
+        elif len(mine) * 2 > len(complaints):
+            verdict = "dominant channel"
+        else:
+            verdict = "ordinary mix"
+        rows.append(
+            ChannelMix(
+                channel=channel,
+                complaints=len(mine),
+                share_pct=round(100.0 * len(mine) / len(complaints), 1) if complaints else None,
+                critical=sum(1 for c in mine if c.severity == "critical"),
+                median_response_days=median_pace,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.complaints, row.channel))
+
+
+class SatisfactionProfile(NamedTuple):
+    category: str
+    closed: int
+    scored: int
+    mean_satisfaction: float | None
+    low_scores: int
+    verdict: str
+
+
+def satisfaction_profile(store: Store) -> list[SatisfactionProfile]:
+    """Closure satisfaction per complaint category.
+
+    A category closed fast but scored poorly was answered,
+    not resolved. Unscored closures are counted beside the
+    mean so a flattering average over two scores cannot
+    hide forty closures nobody asked about.
+    """
+    complaints = _all(store)
+    rows: list[SatisfactionProfile] = []
+    for category in sorted({c.category for c in complaints}):
+        closed = [c for c in complaints if c.category == category and c.status == "closed"]
+        scores = [c.satisfaction for c in closed if c.satisfaction is not None]
+        mean = round(sum(scores) / len(scores), 2) if scores else None
+        low = sum(1 for score in scores if score <= 2)
+        if closed and not scores:
+            verdict = "closed without asking"
+        elif mean is not None and mean < 3:
+            verdict = "answered, not resolved"
+        elif low:
+            verdict = "some customers left unhappy"
+        elif mean is not None:
+            verdict = "closures land well"
+        else:
+            verdict = "nothing closed yet"
+        rows.append(
+            SatisfactionProfile(
+                category=category,
+                closed=len(closed),
+                scored=len(scores),
+                mean_satisfaction=mean,
+                low_scores=low,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.mean_satisfaction is None, row.mean_satisfaction or 0))
