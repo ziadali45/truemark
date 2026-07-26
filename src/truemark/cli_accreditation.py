@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import accreditation_readiness as readiness
+from truemark import accreditation_renewal
 from truemark import cli_common as cc
 from truemark.accreditation import create_scope, get_scope
 from truemark.accreditation_assessments import list_assessments, record_assessment
@@ -169,7 +170,7 @@ def _register_readiness(
         group,
         "renewal-plan",
         "dated renewal tasks per expiring scope",
-        cc.producer(readiness.renewal_plan, "as_of@ within_days"),
+        cc.producer(accreditation_renewal.renewal_plan, "as_of@ within_days"),
         cc.cols("scope_code task due_on days_left overdue"),
         as_of=True,
     )
@@ -178,14 +179,14 @@ def _register_readiness(
         group,
         "assessment-outcomes",
         "assessment outcomes across scopes, adverse first",
-        cc.producer(readiness.assessment_outcomes, ""),
+        cc.producer(accreditation_renewal.assessment_outcomes, ""),
         cc.cols("outcome assessments scopes latest_on share_pct"),
     )
     cc.add_table_leaf(
         group,
         "certificates",
         "scopes grouped by certificate reference",
-        cc.producer(readiness.certificate_register, "as_of@"),
+        cc.producer(accreditation_renewal.certificate_register, "as_of@"),
         cc.cols("certificate_ref accrediting_body scopes nearest_expiry verdict"),
         as_of=True,
     )
