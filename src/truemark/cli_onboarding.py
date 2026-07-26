@@ -21,7 +21,7 @@ second week is an owner problem, not a customer problem.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import onboarding, onboarding_analytics, onboarding_outlook
+from truemark import onboarding, onboarding_analytics, onboarding_outlook, onboarding_recovery
 
 _START_SPEC = "actor customer_id:customer code owner started_on target_on note?"
 _COMPLETE_SPEC = "actor onboarding_id:id step_key done_on:on note"
@@ -217,7 +217,7 @@ def _register_analytics(
         group,
         "recovery-queue",
         "live tracks in recovery-call order",
-        cc.producer(onboarding_analytics.recovery_queue, "as_of@ limit#~20"),
+        cc.producer(onboarding_recovery.recovery_queue, "as_of@ limit#~20"),
         cc.cols("code owner next_step days_overdue days_quiet urgency action"),
         as_of=True,
         optional_flags=("--limit",),
@@ -226,7 +226,7 @@ def _register_analytics(
         group,
         "abandonment",
         "where abandoned tracks stopped",
-        cc.producer(onboarding_analytics.abandonment_profile, ""),
+        cc.producer(onboarding_recovery.abandonment_profile, ""),
         cc.cols("step_key abandoned_here share_pct median_days_before_leaving verdict"),
     )
     cc.add_table_leaf(

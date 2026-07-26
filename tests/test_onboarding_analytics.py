@@ -6,13 +6,11 @@ from helpers import ACTOR, make_customer
 from truemark import onboarding
 from truemark.errors import ValidationError
 from truemark.onboarding_analytics import (
-    abandonment_profile,
     activation_forecast,
     bottleneck_step,
     cycle_times,
     monthly_cohorts,
     owner_load,
-    recovery_queue,
     stall_report,
     step_durations,
     step_funnel,
@@ -26,6 +24,7 @@ from truemark.onboarding_outlook import (
     owner_target_honesty,
     waiver_analysis,
 )
+from truemark.onboarding_recovery import abandonment_profile, recovery_queue
 from truemark.store import Store
 
 REQUIRED = ("intake-details", "credit-check", "contract-signed", "instrument-register")
