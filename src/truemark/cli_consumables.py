@@ -5,6 +5,7 @@ from typing import Any
 
 from truemark import cli_common as cc
 from truemark import consumables as items
+from truemark import consumables_analytics as analytics
 from truemark import consumables_report as report
 from truemark import consumables_stock as stock
 from truemark import customer_assets as assets
@@ -52,6 +53,41 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ("stock", "stock and valuation", stock_rows, "code balance low value_cents", {}),
         ("low-stock", "at or below reorder level", low_rows, "code balance reorder_level", {}),
         ("expiring", "lots expiring soon", expiring, "code expires_on days_left", soon),
+        (
+            "movement-mix",
+            "ledger volume per movement kind",
+            cc.producer(analytics.movement_mix, ""),
+            "kind movements units items_touched latest_on verdict",
+            {},
+        ),
+        (
+            "waste",
+            "expired and written-down share per item",
+            cc.producer(analytics.waste_profile, ""),
+            "code received expired written_down waste_pct verdict",
+            {},
+        ),
+        (
+            "dead-stock",
+            "stocked items nobody issues",
+            cc.producer(analytics.dead_stock, "as_of@ quiet_days#~180"),
+            "code balance last_issue_on days_since_issue verdict",
+            {"as_of": True},
+        ),
+        (
+            "price-drift",
+            "first against latest receipt cost",
+            cc.producer(analytics.price_drift, ""),
+            "code receipts first_cost_cents latest_cost_cents change_pct verdict",
+            {},
+        ),
+        (
+            "job-use",
+            "issued units attributed to jobs",
+            cc.producer(analytics.job_consumption, ""),
+            "code units_to_jobs jobs_served units_unattributed attributed_pct verdict",
+            {},
+        ),
     ]
     cc.register_tables(group, [cc.table(v, h, fn, cols, **o) for v, h, fn, cols, o in rows])
     cc.add_show_leaf(group, "show one item", items.get_item)
