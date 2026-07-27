@@ -21,7 +21,7 @@ OPEN_STATUSES = ("received", "acknowledged", "investigating", "responded")
 
 
 def _all(store: Store) -> list[Complaint]:
-    return list_complaints(store, limit=100000)
+    return list_complaints(store, limit=None)
 
 
 class ResponsePace(NamedTuple):
