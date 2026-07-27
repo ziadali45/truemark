@@ -8,9 +8,12 @@ receipt cost with the latest so purchasing sees inflation
 item by item instead of in the annual total.
 """
 
+from datetime import date
 from typing import NamedTuple
 
 from truemark.consumables import ConsumableItem, list_items
+from truemark.dates import parse_date
+from truemark.errors import ValidationError
 from truemark.store import Store
 
 
@@ -123,3 +126,141 @@ def waste_profile(store: Store) -> list[WasteRow]:
         )
     return sorted(waste, key=lambda row: (-(row.waste_pct or 0), row.code))
 
+
+class DeadStock(NamedTuple):
+    code: str
+    balance: int
+    last_issue_on: str | None
+    days_since_issue: int | None
+    verdict: str
+
+
+def dead_stock(store: Store, *, as_of: str, quiet_days: int = 180) -> list[DeadStock]:
+    """Stocked items nobody has issued for a long while."""
+    if quiet_days < 30 or quiet_days > 1095:
+        raise ValidationError("quiet_days must be between 30 and 1095")
+    day = parse_date("as_of", as_of)
+    items = _items(store)
+    rows = store.query_all(
+        "SELECT item_id, SUM(quantity) AS balance,"
+        " MAX(CASE WHEN kind = 'issue' THEN occurred_on END) AS last_issue"
+        " FROM consumable_movements GROUP BY item_id"
+    )
+    dead: list[DeadStock] = []
+    for row in rows:
+        balance = int(row["balance"] or 0)
+        item = items.get(int(row["item_id"]))
+        if balance <= 0 or item is None or not item.active:
+            continue
+        last = date.fromisoformat(str(row["last_issue"])) if row["last_issue"] else None
+        quiet = (day - last).days if last else None
+        if last is not None and quiet is not None and quiet < quiet_days:
+            continue
+        dead.append(
+            DeadStock(
+                code=item.code,
+                balance=balance,
+                last_issue_on=last.isoformat() if last else None,
+                days_since_issue=quiet,
+                verdict="never issued" if last is None else "shelf warmer",
+            )
+        )
+    return sorted(
+        dead,
+        key=lambda row: (row.days_since_issue is not None, -(row.days_since_issue or 0), row.code),
+    )
+
+
+class PriceDrift(NamedTuple):
+    code: str
+    receipts: int
+    first_cost_cents: int
+    latest_cost_cents: int
+    change_pct: float | None
+    verdict: str
+
+
+def price_drift(store: Store) -> list[PriceDrift]:
+    """First against latest receipt cost, per item."""
+    items = _items(store)
+    rows = store.query_all(
+        "SELECT item_id, unit_cost_cents FROM consumable_movements"
+        " WHERE kind = 'receive' AND unit_cost_cents IS NOT NULL"
+        " ORDER BY occurred_on, id"
+    )
+    costs: dict[int, list[int]] = {}
+    for row in rows:
+        costs.setdefault(int(row["item_id"]), []).append(int(row["unit_cost_cents"]))
+    drift: list[PriceDrift] = []
+    for item_id, series in costs.items():
+        item = items.get(item_id)
+        if item is None:
+            continue
+        first, latest = series[0], series[-1]
+        change = round(100.0 * (latest - first) / first, 1) if first else None
+        if len(series) == 1:
+            verdict = "single receipt, no trend"
+        elif change is not None and change >= 20:
+            verdict = "renegotiate or substitute"
+        elif change is not None and change <= -10:
+            verdict = "cheaper than first bought"
+        else:
+            verdict = "price broadly stable"
+        drift.append(
+            PriceDrift(
+                code=item.code,
+                receipts=len(series),
+                first_cost_cents=first,
+                latest_cost_cents=latest,
+                change_pct=change,
+                verdict=verdict,
+            )
+        )
+    return sorted(drift, key=lambda row: (-(row.change_pct or 0), row.code))
+
+
+class JobConsumption(NamedTuple):
+    code: str
+    units_to_jobs: int
+    jobs_served: int
+    units_unattributed: int
+    attributed_pct: float | None
+    verdict: str
+
+
+def job_consumption(store: Store) -> list[JobConsumption]:
+    """Issued units traced to jobs against unattributed issues."""
+    items = _items(store)
+    rows = store.query_all(
+        "SELECT item_id,"
+        " SUM(CASE WHEN job_id IS NOT NULL THEN -quantity ELSE 0 END) AS to_jobs,"
+        " COUNT(DISTINCT job_id) AS jobs,"
+        " SUM(CASE WHEN job_id IS NULL THEN -quantity ELSE 0 END) AS loose"
+        " FROM consumable_movements WHERE kind = 'issue' GROUP BY item_id"
+    )
+    usage: list[JobConsumption] = []
+    for row in rows:
+        item = items.get(int(row["item_id"]))
+        if item is None:
+            continue
+        to_jobs = int(row["to_jobs"] or 0)
+        loose = int(row["loose"] or 0)
+        total = to_jobs + loose
+        pct = round(100.0 * to_jobs / total, 1) if total else None
+        if pct is not None and pct < 50:
+            verdict = "mostly uncharged to jobs"
+        elif loose:
+            verdict = "some leakage"
+        else:
+            verdict = "fully attributed"
+        usage.append(
+            JobConsumption(
+                code=item.code,
+                units_to_jobs=to_jobs,
+                jobs_served=int(row["jobs"] or 0),
+                units_unattributed=loose,
+                attributed_pct=pct,
+                verdict=verdict,
+            )
+        )
+    return sorted(usage, key=lambda row: (row.attributed_pct or 0, row.code))
