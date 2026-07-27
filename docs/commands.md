@@ -244,8 +244,11 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract activate`
 - `truemark contract add-item`
 - `truemark contract cancel`
+- `truemark contract concentration`
 - `truemark contract create`
+- `truemark contract dormant`
 - `truemark contract due`
+- `truemark contract due-load`
 - `truemark contract escalation-apply`
 - `truemark contract escalation-create`
 - `truemark contract escalation-list`
@@ -253,7 +256,9 @@ adding or removing a command without updating this page fails the suite.
 - `truemark contract escalation-retire`
 - `truemark contract expire`
 - `truemark contract generate`
+- `truemark contract interval-mix`
 - `truemark contract list`
+- `truemark contract renewal-pipeline`
 - `truemark contract show`
 - `truemark contract suspend`
 - `truemark customer activate`
