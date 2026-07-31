@@ -156,9 +156,8 @@ def owner_portfolio(store: Store, *, as_of: str) -> list[OwnerPortfolio]:
             current = current_revision(store, doc.id)
             if current is None:
                 without += 1
-            elif current.next_review_on is not None:
-                if (current.next_review_on - day).days <= 90:
-                    due_soon += 1
+            elif current.next_review_on is not None and (current.next_review_on - day).days <= 90:
+                due_soon += 1
         if without:
             verdict = "owns unapproved documents"
         elif due_soon >= 3:
