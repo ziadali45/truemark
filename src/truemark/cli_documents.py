@@ -6,6 +6,7 @@ from truemark import cli_common as cc
 from truemark import (
     document_sections,
     documents,
+    documents_analytics,
     documents_approval_report,
     documents_approve,
     documents_chain,
@@ -136,6 +137,39 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "document_code title revision next_review_on days_until_review overdue",
             as_of=True,
             within_days=90,
+        ),
+        cc.table(
+            "cadence",
+            "revision cadence and staleness per document",
+            cc.producer(documents_analytics.revision_cadence, "as_of@"),
+            "code kind owner revisions current_revision median_gap_days days_since_current verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "approval-latency",
+            "draft-to-approval time per approver",
+            cc.producer(documents_analytics.approval_latency, ""),
+            "approver approvals median_days slowest_days authors_served verdict",
+        ),
+        cc.table(
+            "owner-portfolio",
+            "controlled documents per owner",
+            cc.producer(documents_analytics.owner_portfolio, "as_of@"),
+            "owner active_documents without_approved reviews_due_90d kinds verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "kind-mix",
+            "controlled library by document kind",
+            cc.producer(documents_analytics.kind_mix, ""),
+            "kind documents active revisions mean_revisions verdict",
+        ),
+        cc.table(
+            "unapproved",
+            "active documents with no approved revision",
+            cc.producer(documents_analytics.unapproved_documents, "as_of@"),
+            "code kind owner draft_revisions oldest_draft_on age_days verdict",
+            as_of=True,
         ),
     )
     add_section = cc.producer(

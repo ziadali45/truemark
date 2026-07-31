@@ -333,10 +333,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark data-review submit`
 - `truemark data-review workload`
 - `truemark document approval-aging`
+- `truemark document approval-latency`
 - `truemark document approval-summary`
 - `truemark document approval-workload`
 - `truemark document approvals-overdue`
 - `truemark document approve`
+- `truemark document cadence`
 - `truemark document chain-cancel`
 - `truemark document chain-decide`
 - `truemark document chain-reschedule`
@@ -345,8 +347,10 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document create`
 - `truemark document diff`
 - `truemark document diff-summary`
+- `truemark document kind-mix`
 - `truemark document list`
 - `truemark document obsolete`
+- `truemark document owner-portfolio`
 - `truemark document review-due`
 - `truemark document revise`
 - `truemark document revisions`
@@ -354,6 +358,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark document section-copy`
 - `truemark document section-remove`
 - `truemark document sections`
+- `truemark document unapproved`
 - `truemark document withdraw`
 - `truemark due`
 - `truemark entry-rule check`
