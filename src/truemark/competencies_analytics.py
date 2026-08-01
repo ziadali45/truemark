@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 from truemark.competencies import Competency, list_competencies
 from truemark.dates import parse_date
+from truemark.errors import ValidationError
 from truemark.store import Store
 
 
@@ -116,3 +117,129 @@ def assessor_load(store: Store) -> list[AssessorLoad]:
             )
         )
     return sorted(rows, key=lambda row: (-row.assessments, row.assessor))
+
+
+class ExpiryWave(NamedTuple):
+    quarter: str
+    expiring: int
+    technicians: int
+    sole_holder_types: int
+    cumulative_pct: float | None
+    verdict: str
+
+
+def expiry_wave(store: Store, *, as_of: str, quarters: int = 8) -> list[ExpiryWave]:
+    """Current competencies expiring quarter by quarter.
+
+    Renewals due lists people; the wave sizes the
+    reassessment programme before the matrix turns red.
+    """
+    if quarters < 1 or quarters > 20:
+        raise ValidationError("quarters must be between 1 and 20")
+    day = parse_date("as_of", as_of)
+    current = _current(store, as_of)
+    holders: dict[str, set[int]] = {}
+    for record in current:
+        holders.setdefault(record.instrument_type, set()).add(record.technician_id)
+    buckets: dict[tuple[int, int], list[Competency]] = {}
+    for record in current:
+        key = (record.expires_on.year, (record.expires_on.month - 1) // 3 + 1)
+        buckets.setdefault(key, []).append(record)
+    rows: list[ExpiryWave] = []
+    cumulative = 0
+    year, quarter = day.year, (day.month - 1) // 3 + 1
+    for _ in range(quarters):
+        expiring = buckets.get((year, quarter), [])
+        cumulative += len(expiring)
+        sole = len(
+            {
+                record.instrument_type
+                for record in expiring
+                if len(holders.get(record.instrument_type, set())) == 1
+            }
+        )
+        if sole and expiring:
+            verdict = "sole holders expire here"
+        elif current and len(expiring) * 3 >= len(current):
+            verdict = "a third of the bench"
+        elif expiring:
+            verdict = "routine reassessment"
+        else:
+            verdict = "quiet quarter"
+        rows.append(
+            ExpiryWave(
+                quarter=f"{year}-Q{quarter}",
+                expiring=len(expiring),
+                technicians=len({r.technician_id for r in expiring}),
+                sole_holder_types=sole,
+                cumulative_pct=round(100.0 * cumulative / len(current), 1) if current else None,
+                verdict=verdict,
+            )
+        )
+        quarter += 1
+        if quarter > 4:
+            quarter = 1
+            year += 1
+    return rows
+
+
+class TechnicianProgression(NamedTuple):
+    technician_id: int
+    instrument_types: int
+    assessments: int
+    current_types: int
+    best_level: int | None
+    level_gains: int
+    verdict: str
+
+
+def technician_progression(store: Store, *, as_of: str) -> list[TechnicianProgression]:
+    """Assessment history per technician, gains counted.
+
+    A bench that never gains levels is training in name
+    only. Gains count reassessments above the previous
+    level for the same type, so breadth and depth both
+    show; expired-only technicians are named, not hidden.
+    """
+    current = _current(store, as_of)
+    current_types: dict[int, set[str]] = {}
+    for record in current:
+        current_types.setdefault(record.technician_id, set()).add(record.instrument_type)
+    grouped: dict[int, list[Competency]] = {}
+    for record in list_competencies(store):
+        grouped.setdefault(record.technician_id, []).append(record)
+    rows: list[TechnicianProgression] = []
+    for technician_id, records in grouped.items():
+        by_type: dict[str, list[Competency]] = {}
+        for record in records:
+            by_type.setdefault(record.instrument_type, []).append(record)
+        gains = 0
+        for series in by_type.values():
+            ordered = sorted(series, key=lambda r: (r.assessed_on, r.id))
+            gains += sum(
+                1
+                for earlier, later in zip(ordered, ordered[1:], strict=False)
+                if later.level > earlier.level
+            )
+        live = len(current_types.get(technician_id, set()))
+        if live == 0:
+            verdict = "nothing current"
+        elif gains >= 2:
+            verdict = "clearly progressing"
+        elif len(records) >= 3 and gains == 0:
+            verdict = "reassessed, never rising"
+        else:
+            verdict = "ordinary progression"
+        rows.append(
+            TechnicianProgression(
+                technician_id=technician_id,
+                instrument_types=len(by_type),
+                assessments=len(records),
+                current_types=live,
+                best_level=max((r.level for r in records), default=None),
+                level_gains=gains,
+                verdict=verdict,
+            )
+        )
+    rank = {"nothing current": 0, "reassessed, never rising": 1}
+    return sorted(rows, key=lambda row: (rank.get(row.verdict, 2), row.technician_id))
