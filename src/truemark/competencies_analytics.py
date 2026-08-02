@@ -8,6 +8,7 @@ matrix rests on, and expiry waves turn scattered dates
 into the quarters where reassessment capacity must exist.
 """
 
+from itertools import pairwise
 from typing import NamedTuple
 
 from truemark.competencies import Competency, list_competencies
@@ -216,11 +217,7 @@ def technician_progression(store: Store, *, as_of: str) -> list[TechnicianProgre
         gains = 0
         for series in by_type.values():
             ordered = sorted(series, key=lambda r: (r.assessed_on, r.id))
-            gains += sum(
-                1
-                for earlier, later in zip(ordered, ordered[1:], strict=False)
-                if later.level > earlier.level
-            )
+            gains += sum(1 for earlier, later in pairwise(ordered) if later.level > earlier.level)
         live = len(current_types.get(technician_id, set()))
         if live == 0:
             verdict = "nothing current"
