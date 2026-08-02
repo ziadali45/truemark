@@ -209,12 +209,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark complaint taxonomy-summary`
 - `truemark complaint trend`
 - `truemark complaint unclassified`
+- `truemark competency assessors`
 - `truemark competency at-risk`
 - `truemark competency cliffs`
 - `truemark competency expiring`
+- `truemark competency expiry-wave`
 - `truemark competency gaps`
+- `truemark competency levels`
 - `truemark competency list`
 - `truemark competency matrix`
+- `truemark competency progression`
 - `truemark competency record`
 - `truemark competency renewals`
 - `truemark competency renewal-bookings`
