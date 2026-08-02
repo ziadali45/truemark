@@ -51,7 +51,8 @@ def test_levels_assessors_and_wave(store: Store) -> None:
     wave = expiry_wave(store, as_of="2026-06-01", quarters=4)
     assert wave[1].quarter == "2026-Q3"
     assert wave[1].expiring == 1
-    assert wave[1].sole_holder_types == 1
+    assert wave[1].sole_holder_types == 0
+    assert wave[1].verdict == "a third of the bench"
     with pytest.raises(ValidationError):
         expiry_wave(store, as_of="2026-06-01", quarters=0)
 
