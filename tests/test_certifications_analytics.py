@@ -1,0 +1,79 @@
+"""Certification analytics: issuers, titles, portfolios, revocations."""
+
+from helpers import ACTOR, make_technician
+from truemark.certifications import record_certification, revoke_certification
+from truemark.certifications_analytics import (
+    issuer_mix,
+    revocation_profile,
+    technician_portfolio,
+    title_coverage,
+    validity_profile,
+)
+from truemark.store import Store
+
+
+def certify(
+    store: Store,
+    technician_id: int,
+    code: str,
+    *,
+    title: str = "Pressure Safety",
+    issuer: str = "National Board",
+    issued_on: str = "2026-01-01",
+    expires_on: str = "2028-01-01",
+) -> int:
+    return record_certification(
+        store,
+        actor=ACTOR,
+        code=code,
+        technician_id=technician_id,
+        title=title,
+        issued_on=issued_on,
+        expires_on=expires_on,
+        issuer=issuer,
+    ).id
+
+
+def test_issuer_title_and_portfolio(store: Store) -> None:
+    senior = make_technician(store, code="T01", level=5)
+    junior = make_technician(store, code="T02", level=2)
+    certify(store, senior.id, "CERT-1")
+    certify(
+        store,
+        junior.id,
+        "CERT-2",
+        title="Electrical Safety",
+        issued_on="2024-01-01",
+        expires_on="2025-01-01",
+    )
+    mix = issuer_mix(store, as_of="2026-06-01")
+    assert mix[0].issuer == "National Board"
+    assert mix[0].current == 1
+    assert mix[0].verdict == "one body carries the book"
+    coverage = {row.title: row for row in title_coverage(store, as_of="2026-06-01")}
+    assert coverage["Pressure Safety"].verdict == "single holder"
+    assert coverage["Electrical Safety"].verdict == "nobody currently holds this"
+    assert coverage["Electrical Safety"].lapsed_holders == 1
+    portfolio = technician_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].technician_id == junior.id
+    assert portfolio[0].verdict == "nothing current"
+
+
+def test_validity_and_revocation_profiles(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=3)
+    first = certify(store, tech.id, "CERT-1", expires_on="2027-01-01")
+    certify(store, tech.id, "CERT-2", issued_on="2026-02-01", expires_on="2027-02-01")
+    revoke_certification(
+        store,
+        actor=ACTOR,
+        certification_id=first,
+        revoked_on="2026-06-01",
+        reason="assessment falsified",
+    )
+    validity = validity_profile(store)
+    assert validity[0].certifications == 2
+    assert validity[0].median_term_days == 365.0
+    revocations = revocation_profile(store)
+    assert revocations[0].revoked == 1
+    assert revocations[0].reasons == "assessment falsified"
+    assert revocations[0].verdict == "isolated revocation"
