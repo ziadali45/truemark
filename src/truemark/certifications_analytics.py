@@ -31,6 +31,10 @@ def _current(cert: Certification, day: date) -> bool:
     return cert.status == "active" and cert.issued_on <= day <= cert.expires_on
 
 
+def _nearest(current: list[Certification]) -> str | None:
+    return min(cert.expires_on for cert in current).isoformat() if current else None
+
+
 class IssuerMix(NamedTuple):
     issuer: str
     certifications: int
@@ -116,9 +120,7 @@ def title_coverage(store: Store, *, as_of: str) -> list[TitleCoverage]:
                 title=title,
                 current_holders=len(holders),
                 lapsed_holders=len(lapsed),
-                nearest_expiry=(
-                    min(cert.expires_on for cert in current).isoformat() if current else None
-                ),
+                nearest_expiry=_nearest(current),
                 verdict=verdict,
             )
         )
@@ -169,9 +171,7 @@ def technician_portfolio(store: Store, *, as_of: str) -> list[TechnicianPortfoli
                 lapsed=len(lapsed),
                 revoked=len(revoked),
                 titles=", ".join(sorted({cert.title for cert in current})),
-                nearest_expiry=(
-                    min(cert.expires_on for cert in current).isoformat() if current else None
-                ),
+                nearest_expiry=_nearest(current),
                 verdict=verdict,
             )
         )

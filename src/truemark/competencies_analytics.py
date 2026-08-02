@@ -148,8 +148,10 @@ def expiry_wave(store: Store, *, as_of: str, quarters: int = 8) -> list[ExpiryWa
         buckets.setdefault(key, []).append(record)
     rows: list[ExpiryWave] = []
     cumulative = 0
-    year, quarter = day.year, (day.month - 1) // 3 + 1
-    for _ in range(quarters):
+    first = day.year * 4 + (day.month - 1) // 3
+    for offset in range(quarters):
+        year, quarter = divmod(first + offset, 4)
+        quarter += 1
         expiring = buckets.get((year, quarter), [])
         cumulative += len(expiring)
         sole = len(
@@ -177,10 +179,6 @@ def expiry_wave(store: Store, *, as_of: str, quarters: int = 8) -> list[ExpiryWa
                 verdict=verdict,
             )
         )
-        quarter += 1
-        if quarter > 4:
-            quarter = 1
-            year += 1
     return rows
 
 
