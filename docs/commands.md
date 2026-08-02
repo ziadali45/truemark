@@ -164,9 +164,14 @@ adding or removing a command without updating this page fails the suite.
 - `truemark certificate void`
 - `truemark certification coverage`
 - `truemark certification expiring`
+- `truemark certification issuers`
 - `truemark certification list`
+- `truemark certification portfolios`
 - `truemark certification record`
+- `truemark certification revocations`
 - `truemark certification revoke`
+- `truemark certification titles`
+- `truemark certification validity`
 - `truemark check due`
 - `truemark check plan-activate`
 - `truemark check plan-create`

@@ -2,7 +2,7 @@
 
 import argparse
 
-from truemark import certifications, certifications_report, training
+from truemark import certifications, certifications_analytics, certifications_report, training
 from truemark import cli_common as cc
 from truemark.store import Store
 
@@ -67,6 +67,42 @@ def _register_certifications(
     )
     coverage = cc.fields_handler(cc.producer(certifications_report.credential_coverage, "as_of@"))
     cc.add_leaf(group, "coverage", "current versus lapsed credentials", coverage, as_of=True)
+    cc.tables(
+        group,
+        cc.table(
+            "issuers",
+            "credentials by awarding body",
+            cc.producer(certifications_analytics.issuer_mix, "as_of@"),
+            "issuer certifications current technicians share_pct verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "titles",
+            "current holders per qualification title",
+            cc.producer(certifications_analytics.title_coverage, "as_of@"),
+            "title current_holders lapsed_holders nearest_expiry verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "portfolios",
+            "credential standing per technician",
+            cc.producer(certifications_analytics.technician_portfolio, "as_of@"),
+            "technician_id current lapsed revoked titles nearest_expiry verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "validity",
+            "credential term length per title",
+            cc.producer(certifications_analytics.validity_profile, ""),
+            "title certifications median_term_days shortest_term_days longest_term_days verdict",
+        ),
+        cc.table(
+            "revocations",
+            "revoked credentials by title",
+            cc.producer(certifications_analytics.revocation_profile, ""),
+            "title revoked technicians latest_revoked_on reasons verdict",
+        ),
+    )
 
 
 def _register_training(
