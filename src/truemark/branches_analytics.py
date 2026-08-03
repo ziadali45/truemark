@@ -140,3 +140,146 @@ def branch_flow(store: Store, *, as_of: str) -> list[BranchFlow]:
             )
         )
     return rows
+
+
+class ConditionProfile(NamedTuple):
+    condition: str
+    receipts: int
+    share_pct: float | None
+    lanes: str
+    verdict: str
+
+
+def condition_profile(store: Store) -> list[ConditionProfile]:
+    """Receipt condition across completed transfers.
+
+    Damage recorded at receipt is the only honest measure
+    of packing and courier quality. Lanes are listed for
+    non-good conditions so the conversation starts with
+    the route, not the network.
+    """
+    codes = _codes(store)
+    received = [t for t in _transfers(store) if t.status == "received"]
+    grouped: dict[str, list[BranchTransfer]] = {}
+    for transfer in received:
+        grouped.setdefault(transfer.condition_on_receipt or "(unrecorded)", []).append(transfer)
+    rows: list[ConditionProfile] = []
+    for condition, transfers in grouped.items():
+        lanes = sorted(
+            {
+                f"{codes.get(t.from_branch_id, '?')}->{codes.get(t.to_branch_id, '?')}"
+                for t in transfers
+            }
+        )
+        share = round(100.0 * len(transfers) / len(received), 1) if received else None
+        if condition == "(unrecorded)":
+            verdict = "condition not recorded"
+        elif condition != "good" and share is not None and share >= 20:
+            verdict = "damage is routine"
+        elif condition != "good":
+            verdict = "damage to investigate"
+        else:
+            verdict = "arriving intact"
+        rows.append(
+            ConditionProfile(
+                condition=condition,
+                receipts=len(transfers),
+                share_pct=share,
+                lanes=", ".join(lanes),
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.receipts, row.condition))
+
+
+class EntityMix(NamedTuple):
+    entity_kind: str
+    transfers: int
+    received: int
+    cancelled: int
+    median_transit_days: float | None
+    verdict: str
+
+
+def entity_mix(store: Store) -> list[EntityMix]:
+    """Transfers by what moved: standards against instruments.
+
+    Standards moving constantly means the reference base is
+    never where the work is; instruments moving means
+    customer kit travelling between benches. Cancellation
+    rate beside volume shows which kind gets recalled.
+    """
+    grouped: dict[str, list[BranchTransfer]] = {}
+    for transfer in _transfers(store):
+        grouped.setdefault(transfer.entity_kind, []).append(transfer)
+    rows: list[EntityMix] = []
+    for kind, transfers in sorted(grouped.items()):
+        received = [t for t in transfers if t.received_on is not None]
+        transit = [
+            (t.received_on - t.dispatched_on).days for t in received if t.received_on is not None
+        ]
+        cancelled = sum(1 for t in transfers if t.status == "cancelled")
+        if transfers and cancelled * 3 >= len(transfers):
+            verdict = "often recalled"
+        elif kind == "standard" and len(transfers) >= 10:
+            verdict = "reference base keeps moving"
+        elif transit and median(transit) >= 14:
+            verdict = "slow to land"
+        else:
+            verdict = "ordinary movement"
+        rows.append(
+            EntityMix(
+                entity_kind=kind,
+                transfers=len(transfers),
+                received=len(received),
+                cancelled=cancelled,
+                median_transit_days=float(median(transit)) if transit else None,
+                verdict=verdict,
+            )
+        )
+    return rows
+
+
+class DispatcherLoad(NamedTuple):
+    dispatched_by: str
+    dispatched: int
+    received: int
+    still_in_transit: int
+    oldest_in_transit_days: int | None
+    verdict: str
+
+
+def dispatcher_load(store: Store, *, as_of: str) -> list[DispatcherLoad]:
+    """Transfers per dispatcher, with what is still missing.
+
+    The person who dispatched a shipment owns chasing it.
+    Oldest still-in-transit age per dispatcher turns a
+    network delay into a named follow-up list.
+    """
+    day = parse_date("as_of", as_of)
+    grouped: dict[str, list[BranchTransfer]] = {}
+    for transfer in _transfers(store):
+        grouped.setdefault(transfer.dispatched_by, []).append(transfer)
+    rows: list[DispatcherLoad] = []
+    for dispatcher, transfers in grouped.items():
+        open_rows = [t for t in transfers if t.status == "in_transit"]
+        oldest = max(((day - t.dispatched_on).days for t in open_rows), default=None)
+        if oldest is not None and oldest > 30:
+            verdict = "shipments missing a month"
+        elif len(open_rows) >= 3:
+            verdict = "several shipments open"
+        elif open_rows:
+            verdict = "chasing normally"
+        else:
+            verdict = "all landed"
+        rows.append(
+            DispatcherLoad(
+                dispatched_by=dispatcher,
+                dispatched=len(transfers),
+                received=sum(1 for t in transfers if t.status == "received"),
+                still_in_transit=len(open_rows),
+                oldest_in_transit_days=oldest,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-(row.oldest_in_transit_days or 0), row.dispatched_by))
