@@ -478,11 +478,15 @@ adding or removing a command without updating this page fails the suite.
 - `truemark interval list`
 - `truemark interval review`
 - `truemark internal-audit ageing`
+- `truemark internal-audit ageing-bands`
+- `truemark internal-audit auditors`
 - `truemark internal-audit clause-history`
 - `truemark internal-audit close-finding`
+- `truemark internal-audit closure-pace`
 - `truemark internal-audit complete`
 - `truemark internal-audit coverage`
 - `truemark internal-audit create`
+- `truemark internal-audit evidence-quality`
 - `truemark internal-audit escalation-summary`
 - `truemark internal-audit finding-escalate`
 - `truemark internal-audit finding-escalation-transition`
@@ -498,6 +502,7 @@ adding or removing a command without updating this page fails the suite.
 - `truemark internal-audit programme-schedule`
 - `truemark internal-audit programme-sync`
 - `truemark internal-audit raise-finding`
+- `truemark internal-audit scope-load`
 - `truemark internal-audit start`
 - `truemark internal-audit summary`
 - `truemark internal-audit upcoming`
