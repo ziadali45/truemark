@@ -64,11 +64,16 @@ adding or removing a command without updating this page fails the suite.
 - `truemark branch assign-job`
 - `truemark branch assign-standard`
 - `truemark branch assign-technician`
+- `truemark branch condition`
 - `truemark branch consolidation`
 - `truemark branch create`
 - `truemark branch deactivate`
+- `truemark branch dispatchers`
+- `truemark branch entity-mix`
+- `truemark branch flow`
 - `truemark branch list`
 - `truemark branch overdue-transfers`
+- `truemark branch route-pace`
 - `truemark branch show`
 - `truemark branch summary`
 - `truemark branch tp-charge`

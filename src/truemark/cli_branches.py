@@ -8,7 +8,13 @@ branch, so the history stays in one shape.
 
 import argparse
 
-from truemark import branches, branches_assign, branches_report, branches_transfers
+from truemark import (
+    branches,
+    branches_analytics,
+    branches_assign,
+    branches_report,
+    branches_transfers,
+)
 from truemark import cli_common as cc
 from truemark import transfer_pricing as tp
 
@@ -82,6 +88,41 @@ def _register_reports(group: "argparse._SubParsersAction[argparse.ArgumentParser
         group, "overdue-transfers", "transfers long in transit", overdue, as_of=True
     )
     parser.add_argument("--min-days", type=int, default=3)
+    cc.tables(
+        group,
+        cc.table(
+            "route-pace",
+            "transit time and lateness per lane",
+            cc.producer(branches_analytics.route_pace, ""),
+            "from_branch to_branch transfers received median_transit_days late_pct verdict",
+        ),
+        cc.table(
+            "flow",
+            "sent against received transfers per branch",
+            cc.producer(branches_analytics.branch_flow, "as_of@"),
+            "branch_code sent received in_transit_in in_transit_out net_received verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "condition",
+            "receipt condition across transfers",
+            cc.producer(branches_analytics.condition_profile, ""),
+            "condition receipts share_pct lanes verdict",
+        ),
+        cc.table(
+            "entity-mix",
+            "transfers by what moved",
+            cc.producer(branches_analytics.entity_mix, ""),
+            "entity_kind transfers received cancelled median_transit_days verdict",
+        ),
+        cc.table(
+            "dispatchers",
+            "transfers per dispatcher, still missing",
+            cc.producer(branches_analytics.dispatcher_load, "as_of@"),
+            "dispatched_by dispatched received still_in_transit oldest_in_transit_days verdict",
+            as_of=True,
+        ),
+    )
 
 
 def _register_transfers(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
