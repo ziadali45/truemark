@@ -53,7 +53,7 @@ def test_placer_and_release_profiles(store: Store) -> None:
         store,
         actor=ACTOR,
         customer_id=customer.id,
-        reason="invoice unpaid",
+        reason="overdue balance",
         placed_on="2026-01-01",
     )
     release_hold(store, actor=ACTOR, hold_id=hold.id, reason="paid", released_on="2026-01-05")
