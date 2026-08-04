@@ -127,3 +127,139 @@ def repeat_holds(store: Store, *, as_of: str, minimum: int = 2) -> list[RepeatHo
             )
         )
     return sorted(rows, key=lambda row: (-row.holds, row.customer_id))
+
+
+class PlacerLoad(NamedTuple):
+    placed_by: str
+    holds_placed: int
+    customers: int
+    still_active: int
+    median_days_held: float | None
+    verdict: str
+
+
+def placer_load(store: Store, *, as_of: str) -> list[PlacerLoad]:
+    """Who places holds, and whether theirs get released.
+
+    Holds are a strong lever; concentration in one person
+    means credit judgement has a single point of failure,
+    and holds that never release under one placer suggest
+    the release conversation is not happening.
+    """
+    day = parse_date("as_of", as_of)
+    grouped: dict[str, list[CreditHold]] = {}
+    for hold in _holds(store):
+        grouped.setdefault(hold.placed_by, []).append(hold)
+    rows: list[PlacerLoad] = []
+    total = sum(len(holds) for holds in grouped.values())
+    for placer, holds in grouped.items():
+        spans = [((h.released_on or day) - h.placed_on).days for h in holds]
+        active = sum(1 for hold in holds if hold.status == "active")
+        if total and len(holds) * 2 > total and len(grouped) > 1:
+            verdict = "one judgement carries credit"
+        elif active == len(holds) and len(holds) >= 3:
+            verdict = "holds never released"
+        elif spans and median(spans) > 180:
+            verdict = "long holds under this placer"
+        else:
+            verdict = "ordinary load"
+        rows.append(
+            PlacerLoad(
+                placed_by=placer,
+                holds_placed=len(holds),
+                customers=len({hold.customer_id for hold in holds}),
+                still_active=active,
+                median_days_held=float(median(spans)) if spans else None,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.holds_placed, row.placed_by))
+
+
+class ActiveHoldAge(NamedTuple):
+    customer_id: int
+    source: str
+    placed_on: str
+    age_days: int
+    reason: str
+    verdict: str
+
+
+def active_hold_ageing(store: Store, *, as_of: str) -> list[ActiveHoldAge]:
+    """Every active hold by age, oldest first.
+
+    The active list is a work queue: oldest holds are
+    either customers lost already or releases nobody
+    processed. Reason rides along so the call starts
+    informed.
+    """
+    day = parse_date("as_of", as_of)
+    rows: list[ActiveHoldAge] = []
+    for hold in _holds(store):
+        if hold.status != "active":
+            continue
+        age = (day - hold.placed_on).days
+        if age > 365:
+            verdict = "held over a year"
+        elif age > 180:
+            verdict = "release conversation overdue"
+        elif age > 90:
+            verdict = "ageing hold"
+        else:
+            verdict = "recent hold"
+        rows.append(
+            ActiveHoldAge(
+                customer_id=hold.customer_id,
+                source=hold.source,
+                placed_on=hold.placed_on.isoformat(),
+                age_days=age,
+                reason=hold.reason,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.age_days, row.customer_id))
+
+
+class ReleaseProfile(NamedTuple):
+    released_by: str
+    releases: int
+    median_days_held: float | None
+    quick_releases: int
+    verdict: str
+
+
+def release_profile(store: Store) -> list[ReleaseProfile]:
+    """Who releases holds, and how quickly after placement.
+
+    A hold released within days, repeatedly, was either
+    placed in error or released under pressure; either
+    pattern weakens the lever for everyone else.
+    """
+    grouped: dict[str, list[CreditHold]] = {}
+    for hold in _holds(store):
+        if hold.status == "released" and hold.released_on is not None:
+            grouped.setdefault(hold.released_by or "(unrecorded)", []).append(hold)
+    rows: list[ReleaseProfile] = []
+    for releaser, holds in grouped.items():
+        spans = [
+            (hold.released_on - hold.placed_on).days
+            for hold in holds
+            if hold.released_on is not None
+        ]
+        quick = sum(1 for span in spans if span <= 7)
+        if quick and quick * 2 >= len(holds) and len(holds) >= 2:
+            verdict = "holds released within days"
+        elif spans and median(spans) > 180:
+            verdict = "releases only after quarters"
+        else:
+            verdict = "ordinary releases"
+        rows.append(
+            ReleaseProfile(
+                released_by=releaser,
+                releases=len(holds),
+                median_days_held=float(median(spans)) if spans else None,
+                quick_releases=quick,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.releases, row.released_by))
