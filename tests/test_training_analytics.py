@@ -1,0 +1,65 @@
+"""Training analytics: providers, outcomes, recency, gaps."""
+
+from helpers import ACTOR, make_technician
+from truemark.store import Store
+from truemark.training import record_training
+from truemark.training_analytics import (
+    certificate_gaps,
+    course_outcomes,
+    hours_concentration,
+    provider_mix,
+    training_recency,
+)
+
+
+def train(
+    store: Store,
+    technician_id: int,
+    *,
+    course: str = "Pressure Basics",
+    provider: str = "Acme Training",
+    completed_on: str = "2026-06-01",
+    hours: float = 8.0,
+    outcome: str = "pass",
+    certificate_ref: str = "",
+) -> None:
+    record_training(
+        store,
+        actor=ACTOR,
+        technician_id=technician_id,
+        course=course,
+        completed_on=completed_on,
+        hours=hours,
+        outcome=outcome,
+        provider=provider,
+        certificate_ref=certificate_ref,
+    )
+
+
+def test_provider_course_and_gaps(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=3)
+    train(store, tech.id)
+    train(store, tech.id, outcome="fail", completed_on="2026-07-01")
+    mix = provider_mix(store)
+    assert mix[0].provider == "Acme Training"
+    assert mix[0].pass_pct == 50.0
+    assert mix[0].hours == 16.0
+    outcomes = course_outcomes(store)
+    assert outcomes[0].attempts == 2
+    assert outcomes[0].pass_pct == 50.0
+    gaps = certificate_gaps(store)
+    assert gaps[0].missing_certificate_ref == 1
+    assert gaps[0].verdict == "no certificates on file"
+
+
+def test_recency_and_concentration(store: Store) -> None:
+    stale = make_technician(store, code="T01", level=3)
+    fresh = make_technician(store, code="T02", level=2)
+    train(store, stale.id, completed_on="2024-01-01", hours=40.0)
+    train(store, fresh.id, completed_on="2026-11-01", hours=8.0)
+    recency = training_recency(store, as_of="2026-12-01")
+    assert recency[0].technician_id == stale.id
+    assert recency[0].verdict == "untrained for two years"
+    concentration = hours_concentration(store)
+    assert concentration[0].technician_id == stale.id
+    assert concentration[0].total_hours == 40.0
