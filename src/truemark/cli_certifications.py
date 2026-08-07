@@ -2,7 +2,13 @@
 
 import argparse
 
-from truemark import certifications, certifications_analytics, certifications_report, training
+from truemark import (
+    certifications,
+    certifications_analytics,
+    certifications_report,
+    training,
+    training_analytics,
+)
 from truemark import cli_common as cc
 from truemark.store import Store
 
@@ -149,3 +155,37 @@ def _register_training(
         ["technician_code", "courses", "passed", "failed", "total_hours", "latest_on"],
     )
     parser.add_argument("--since", help="only training completed on/after YYYY-MM-DD")
+    cc.tables(
+        group,
+        cc.table(
+            "providers",
+            "training volume and pass rate per provider",
+            cc.producer(training_analytics.provider_mix, ""),
+            "provider records technicians hours pass_pct verdict",
+        ),
+        cc.table(
+            "courses",
+            "pass and fail pattern per course",
+            cc.producer(training_analytics.course_outcomes, ""),
+            "course attempts passed failed attended_only pass_pct verdict",
+        ),
+        cc.table(
+            "recency",
+            "how long since each technician trained",
+            cc.producer(training_analytics.training_recency, "as_of@"),
+            "technician_id records latest_on days_since hours_last_year verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "certificate-gaps",
+            "passes without a certificate reference",
+            cc.producer(training_analytics.certificate_gaps, ""),
+            "course passed missing_certificate_ref complete_pct verdict",
+        ),
+        cc.table(
+            "concentration",
+            "training hours share per technician",
+            cc.producer(training_analytics.hours_concentration, ""),
+            "technician_id total_hours share_pct courses verdict",
+        ),
+    )

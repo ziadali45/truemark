@@ -1001,7 +1001,12 @@ adding or removing a command without updating this page fails the suite.
 - `truemark training-plan show`
 - `truemark training-plan summary`
 - `truemark training-plan waive`
+- `truemark training certificate-gaps`
+- `truemark training concentration`
+- `truemark training courses`
 - `truemark training list`
+- `truemark training providers`
+- `truemark training recency`
 - `truemark training record`
 - `truemark training summary`
 - `truemark transfer cancel`
