@@ -57,6 +57,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.producer(credit_analytics.repeat_holds, "as_of@ minimum#~2"),
             "customer_id holds active_now total_days_held sources latest_placed_on verdict",
             as_of=True,
+            optional_flags=("--minimum",),
         ),
         cc.table(
             "hold-placers",

@@ -72,7 +72,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "stocked items nobody issues",
             cc.producer(analytics.dead_stock, "as_of@ quiet_days#~180"),
             "code balance last_issue_on days_since_issue verdict",
-            {"as_of": True},
+            {"as_of": True, "optional_flags": ("--quiet-days",)},
         ),
         (
             "price-drift",

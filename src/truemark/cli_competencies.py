@@ -95,7 +95,8 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         cc.producer(competencies_analytics.expiry_wave, "as_of@ quarters#~8"),
         cc.cols("quarter expiring technicians sole_holder_types cumulative_pct verdict"),
     )
-    cc.add_leaf(group, "expiry-wave", "expiries quarter by quarter", wave, as_of=True)
+    parser = cc.add_leaf(group, "expiry-wave", "expiries quarter by quarter", wave, as_of=True)
+    parser.add_argument("--quarters", type=int, help="quarters ahead, default 8")
     progression = cc.table_handler(
         cc.producer(competencies_analytics.technician_progression, "as_of@"),
         cc.cols(

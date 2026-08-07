@@ -123,6 +123,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 cc.producer(analytics.renewal_pipeline, "as_of@ within_days#~180"),
                 "code customer_id status ends_on days_left items annual_value_cents verdict",
                 as_of=True,
+                optional_flags=("--within-days",),
             ),
             cc.table(
                 "concentration",
@@ -142,6 +143,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 cc.producer(analytics.due_load, "as_of@ months#~6"),
                 "month items_due contracts value_cents overdue_items verdict",
                 as_of=True,
+                optional_flags=("--months",),
             ),
             cc.table(
                 "dormant",

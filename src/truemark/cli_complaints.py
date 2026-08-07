@@ -184,6 +184,7 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 "customers who complained more than once",
                 cc.producer(analytics.repeat_customers, "minimum#~2"),
                 "customer_id complaints open_complaints critical categories latest_on verdict",
+                optional_flags=("--minimum",),
             ),
             cc.table(
                 "channels",
