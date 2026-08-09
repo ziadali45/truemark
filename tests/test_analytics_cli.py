@@ -85,3 +85,53 @@ def test_people_analytics_leaves(lab_db: Path, capsys: pytest.CaptureFixture[str
     assert isinstance(validity, list)
     revocations = cli_json(lab_db, capsys, "certification", "revocations")
     assert revocations == []
+
+
+def test_audit_and_branch_analytics_leaves(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pace = cli_json(lab_db, capsys, "internal-audit", "closure-pace", *AS_OF)
+    assert {row["severity"] for row in pace} == {"observation", "minor", "major"}
+    auditors = cli_json(lab_db, capsys, "internal-audit", "auditors")
+    assert isinstance(auditors, list)
+    evidence = cli_json(lab_db, capsys, "internal-audit", "evidence-quality")
+    assert len(evidence) == 3
+    scopes = cli_json(lab_db, capsys, "internal-audit", "scope-load", *AS_OF)
+    assert isinstance(scopes, list)
+    bands = cli_json(lab_db, capsys, "internal-audit", "ageing-bands", *AS_OF)
+    assert len(bands) == 4
+    routes = cli_json(lab_db, capsys, "branch", "route-pace")
+    assert isinstance(routes, list)
+    flow = cli_json(lab_db, capsys, "branch", "flow", *AS_OF)
+    assert isinstance(flow, list)
+    condition = cli_json(lab_db, capsys, "branch", "condition")
+    assert isinstance(condition, list)
+    entities = cli_json(lab_db, capsys, "branch", "entity-mix")
+    assert isinstance(entities, list)
+    dispatchers = cli_json(lab_db, capsys, "branch", "dispatchers", *AS_OF)
+    assert isinstance(dispatchers, list)
+
+
+def test_credit_and_training_analytics_leaves(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    duration = cli_json(lab_db, capsys, "customer", "hold-duration", *AS_OF)
+    assert {row["source"] for row in duration} == {"manual", "level4"}
+    repeats = cli_json(lab_db, capsys, "customer", "repeat-holds", *AS_OF)
+    assert repeats == []
+    placers = cli_json(lab_db, capsys, "customer", "hold-placers", *AS_OF)
+    assert isinstance(placers, list)
+    active = cli_json(lab_db, capsys, "customer", "active-holds", *AS_OF)
+    assert isinstance(active, list)
+    releases = cli_json(lab_db, capsys, "customer", "hold-releases")
+    assert isinstance(releases, list)
+    providers = cli_json(lab_db, capsys, "training", "providers")
+    assert isinstance(providers, list)
+    courses = cli_json(lab_db, capsys, "training", "courses")
+    assert isinstance(courses, list)
+    recency = cli_json(lab_db, capsys, "training", "recency", *AS_OF)
+    assert isinstance(recency, list)
+    gaps = cli_json(lab_db, capsys, "training", "certificate-gaps")
+    assert isinstance(gaps, list)
+    concentration = cli_json(lab_db, capsys, "training", "concentration")
+    assert isinstance(concentration, list)
