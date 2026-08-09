@@ -288,3 +288,105 @@ def satisfaction_profile(store: Store) -> list[SatisfactionProfile]:
             )
         )
     return sorted(rows, key=lambda row: (row.mean_satisfaction is None, row.mean_satisfaction or 0))
+
+
+class BreachRow(NamedTuple):
+    code: str
+    severity: str
+    owner: str
+    response_due_on: str
+    days_left: int
+    status: str
+    action: str
+
+
+def breach_queue(store: Store, *, as_of: str, within_days: int = 3) -> list[BreachRow]:
+    """Open complaints whose response deadline is near or past.
+
+    Ageing lists everything open; the breach queue is the
+    short list that changes today. Unacknowledged rows
+    outrank acknowledged ones at the same deadline,
+    because the customer has not even heard back.
+    """
+    if within_days < 0 or within_days > 30:
+        raise ValidationError("within_days must be between 0 and 30")
+    day = parse_date("as_of", as_of)
+    rows: list[BreachRow] = []
+    for complaint in _all(store):
+        if complaint.status not in OPEN_STATUSES or complaint.responded_on is not None:
+            continue
+        if complaint.response_due_on is None:
+            continue
+        days_left = (complaint.response_due_on - day).days
+        if days_left > within_days:
+            continue
+        if complaint.acknowledged_on is None:
+            action = "acknowledge today"
+        elif days_left < 0:
+            action = "respond and apologise for delay"
+        elif days_left == 0:
+            action = "respond today"
+        else:
+            action = "draft the response now"
+        rows.append(
+            BreachRow(
+                code=complaint.code,
+                severity=complaint.severity,
+                owner=complaint.owner or "(unassigned)",
+                response_due_on=complaint.response_due_on.isoformat(),
+                days_left=days_left,
+                status=complaint.status,
+                action=action,
+            )
+        )
+    return sorted(rows, key=lambda row: (row.days_left, row.code))
+
+
+class CategoryPace(NamedTuple):
+    category: str
+    complaints: int
+    open_complaints: int
+    median_close_days: float | None
+    critical: int
+    verdict: str
+
+
+def category_pace(store: Store) -> list[CategoryPace]:
+    """Complaint volume and closure pace per category.
+
+    Turnaround complaints that close slowly while billing
+    closes fast point at operations, not at the complaints
+    desk. Critical count rides along so a small category
+    with severe cases is not averaged away.
+    """
+    grouped: dict[str, list[Complaint]] = {}
+    for complaint in _all(store):
+        grouped.setdefault(complaint.category, []).append(complaint)
+    rows: list[CategoryPace] = []
+    for category, mine in grouped.items():
+        close_days = [
+            (c.closed_on - c.received_on).days
+            for c in mine
+            if c.status == "closed" and c.closed_on is not None
+        ]
+        median_close = float(median(close_days)) if close_days else None
+        critical = sum(1 for c in mine if c.severity == "critical")
+        if critical and len(mine) <= 3:
+            verdict = "small category, severe cases"
+        elif median_close is not None and median_close > 30:
+            verdict = "closes slowly"
+        elif not close_days and mine:
+            verdict = "nothing closed yet"
+        else:
+            verdict = "ordinary pace"
+        rows.append(
+            CategoryPace(
+                category=category,
+                complaints=len(mine),
+                open_complaints=sum(1 for c in mine if c.status in OPEN_STATUSES),
+                median_close_days=median_close,
+                critical=critical,
+                verdict=verdict,
+            )
+        )
+    return sorted(rows, key=lambda row: (-row.complaints, row.category))
