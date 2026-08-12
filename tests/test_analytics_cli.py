@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import cli_json
+from helpers import cli_json, command_json
 
 AS_OF = ("--as-of", "2026-12-20")
 
@@ -135,3 +135,32 @@ def test_credit_and_training_analytics_leaves(
     assert isinstance(gaps, list)
     concentration = cli_json(lab_db, capsys, "training", "concentration")
     assert isinstance(concentration, list)
+
+
+def test_analytics_leaves_read_seeded_rows(
+    lab_db: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command_json(
+        lab_db,
+        capsys,
+        "complaint receive --actor alice --customer 1 --code CMP-CLI"
+        " --on 2026-12-01 --channel email --category turnaround"
+        " --description late --severity critical",
+    )
+    queue = cli_json(lab_db, capsys, "complaint", "breach-queue", *AS_OF)
+    assert queue[0]["code"] == "CMP-CLI"
+    assert queue[0]["action"] == "acknowledge today"
+    pace = cli_json(lab_db, capsys, "complaint", "category-pace")
+    assert pace[0]["category"] == "turnaround"
+    assert pace[0]["critical"] == 1
+    command_json(
+        lab_db,
+        capsys,
+        "consumable create --actor alice --code WIPE-CLI --name Wipes"
+        " --unit pack --reorder-level 2",
+    )
+    items = cli_json(lab_db, capsys, "consumable", "stock")
+    wipe = next(row for row in items if row["code"] == "WIPE-CLI")
+    assert wipe["balance"] == 0
+    dead = cli_json(lab_db, capsys, "consumable", "dead-stock", *AS_OF)
+    assert all(row["code"] != "WIPE-CLI" for row in dead)
