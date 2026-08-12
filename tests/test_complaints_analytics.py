@@ -5,6 +5,8 @@ import pytest
 from helpers import ACTOR, make_customer
 from truemark.complaints import receive_complaint
 from truemark.complaints_analytics import (
+    breach_queue,
+    category_pace,
     channel_mix,
     owner_load,
     repeat_customers,
@@ -118,3 +120,26 @@ def test_satisfaction_profile_counts_unscored_closures(store: Store) -> None:
     assert profile[0].mean_satisfaction == 2.0
     assert profile[0].low_scores == 1
     assert profile[0].verdict == "answered, not resolved"
+
+
+def test_breach_queue_and_category_pace(store: Store) -> None:
+    customer = make_customer(store)
+    receive(store, customer.id, "CMP-DUE", severity="critical")
+    receive(
+        store,
+        customer.id,
+        "CMP-LATER",
+        severity="minor",
+        category="billing",
+        received_on="2026-12-01",
+    )
+    queue = breach_queue(store, as_of="2026-12-02", within_days=3)
+    assert [row.code for row in queue] == ["CMP-DUE"]
+    assert queue[0].days_left == 1
+    assert queue[0].action == "acknowledge today"
+    with pytest.raises(ValidationError):
+        breach_queue(store, as_of="2026-12-02", within_days=99)
+    pace = {row.category: row for row in category_pace(store)}
+    assert pace["turnaround"].critical == 1
+    assert pace["turnaround"].verdict == "small category, severe cases"
+    assert pace["billing"].open_complaints == 1

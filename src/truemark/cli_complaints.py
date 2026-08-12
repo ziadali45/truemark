@@ -198,6 +198,20 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 cc.producer(analytics.satisfaction_profile, ""),
                 "category closed scored mean_satisfaction low_scores verdict",
             ),
+            cc.table(
+                "breach-queue",
+                "response deadlines near or past",
+                cc.producer(analytics.breach_queue, "as_of@ within_days#~3"),
+                "code severity owner response_due_on days_left status action",
+                as_of=True,
+                optional_flags=("--within-days",),
+            ),
+            cc.table(
+                "category-pace",
+                "complaint volume and closure pace per category",
+                cc.producer(analytics.category_pace, ""),
+                "category complaints open_complaints median_close_days critical verdict",
+            ),
         ],
     )
     cc.add_date_range(tables["trend"])

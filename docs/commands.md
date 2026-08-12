@@ -199,6 +199,8 @@ adding or removing a command without updating this page fails the suite.
 - `truemark checklist templates`
 - `truemark complaint acknowledge`
 - `truemark complaint ageing`
+- `truemark complaint breach-queue`
+- `truemark complaint category-pace`
 - `truemark complaint channels`
 - `truemark complaint classification`
 - `truemark complaint classify`
