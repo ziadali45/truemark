@@ -190,9 +190,13 @@ def test_handbook_chapters_both_present_in_order() -> None:
     chapter_ten = next(
         index for index, heading in enumerate(headings) if heading.startswith("## Chapter 10")
     )
+    chapter_eleven = next(
+        index for index, heading in enumerate(headings) if heading.startswith("## Chapter 11")
+    )
     assert chapter_two < chapter_three < chapter_four < chapter_five < chapter_six
     assert chapter_six < chapter_seven < chapter_eight < chapter_nine < chapter_ten
-    assert chapter_ten == len(headings) - 1
+    assert chapter_ten < chapter_eleven
+    assert chapter_eleven == len(headings) - 1
 
 
 def test_handbook_named_commands_grew_with_chapter_two() -> None:

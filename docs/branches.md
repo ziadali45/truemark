@@ -55,3 +55,11 @@ to the single amount one branch still owes the other.
 and overdue work. `branch consolidation` rolls every branch up
 into one table, including an UNSCOPED row for records that do
 not belong to any site yet.
+
+Transfer analytics read movement between sites:
+`branch route-pace` judges each lane against its own
+expected dates, `branch flow` names branches that only
+send or only receive, `branch condition` turns receipt
+damage into a rate per lane, `branch entity-mix`
+separates standards from instruments, and
+`branch dispatchers` names whose shipments are missing.

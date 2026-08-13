@@ -81,7 +81,7 @@ def test_planning_guide_covers_interval_commands() -> None:
 
 
 def test_planning_guide_covers_complaint_commands() -> None:
-    _assert_group_covered("complaint ", 17)
+    _assert_group_covered("complaint ", 24)
     text = _guide()
     assert "critical two" in text
     assert "Closing requires corrective" in text

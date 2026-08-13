@@ -30,7 +30,10 @@ across audits, with repeat-after-closure flagged),
 qualifying repeat is frozen with `internal-audit finding-escalate`,
 listed by `internal-audit finding-escalations`, summarised by
 level with `internal-audit escalation-summary` and worked through
-`internal-audit finding-escalation-transition`.
+`internal-audit finding-escalation-transition`. Audit analytics
+judge the system: `internal-audit closure-pace`,
+`internal-audit auditors`, `internal-audit evidence-quality`,
+`internal-audit scope-load` and `internal-audit ageing-bands`.
 
 Corrective and preventive actions live under CAPA: `capa create`
 links an action to a finding, a nonconformance, or both, with an
@@ -141,6 +144,9 @@ Draft revisions carry ordered sections: `document section-add`,
 a draft, and they freeze once approval starts.
 `document diff` and `document diff-summary` compare two
 revisions section by section before sign-off.
+`document cadence`, `document approval-latency`,
+`document owner-portfolio`, `document kind-mix` and
+`document unapproved` judge the library.
 `document approval-workload`, `document approval-aging` and
 `document approval-summary` report pending steps per
 assignee, ageing past due, rejection share and cycle days.
@@ -150,8 +156,14 @@ assignee, ageing past due, rejection share and cycle days.
 `certification record` stores an external credential with issuer
 and expiry; `certification revoke`, `certification list`,
 `certification expiring` and `certification coverage` manage its
-lifecycle. `training record`, `training list` and
-`training summary` track courses and hours per technician.
+lifecycle. `certification issuers`, `certification titles`,
+`certification portfolios`, `certification validity` and
+`certification revocations` judge the credential book.
+`training record`, `training list` and
+`training summary` track courses and hours per technician;
+`training providers`, `training courses`, `training recency`,
+`training certificate-gaps` and `training concentration`
+judge whether training lands.
 
 `authorization grant` authorizes a technician for one procedure
 until an expiry date. Once any authorization exists for a
@@ -177,6 +189,10 @@ investigation, or of a rejected complaint, is refused).
 `complaint unclassified` queues complaints still missing one,
 and `complaint trend` plus `complaint taxonomy-summary` trend
 causes by receipt month and category for management review.
+Complaint analytics judge handling: `complaint pace`,
+`complaint owners`, `complaint repeats`, `complaint channels`,
+`complaint satisfaction`, `complaint breach-queue` and
+`complaint category-pace`.
 
 ## Method validation
 
