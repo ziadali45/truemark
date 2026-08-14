@@ -1,0 +1,66 @@
+"""Credit analytics: duration, repeats, placers, ageing, releases."""
+
+import pytest
+
+from helpers import ACTOR, make_customer
+from truemark.credit_analytics import (
+    active_hold_ageing,
+    hold_duration,
+    placer_load,
+    release_profile,
+    repeat_holds,
+)
+from truemark.credit_holds import place_hold, release_hold
+from truemark.errors import ValidationError
+from truemark.store import Store
+
+
+def test_duration_repeats_and_ageing(store: Store) -> None:
+    customer = make_customer(store)
+    first = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="invoice unpaid",
+        placed_on="2026-01-01",
+    )
+    release_hold(store, actor=ACTOR, hold_id=first.id, reason="paid", released_on="2026-02-01")
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="unpaid again",
+        placed_on="2026-03-01",
+    )
+    duration = {row.source: row for row in hold_duration(store, as_of="2026-12-01")}
+    assert duration["manual"].holds == 2
+    assert duration["manual"].active == 1
+    assert duration["level4"].verdict == "never used"
+    repeats = repeat_holds(store, as_of="2026-12-01")
+    assert repeats[0].holds == 2
+    assert repeats[0].active_now is True
+    assert repeats[0].verdict == "repeat and currently held"
+    with pytest.raises(ValidationError):
+        repeat_holds(store, as_of="2026-12-01", minimum=1)
+    ageing = active_hold_ageing(store, as_of="2026-12-01")
+    assert ageing[0].age_days == 275
+    assert ageing[0].verdict == "release conversation overdue"
+
+
+def test_placer_and_release_profiles(store: Store) -> None:
+    customer = make_customer(store)
+    hold = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="overdue balance",
+        placed_on="2026-01-01",
+    )
+    release_hold(store, actor=ACTOR, hold_id=hold.id, reason="paid", released_on="2026-01-05")
+    placers = placer_load(store, as_of="2026-06-01")
+    assert placers[0].holds_placed == 1
+    assert placers[0].still_active == 0
+    releases = release_profile(store)
+    assert releases[0].releases == 1
+    assert releases[0].quick_releases == 1
+    assert releases[0].median_days_held == 4.0

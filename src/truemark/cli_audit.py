@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import (
+    audit_analytics,
     audit_findings,
     audit_planning,
     audit_programme,
@@ -50,6 +51,42 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ["code", "title", "lead_auditor", "planned_on", "days_until"],
         as_of=True,
         within_days=90,
+    )
+    cc.tables(
+        group,
+        cc.table(
+            "closure-pace",
+            "finding closure pace per severity",
+            cc.producer(audit_analytics.closure_pace, "as_of@"),
+            "severity raised closed open_findings median_close_days oldest_open_days verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "auditors",
+            "audits and finding yield per lead auditor",
+            cc.producer(audit_analytics.auditor_load, ""),
+            "lead_auditor audits completed findings majors findings_per_audit verdict",
+        ),
+        cc.table(
+            "evidence-quality",
+            "findings missing clause or evidence",
+            cc.producer(audit_analytics.evidence_quality, ""),
+            "severity findings missing_clause missing_evidence complete_pct verdict",
+        ),
+        cc.table(
+            "scope-load",
+            "audit attention per scope",
+            cc.producer(audit_analytics.scope_load, "as_of@"),
+            "scope audits completed findings majors last_completed_on verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "ageing-bands",
+            "open findings by age band",
+            cc.producer(audit_analytics.finding_ageing_buckets, "as_of@"),
+            "bucket open_findings majors share_pct verdict",
+            as_of=True,
+        ),
     )
     programme = cc.fields_handler(cc.producer(audit_programme.programme_completion, "year"))
     parser = cc.add_leaf(group, "programme", "annual programme completion", programme)

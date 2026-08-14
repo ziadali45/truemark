@@ -3,6 +3,7 @@
 import argparse
 
 from truemark import accreditation_readiness as readiness
+from truemark import accreditation_renewal, accreditation_risk
 from truemark import cli_common as cc
 from truemark.accreditation import create_scope, get_scope
 from truemark.accreditation_assessments import list_assessments, record_assessment
@@ -169,7 +170,7 @@ def _register_readiness(
         group,
         "renewal-plan",
         "dated renewal tasks per expiring scope",
-        cc.producer(readiness.renewal_plan, "as_of@ within_days"),
+        cc.producer(accreditation_renewal.renewal_plan, "as_of@ within_days"),
         cc.cols("scope_code task due_on days_left overdue"),
         as_of=True,
     )
@@ -178,14 +179,14 @@ def _register_readiness(
         group,
         "assessment-outcomes",
         "assessment outcomes across scopes, adverse first",
-        cc.producer(readiness.assessment_outcomes, ""),
+        cc.producer(accreditation_renewal.assessment_outcomes, ""),
         cc.cols("outcome assessments scopes latest_on share_pct"),
     )
     cc.add_table_leaf(
         group,
         "certificates",
         "scopes grouped by certificate reference",
-        cc.producer(readiness.certificate_register, "as_of@"),
+        cc.producer(accreditation_renewal.certificate_register, "as_of@"),
         cc.cols("certificate_ref accrediting_body scopes nearest_expiry verdict"),
         as_of=True,
     )
@@ -193,7 +194,7 @@ def _register_readiness(
         group,
         "assessor-history",
         "assessment pattern per assessor",
-        cc.producer(readiness.assessor_history, "as_of@"),
+        cc.producer(accreditation_renewal.assessor_history, "as_of@"),
         cc.cols("assessor assessments scopes_seen adverse overdue_followups verdict"),
         as_of=True,
     )
@@ -201,7 +202,7 @@ def _register_readiness(
         group,
         "validity-timeline",
         "scope expiries bucketed by quarter",
-        cc.producer(readiness.validity_timeline, "as_of@ quarters"),
+        cc.producer(accreditation_renewal.validity_timeline, "as_of@ quarters"),
         cc.cols("quarter scopes_expiring cumulative_scopes cumulative_pct verdict"),
         as_of=True,
     )
@@ -210,7 +211,7 @@ def _register_readiness(
         group,
         "parameter-depth",
         "how deep each accredited parameter is",
-        cc.producer(readiness.parameter_depth, "as_of@"),
+        cc.producer(accreditation_risk.parameter_depth, "as_of@"),
         cc.cols("parameter unit active_scopes covered_width widest_scope verdict"),
         as_of=True,
     )
@@ -218,7 +219,7 @@ def _register_readiness(
         group,
         "claim-risk",
         "scopes ranked by claim risk",
-        cc.producer(readiness.claim_risk_register, "as_of@ limit#~20"),
+        cc.producer(accreditation_risk.claim_risk_register, "as_of@ limit#~20"),
         cc.cols("scope_code parameter status risk_score drivers verdict"),
         as_of=True,
         optional_flags=("--limit",),

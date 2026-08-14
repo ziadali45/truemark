@@ -16,6 +16,7 @@ rather than to a description typed from memory days later.
 import argparse
 
 from truemark import cli_common as cc
+from truemark import complaints_analytics as analytics
 from truemark import complaints_taxonomy as tax
 from truemark import complaints_workflow as wf
 from truemark.complaints import (
@@ -162,6 +163,54 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 "complaints missing a root-cause classification",
                 cc.producer(tax.unclassified_complaints, ""),
                 "complaint_id complaint_code status severity received_on",
+            ),
+            cc.table(
+                "pace",
+                "acknowledgement and response pace per severity",
+                cc.producer(analytics.response_pace, ""),
+                "severity complaints acknowledged median_ack_days responded"
+                " median_response_days on_time_pct verdict",
+            ),
+            cc.table(
+                "owners",
+                "open complaint queue per owner",
+                cc.producer(analytics.owner_load, "as_of@"),
+                "owner open_complaints overdue_responses critical_open closed"
+                " median_close_days risk",
+                as_of=True,
+            ),
+            cc.table(
+                "repeats",
+                "customers who complained more than once",
+                cc.producer(analytics.repeat_customers, "minimum#~2"),
+                "customer_id complaints open_complaints critical categories latest_on verdict",
+                optional_flags=("--minimum",),
+            ),
+            cc.table(
+                "channels",
+                "complaint channel mix and pace",
+                cc.producer(analytics.channel_mix, ""),
+                "channel complaints share_pct critical median_response_days verdict",
+            ),
+            cc.table(
+                "satisfaction",
+                "closure satisfaction per category",
+                cc.producer(analytics.satisfaction_profile, ""),
+                "category closed scored mean_satisfaction low_scores verdict",
+            ),
+            cc.table(
+                "breach-queue",
+                "response deadlines near or past",
+                cc.producer(analytics.breach_queue, "as_of@ within_days#~3"),
+                "code severity owner response_due_on days_left status action",
+                as_of=True,
+                optional_flags=("--within-days",),
+            ),
+            cc.table(
+                "category-pace",
+                "complaint volume and closure pace per category",
+                cc.producer(analytics.category_pace, ""),
+                "category complaints open_complaints median_close_days critical verdict",
             ),
         ],
     )

@@ -1,0 +1,58 @@
+"""Audit analytics: pace, auditors, evidence, scopes, ageing."""
+
+from helpers import ACTOR, make_audit, make_finding
+from truemark.audit_analytics import (
+    auditor_load,
+    closure_pace,
+    evidence_quality,
+    finding_ageing_buckets,
+    scope_load,
+)
+from truemark.audit_findings import close_finding, raise_finding
+from truemark.audits import complete_audit
+from truemark.store import Store
+
+
+def test_closure_pace_and_evidence_quality(store: Store) -> None:
+    audit = make_audit(store, started=True)
+    major = make_finding(store, audit.id, code="F-MAJ", severity="major", raised_on="2026-01-05")
+    minor = raise_finding(
+        store,
+        actor=ACTOR,
+        audit_id=audit.id,
+        code="F-MIN",
+        severity="minor",
+        description="Label missing",
+        raised_on="2026-01-05",
+        clause="7.5",
+        evidence="Bench photo 12",
+    )
+    close_finding(
+        store, actor=ACTOR, finding_id=minor.id, closed_on="2026-01-25", closure_note="Fixed"
+    )
+    pace = {row.severity: row for row in closure_pace(store, as_of="2026-12-01")}
+    assert pace["major"].verdict == "major findings ageing"
+    assert pace["minor"].median_close_days == 20.0
+    assert major.status == "open"
+    quality = {row.severity: row for row in evidence_quality(store)}
+    assert quality["major"].verdict == "majors without evidence"
+    assert quality["minor"].complete_pct == 100.0
+
+
+def test_auditor_scope_and_ageing(store: Store) -> None:
+    audit = make_audit(store, planned_on="2026-01-01", started=True)
+    make_finding(store, audit.id, code="F-1", raised_on="2026-01-05")
+    complete_audit(
+        store, actor=ACTOR, audit_id=audit.id, completed_on="2026-01-10", conclusion="Sound"
+    )
+    load = auditor_load(store)
+    assert load[0].lead_auditor == "qm"
+    assert load[0].findings == 1
+    assert load[0].completed == 1
+    scopes = scope_load(store, as_of="2026-06-01")
+    assert scopes[0].scope == "QMS"
+    assert scopes[0].last_completed_on == "2026-01-10"
+    buckets = finding_ageing_buckets(store, as_of="2026-12-01")
+    assert buckets[-1].bucket == "over 180 days"
+    assert buckets[-1].open_findings == 1
+    assert buckets[-1].verdict == "closure system stalled"

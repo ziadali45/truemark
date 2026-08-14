@@ -10,6 +10,7 @@ from datetime import date
 from fractions import Fraction
 
 from truemark import cli_common as cc
+from truemark import contracts_analytics as analytics
 from truemark.contracts import ContractStatus, create_contract, get_contract, list_contracts
 from truemark.contracts_generate import (
     due_items,
@@ -115,7 +116,42 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 cc.producer(due_items, "as_of@"),
                 "contract_code instrument_code next_due_on days_overdue price_cents",
                 as_of=True,
-            )
+            ),
+            cc.table(
+                "renewal-pipeline",
+                "live contracts ending inside a window",
+                cc.producer(analytics.renewal_pipeline, "as_of@ within_days#~180"),
+                "code customer_id status ends_on days_left items annual_value_cents verdict",
+                as_of=True,
+                optional_flags=("--within-days",),
+            ),
+            cc.table(
+                "concentration",
+                "annual contract value per customer",
+                cc.producer(analytics.customer_concentration, ""),
+                "customer_id live_contracts items annual_value_cents share_pct nearest_end verdict",
+            ),
+            cc.table(
+                "interval-mix",
+                "covered items by visit interval",
+                cc.producer(analytics.interval_mix, ""),
+                "interval_months items annual_value_cents mean_price_cents verdict",
+            ),
+            cc.table(
+                "due-load",
+                "contract items due month by month",
+                cc.producer(analytics.due_load, "as_of@ months#~6"),
+                "month items_due contracts value_cents overdue_items verdict",
+                as_of=True,
+                optional_flags=("--months",),
+            ),
+            cc.table(
+                "dormant",
+                "active cover never generating visits",
+                cc.producer(analytics.dormant_contracts, "as_of@"),
+                "code customer_id items never_generated overdue_items annual_value_cents verdict",
+                as_of=True,
+            ),
         ],
     )
     cc.register_leaves(

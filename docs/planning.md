@@ -194,6 +194,13 @@ action, and every transition writes an event and an audit entry.
 - `complaint trend` — root-cause trend by receipt month
 - `complaint unclassified` — complaints missing a classification
 - `complaint taxonomy-summary` — category totals for a period
+- `complaint pace` — acknowledgement and response pace per severity
+- `complaint owners` — open queue per owner
+- `complaint repeats` — customers who complained more than once
+- `complaint channels` — channel mix and pace
+- `complaint satisfaction` — closure satisfaction per category
+- `complaint breach-queue` — response deadlines near or past
+- `complaint category-pace` — volume and closure pace per category
 
 ## Metrics and health
 

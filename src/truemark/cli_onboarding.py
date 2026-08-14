@@ -21,7 +21,7 @@ second week is an owner problem, not a customer problem.
 import argparse
 
 from truemark import cli_common as cc
-from truemark import onboarding, onboarding_analytics
+from truemark import onboarding, onboarding_analytics, onboarding_outlook, onboarding_recovery
 
 _START_SPEC = "actor customer_id:customer code owner started_on target_on note?"
 _COMPLETE_SPEC = "actor onboarding_id:id step_key done_on:on note"
@@ -187,7 +187,7 @@ def _register_analytics(
         group,
         "owner-forecast",
         "expected activations per owner, risk named",
-        cc.producer(onboarding_analytics.owner_forecast, "as_of@"),
+        cc.producer(onboarding_outlook.owner_forecast, "as_of@"),
         cc.cols("owner live_tracks expected_activations_30d overdue_targets risk"),
         as_of=True,
     )
@@ -195,7 +195,7 @@ def _register_analytics(
         group,
         "cohort-quality",
         "monthly cohorts on pace and waiver load",
-        cc.producer(onboarding_analytics.cohort_quality, "limit#~12"),
+        cc.producer(onboarding_outlook.cohort_quality, "limit#~12"),
         cc.cols("cohort started active abandoned waived_steps verdict"),
         optional_flags=("--limit",),
     )
@@ -203,21 +203,21 @@ def _register_analytics(
         group,
         "waivers",
         "which steps get waived, and how often",
-        cc.producer(onboarding_analytics.waiver_analysis, ""),
+        cc.producer(onboarding_outlook.waiver_analysis, ""),
         cc.cols("step_key required settled waived waived_pct verdict"),
     )
     cc.add_table_leaf(
         group,
         "owner-honesty",
         "finished tracks against promised targets",
-        cc.producer(onboarding_analytics.owner_target_honesty, ""),
+        cc.producer(onboarding_outlook.owner_target_honesty, ""),
         cc.cols("owner finished on_target on_target_pct median_slip_days verdict"),
     )
     cc.add_table_leaf(
         group,
         "recovery-queue",
         "live tracks in recovery-call order",
-        cc.producer(onboarding_analytics.recovery_queue, "as_of@ limit#~20"),
+        cc.producer(onboarding_recovery.recovery_queue, "as_of@ limit#~20"),
         cc.cols("code owner next_step days_overdue days_quiet urgency action"),
         as_of=True,
         optional_flags=("--limit",),
@@ -226,21 +226,21 @@ def _register_analytics(
         group,
         "abandonment",
         "where abandoned tracks stopped",
-        cc.producer(onboarding_analytics.abandonment_profile, ""),
+        cc.producer(onboarding_recovery.abandonment_profile, ""),
         cc.cols("step_key abandoned_here share_pct median_days_before_leaving verdict"),
     )
     cc.add_table_leaf(
         group,
         "target-calibration",
         "promised target lengths against actuals",
-        cc.producer(onboarding_analytics.target_calibration, ""),
+        cc.producer(onboarding_recovery.target_calibration, ""),
         cc.cols("promised_days finished median_actual_days on_target_pct verdict"),
     )
     cc.add_table_leaf(
         group,
         "waiting-age",
         "how long live tracks wait at each step",
-        cc.producer(onboarding_analytics.waiting_age, "as_of@"),
+        cc.producer(onboarding_recovery.waiting_age, "as_of@"),
         cc.cols("step_key waiting median_wait_days oldest_wait_days verdict"),
         as_of=True,
     )

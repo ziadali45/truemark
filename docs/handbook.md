@@ -734,3 +734,82 @@ so a plan sold as a hire is not quietly overtime.
 so a queue that never clears outranks a spike.
 `capacity utilisation-stability` separates a plan that
 runs flat from one that lurches between idle and hot.
+
+## Chapter 11: analytics across the registers
+
+Every register in Truemark now carries an analytics view
+that judges the system, not the row. The pattern is the
+same everywhere: counts beside a verdict, so the review
+meeting starts from the rows that need a decision.
+
+Complaints are read for pace and pattern. `complaint pace`
+judges acknowledgement and response against the deadline
+promised at receipt, per severity. `complaint owners`
+names unassigned and overdue queues first.
+`complaint repeats` separates one bad week from a
+relationship that keeps generating complaints, and
+`complaint channels` shows whether audit-raised cases
+wait longest. `complaint satisfaction` counts unscored
+closures beside the mean, `complaint breach-queue` is
+the short list that changes today, and
+`complaint category-pace` points slow categories at
+operations rather than at the complaints desk.
+
+Consumables are read for waste and drift.
+`consumable movement-mix` exposes corrections rivalling
+usage, `consumable waste` weighs expiry and write-downs
+against receipts, and `consumable dead-stock` names
+units nobody issues. `consumable price-drift` compares
+first and latest receipt cost per item, and
+`consumable job-use` shows issued units never charged
+to a job, which flatter job margins.
+
+Contracts are read as a book. `contract renewal-pipeline`
+dates the annual value expiring inside a window,
+`contract concentration` shows how much of the book one
+customer carries, and `contract interval-mix` exposes a
+drift to annual-only visits. `contract due-load` turns
+item intervals into visit months to staff, and
+`contract dormant` names sold cover that never
+generates a visit.
+
+Documents are read for cadence. `document cadence`
+separates churning procedures from forgotten ones,
+`document approval-latency` names approvers whose drafts
+wait for a diary, and `document owner-portfolio` counts
+reviews landing in one quarter. `document kind-mix`
+shows where writing effort goes, and
+`document unapproved` lists active documents staff
+cannot yet work from.
+
+People are read for depth. `competency levels` shows
+whether senior cover is broad or one person deep,
+`competency assessors` names whose judgement the matrix
+rests on, `competency expiry-wave` sizes the
+reassessment programme by quarter, and
+`competency progression` counts level gains per
+technician. `certification issuers` and
+`certification titles` expose dependence on one body
+and single-holder qualifications;
+`certification portfolios`, `certification validity`
+and `certification revocations` complete the credential
+picture. `training providers`, `training courses`,
+`training recency`, `training certificate-gaps` and
+`training concentration` judge whether training lands
+or merely records attendance.
+
+Audits, branches and credit close the loop.
+`internal-audit closure-pace` separates severities that
+close from severities that linger,
+`internal-audit auditors` reads finding yield per lead,
+`internal-audit evidence-quality` counts findings an
+assessor could not retrace, `internal-audit scope-load`
+names stale coverage, and `internal-audit ageing-bands`
+shows a closure system that stopped. `branch route-pace`,
+`branch flow`, `branch condition`, `branch entity-mix`
+and `branch dispatchers` read movement between sites:
+late lanes, one-way branches, damage rates and missing
+shipments with a name attached. `customer hold-duration`,
+`customer repeat-holds`, `customer hold-placers`,
+`customer active-holds` and `customer hold-releases`
+ask whether credit holds work, or merely accumulate.

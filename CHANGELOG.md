@@ -5,8 +5,15 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.11.0] - 2024-12-26
+
 ### Added
 
+- Analytics across the registers: complaints, consumables,
+  contracts, documents, competencies, certifications,
+  training, internal audits, branches and credit holds each
+  gain verdict-bearing analytics leaves. Handbook chapter 11
+  covers the pattern.
 - Accreditation readiness depth: expiry horizon with buckets,
   coverage gaps over a requested interval, per-parameter
   standing claim, CMC profile points, and a ready/at-risk/

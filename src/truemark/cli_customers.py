@@ -3,7 +3,7 @@
 import argparse
 
 from truemark import cli_common as cc
-from truemark import credit_holds
+from truemark import credit_analytics, credit_holds
 from truemark.capacity import set_weekly_capacity
 from truemark.cli_common import add_group, producer
 from truemark.credit import set_credit_terms
@@ -43,6 +43,41 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             cc.producer(credit_holds.list_holds, "customer_id:id"),
             "id invoice_id source status reason placed_on released_on release_reason",
             id_scoped=True,
+        ),
+        cc.table(
+            "hold-duration",
+            "how long credit holds last by source",
+            cc.producer(credit_analytics.hold_duration, "as_of@"),
+            "source holds active released median_days_held longest_days_held verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "repeat-holds",
+            "customers held more than once",
+            cc.producer(credit_analytics.repeat_holds, "as_of@ minimum#~2"),
+            "customer_id holds active_now total_days_held sources latest_placed_on verdict",
+            as_of=True,
+            optional_flags=("--minimum",),
+        ),
+        cc.table(
+            "hold-placers",
+            "who places credit holds",
+            cc.producer(credit_analytics.placer_load, "as_of@"),
+            "placed_by holds_placed customers still_active median_days_held verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "active-holds",
+            "active credit holds by age",
+            cc.producer(credit_analytics.active_hold_ageing, "as_of@"),
+            "customer_id source placed_on age_days reason verdict",
+            as_of=True,
+        ),
+        cc.table(
+            "hold-releases",
+            "who releases credit holds",
+            cc.producer(credit_analytics.release_profile, ""),
+            "released_by releases median_days_held quick_releases verdict",
         ),
     )
     leaves = cc.leaves(

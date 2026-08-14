@@ -10,6 +10,7 @@ import argparse
 from truemark import cli_common as cc
 from truemark import (
     competencies,
+    competencies_analytics,
     competencies_booking,
     competencies_forecast,
     competencies_report,
@@ -80,6 +81,30 @@ def register(subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         group, "renewals", "renewals due, sole holders first", renewals, as_of=True
     )
     parser.add_argument("--within-days", type=int, help="horizon days, default 90")
+    levels = cc.table_handler(
+        cc.producer(competencies_analytics.level_distribution, "as_of@"),
+        cc.cols("level current_records technicians instrument_types share_pct verdict"),
+    )
+    cc.add_leaf(group, "levels", "current records by competency level", levels, as_of=True)
+    assessors = cc.table_handler(
+        cc.producer(competencies_analytics.assessor_load, ""),
+        cc.cols("assessor assessments technicians_assessed mean_level latest_on verdict"),
+    )
+    cc.add_leaf(group, "assessors", "who assessed the bench", assessors)
+    wave = cc.table_handler(
+        cc.producer(competencies_analytics.expiry_wave, "as_of@ quarters#~8"),
+        cc.cols("quarter expiring technicians sole_holder_types cumulative_pct verdict"),
+    )
+    parser = cc.add_leaf(group, "expiry-wave", "expiries quarter by quarter", wave, as_of=True)
+    parser.add_argument("--quarters", type=int, help="quarters ahead, default 8")
+    progression = cc.table_handler(
+        cc.producer(competencies_analytics.technician_progression, "as_of@"),
+        cc.cols(
+            "technician_id instrument_types assessments current_types best_level"
+            " level_gains verdict"
+        ),
+    )
+    cc.add_leaf(group, "progression", "assessment history per technician", progression, as_of=True)
     _register_bookings(group)
 
 
