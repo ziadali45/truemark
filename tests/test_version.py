@@ -18,3 +18,4 @@ def test_changelog_names_current_version() -> None:
     assert released[0].startswith(f"## [{truemark.__version__}]")
     assert text.index("## [Unreleased]") < text.index(released[0])
     assert "Semantic Versioning" in text
+    assert len(released) >= 2
