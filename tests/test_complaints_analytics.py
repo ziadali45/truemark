@@ -143,3 +143,65 @@ def test_breach_queue_and_category_pace(store: Store) -> None:
     assert pace["turnaround"].critical == 1
     assert pace["turnaround"].verdict == "small category, severe cases"
     assert pace["billing"].open_complaints == 1
+
+
+def test_pace_and_owner_verdict_branches(store: Store) -> None:
+    customer = make_customer(store)
+    for index in range(3):
+        late = receive(store, customer.id, f"CMP-LATE-{index}", severity="critical")
+        answer(store, late, ack="2026-12-02", respond="2026-12-10")
+    pace = {row.severity: row for row in response_pace(store)}
+    assert pace["critical"].verdict == "deadline routinely missed"
+    owned = receive(store, customer.id, "CMP-CRIT", severity="critical", owner="lee")
+    assert owned
+    load = {row.owner: row for row in owner_load(store, as_of="2026-12-20")}
+    assert load["lee"].risk == "critical and overdue"
+    for index in range(5):
+        receive(
+            store,
+            customer.id,
+            f"CMP-QUEUE-{index}",
+            owner="kim",
+            received_on="2026-12-18",
+        )
+    load = {row.owner: row for row in owner_load(store, as_of="2026-12-20")}
+    assert load["kim"].risk == "queue concentrated"
+
+
+def test_repeat_channel_satisfaction_branches(store: Store) -> None:
+    customer = make_customer(store)
+    other = make_customer(store, code="BETA")
+    for index in range(4):
+        receive(store, customer.id, f"CMP-R{index}", category="billing")
+    receive(store, other.id, "CMP-X1", channel="phone")
+    receive(store, other.id, "CMP-X2", channel="phone", category="billing")
+    repeats = {row.customer_id: row for row in repeat_customers(store)}
+    assert repeats[customer.id].verdict == "same failure repeatedly"
+    assert repeats[other.id].verdict == "repeat customer"
+    mix = {row.channel: row for row in channel_mix(store)}
+    assert mix["email"].verdict == "dominant channel"
+    profile = {row.category: row for row in satisfaction_profile(store)}
+    assert profile["billing"].verdict == "nothing closed yet"
+
+
+def test_breach_and_category_branches(store: Store) -> None:
+    customer = make_customer(store)
+    overdue = receive(store, customer.id, "CMP-OVER", severity="critical")
+    acknowledge_complaint(store, actor=ACTOR, complaint_id=overdue, on="2026-12-02")
+    due_today = receive(store, customer.id, "CMP-TODAY", severity="major", received_on="2026-12-01")
+    acknowledge_complaint(store, actor=ACTOR, complaint_id=due_today, on="2026-12-02")
+    soon = receive(
+        store,
+        customer.id,
+        "CMP-SOON",
+        severity="minor",
+        category="billing",
+        received_on="2026-12-04",
+    )
+    acknowledge_complaint(store, actor=ACTOR, complaint_id=soon, on="2026-12-05")
+    queue = {row.code: row for row in breach_queue(store, as_of="2026-12-06", within_days=10)}
+    assert queue["CMP-OVER"].action == "respond and apologise for delay"
+    assert queue["CMP-TODAY"].action == "respond today"
+    assert queue["CMP-SOON"].action == "draft the response now"
+    pace = {row.category: row for row in category_pace(store)}
+    assert pace["billing"].verdict == "nothing closed yet"
