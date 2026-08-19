@@ -68,3 +68,31 @@ def test_entity_mix_and_dispatcher_load(store: Store) -> None:
     assert load[0].still_in_transit == 1
     assert load[0].oldest_in_transit_days == 45
     assert load[0].verdict == "shipments missing a month"
+
+
+def test_route_and_flow_verdict_branches(store: Store) -> None:
+    cairo, alex = two_branches(store)
+    giza = create_branch(store, actor=ACTOR, code="GIZ", name="Giza").id
+    standard = make_standard(store)
+    slow = dispatch_transfer(
+        store,
+        actor=ACTOR,
+        code="TR-SLOW",
+        from_branch_id=cairo,
+        to_branch_id=alex,
+        dispatched_on="2026-06-01",
+        standard_id=standard.id,
+    )
+    receive_transfer(store, actor=ACTOR, transfer_id=slow.id, received_on="2026-06-20")
+    pace = route_pace(store)
+    assert pace[0].verdict == "slow lane"
+    flow = {row.branch_code: row for row in branch_flow(store, as_of="2026-06-21")}
+    assert flow["ALX"].verdict == "only ever receives"
+    assert flow["GIZ"].verdict == "no transfer traffic"
+    condition = condition_profile(store)
+    assert condition[0].condition == "good"
+    assert condition[0].verdict == "arriving intact"
+    mix = entity_mix(store)
+    assert mix[0].verdict == "slow to land"
+    load = dispatcher_load(store, as_of="2026-06-21")
+    assert load[0].verdict == "all landed"
