@@ -73,3 +73,34 @@ def test_portfolio_kind_mix_and_unapproved(store: Store) -> None:
     unapproved = unapproved_documents(store, as_of="2026-06-01")
     assert [row.code for row in unapproved] == ["FORM-1"]
     assert unapproved[0].verdict == "draft abandoned in place"
+
+
+def test_cadence_latency_portfolio_branches(store: Store) -> None:
+    approved_doc(store, "PROC-OLD", approve_on="2024-01-20")
+    cadence = {row.code: row for row in revision_cadence(store, as_of="2026-06-01")}
+    assert cadence["PROC-OLD"].verdict == "untouched past two intervals"
+    latency = approval_latency(store)
+    assert latency[0].approver == APPROVER
+    portfolio = owner_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].reviews_due_90d == 1
+    mix = {row.kind: row for row in kind_mix(store)}
+    assert mix["procedure"].verdict == "ordinary mix"
+    make_doc(store, "FORM-NEW", kind="form")
+    unapproved = unapproved_documents(store, as_of="2026-06-01")
+    assert unapproved[0].verdict == "created, never drafted"
+
+
+def test_prompt_approver_and_pending_draft(store: Store) -> None:
+    doc_id = make_doc(store, "PROC-FAST")
+    revision = add_revision(
+        store, actor=ACTOR, document_id=doc_id, summary="first", created_on="2026-01-02"
+    )
+    approve_revision(store, actor=APPROVER, revision_id=revision.id, approved_on="2026-01-05")
+    latency = approval_latency(store)
+    assert latency[0].verdict == "prompt approver"
+    draft = make_doc(store, "FORM-PEND", kind="form")
+    add_revision(store, actor=ACTOR, document_id=draft, summary="draft", created_on="2026-05-20")
+    unapproved = unapproved_documents(store, as_of="2026-06-01")
+    assert unapproved[0].verdict == "approval pending"
+    portfolio = owner_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].verdict == "owns unapproved documents"

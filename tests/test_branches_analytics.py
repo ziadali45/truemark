@@ -72,7 +72,7 @@ def test_entity_mix_and_dispatcher_load(store: Store) -> None:
 
 def test_route_and_flow_verdict_branches(store: Store) -> None:
     cairo, alex = two_branches(store)
-    giza = create_branch(store, actor=ACTOR, code="GIZ", name="Giza").id
+    create_branch(store, actor=ACTOR, code="GIZ", name="Giza")
     standard = make_standard(store)
     slow = dispatch_transfer(
         store,
