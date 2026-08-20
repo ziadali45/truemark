@@ -64,3 +64,40 @@ def test_placer_and_release_profiles(store: Store) -> None:
     assert releases[0].releases == 1
     assert releases[0].quick_releases == 1
     assert releases[0].median_days_held == 4.0
+
+
+def test_hold_ageing_and_release_branches(store: Store) -> None:
+    customer = make_customer(store)
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="old debt",
+        placed_on="2025-01-01",
+    )
+    duration = {row.source: row for row in hold_duration(store, as_of="2026-06-01")}
+    assert duration["manual"].verdict == "manual holds forgotten"
+    ageing = active_hold_ageing(store, as_of="2026-06-01")
+    assert ageing[0].verdict == "held over a year"
+    placers = placer_load(store, as_of="2026-06-01")
+    assert placers[0].verdict == "long holds under this placer"
+    other = make_customer(store, code="BETA")
+    quick = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=other.id,
+        reason="brief",
+        placed_on="2026-05-01",
+    )
+    release_hold(store, actor=ACTOR, hold_id=quick.id, reason="paid", released_on="2026-05-03")
+    third = make_customer(store, code="GAMMA")
+    quick_two = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=third.id,
+        reason="brief again",
+        placed_on="2026-05-10",
+    )
+    release_hold(store, actor=ACTOR, hold_id=quick_two.id, reason="paid", released_on="2026-05-12")
+    releases = release_profile(store)
+    assert releases[0].verdict == "holds released within days"
