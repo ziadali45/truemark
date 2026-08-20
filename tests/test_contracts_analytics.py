@@ -95,3 +95,28 @@ def test_interval_mix_due_load_and_dormancy(store: Store) -> None:
     dormant = dormant_contracts(store, as_of="2026-07-01")
     assert dormant[0].code == "CON-1"
     assert dormant[0].verdict == "sold but never visited"
+
+
+def test_pipeline_interval_load_branches(store: Store) -> None:
+    customer = make_customer(store)
+    live_contract(store, customer.id, "CON-PAST", ends_on="2026-12-31")
+    live_contract(
+        store,
+        customer.id,
+        "CON-PLAN",
+        ends_on="2027-06-30",
+        interval=24,
+        next_due="2027-05-01",
+        instrument_code="CAL-2",
+    )
+    pipeline = {row.code: row for row in renewal_pipeline(store, as_of="2027-01-15")}
+    assert pipeline["CON-PAST"].verdict == "past end, still live"
+    assert pipeline["CON-PLAN"].verdict == "plan the renewal"
+    mix = {row.interval_months: row for row in interval_mix(store)}
+    assert mix[24].verdict == "assurance stretched thin"
+    load = due_load(store, as_of="2027-01-15", months=3)
+    assert load[1].verdict == "quiet month"
+    dormant = {row.code: row for row in dormant_contracts(store, as_of="2027-01-15")}
+    assert dormant["CON-PLAN"].verdict == "not yet due"
+    concentration = customer_concentration(store)
+    assert concentration[0].verdict == "a third of the book"
