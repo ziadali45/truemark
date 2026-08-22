@@ -89,3 +89,24 @@ def test_price_drift_and_job_consumption(store: Store) -> None:
     assert usage[0].jobs_served == 1
     assert usage[0].attributed_pct == 25.0
     assert usage[0].verdict == "mostly uncharged to jobs"
+
+
+def test_waste_drift_attribution_branches(store: Store) -> None:
+    job = make_job(store)
+    tape = make_item(store, "TAPE")
+    move(store, tape, "receive", 100, on="2026-01-01", cost=200)
+    move(store, tape, "receive", 10, on="2026-06-01", cost=150)
+    move(store, tape, "expire", 5, on="2026-07-01")
+    move(store, tape, "issue", 20, on="2026-07-02", job_id=job.id)
+    move(store, tape, "issue", 5, on="2026-07-03")
+    waste = {row.code: row for row in waste_profile(store)}
+    assert waste["TAPE"].verdict == "expiry is the leak"
+    drift = {row.code: row for row in price_drift(store)}
+    assert drift["TAPE"].verdict == "cheaper than first bought"
+    usage = {row.code: row for row in job_consumption(store)}
+    assert usage["TAPE"].verdict == "some leakage"
+    dead = dead_stock(store, as_of="2027-06-01")
+    assert dead[0].code == "TAPE"
+    assert dead[0].verdict == "shelf warmer"
+    mix = {row.kind: row for row in movement_mix(store)}
+    assert mix["adjust"].verdict == "never recorded"
