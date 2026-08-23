@@ -77,3 +77,22 @@ def test_validity_and_revocation_profiles(store: Store) -> None:
     assert revocations[0].revoked == 1
     assert revocations[0].reasons == "assessment falsified"
     assert revocations[0].verdict == "isolated revocation"
+
+
+def test_issuer_title_validity_branches(store: Store) -> None:
+    first = make_technician(store, code="T01", level=5)
+    second = make_technician(store, code="T02", level=3)
+    third = make_technician(store, code="T03", level=2)
+    certify(store, first.id, "CERT-A", issuer="")
+    certify(store, second.id, "CERT-B")
+    certify(store, third.id, "CERT-C")
+    mix = {row.issuer: row for row in issuer_mix(store, as_of="2026-06-01")}
+    assert mix["(unrecorded)"].verdict == "issuer not recorded"
+    assert mix["National Board"].verdict == "one body carries the book"
+    coverage = {row.title: row for row in title_coverage(store, as_of="2026-06-01")}
+    assert coverage["Pressure Safety"].verdict == "layered cover"
+    assert coverage["Pressure Safety"].current_holders == 3
+    validity = validity_profile(store)
+    assert validity[0].verdict == "long-dated credentials"
+    portfolio = technician_portfolio(store, as_of="2026-06-01")
+    assert all(row.verdict == "standing current" for row in portfolio)
