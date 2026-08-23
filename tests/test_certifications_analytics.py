@@ -93,6 +93,6 @@ def test_issuer_title_validity_branches(store: Store) -> None:
     assert coverage["Pressure Safety"].verdict == "layered cover"
     assert coverage["Pressure Safety"].current_holders == 3
     validity = validity_profile(store)
-    assert validity[0].verdict == "long-dated credentials"
+    assert validity[0].verdict == "ordinary term"
     portfolio = technician_portfolio(store, as_of="2026-06-01")
     assert all(row.verdict == "standing current" for row in portfolio)
