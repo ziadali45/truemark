@@ -63,3 +63,43 @@ def test_recency_and_concentration(store: Store) -> None:
     concentration = hours_concentration(store)
     assert concentration[0].technician_id == stale.id
     assert concentration[0].total_hours == 40.0
+
+
+def test_provider_course_recency_branches(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=3)
+    train(store, tech.id, provider="", outcome="attended", completed_on="2026-11-01")
+    train(
+        store,
+        tech.id,
+        course="Hard Course",
+        provider="Strict School",
+        outcome="fail",
+        completed_on="2026-11-02",
+    )
+    train(
+        store,
+        tech.id,
+        course="Hard Course",
+        provider="Strict School",
+        outcome="fail",
+        completed_on="2026-11-03",
+    )
+    train(
+        store,
+        tech.id,
+        course="Hard Course",
+        provider="Strict School",
+        outcome="pass",
+        completed_on="2026-11-04",
+        certificate_ref="CERT-9",
+    )
+    mix = {row.provider: row for row in provider_mix(store)}
+    assert mix["(unrecorded)"].verdict == "provider not recorded"
+    assert mix["Strict School"].verdict == "trainees rarely pass"
+    outcomes = {row.course: row for row in course_outcomes(store)}
+    assert outcomes["Hard Course"].verdict == "course defeats its trainees"
+    assert outcomes["Pressure Basics"].verdict == "attendance only"
+    recency = training_recency(store, as_of="2026-12-01")
+    assert recency[0].verdict == "currently trained"
+    gaps = {row.course: row for row in certificate_gaps(store)}
+    assert gaps["Hard Course"].verdict == "fully evidenced"
