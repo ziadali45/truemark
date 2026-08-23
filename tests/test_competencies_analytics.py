@@ -57,3 +57,30 @@ def test_technician_progression_counts_gains(store: Store) -> None:
     assert rows[0].level_gains == 2
     assert rows[0].best_level == 4
     assert rows[0].verdict == "clearly progressing"
+
+
+def test_junior_bench_and_stalled_progression(store: Store) -> None:
+    first = make_technician(store, code="T01", level=2)
+    second = make_technician(store, code="T02", level=1)
+    assess(store, first.id, level=2, expires_on="2026-09-30")
+    assess(
+        store,
+        first.id,
+        level=2,
+        assessed_on="2025-01-01",
+        expires_on="2026-01-01",
+    )
+    assess(
+        store,
+        first.id,
+        level=2,
+        assessed_on="2024-01-01",
+        expires_on="2025-01-01",
+    )
+    assess(store, second.id, level=2, expires_on="2026-09-30")
+    levels = {row.level: row for row in level_distribution(store, as_of="2026-06-01")}
+    assert levels[2].verdict == "bench stuck junior"
+    assert levels[3].verdict == "empty level"
+    rows = {row.technician_id: row for row in technician_progression(store, as_of="2026-06-01")}
+    assert rows[first.id].verdict == "reassessed, never rising"
+    assert rows[second.id].verdict == "ordinary progression"
