@@ -56,3 +56,21 @@ def test_auditor_scope_and_ageing(store: Store) -> None:
     assert buckets[-1].bucket == "over 180 days"
     assert buckets[-1].open_findings == 1
     assert buckets[-1].verdict == "closure system stalled"
+
+
+def test_pace_evidence_scope_band_branches(store: Store) -> None:
+    audit = make_audit(store, started=True)
+    major = make_finding(store, audit.id, code="F-A", severity="major", raised_on="2026-01-05")
+    minor = make_finding(store, audit.id, code="F-B", raised_on="2026-01-05")
+    make_finding(store, audit.id, code="F-C", raised_on="2026-01-05")
+    close_finding(store, actor=ACTOR, finding_id=major.id, closed_on="2026-02-01")
+    close_finding(store, actor=ACTOR, finding_id=minor.id, closed_on="2026-02-02")
+    pace = {row.severity: row for row in closure_pace(store, as_of="2026-03-01")}
+    assert pace["major"].verdict == "closing steadily"
+    assert pace["minor"].verdict == "closing steadily"
+    evidence = {row.severity: row for row in evidence_quality(store)}
+    assert evidence["minor"].verdict == "paperwork mostly missing"
+    auditors = auditor_load(store)
+    assert auditors[0].verdict == "audits never complete"
+    buckets = finding_ageing_buckets(store, as_of="2026-03-01")
+    assert buckets[0].open_findings == 1
