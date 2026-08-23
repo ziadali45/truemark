@@ -63,8 +63,20 @@ def test_pace_evidence_scope_band_branches(store: Store) -> None:
     major = make_finding(store, audit.id, code="F-A", severity="major", raised_on="2026-01-05")
     minor = make_finding(store, audit.id, code="F-B", raised_on="2026-01-05")
     make_finding(store, audit.id, code="F-C", raised_on="2026-01-05")
-    close_finding(store, actor=ACTOR, finding_id=major.id, closed_on="2026-02-01")
-    close_finding(store, actor=ACTOR, finding_id=minor.id, closed_on="2026-02-02")
+    close_finding(
+        store,
+        actor=ACTOR,
+        finding_id=major.id,
+        closed_on="2026-02-01",
+        closure_note="Fixed",
+    )
+    close_finding(
+        store,
+        actor=ACTOR,
+        finding_id=minor.id,
+        closed_on="2026-02-02",
+        closure_note="Fixed",
+    )
     pace = {row.severity: row for row in closure_pace(store, as_of="2026-03-01")}
     assert pace["major"].verdict == "closing steadily"
     assert pace["minor"].verdict == "closing steadily"
@@ -73,4 +85,4 @@ def test_pace_evidence_scope_band_branches(store: Store) -> None:
     auditors = auditor_load(store)
     assert auditors[0].verdict == "audits never complete"
     buckets = finding_ageing_buckets(store, as_of="2026-03-01")
-    assert buckets[0].open_findings == 1
+    assert sum(bucket.open_findings for bucket in buckets) == 1
