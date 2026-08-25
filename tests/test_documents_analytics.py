@@ -104,3 +104,20 @@ def test_prompt_approver_and_pending_draft(store: Store) -> None:
     assert unapproved[0].verdict == "approval pending"
     portfolio = owner_portfolio(store, as_of="2026-06-01")
     assert portfolio[0].verdict == "owns unapproved documents"
+
+
+def test_churning_and_abandoned_draft(store: Store) -> None:
+    doc_id = approved_doc(store, "PROC-CHURN", approve_on="2026-05-20")
+    for day in ("2026-05-25", "2026-05-28", "2026-05-31"):
+        revision = add_revision(
+            store, actor=ACTOR, document_id=doc_id, summary="tweak", created_on=day
+        )
+        approve_revision(store, actor=APPROVER, revision_id=revision.id, approved_on=day)
+    cadence = {row.code: row for row in revision_cadence(store, as_of="2026-06-01")}
+    assert cadence["PROC-CHURN"].verdict == "churning"
+    stale = make_doc(store, "FORM-STALE", kind="form")
+    add_revision(store, actor=ACTOR, document_id=stale, summary="old", created_on="2026-01-01")
+    unapproved = {row.code: row for row in unapproved_documents(store, as_of="2026-06-01")}
+    assert unapproved["FORM-STALE"].verdict == "draft abandoned in place"
+    mix = {row.kind: row for row in kind_mix(store)}
+    assert mix["form"].verdict == "ordinary mix"
