@@ -120,3 +120,21 @@ def test_pipeline_interval_load_branches(store: Store) -> None:
     assert dormant["CON-PLAN"].verdict == "not yet due"
     concentration = customer_concentration(store)
     assert concentration[0].verdict == "a third of the book"
+
+
+def test_short_cycle_and_slipping_visits(store: Store) -> None:
+    customer = make_customer(store)
+    live_contract(
+        store,
+        customer.id,
+        "CON-SHORT",
+        interval=3,
+        next_due="2026-01-01",
+        ends_on="2027-12-31",
+    )
+    mix = {row.interval_months: row for row in interval_mix(store)}
+    assert mix[3].verdict == "bench load is mostly short-cycle"
+    dormant = {row.code: row for row in dormant_contracts(store, as_of="2026-06-01")}
+    assert dormant["CON-SHORT"].verdict == "sold but never visited"
+    load = due_load(store, as_of="2026-06-01", months=2)
+    assert load[0].verdict == "carries overdue visits"

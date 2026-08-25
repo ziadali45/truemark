@@ -101,3 +101,33 @@ def test_hold_ageing_and_release_branches(store: Store) -> None:
     release_hold(store, actor=ACTOR, hold_id=quick_two.id, reason="paid", released_on="2026-05-12")
     releases = release_profile(store)
     assert releases[0].verdict == "holds released within days"
+
+
+def test_cycling_customer_and_ageing_hold(store: Store) -> None:
+    customer = make_customer(store)
+    for index, placed in enumerate(("2025-01-01", "2025-06-01")):
+        hold = place_hold(
+            store,
+            actor=ACTOR,
+            customer_id=customer.id,
+            reason=f"debt {index}",
+            placed_on=placed,
+        )
+        release_hold(
+            store,
+            actor=ACTOR,
+            hold_id=hold.id,
+            reason="paid",
+            released_on="2025-07-01" if index else "2025-02-01",
+        )
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="again",
+        placed_on="2026-01-01",
+    )
+    repeats = repeat_holds(store, as_of="2026-06-01")
+    assert repeats[0].verdict == "cycling and currently held"
+    ageing = active_hold_ageing(store, as_of="2026-06-01")
+    assert ageing[0].verdict == "ageing hold"

@@ -110,3 +110,16 @@ def test_waste_drift_attribution_branches(store: Store) -> None:
     assert dead[0].verdict == "shelf warmer"
     mix = {row.kind: row for row in movement_mix(store)}
     assert mix["adjust"].verdict == "never recorded"
+
+
+def test_corrections_rival_usage(store: Store) -> None:
+    glue = make_item(store, "GLUE")
+    move(store, glue, "receive", 50, on="2026-01-01", cost=100)
+    move(store, glue, "issue", 10, on="2026-02-01")
+    move(store, glue, "adjust", 5, on="2026-02-02")
+    mix = {row.kind: row for row in movement_mix(store)}
+    assert mix["adjust"].verdict == "corrections rival usage"
+    waste = {row.code: row for row in waste_profile(store)}
+    assert waste["GLUE"].verdict == "no waste recorded"
+    drift = {row.code: row for row in price_drift(store)}
+    assert drift["GLUE"].verdict == "single receipt, no trend"
