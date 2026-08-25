@@ -103,3 +103,21 @@ def test_provider_course_recency_branches(store: Store) -> None:
     assert recency[0].verdict == "currently trained"
     gaps = {row.course: row for row in certificate_gaps(store)}
     assert gaps["Hard Course"].verdict == "fully evidenced"
+
+
+def test_nobody_passed_and_stale_recency(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=2)
+    train(
+        store,
+        tech.id,
+        course="Safety Refresher",
+        provider="Internal",
+        outcome="fail",
+        completed_on="2023-01-01",
+    )
+    outcomes = {row.course: row for row in course_outcomes(store)}
+    assert outcomes["Safety Refresher"].verdict == "nobody has passed yet"
+    recency = training_recency(store, as_of="2026-06-01")
+    assert recency[0].verdict == "untrained for two years"
+    mix = {row.provider: row for row in provider_mix(store)}
+    assert mix["Internal"].verdict == "trainees rarely pass"

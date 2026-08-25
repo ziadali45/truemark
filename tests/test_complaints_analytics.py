@@ -205,3 +205,20 @@ def test_breach_and_category_branches(store: Store) -> None:
     assert queue["CMP-SOON"].action == "draft the response now"
     pace = {row.category: row for row in category_pace(store)}
     assert pace["billing"].verdict == "nothing closed yet"
+
+
+def test_slow_ack_audit_channel_and_unasked_closure(store: Store) -> None:
+    customer = make_customer(store)
+    slow = receive(store, customer.id, "CMP-SLOWACK", channel="audit")
+    answer(store, slow, ack="2026-12-06", respond="2026-12-07")
+    mix = {row.channel: row for row in channel_mix(store)}
+    assert mix["audit"].verdict == "assessor-visible, handle first"
+    closed = receive(store, customer.id, "CMP-UNASKED", category="billing")
+    answer(store, closed, ack="2026-12-02", respond="2026-12-03")
+    close_complaint(store, actor=ACTOR, complaint_id=closed, on="2026-12-04")
+    pace = {row.severity: row for row in response_pace(store)}
+    assert pace["major"].verdict == "acknowledgement too slow"
+    profile = {row.category: row for row in satisfaction_profile(store)}
+    assert profile["billing"].verdict == "closed without asking"
+    category = {row.category: row for row in category_pace(store)}
+    assert category["billing"].verdict == "ordinary pace"
