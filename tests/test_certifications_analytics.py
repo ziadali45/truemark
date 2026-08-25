@@ -96,3 +96,35 @@ def test_issuer_title_validity_branches(store: Store) -> None:
     assert validity[0].verdict == "ordinary term"
     portfolio = technician_portfolio(store, as_of="2026-06-01")
     assert all(row.verdict == "standing current" for row in portfolio)
+
+
+def test_thin_bench_lapsed_and_revocation_pattern(store: Store) -> None:
+    first = make_technician(store, code="T01", level=5)
+    second = make_technician(store, code="T02", level=3)
+    certify(store, first.id, "CERT-T1")
+    certify(store, second.id, "CERT-T2")
+    certify(
+        store,
+        first.id,
+        "CERT-OLD",
+        title="Old Title",
+        issued_on="2023-01-01",
+        expires_on="2025-01-01",
+    )
+    coverage = {row.title: row for row in title_coverage(store, as_of="2026-06-01")}
+    assert coverage["Pressure Safety"].verdict == "thin bench"
+    portfolio = {row.technician_id: row for row in technician_portfolio(store, as_of="2026-06-01")}
+    assert portfolio[first.id].verdict == "some credentials lapsed"
+    for index in range(3):
+        cert_id = certify(store, first.id, f"CERT-R{index}", title="Risky Title")
+        revoke_certification(
+            store,
+            actor=ACTOR,
+            certification_id=cert_id,
+            revoked_on="2026-06-01",
+            reason="misuse",
+        )
+    revocations = {row.title: row for row in revocation_profile(store)}
+    assert revocations["Risky Title"].verdict == "pattern, not an event"
+    validity = {row.title: row for row in validity_profile(store)}
+    assert validity["Old Title"].verdict == "ordinary term"
