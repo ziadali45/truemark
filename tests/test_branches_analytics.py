@@ -96,3 +96,26 @@ def test_route_and_flow_verdict_branches(store: Store) -> None:
     assert mix[0].verdict == "slow to land"
     load = dispatcher_load(store, as_of="2026-06-21")
     assert load[0].verdict == "all landed"
+
+
+def test_open_shipment_verdicts(store: Store) -> None:
+    cairo, alex = two_branches(store)
+    for index in range(3):
+        standard = make_standard(store, code=f"STD-OPEN-{index}")
+        dispatch_transfer(
+            store,
+            actor=ACTOR,
+            code=f"TR-OPEN-{index}",
+            from_branch_id=cairo,
+            to_branch_id=alex,
+            dispatched_on="2026-06-01",
+            standard_id=standard.id,
+        )
+    pace = route_pace(store)
+    assert pace[0].verdict == "nothing received yet"
+    flow = {row.branch_code: row for row in branch_flow(store, as_of="2026-06-10")}
+    assert flow["ALX"].verdict == "inbound queue building"
+    load = dispatcher_load(store, as_of="2026-06-10")
+    assert load[0].verdict == "several shipments open"
+    load = dispatcher_load(store, as_of="2026-08-01")
+    assert load[0].verdict == "shipments missing a month"
