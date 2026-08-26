@@ -121,3 +121,14 @@ def test_churning_and_abandoned_draft(store: Store) -> None:
     assert unapproved["FORM-STALE"].verdict == "draft abandoned in place"
     mix = {row.kind: row for row in kind_mix(store)}
     assert mix["form"].verdict == "ordinary mix"
+
+
+def test_forms_outnumber_and_never_revised(store: Store) -> None:
+    for index in range(5):
+        make_doc(store, f"FORM-{index}", kind="form")
+    make_doc(store, "POL-1", kind="policy")
+    mix = {row.kind: row for row in kind_mix(store)}
+    assert mix["form"].verdict == "forms outnumber guidance"
+    assert mix["policy"].verdict == "written, never revised"
+    portfolio = owner_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].verdict == "owns unapproved documents"

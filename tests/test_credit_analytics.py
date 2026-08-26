@@ -131,3 +131,29 @@ def test_cycling_customer_and_ageing_hold(store: Store) -> None:
     assert repeats[0].verdict == "cycling and currently held"
     ageing = active_hold_ageing(store, as_of="2026-06-01")
     assert ageing[0].verdict == "ageing hold"
+
+
+def test_recent_hold_and_quarter_releases(store: Store) -> None:
+    customer = make_customer(store)
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="new",
+        placed_on="2026-05-20",
+    )
+    ageing = active_hold_ageing(store, as_of="2026-06-01")
+    assert ageing[0].verdict == "recent hold"
+    other = make_customer(store, code="BETA")
+    hold = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=other.id,
+        reason="slow",
+        placed_on="2025-01-01",
+    )
+    release_hold(store, actor=ACTOR, hold_id=hold.id, reason="settled", released_on="2025-12-01")
+    releases = release_profile(store)
+    assert releases[0].verdict == "releases only after quarters"
+    duration = {row.source: row for row in hold_duration(store, as_of="2026-06-01")}
+    assert duration["manual"].verdict == "manual holds forgotten"

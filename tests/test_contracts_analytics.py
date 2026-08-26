@@ -138,3 +138,17 @@ def test_short_cycle_and_slipping_visits(store: Store) -> None:
     assert dormant["CON-SHORT"].verdict == "sold but never visited"
     load = due_load(store, as_of="2026-06-01", months=2)
     assert load[0].verdict == "carries overdue visits"
+
+
+def test_suspended_expiring_and_standard_year(store: Store) -> None:
+    customer = make_customer(store)
+    contract_id = live_contract(store, customer.id, "CON-SUSP", interval=12, ends_on="2027-06-30")
+    transition_contract(
+        store, actor=ACTOR, contract_id=contract_id, target=ContractStatus.SUSPENDED
+    )
+    pipeline = {row.code: row for row in renewal_pipeline(store, as_of="2027-01-01")}
+    assert pipeline["CON-SUSP"].verdict == "suspended and expiring"
+    mix = {row.interval_months: row for row in interval_mix(store)}
+    assert mix[12].verdict == "the standard year"
+    concentration = customer_concentration(store)
+    assert concentration[0].verdict == "a third of the book"
