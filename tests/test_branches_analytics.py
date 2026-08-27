@@ -119,3 +119,54 @@ def test_open_shipment_verdicts(store: Store) -> None:
     assert load[0].verdict == "several shipments open"
     load = dispatcher_load(store, as_of="2026-08-01")
     assert load[0].verdict == "shipments missing a month"
+
+
+def test_balanced_flow_and_chasing(store: Store) -> None:
+    cairo, alex = two_branches(store)
+    first = make_standard(store, code="STD-B1")
+    out = dispatch_transfer(
+        store,
+        actor=ACTOR,
+        code="TR-B1",
+        from_branch_id=cairo,
+        to_branch_id=alex,
+        dispatched_on="2026-06-01",
+        standard_id=first.id,
+        expected_on="2026-06-05",
+    )
+    receive_transfer(store, actor=ACTOR, transfer_id=out.id, received_on="2026-06-03")
+    second = make_standard(store, code="STD-B2")
+    back = dispatch_transfer(
+        store,
+        actor=ACTOR,
+        code="TR-B2",
+        from_branch_id=alex,
+        to_branch_id=cairo,
+        dispatched_on="2026-06-04",
+        standard_id=second.id,
+    )
+    receive_transfer(
+        store,
+        actor=ACTOR,
+        transfer_id=back.id,
+        received_on="2026-06-06",
+        condition="worn",
+    )
+    flow = {row.branch_code: row for row in branch_flow(store, as_of="2026-06-10")}
+    assert flow["CAI"].verdict == "balanced flow"
+    pace = route_pace(store)
+    assert pace[0].verdict == "lane performing"
+    third = make_standard(store, code="STD-B3")
+    dispatch_transfer(
+        store,
+        actor=ACTOR,
+        code="TR-B3",
+        from_branch_id=cairo,
+        to_branch_id=alex,
+        dispatched_on="2026-06-08",
+        standard_id=third.id,
+    )
+    load = dispatcher_load(store, as_of="2026-06-10")
+    assert load[0].verdict == "chasing normally"
+    condition = {row.condition: row for row in condition_profile(store)}
+    assert condition["worn"].verdict == "damage is routine"

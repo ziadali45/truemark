@@ -86,3 +86,18 @@ def test_pace_evidence_scope_band_branches(store: Store) -> None:
     assert auditors[0].verdict == "audits never complete"
     buckets = finding_ageing_buckets(store, as_of="2026-03-01")
     assert sum(bucket.open_findings for bucket in buckets) == 1
+
+
+def test_nothing_closed_and_majors_dominate(store: Store) -> None:
+    audit = make_audit(store, started=True)
+    make_finding(store, audit.id, code="F-M1", severity="major", raised_on="2026-01-05")
+    make_finding(store, audit.id, code="F-M2", severity="major", raised_on="2026-01-06")
+    make_finding(store, audit.id, code="F-m1", raised_on="2026-01-07")
+    pace = {row.severity: row for row in closure_pace(store, as_of="2026-03-01")}
+    assert pace["major"].verdict == "nothing closed yet"
+    auditors = auditor_load(store)
+    assert auditors[0].verdict == "majors dominate findings"
+    scope = scope_load(store, as_of="2026-03-01")
+    assert scope[0].verdict == "never completed"
+    buckets = finding_ageing_buckets(store, as_of="2027-01-01")
+    assert buckets[-1].verdict == "ancient majors open"

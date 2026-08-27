@@ -84,3 +84,26 @@ def test_junior_bench_and_stalled_progression(store: Store) -> None:
     rows = {row.technician_id: row for row in technician_progression(store, as_of="2026-06-01")}
     assert rows[first.id].verdict == "reassessed, never rising"
     assert rows[second.id].verdict == "ordinary progression"
+
+
+def test_nothing_current_and_routine_wave(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=3)
+    assess(
+        store,
+        tech.id,
+        level=3,
+        assessed_on="2024-01-01",
+        expires_on="2025-01-01",
+    )
+    rows = technician_progression(store, as_of="2026-06-01")
+    assert rows[0].verdict == "nothing current"
+    other = make_technician(store, code="T02", level=3)
+    assess(store, other.id, level=3, expires_on="2026-09-30")
+    third = make_technician(store, code="T03", level=3)
+    assess(store, third.id, level=3, expires_on="2028-01-01")
+    fourth = make_technician(store, code="T04", level=3)
+    assess(store, fourth.id, level=3, expires_on="2028-06-01")
+    fifth = make_technician(store, code="T05", level=3)
+    assess(store, fifth.id, level=3, expires_on="2028-09-01")
+    wave = expiry_wave(store, as_of="2026-06-01", quarters=4)
+    assert wave[1].verdict == "routine reassessment"
