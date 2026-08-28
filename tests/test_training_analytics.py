@@ -121,3 +121,32 @@ def test_nobody_passed_and_stale_recency(store: Store) -> None:
     assert recency[0].verdict == "untrained for two years"
     mix = {row.provider: row for row in provider_mix(store)}
     assert mix["Internal"].verdict == "trainees rarely pass"
+
+
+def test_token_training_and_paperwork_gaps(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=2)
+    train(
+        store,
+        tech.id,
+        course="Short Briefing",
+        provider="Internal",
+        outcome="pass",
+        completed_on="2026-05-01",
+        hours=1,
+    )
+    train(
+        store,
+        tech.id,
+        course="Short Briefing",
+        provider="Internal",
+        outcome="pass",
+        completed_on="2026-05-02",
+        hours=1,
+        certificate_ref="CERT-1",
+    )
+    recency = training_recency(store, as_of="2026-06-01")
+    assert recency[0].verdict == "token training only"
+    gaps = {row.course: row for row in certificate_gaps(store)}
+    assert gaps["Short Briefing"].verdict == "paperwork gaps"
+    outcomes = {row.course: row for row in course_outcomes(store)}
+    assert outcomes["Short Briefing"].verdict == "ordinary outcomes"

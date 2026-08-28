@@ -222,3 +222,25 @@ def test_slow_ack_audit_channel_and_unasked_closure(store: Store) -> None:
     assert profile["billing"].verdict == "closed without asking"
     category = {row.category: row for row in category_pace(store)}
     assert category["billing"].verdict == "ordinary pace"
+
+
+def test_promise_kept_and_unhappy_closures(store: Store) -> None:
+    customer = make_customer(store)
+    for index, score in enumerate((5, 1)):
+        complaint = receive(store, customer.id, f"CMP-P{index}", category="result")
+        answer(store, complaint, ack="2026-12-02", respond="2026-12-03")
+        close_complaint(
+            store,
+            actor=ACTOR,
+            complaint_id=complaint,
+            on="2026-12-04",
+            satisfaction=score,
+        )
+    pace = {row.severity: row for row in response_pace(store)}
+    assert pace["major"].verdict == "promise kept"
+    profile = {row.category: row for row in satisfaction_profile(store)}
+    assert profile["result"].verdict == "some customers left unhappy"
+    unacked = receive(store, customer.id, "CMP-UNACK", severity="critical")
+    assert unacked
+    queue = breach_queue(store, as_of="2026-12-02")
+    assert queue[0].action == "acknowledge today"

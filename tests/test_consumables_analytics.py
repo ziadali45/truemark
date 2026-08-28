@@ -123,3 +123,17 @@ def test_corrections_rival_usage(store: Store) -> None:
     assert waste["GLUE"].verdict == "no waste recorded"
     drift = {row.code: row for row in price_drift(store)}
     assert drift["GLUE"].verdict == "single receipt, no trend"
+
+
+def test_price_climb_and_full_attribution(store: Store) -> None:
+    job = make_job(store)
+    film = make_item(store, "FILM")
+    move(store, film, "receive", 100, on="2026-01-01", cost=100)
+    move(store, film, "receive", 100, on="2026-06-01", cost=150)
+    move(store, film, "issue", 10, on="2026-06-02", job_id=job.id)
+    drift = {row.code: row for row in price_drift(store)}
+    assert drift["FILM"].verdict == "renegotiate or substitute"
+    usage = {row.code: row for row in job_consumption(store)}
+    assert usage["FILM"].verdict == "fully attributed"
+    mix = {row.kind: row for row in movement_mix(store)}
+    assert mix["receive"].verdict == "ordinary ledger traffic"
