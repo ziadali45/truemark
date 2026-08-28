@@ -128,3 +128,17 @@ def test_thin_bench_lapsed_and_revocation_pattern(store: Store) -> None:
     assert revocations["Risky Title"].verdict == "pattern, not an event"
     validity = {row.title: row for row in validity_profile(store)}
     assert validity["Old Title"].verdict == "ordinary term"
+
+
+def test_mixed_terms_and_broad_cover(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=5)
+    certify(store, tech.id, "CERT-M1", title="Mixed", expires_on="2026-07-01")
+    certify(store, tech.id, "CERT-M2", title="Mixed", expires_on="2028-01-01")
+    certify(store, tech.id, "CERT-M3", title="Mixed", expires_on="2032-01-01")
+    certify(store, tech.id, "CERT-M4", title="Other", expires_on="2028-01-01")
+    validity = {row.title: row for row in validity_profile(store)}
+    assert validity["Mixed"].verdict == "terms wildly mixed"
+    portfolio = technician_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].verdict == "carries broad cover"
+    mix = issuer_mix(store, as_of="2026-06-01")
+    assert mix[0].verdict == "one body carries the book"

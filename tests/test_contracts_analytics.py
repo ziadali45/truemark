@@ -152,3 +152,15 @@ def test_suspended_expiring_and_standard_year(store: Store) -> None:
     assert mix[12].verdict == "the standard year"
     concentration = customer_concentration(store)
     assert concentration[0].verdict == "a third of the book"
+
+
+def test_material_concentration(store: Store) -> None:
+    first = make_customer(store)
+    second = make_customer(store, code="BETA")
+    third = make_customer(store, code="GAMMA")
+    live_contract(store, first.id, "CON-A", price=4000, instrument_code="CAL-A")
+    live_contract(store, second.id, "CON-B", price=3000, instrument_code="CAL-B")
+    live_contract(store, third.id, "CON-C", price=3000, instrument_code="CAL-C")
+    rows = {row.customer_id: row for row in customer_concentration(store)}
+    assert rows[first.id].verdict == "a third of the book"
+    assert rows[second.id].verdict == "material concentration"

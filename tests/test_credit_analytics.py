@@ -157,3 +157,36 @@ def test_recent_hold_and_quarter_releases(store: Store) -> None:
     assert releases[0].verdict == "releases only after quarters"
     duration = {row.source: row for row in hold_duration(store, as_of="2026-06-01")}
     assert duration["manual"].verdict == "manual holds forgotten"
+
+
+def test_none_released_and_repeat_held(store: Store) -> None:
+    customer = make_customer(store)
+    first = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="one",
+        placed_on="2026-01-01",
+    )
+    other = make_customer(store, code="BETA")
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=other.id,
+        reason="two",
+        placed_on="2026-02-01",
+    )
+    duration = {row.source: row for row in hold_duration(store, as_of="2026-03-01")}
+    assert duration["manual"].verdict == "none ever released"
+    release_hold(store, actor=ACTOR, hold_id=first.id, reason="paid", released_on="2026-02-15")
+    place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="again",
+        placed_on="2026-02-20",
+    )
+    repeats = repeat_holds(store, as_of="2026-03-01")
+    assert repeats[0].verdict == "repeat and currently held"
+    placers = placer_load(store, as_of="2026-03-01")
+    assert placers[0].verdict == "ordinary load"
