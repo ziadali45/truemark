@@ -142,3 +142,23 @@ def test_mixed_terms_and_broad_cover(store: Store) -> None:
     assert portfolio[0].verdict == "carries broad cover"
     mix = issuer_mix(store, as_of="2026-06-01")
     assert mix[0].verdict == "one body carries the book"
+
+
+def test_churn_long_terms_and_same_technician(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=3)
+    certify(store, tech.id, "CERT-S1", title="Short", expires_on="2026-07-01")
+    certify(store, tech.id, "CERT-L1", title="Long", expires_on="2033-01-01")
+    validity = {row.title: row for row in validity_profile(store)}
+    assert validity["Short"].verdict == "renewal churn"
+    assert validity["Long"].verdict == "long-dated credentials"
+    for index in range(2):
+        cert_id = certify(store, tech.id, f"CERT-X{index}", title="Risky")
+        revoke_certification(
+            store,
+            actor=ACTOR,
+            certification_id=cert_id,
+            revoked_on="2026-06-01",
+            reason="misuse",
+        )
+    revocations = {row.title: row for row in revocation_profile(store)}
+    assert revocations["Risky"].verdict == "same technician repeatedly"

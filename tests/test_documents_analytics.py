@@ -147,3 +147,19 @@ def test_slow_approver_and_review_overdue(store: Store) -> None:
         "review overdue in spirit",
         "untouched past two intervals",
     )
+
+
+def test_heavily_revised_kind(store: Store) -> None:
+    doc_id = make_doc(store, "PROC-MANY")
+    for index in range(5):
+        add_revision(
+            store,
+            actor=ACTOR,
+            document_id=doc_id,
+            summary=f"rev {index}",
+            created_on=f"2026-0{index + 1}-15",
+        )
+    mix = {row.kind: row for row in kind_mix(store)}
+    assert mix["procedure"].verdict == "heavily revised kind"
+    portfolio = owner_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].active_documents == 1

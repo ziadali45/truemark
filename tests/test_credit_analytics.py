@@ -190,3 +190,39 @@ def test_none_released_and_repeat_held(store: Store) -> None:
     assert repeats[0].verdict == "repeat and currently held"
     placers = placer_load(store, as_of="2026-03-01")
     assert placers[0].verdict == "ordinary load"
+
+
+def test_holds_drag_and_most_of_year(store: Store) -> None:
+    customer = make_customer(store)
+    hold = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="slow",
+        placed_on="2025-01-01",
+    )
+    release_hold(
+        store,
+        actor=ACTOR,
+        hold_id=hold.id,
+        reason="settled",
+        released_on="2025-06-01",
+    )
+    second = place_hold(
+        store,
+        actor=ACTOR,
+        customer_id=customer.id,
+        reason="again",
+        placed_on="2025-07-01",
+    )
+    release_hold(
+        store,
+        actor=ACTOR,
+        hold_id=second.id,
+        reason="settled",
+        released_on="2025-12-01",
+    )
+    duration = {row.source: row for row in hold_duration(store, as_of="2026-01-01")}
+    assert duration["manual"].verdict == "holds drag for quarters"
+    repeats = repeat_holds(store, as_of="2026-01-01")
+    assert repeats[0].verdict in ("held most of a year in total", "repeat customer")
