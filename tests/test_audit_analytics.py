@@ -104,7 +104,7 @@ def test_nothing_closed_and_majors_dominate(store: Store) -> None:
 
 
 def test_backlog_growing_and_stale_scope(store: Store) -> None:
-    audit = make_audit(store, started=True)
+    audit = make_audit(store, planned_on="2026-01-01", started=True)
     for index in range(3):
         make_finding(store, audit.id, code=f"F-B{index}", raised_on="2026-01-05")
     closed = make_finding(store, audit.id, code="F-B9", raised_on="2026-01-05")
