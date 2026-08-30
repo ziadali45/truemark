@@ -107,3 +107,17 @@ def test_nothing_current_and_routine_wave(store: Store) -> None:
     assess(store, fifth.id, level=3, expires_on="2028-09-01")
     wave = expiry_wave(store, as_of="2026-06-01", quarters=4)
     assert wave[1].verdict == "routine reassessment"
+
+
+def test_generous_and_harsh_assessors(store: Store) -> None:
+    from helpers import make_competency
+
+    first = make_technician(store, code="T01", level=5)
+    second = make_technician(store, code="T02", level=1)
+    make_competency(store, first.id, level=5, assessor="generous")
+    make_competency(store, first.id, instrument_type="micrometer", level=5, assessor="generous")
+    make_competency(store, second.id, level=1, assessor="harsh")
+    make_competency(store, second.id, instrument_type="micrometer", level=1, assessor="harsh")
+    load = {row.assessor: row for row in assessor_load(store)}
+    assert load["generous"].verdict == "generous grading"
+    assert load["harsh"].verdict == "harsh grading"

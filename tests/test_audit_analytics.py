@@ -101,3 +101,28 @@ def test_nothing_closed_and_majors_dominate(store: Store) -> None:
     assert scope[0].verdict == "never completed"
     buckets = finding_ageing_buckets(store, as_of="2027-01-01")
     assert buckets[-1].verdict == "ancient majors open"
+
+
+def test_backlog_growing_and_stale_scope(store: Store) -> None:
+    audit = make_audit(store, started=True)
+    for index in range(3):
+        make_finding(store, audit.id, code=f"F-B{index}", raised_on="2026-01-05")
+    closed = make_finding(store, audit.id, code="F-B9", raised_on="2026-01-05")
+    close_finding(
+        store,
+        actor=ACTOR,
+        finding_id=closed.id,
+        closed_on="2026-02-01",
+        closure_note="Fixed",
+    )
+    pace = {row.severity: row for row in closure_pace(store, as_of="2026-03-01")}
+    assert pace["minor"].verdict == "backlog growing"
+    complete_audit(
+        store,
+        actor=ACTOR,
+        audit_id=audit.id,
+        completed_on="2026-02-10",
+        conclusion="Sound",
+    )
+    scope = scope_load(store, as_of="2027-06-01")
+    assert scope[0].verdict == "stale coverage"

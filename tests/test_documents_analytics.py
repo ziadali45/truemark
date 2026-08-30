@@ -132,3 +132,18 @@ def test_forms_outnumber_and_never_revised(store: Store) -> None:
     assert mix["policy"].verdict == "written, never revised"
     portfolio = owner_portfolio(store, as_of="2026-06-01")
     assert portfolio[0].verdict == "owns unapproved documents"
+
+
+def test_slow_approver_and_review_overdue(store: Store) -> None:
+    doc_id = make_doc(store, "PROC-SLOW")
+    revision = add_revision(
+        store, actor=ACTOR, document_id=doc_id, summary="first", created_on="2025-01-02"
+    )
+    approve_revision(store, actor=APPROVER, revision_id=revision.id, approved_on="2025-03-01")
+    latency = approval_latency(store)
+    assert latency[0].verdict == "drafts wait for a diary"
+    cadence = {row.code: row for row in revision_cadence(store, as_of="2026-06-01")}
+    assert cadence["PROC-SLOW"].verdict in (
+        "review overdue in spirit",
+        "untouched past two intervals",
+    )
