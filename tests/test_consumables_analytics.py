@@ -137,3 +137,16 @@ def test_price_climb_and_full_attribution(store: Store) -> None:
     assert usage["FILM"].verdict == "fully attributed"
     mix = {row.kind: row for row in movement_mix(store)}
     assert mix["receive"].verdict == "ordinary ledger traffic"
+
+
+def test_stable_price_and_uncharged_issues(store: Store) -> None:
+    job = make_job(store)
+    wire = make_item(store, "WIRE")
+    move(store, wire, "receive", 100, on="2026-01-01", cost=100)
+    move(store, wire, "receive", 100, on="2026-06-01", cost=105)
+    move(store, wire, "issue", 30, on="2026-06-02")
+    move(store, wire, "issue", 5, on="2026-06-03", job_id=job.id)
+    drift = {row.code: row for row in price_drift(store)}
+    assert drift["WIRE"].verdict == "price broadly stable"
+    usage = {row.code: row for row in job_consumption(store)}
+    assert usage["WIRE"].verdict == "mostly uncharged to jobs"

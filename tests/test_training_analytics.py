@@ -150,3 +150,16 @@ def test_token_training_and_paperwork_gaps(store: Store) -> None:
     assert gaps["Short Briefing"].verdict == "paperwork gaps"
     outcomes = {row.course: row for row in course_outcomes(store)}
     assert outcomes["Short Briefing"].verdict == "ordinary outcomes"
+
+
+def test_one_provider_and_no_certificates(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=2)
+    for day in ("2026-05-01", "2026-05-02", "2026-05-03"):
+        train(store, tech.id, provider="Main School", completed_on=day)
+    train(store, tech.id, provider="Side School", completed_on="2026-05-04")
+    mix = {row.provider: row for row in provider_mix(store)}
+    assert mix["Main School"].verdict == "one provider carries training"
+    gaps = {row.course: row for row in certificate_gaps(store)}
+    assert gaps["Pressure Basics"].verdict == "no certificates on file"
+    concentration = hours_concentration(store)
+    assert concentration[0].verdict == "ordinary share"

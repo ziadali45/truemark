@@ -244,3 +244,18 @@ def test_promise_kept_and_unhappy_closures(store: Store) -> None:
     assert unacked
     queue = breach_queue(store, as_of="2026-12-02")
     assert queue[0].action == "acknowledge today"
+
+
+def test_watch_tail_and_overdue_owner(store: Store) -> None:
+    customer = make_customer(store)
+    fast = receive(store, customer.id, "CMP-W1")
+    answer(store, fast, ack="2026-12-02", respond="2026-12-03")
+    slow = receive(store, customer.id, "CMP-W2")
+    answer(store, slow, ack="2026-12-02", respond="2026-12-09")
+    pace = {row.severity: row for row in response_pace(store)}
+    assert pace["major"].verdict == "watch the tail"
+    receive(store, customer.id, "CMP-W3", owner="sam")
+    load = {row.owner: row for row in owner_load(store, as_of="2026-12-20")}
+    assert load["sam"].risk == "responses overdue"
+    repeats = repeat_customers(store)
+    assert repeats[0].verdict == "same failure repeatedly"
