@@ -170,3 +170,25 @@ def test_balanced_flow_and_chasing(store: Store) -> None:
     assert load[0].verdict == "chasing normally"
     condition = {row.condition: row for row in condition_profile(store)}
     assert condition["worn"].verdict == "damage is routine"
+
+
+def test_often_recalled_entity(store: Store) -> None:
+    from truemark.branches_transfers import cancel_transfer
+
+    cairo, alex = two_branches(store)
+    for index in range(3):
+        standard = make_standard(store, code=f"STD-C{index}")
+        transfer = dispatch_transfer(
+            store,
+            actor=ACTOR,
+            code=f"TR-C{index}",
+            from_branch_id=cairo,
+            to_branch_id=alex,
+            dispatched_on="2026-06-01",
+            standard_id=standard.id,
+        )
+        cancel_transfer(store, actor=ACTOR, transfer_id=transfer.id)
+    mix = entity_mix(store)
+    assert mix[0].verdict == "often recalled"
+    flow = {row.branch_code: row for row in branch_flow(store, as_of="2026-06-10")}
+    assert flow["CAI"].verdict == "no transfer traffic"

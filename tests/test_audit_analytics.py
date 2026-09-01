@@ -126,3 +126,32 @@ def test_backlog_growing_and_stale_scope(store: Store) -> None:
     )
     scope = scope_load(store, as_of="2027-06-01")
     assert scope[0].verdict == "stale coverage"
+
+
+def test_never_finds_major_and_evidence_gaps(store: Store) -> None:
+    for index in range(3):
+        audit = make_audit(store, code=f"IA-{index}", planned_on="2026-01-01", started=True)
+        raise_finding(
+            store,
+            actor=ACTOR,
+            audit_id=audit.id,
+            code=f"F-G{index}",
+            severity="minor",
+            description="Label missing",
+            raised_on="2026-01-05",
+            clause="7.5",
+            evidence="Photo" if index else "",
+        )
+        complete_audit(
+            store,
+            actor=ACTOR,
+            audit_id=audit.id,
+            completed_on="2026-01-10",
+            conclusion="Sound",
+        )
+    auditors = auditor_load(store)
+    assert auditors[0].verdict == "never finds a major"
+    evidence = {row.severity: row for row in evidence_quality(store)}
+    assert evidence["minor"].verdict == "gaps to close"
+    scope = scope_load(store, as_of="2026-06-01")
+    assert scope[0].verdict == "ordinary attention"

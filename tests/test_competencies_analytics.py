@@ -121,3 +121,13 @@ def test_generous_and_harsh_assessors(store: Store) -> None:
     load = {row.assessor: row for row in assessor_load(store)}
     assert load["generous"].verdict == "generous grading"
     assert load["harsh"].verdict == "harsh grading"
+
+
+def test_sole_holder_expiry_wave(store: Store) -> None:
+    tech = make_technician(store, code="T01", level=4)
+    assess(store, tech.id, level=4, expires_on="2026-09-30")
+    wave = expiry_wave(store, as_of="2026-06-01", quarters=4)
+    assert wave[1].verdict == "sole holders expire here"
+    assert wave[0].verdict == "quiet quarter"
+    load = assessor_load(store)
+    assert load[0].verdict == "one judgement carries the matrix"
