@@ -259,3 +259,26 @@ def test_watch_tail_and_overdue_owner(store: Store) -> None:
     assert load["sam"].risk == "responses overdue"
     repeats = repeat_customers(store)
     assert repeats[0].verdict == "same failure repeatedly"
+
+
+def test_relationship_risk_and_unresolved_closures(store: Store) -> None:
+    customer = make_customer(store)
+    categories = ("result", "billing", "certificate", "communication")
+    for index, category in enumerate(categories):
+        complaint = receive(store, customer.id, f"CMP-R{index}", category=category)
+        answer(store, complaint, ack="2026-12-02", respond="2026-12-09")
+        close_complaint(
+            store,
+            actor=ACTOR,
+            complaint_id=complaint,
+            on="2027-02-01",
+            satisfaction=2,
+        )
+    repeats = repeat_customers(store)
+    assert repeats[0].verdict == "relationship at risk"
+    profile = {row.category: row for row in satisfaction_profile(store)}
+    assert profile["result"].verdict == "answered, not resolved"
+    pace = {row.category: row for row in category_pace(store)}
+    assert pace["result"].verdict == "closes slowly"
+    mix = {row.channel: row for row in channel_mix(store)}
+    assert mix["email"].verdict == "slowest answers arrive here"

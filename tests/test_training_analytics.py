@@ -163,3 +163,16 @@ def test_one_provider_and_no_certificates(store: Store) -> None:
     assert gaps["Pressure Basics"].verdict == "no certificates on file"
     concentration = hours_concentration(store)
     assert concentration[0].verdict == "ordinary share"
+
+
+def test_overdue_and_concentrated_training(store: Store) -> None:
+    first = make_technician(store, code="T01", level=3)
+    second = make_technician(store, code="T02", level=2)
+    third = make_technician(store, code="T03", level=2)
+    train(store, first.id, completed_on="2024-06-01", hours=40)
+    train(store, second.id, completed_on="2026-05-01", hours=4)
+    train(store, third.id, completed_on="2026-05-01", hours=4)
+    recency = {row.technician_id: row for row in training_recency(store, as_of="2026-06-01")}
+    assert recency[first.id].verdict == "training overdue"
+    concentration = {row.technician_id: row for row in hours_concentration(store)}
+    assert concentration[first.id].verdict == "training concentrated here"
