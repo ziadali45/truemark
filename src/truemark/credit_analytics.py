@@ -6,6 +6,13 @@ level-4 automatic stop, repeat holds name customers who
 cycle in and out, and release behaviour shows whether
 holds end because invoices were paid or because someone
 forced the override.
+
+Manual holds are judged more harshly than automatic ones
+because a person chose them and a person must revisit
+them. Repeat customers are measured on total days held,
+not hold count alone, so three brief holds that were
+paid promptly read differently from one hold that quietly
+consumed most of a trading year.
 """
 
 from statistics import median

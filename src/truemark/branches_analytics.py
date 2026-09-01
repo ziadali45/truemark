@@ -6,6 +6,13 @@ lanes run late against their own expected dates, flow
 balance names branches that only ever send or only ever
 receive, and receipt condition turns damage in transit
 from anecdote into a rate per lane.
+
+Dispatcher load ages open shipments from dispatch, so the
+person who sent a standard owns chasing it rather than
+the receiving branch discovering the gap at calibration
+time. Cancelled transfers stay in the entity mix because
+a lane that keeps recalling reference standards is moving
+the laboratory's traceability base around.
 """
 
 from statistics import median

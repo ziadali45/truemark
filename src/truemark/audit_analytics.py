@@ -6,6 +6,13 @@ that close from severities that linger, auditor load names
 whose audits find majors and whose never do, and evidence
 quality counts findings an external assessor could not
 retrace because clause or evidence was never recorded.
+
+An auditor who never raises a major across several audits
+may be auditing healthy areas, but the pattern is named
+so management can check rather than assume. Scope load
+ages from the last completed audit, not the last planned
+one, because a programme that is always scheduled and
+never finished provides no assurance at all.
 """
 
 from statistics import median

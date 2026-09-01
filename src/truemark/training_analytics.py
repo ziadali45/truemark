@@ -6,6 +6,13 @@ one course vendor, course outcomes separate teaching that
 passes people from attendance that merely records them,
 and recency names technicians whose last training is
 older than the procedures they follow.
+
+Certificate gaps are counted per course rather than per
+technician, because missing paperwork usually belongs to
+the course administration, not the trainee. Hours
+concentration warns when development investment follows
+one person while the rest of the bench receives only
+token briefings that keep the training matrix green.
 """
 
 from typing import NamedTuple

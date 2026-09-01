@@ -5,6 +5,13 @@ credential book rests on. Issuer mix shows dependence on
 one awarding body, title coverage names qualifications a
 single technician carries, and revocations are read as a
 pattern rather than as isolated embarrassments.
+
+Validity terms are compared within a title, because a
+one-year and a six-year certificate with the same name
+are not the same credential. Portfolios count current
+titles rather than paper, so a technician with four
+lapsed certificates is not broader cover than one with
+a single certificate that is actually in date.
 """
 
 from datetime import date

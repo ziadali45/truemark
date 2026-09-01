@@ -157,8 +157,8 @@ def test_churn_long_terms_and_same_technician(store: Store) -> None:
             store,
             actor=ACTOR,
             certification_id=cert_id,
-            revoked_on="2026-06-01",
-            reason="misuse",
+            revoked_on="2026-06-15",
+            reason="misuse again",
         )
     revocations = {row.title: row for row in revocation_profile(store)}
     assert revocations["Risky"].verdict == "same technician repeatedly"
