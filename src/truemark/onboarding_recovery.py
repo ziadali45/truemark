@@ -6,6 +6,13 @@ silence and remaining required work, and the abandonment
 profile says where lost customers actually stopped, so the
 recovery conversation starts from evidence rather than
 from whoever shouted last.
+
+Waiting age is measured from the last customer-visible
+event, not from internal notes, because a track can look
+busy in the register while the customer has heard nothing
+for weeks. Calibration compares promised and actual stage
+durations so the next plan is built from observed pace
+rather than from the sales conversation.
 """
 
 from statistics import median

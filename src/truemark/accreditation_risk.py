@@ -1,4 +1,12 @@
-"""Accreditation risk: parameter depth and the claim register."""
+"""Accreditation risk: parameter depth and the claim register.
+
+Parameter depth asks how many accredited ranges rest on
+a single instrument or a single technician, because a
+scope that collapses when one person is ill is a claim
+the laboratory cannot always honour. The claim register
+ranks scopes by that fragility beside expiry pressure,
+so remediation starts where failure would be public.
+"""
 
 from decimal import Decimal
 from typing import NamedTuple

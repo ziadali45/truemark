@@ -6,6 +6,13 @@ them activated honestly. Owner forecast names concentration
 before an absence does, and cohort quality reads waiver load
 beside activation rate so a fast cohort bought with waivers
 is visible as exactly that.
+
+Target honesty compares each owner's promised activation
+dates with what actually happened, because a forecast is
+only useful if the person making it has a record of
+meaning it. Waiver analysis is read per cohort, never in
+aggregate, so one difficult intake cannot hide inside a
+healthy average built by easier customers.
 """
 
 from statistics import median

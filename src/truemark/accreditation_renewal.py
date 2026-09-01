@@ -1,4 +1,13 @@
-"""Accreditation renewal: dated tasks, outcomes, certificates."""
+"""Accreditation renewal: dated tasks, outcomes, certificates.
+
+Renewal planning works backwards from scope expiry, so
+assessment preparation, evidence gathering and corrective
+action each get a dated owner instead of a shared hope.
+Certificate register entries are judged on validity
+overlap: a renewed scope whose certificate starts after
+the old one ends has a gap customers can find, however
+tidy the assessment outcome looked on the day.
+"""
 
 import sqlite3
 from datetime import date, timedelta
