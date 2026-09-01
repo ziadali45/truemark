@@ -6,6 +6,13 @@ answer times against the deadline promised at receipt,
 owner load names who carries the open queue, and repeat
 customers separate one bad week from a relationship that
 keeps generating complaints.
+
+Verdicts here are deliberately blunt. A severity whose
+answers miss the promised deadline half the time is not
+unlucky, it is understaffed; an owner carrying five open
+complaints is a queue, not a person; and a customer who
+complains about the same category four times is reporting
+a process, however politely each complaint was closed.
 """
 
 from statistics import median

@@ -80,9 +80,10 @@ def test_provider_course_recency_branches(store: Store) -> None:
         store,
         tech.id,
         course="Hard Course",
-        provider="Strict School",
         outcome="fail",
+        provider="Strict School",
         completed_on="2026-11-03",
+        hours=6,
     )
     train(
         store,
@@ -138,10 +139,10 @@ def test_token_training_and_paperwork_gaps(store: Store) -> None:
         store,
         tech.id,
         course="Short Briefing",
-        provider="Internal",
         outcome="pass",
+        provider="Internal",
         completed_on="2026-05-02",
-        hours=1,
+        hours=2,
         certificate_ref="CERT-1",
     )
     recency = training_recency(store, as_of="2026-06-01")

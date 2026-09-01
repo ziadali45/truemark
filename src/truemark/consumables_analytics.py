@@ -6,6 +6,13 @@ movements against receipts, dead stock names units nobody
 has issued in months, and price drift compares the first
 receipt cost with the latest so purchasing sees inflation
 item by item instead of in the annual total.
+
+The waste verdict separates expiry from write-down because
+they have different owners: expiry is purchasing buying
+ahead of demand, write-down is the bench discovering damage
+late. Dead stock is judged on issue history, never on
+receipts, so a fresh delivery cannot disguise a shelf that
+has not moved since the previous audit cycle.
 """
 
 from datetime import date

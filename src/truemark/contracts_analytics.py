@@ -6,6 +6,13 @@ the value expiring inside a window, concentration shows
 how much annual value one customer carries, and due load
 turns item intervals into the visit months the bench must
 staff before the generate run discovers them.
+
+Concentration is measured on annualised item value, not
+contract count, because one large customer with three
+instruments matters more than five small ones. Dormancy
+distinguishes contracts never visited from visits merely
+slipping, since the first is a sales promise the laboratory
+has not started keeping and the second is scheduling debt.
 """
 
 from fractions import Fraction

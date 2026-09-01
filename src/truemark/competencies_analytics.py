@@ -6,6 +6,13 @@ distribution shows whether senior cover is broad or one
 person deep, assessor load names whose judgement the whole
 matrix rests on, and expiry waves turn scattered dates
 into the quarters where reassessment capacity must exist.
+
+Assessor load is read alongside mean level: an assessor
+who grades everybody generously and one who grades
+everybody harshly both make the matrix incomparable, even
+when their throughput looks healthy. Progression counts
+level gains per instrument type, so reassessment at the
+same level is visible as motion without growth.
 """
 
 from itertools import pairwise

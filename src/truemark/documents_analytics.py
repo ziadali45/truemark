@@ -5,6 +5,13 @@ judges the system behind it. Revision cadence shows which
 documents churn and which have not moved in years, approval
 latency separates slow authors from slow approvers, and the
 owner portfolio names whose review load lands all at once.
+
+A document revised every fortnight is not well maintained,
+it is unstable; a document untouched past two review
+intervals is not stable, it is forgotten. The cadence
+verdict keeps those failures distinct, and unapproved
+documents are aged from their oldest draft so a fresh
+revision cannot reset the clock on an abandoned approval.
 """
 
 from itertools import pairwise
