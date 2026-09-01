@@ -163,3 +163,29 @@ def test_heavily_revised_kind(store: Store) -> None:
     assert mix["procedure"].verdict == "heavily revised kind"
     portfolio = owner_portfolio(store, as_of="2026-06-01")
     assert portfolio[0].active_documents == 1
+
+
+def test_large_portfolio_and_forgotten_draft(store: Store) -> None:
+    for index in range(10):
+        doc_id = make_doc(store, f"PROC-L{index}")
+        revision = add_revision(
+            store,
+            actor=ACTOR,
+            document_id=doc_id,
+            summary="first",
+            created_on="2026-01-02",
+        )
+        approve_revision(store, actor=APPROVER, revision_id=revision.id, approved_on="2026-01-05")
+    portfolio = owner_portfolio(store, as_of="2026-06-01")
+    assert portfolio[0].verdict == "large portfolio"
+    stale = make_doc(store, "PROC-FORGOT", owner="lee")
+    revision = add_revision(
+        store,
+        actor=ACTOR,
+        document_id=stale,
+        summary="first",
+        created_on="2026-01-02",
+    )
+    approve_revision(store, actor="slow-lead", revision_id=revision.id, approved_on="2026-05-01")
+    latency = {row.approver: row for row in approval_latency(store)}
+    assert latency["slow-lead"].verdict == "drafts wait for a diary"
