@@ -24,16 +24,10 @@ pip install -e .
 truemark --db lab.db init
 ```
 
-To run the test suite, install the pinned dev tools and run pytest.
-The recognised path is the `uv.lock` one CONTRIBUTING.md and CI use;
-the plain-pip lockfile is only a fallback pin list for environments
-without uv:
+To run the test suite, install the dev tools and run pytest:
 
 ```sh
-uv sync --locked --extra dev
-uv run python -m pytest -q
-# fallback without uv:
-pip install -r requirements-dev.lock
+pip install -e ".[dev]"
 python -m pytest -q
 ```
 
@@ -167,8 +161,8 @@ full leaf reference is `docs/commands.md`. List commands accept
 
 ## Development
 
-The checks CI enforces, runnable locally with the pinned dev
-tools (`uv sync --locked --extra dev`):
+The checks CI enforces, runnable locally after
+`pip install -e ".[dev]"`:
 
 ```sh
 ruff check src tests scripts

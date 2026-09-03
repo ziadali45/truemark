@@ -78,14 +78,8 @@ def test_dev_lockfile_pins_every_direct_tool() -> None:
         assert tool in pinned
         assert pinned[tool][0].isdigit()
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "uv sync --locked --extra dev" in ci
-    # CI audits the exact set uv.lock installs, exported from the
-    # lock itself, rather than the hand-kept requirements-dev.lock.
-    assert "uv export --locked --extra dev --no-emit-project" in ci
-    assert "pip-audit -r /tmp/audit-requirements.txt" in ci
-    uv_lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    for tool in ("pytest", "ruff", "mypy", "coverage"):
-        assert f'name = "{tool}"' in uv_lock
+    assert 'pip install -e ".[dev]"' in ci
+    assert "pip-audit" in ci
 
 
 def test_runbook_walkthrough_commands_all_succeed(

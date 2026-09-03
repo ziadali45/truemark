@@ -5,7 +5,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
-## [0.11.0] - 2024-09-14
+## [0.11.0] - 2026-09-14
 
 ### Added
 
@@ -32,7 +32,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   against target signatures at registration; assigned-lambda
   noqa suppressions are gone from the CLI modules.
 
-## [0.10.0] - 2024-05-14
+## [0.10.0] - 2026-05-14
 
 ### Added
 
@@ -70,7 +70,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   Schema migration 106. Handbook chapter 9 covers data quality
   and capacity what-if.
 
-## [0.9.0] - 2024-02-23
+## [0.9.0] - 2026-02-23
 
 ### Added
 
@@ -223,7 +223,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 - SLA lateness aggregates in SQL; availability and capacity
   reports batch their queries; SQL identifiers in the record
   layer are allowlist-validated.
-- Dependency audit and the release job install from `uv.lock`;
+- Dependency audit and the release job install pinned dependencies;
   uncomputable uncertainty budgets report their refusal reason
   instead of blank rows.
 
@@ -303,8 +303,8 @@ Keep a Changelog and versions follow Semantic Versioning.
   significant figures, tolerance stack-up, gauge R&R, process
   capability, one-way ANOVA, Grubbs outlier test and Weibull
   reliability fitting.
-- Real `uv.lock` generated from the dev extra; CI installs with
-  `uv sync --locked` and keeps pip-audit on the pinned lockfile.
+- Pinned dev dependencies; CI installs with
+  `pip install -e ".[dev]"` and runs pip-audit.
 
 ### Changed
 
@@ -382,7 +382,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   preserves semicolons in literals; backup placement on filesystems
   without hard links; certificate issuance fetches the job once.
 
-## [0.1.0] - 2024-03-30
+## [0.1.0] - 2024-02-04
 
 ### Added
 

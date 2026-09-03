@@ -3,21 +3,12 @@
 ## Setup
 
 ```sh
-pip install uv
-uv sync --locked --extra dev
+pip install -e ".[dev]"
 ```
 
-`uv.lock` is the recognised lockfile: it pins the exact development
-tool versions (including transitive packages, per platform and
-Python version) and CI installs with `uv sync --locked --extra dev`
-on every matrix leg. The one runtime dependency is structlog
-(structured logging); the `dev`
-extra in `pyproject.toml` declares the tool ranges the lock
-resolves. Regenerate the lock with `uv lock` after changing those
-ranges, and commit the result. CI's dependency audit exports its
-input from `uv.lock` itself, so the audited set is the installed
-set; `requirements-dev.lock` remains only as a plain-pip fallback
-pin list for local tool installs.
+The `dev` extra in `pyproject.toml` declares the development tool
+dependencies. CI installs with `pip install -e ".[dev]"` on every
+matrix leg.
 
 ## Checks (all must pass)
 
