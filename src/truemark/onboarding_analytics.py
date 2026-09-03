@@ -7,6 +7,13 @@ against the target promised, and which live tracks have
 gone quiet. Everything reads the stored tracks and steps;
 nothing here moves a customer, so the numbers can be argued
 with in a sales review without touching the workflow.
+
+Funnel conversion is reported per step with the denominator
+named, because a percentage without its base invites the
+wrong argument. Stall detection uses silence since the
+last completed step rather than track age, so a customer
+who started late but moves steadily is never confused
+with one who started early and stopped answering.
 """
 
 from datetime import date

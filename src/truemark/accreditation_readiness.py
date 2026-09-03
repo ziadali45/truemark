@@ -8,6 +8,13 @@ fall into? Both read the same scope rows the claim check
 uses, judged on an explicit as-of day, so the answer the
 quality manager rehearses with is the answer the register
 would give on that day.
+
+Coverage gaps are expressed in the units customers buy,
+not in internal parameter codes, because a gap nobody can
+describe to a customer is a gap nobody will schedule work
+to close. The horizon buckets expiry by quarter so the
+renewal conversation happens while evidence can still be
+gathered calmly instead of during assessment week.
 """
 
 from datetime import date
