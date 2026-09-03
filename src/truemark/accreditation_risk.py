@@ -6,6 +6,13 @@ scope that collapses when one person is ill is a claim
 the laboratory cannot always honour. The claim register
 ranks scopes by that fragility beside expiry pressure,
 so remediation starts where failure would be public.
+
+Depth is counted on current evidence only: expired
+competencies and instruments past calibration do not
+support a claim, however impressive the historical
+register looks. Where depth is thin, the register says
+which single point of failure to remove first instead
+of leaving assessors to discover it during the visit.
 """
 
 from decimal import Decimal
