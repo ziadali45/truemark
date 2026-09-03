@@ -14,7 +14,7 @@ under one and be indeterminate under the other:
 """
 
 from decimal import Decimal
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
@@ -22,7 +22,7 @@ from truemark.specs import Decision, MeasurementPoint
 from truemark.validation import parse_enum
 
 
-class DecisionRule(str, Enum):
+class DecisionRule(StrEnum):
     GUARD_BAND = "guard_band"
     SIMPLE = "simple"
 

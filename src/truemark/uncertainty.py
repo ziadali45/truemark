@@ -18,18 +18,18 @@ calibration laboratory must not make.
 """
 
 from decimal import ROUND_CEILING, Decimal, localcontext
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
 
 
-class ComponentKind(str, Enum):
+class ComponentKind(StrEnum):
     TYPE_A = "type_a"
     TYPE_B = "type_b"
 
 
-class Distribution(str, Enum):
+class Distribution(StrEnum):
     NORMAL = "normal"
     RECTANGULAR = "rectangular"
     TRIANGULAR = "triangular"

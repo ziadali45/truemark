@@ -5,7 +5,7 @@ generation for due items lives in contracts_generate.
 """
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark import records
@@ -16,7 +16,7 @@ from truemark.store import Store
 from truemark.validation import parse_enum, require_code, require_text
 
 
-class ContractStatus(str, Enum):
+class ContractStatus(StrEnum):
     DRAFT = "draft"
     ACTIVE = "active"
     SUSPENDED = "suspended"

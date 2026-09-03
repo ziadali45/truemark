@@ -11,7 +11,7 @@ export never contains the act of exporting itself.
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -156,7 +156,7 @@ def export_audit(
         raise ConflictError(f"audit export batch code already exists: {code}")
     filters = _clean_filter(filter_actor, action, entity_type, since, until, from_id, to_id)
     entries, chain_head = _chained_entries(store, code, filters)
-    exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    exported_at = datetime.now(UTC).isoformat(timespec="seconds")
     payload = _export_payload(code, actor, filters, entries, chain_head, exported_at)
     payload["seal"] = seal(payload, key)
     write_text_atomic(output, json.dumps(payload, indent=2, ensure_ascii=False) + "\n", force=force)
@@ -281,7 +281,7 @@ def verify_and_record(
     if batch.entry_count != result.declared_count or batch.chain_head != result.chain_head:
         problems.append("file disagrees with the recorded batch count/chain head")
     result = result._replace(ok=not problems, problems=tuple(problems))
-    verified_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    verified_at = datetime.now(UTC).isoformat(timespec="seconds")
     with store.mutation(actor) as cleaned:
         store.execute(
             "UPDATE audit_export_batches SET status = ?, verified_by = ?, verified_at = ?"

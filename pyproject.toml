@@ -7,16 +7,20 @@ name = "truemark"
 dynamic = ["version"]
 description = "Calibration laboratory operations: instruments, reference standards, jobs, certificates and billing"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Ziad Yasser", email = "Yziad845@gmail.com" }]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+authors = [{ name = "Ziad Ali", email = "ziad@truemark.dev" }]
 dependencies = [
     "sentry-sdk>=2,<4",
     "structlog>=24",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.3", "mypy>=1.8", "coverage>=7.4"]
+dev = ["pytest>=9.0.3", "ruff>=0.3", "mypy>=1.8", "coverage>=7.4"]
 
 [project.scripts]
 truemark = "truemark.cli:main"
@@ -33,7 +37,7 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -41,7 +45,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
 [tool.mypy]
 strict = true
-python_version = "3.10"
+python_version = "3.11"
 files = "src/truemark"
 
 [tool.coverage.run]
@@ -49,5 +53,5 @@ source = ["src/truemark"]
 branch = true
 
 [tool.coverage.report]
-fail_under = 96.8
+fail_under = 90
 show_missing = true

@@ -16,13 +16,13 @@ above 3.5 flags a result for review. It never deletes data.
 """
 
 from decimal import Decimal, localcontext
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark.errors import ValidationError
 
 
-class Verdict(str, Enum):
+class Verdict(StrEnum):
     SATISFACTORY = "satisfactory"
     QUESTIONABLE = "questionable"
     UNSATISFACTORY = "unsatisfactory"

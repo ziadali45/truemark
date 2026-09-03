@@ -7,11 +7,11 @@ names.
 
 from datetime import date
 from decimal import Decimal
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 
-class JobStatus(str, Enum):
+class JobStatus(StrEnum):
     RECEIVED = "received"
     SCHEDULED = "scheduled"
     IN_PROGRESS = "in_progress"
@@ -21,31 +21,31 @@ class JobStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
-class Decision(str, Enum):
+class Decision(StrEnum):
     PASS = "pass"
     FAIL = "fail"
     INDETERMINATE = "indeterminate"
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     MINOR = "minor"
     MAJOR = "major"
     CRITICAL = "critical"
 
 
-class NonconformanceStatus(str, Enum):
+class NonconformanceStatus(StrEnum):
     OPEN = "open"
     CLOSED = "closed"
 
 
-class InvoiceStatus(str, Enum):
+class InvoiceStatus(StrEnum):
     DRAFT = "draft"
     ISSUED = "issued"
     PAID = "paid"
     VOID = "void"
 
 
-class InstrumentStatus(str, Enum):
+class InstrumentStatus(StrEnum):
     ACTIVE = "active"
     RETIRED = "retired"
 

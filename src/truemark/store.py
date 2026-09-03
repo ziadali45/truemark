@@ -13,7 +13,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,7 @@ from truemark.schema import MIGRATIONS, check_contiguous
 from truemark.specs import AuditEntry
 from truemark.validation import page_clause, require_actor
 
-UTC = timezone.utc
+UTC = UTC
 
 # The actor-registry rule lives in the actors domain module, which
 # builds on this store; importing it here at module load would be

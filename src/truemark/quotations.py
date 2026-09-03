@@ -9,7 +9,7 @@ Lines live in quotations_lines; lifecycle in quotations_accept.
 """
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark.customers import get_customer
@@ -25,7 +25,7 @@ from truemark.store import Store
 from truemark.validation import optional_text, require_code
 
 
-class QuotationStatus(str, Enum):
+class QuotationStatus(StrEnum):
     DRAFT = "draft"
     SENT = "sent"
     ACCEPTED = "accepted"

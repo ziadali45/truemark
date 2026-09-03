@@ -13,7 +13,7 @@ overwritten), and the rest still land.
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -103,7 +103,7 @@ def export_bundle(store: Store, *, output: Path, force: bool = False) -> BundleE
     if output.exists() and not force:
         raise ConflictError(f"export file already exists: {output} (pass --force)")
     entities = bundle_entities(store)
-    exported_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    exported_at = datetime.now(UTC).isoformat(timespec="seconds")
     payload = {
         "format": FORMAT,
         "version": VERSION,

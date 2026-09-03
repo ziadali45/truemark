@@ -9,7 +9,7 @@ undocumented damage note discovered later helps nobody. Dispatch
 """
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark.dates import optional_date, parse_date
@@ -21,13 +21,13 @@ from truemark.store import Store
 from truemark.validation import require_choice, require_text
 
 
-class CustodyEventType(str, Enum):
+class CustodyEventType(StrEnum):
     CHECK_IN = "check_in"
     CHECK_OUT = "check_out"
     TRANSFER = "transfer"
 
 
-class Condition(str, Enum):
+class Condition(StrEnum):
     GOOD = "good"
     WORN = "worn"
     DAMAGED = "damaged"

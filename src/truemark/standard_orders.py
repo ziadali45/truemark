@@ -9,7 +9,7 @@ orders for it are refused.
 """
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 from typing import NamedTuple
 
 from truemark import records
@@ -20,7 +20,7 @@ from truemark.store import Store
 from truemark.validation import require_code, require_text
 
 
-class OrderStatus(str, Enum):
+class OrderStatus(StrEnum):
     DRAFT = "draft"
     SENT = "sent"
     RECEIVED = "received"

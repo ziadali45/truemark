@@ -12,7 +12,7 @@ actually hit, and how often. Retention is explicit through
 :func:`prune_error_events`; nothing expires silently.
 """
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import NamedTuple
 
 from truemark.dates import parse_date
@@ -67,7 +67,7 @@ def record_error(
         "message": require_text("message", message[:_MAX_MESSAGE], max_length=_MAX_MESSAGE),
         "actor": optional_text("actor", actor, max_length=80),
         "exit_code": exit_code,
-        "occurred_at": occurred_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "occurred_at": occurred_at or datetime.now(UTC).isoformat(timespec="seconds"),
     }
     with store.transaction():
         event_id = insert_fields(store, "error_events", fields)
