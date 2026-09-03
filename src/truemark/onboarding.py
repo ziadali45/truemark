@@ -399,14 +399,35 @@ def abandon_onboarding(
     return _finish_track(store, actor, onboarding_id, finished_on, note, "abandoned")
 
 
+def _next_steps(store: Store) -> dict[int, str]:
+    """First pending step per track, in one query for all tracks."""
+    rows = store.query_all(
+        "SELECT onboarding_id, step_key FROM onboarding_steps"
+        " WHERE status = 'pending' ORDER BY onboarding_id, position"
+    )
+    next_steps: dict[int, str] = {}
+    for row in rows:
+        next_steps.setdefault(int(row["onboarding_id"]), str(row["step_key"]))
+    return next_steps
+
+
+def _pending_required_counts(store: Store) -> dict[int, int]:
+    """Pending required steps per track, counted in one query."""
+    rows = store.query_all(
+        "SELECT onboarding_id, COUNT(*) AS pending FROM onboarding_steps"
+        " WHERE required = 1 AND status = 'pending' GROUP BY onboarding_id"
+    )
+    return {int(row["onboarding_id"]): int(row["pending"]) for row in rows}
+
+
 def overdue_onboardings(store: Store, *, as_of: str) -> list[OverdueOnboarding]:
     """In-progress tracks past their target date, most overdue first."""
     on = parse_date("as_of", as_of)
+    next_steps = _next_steps(store)
     rows: list[OverdueOnboarding] = []
     for track in list_onboardings(store, status="in_progress"):
         if track.target_on >= on:
             continue
-        progress = onboarding_progress(store, track.id)
         rows.append(
             OverdueOnboarding(
                 onboarding_id=track.id,
@@ -415,7 +436,7 @@ def overdue_onboardings(store: Store, *, as_of: str) -> list[OverdueOnboarding]:
                 owner=track.owner,
                 target_on=track.target_on,
                 days_overdue=(on - track.target_on).days,
-                next_step=progress.next_step,
+                next_step=next_steps.get(track.id, ""),
             )
         )
     return sorted(rows, key=lambda row: (-row.days_overdue, row.code))
@@ -431,15 +452,14 @@ def onboarding_summary(store: Store, *, as_of: str) -> OnboardingSummary:
     on = parse_date("as_of", as_of)
     tracks = list_onboardings(store)
     live = [track for track in tracks if track.status == "in_progress"]
+    pending_required = _pending_required_counts(store)
     return OnboardingSummary(
         as_of=on,
         in_progress=len(live),
         active=sum(1 for track in tracks if track.status == "active"),
         abandoned=sum(1 for track in tracks if track.status == "abandoned"),
         overdue=sum(1 for track in live if track.target_on < on),
-        ready_to_finish=sum(
-            1 for track in live if onboarding_progress(store, track.id).pending_required == 0
-        ),
+        ready_to_finish=sum(1 for track in live if pending_required.get(track.id, 0) == 0),
     )
 
 
