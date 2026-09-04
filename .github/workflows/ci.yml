@@ -16,7 +16,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dev tools
-      - name: Install dev tools
         run: pip install coverage mypy pip-audit ruff ".[dev]"
       - name: Lint
         run: ruff check src tests scripts

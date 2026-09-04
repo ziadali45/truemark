@@ -24,7 +24,6 @@ jobs:
           version=$(python -c "import ast; tree=ast.parse(open('src/truemark/__init__.py').read()); print(next(n.value.value for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
           test "v$version" = "$GITHUB_REF_NAME"
       - name: Install dev tools
-      - name: Install dev tools
         run: pip install pytest ".[dev]"
       - name: Test
         run: python -m pytest -q
