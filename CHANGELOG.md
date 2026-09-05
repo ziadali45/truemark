@@ -5,7 +5,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-09-14
+## [0.11.0] - 2026-07-25
 
 ### Added
 
@@ -32,7 +32,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   against target signatures at registration; assigned-lambda
   noqa suppressions are gone from the CLI modules.
 
-## [0.10.0] - 2026-05-14
+## [0.10.0] - 2026-05-21
 
 ### Added
 
@@ -70,7 +70,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   Schema migration 106. Handbook chapter 9 covers data quality
   and capacity what-if.
 
-## [0.9.0] - 2026-02-23
+## [0.9.0] - 2026-03-21
 
 ### Added
 
@@ -134,7 +134,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   leaves above. An `.editorconfig` now mirrors the ruff settings
   so editors agree with CI before the format check runs.
 
-## [0.8.0] - 2025-11-09
+## [0.8.0] - 2026-01-01
 
 ### Added
 
@@ -160,7 +160,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 - Rule, promise and audit-batch lookups filter in SQL through the
   shared row mapper and page clause.
 
-## [0.7.0] - 2025-08-26
+## [0.7.0] - 2025-11-15
 
 ### Added
 
@@ -188,7 +188,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 - The whole tree is ruff-format clean; duplicated test fixtures
   were factored into shared helpers.
 
-## [0.6.0] - 2025-06-04
+## [0.6.0] - 2025-08-15
 
 ### Added
 
@@ -227,7 +227,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   uncomputable uncertainty budgets report their refusal reason
   instead of blank rows.
 
-## [0.5.0] - 2025-03-01
+## [0.5.0] - 2025-06-28
 
 ### Added
 
@@ -274,7 +274,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   source instead of a static project version.
 - Older-schema backup test covers migrations through 55.
 
-## [0.4.0] - 2024-10-22
+## [0.4.0] - 2025-04-20
 
 ### Added
 
@@ -315,7 +315,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 - Technician load is one query (no per-job N+1); record type hints
   are cached per class.
 
-## [0.3.0] - 2024-06-30
+## [0.3.0] - 2025-02-04
 
 ### Added
 
@@ -351,7 +351,7 @@ Keep a Changelog and versions follow Semantic Versioning.
 - Receivables reports are net of payments and credit notes;
   reports module split at real seams with a re-export facade.
 
-## [0.2.0] - 2024-03-13
+## [0.2.0] - 2024-11-27
 
 ### Added
 
@@ -382,7 +382,7 @@ Keep a Changelog and versions follow Semantic Versioning.
   preserves semicolons in literals; backup placement on filesystems
   without hard links; certificate issuance fetches the job once.
 
-## [0.1.0] - 2024-02-04
+## [0.1.0] - 2024-10-14
 
 ### Added
 
